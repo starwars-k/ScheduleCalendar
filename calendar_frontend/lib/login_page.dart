@@ -445,272 +445,276 @@ class _LoginPageState extends State<LoginPage> {
       body: AbsorbPointer(
         absorbing: _isSubmitting,
         child: SafeArea(
-          child: Center(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 400),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    // Language Selector (English / 日本語)
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: appleHairline, width: 0.8),
+          child: Stack(
+            children: [
+              Center(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(20, 60, 20, 20),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 400),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        // Custom Schedule App Badge (Non-Apple Calendar Icon)
+                        Center(
+                          child: Container(
+                            width: 72,
+                            height: 72,
+                            decoration: BoxDecoration(
+                              gradient: const LinearGradient(
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                                colors: [Color(0xFFFF3B30), Color(0xFFFF6B5B)],
+                              ),
+                              borderRadius: BorderRadius.circular(20),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: appleRed.withOpacity(0.28),
+                                  blurRadius: 16,
+                                  offset: const Offset(0, 6),
+                                ),
+                              ],
+                            ),
+                            child: const Icon(
+                              Icons.event_available_rounded,
+                              size: 38,
+                              color: Colors.white,
+                            ),
+                          ),
                         ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(CupertinoIcons.globe, color: appleRed, size: 17),
-                            const SizedBox(width: 6),
-                            DropdownButtonHideUnderline(
-                              child: DropdownButton<bool>(
-                                value: _isJapanese,
-                                isDense: true,
-                                icon: const Icon(
-                                  CupertinoIcons.chevron_up_chevron_down,
-                                  size: 14,
-                                  color: appleSecondaryLabel,
-                                ),
-                                style: const TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w500,
-                                  color: Colors.black87,
-                                ),
-                                items: const [
-                                  DropdownMenuItem<bool>(
-                                    value: false,
-                                    child: Text('English'),
+                        const SizedBox(height: 16),
+                        Text(
+                          _isRegisterMode
+                              ? (_isJapanese ? 'アカウント作成' : 'Create Account')
+                              : 'Schedule Calendar',
+                          style: const TextStyle(
+                            fontSize: 26,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: -0.5,
+                            color: Colors.black,
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          _isRegisterMode
+                              ? (_isJapanese
+                                  ? 'アカウントを作成して予定を同期します'
+                                  : 'Create an account to sync your calendar')
+                              : (_isJapanese
+                                  ? 'ログインしてスケジュールを確認'
+                                  : 'Sign in to access your schedule'),
+                          style: const TextStyle(fontSize: 14, color: appleSecondaryLabel),
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 24),
+                        CupertinoSlidingSegmentedControl<bool>(
+                          groupValue: _isRegisterMode,
+                          children: {
+                            false: Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 7),
+                              child: Text(
+                                _isJapanese ? 'ログイン' : 'Sign In',
+                                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                              ),
+                            ),
+                            true: Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 7),
+                              child: Text(
+                                _isJapanese ? '新規登録' : 'Create Account',
+                                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                              ),
+                            ),
+                          },
+                          onValueChanged: (val) {
+                            if (val != null) {
+                              setState(() {
+                                _isRegisterMode = val;
+                                _errorMessage = null;
+                                _successMessage = null;
+                                _passwordController.clear();
+                              });
+                            }
+                          },
+                        ),
+                        const SizedBox(height: 18),
+                        // Grouped Input Card
+                        Container(
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Column(
+                            children: [
+                              Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                                child: TextField(
+                                  controller: _usernameController,
+                                  enabled: !_isSubmitting,
+                                  keyboardType: _isRegisterMode ? TextInputType.text : TextInputType.emailAddress,
+                                  decoration: InputDecoration(
+                                    hintText: _isRegisterMode
+                                        ? (_isJapanese ? 'ユーザー名（3文字以上）' : 'Username (min 3 characters)')
+                                        : (_isJapanese ? 'ユーザー名またはメールアドレス' : 'Username or Email'),
+                                    hintStyle: const TextStyle(color: CupertinoColors.placeholderText),
+                                    border: InputBorder.none,
                                   ),
-                                  DropdownMenuItem<bool>(
-                                    value: true,
-                                    child: Text('日本語 (Japanese)'),
-                                  ),
-                                ],
-                                onChanged: _isSubmitting
-                                    ? null
-                                    : (bool? val) {
-                                        if (val != null) {
-                                          setState(() {
-                                            _isJapanese = val;
-                                            _errorMessage = null;
-                                          });
-                                        }
-                                      },
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 18),
-                    // Custom Schedule App Badge (Non-Apple Calendar Icon)
-                    Center(
-                      child: Container(
-                        width: 72,
-                        height: 72,
-                        decoration: BoxDecoration(
-                          gradient: const LinearGradient(
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                            colors: [Color(0xFFFF3B30), Color(0xFFFF6B5B)],
-                          ),
-                          borderRadius: BorderRadius.circular(20),
-                          boxShadow: [
-                            BoxShadow(
-                              color: appleRed.withOpacity(0.28),
-                              blurRadius: 16,
-                              offset: const Offset(0, 6),
-                            ),
-                          ],
-                        ),
-                        child: const Icon(
-                          Icons.event_available_rounded,
-                          size: 38,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    Text(
-                      _isRegisterMode
-                          ? (_isJapanese ? 'アカウント作成' : 'Create Account')
-                          : 'Schedule Calendar',
-                      style: const TextStyle(
-                        fontSize: 26,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: -0.5,
-                        color: Colors.black,
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      _isRegisterMode
-                          ? (_isJapanese
-                              ? 'アカウントを作成して予定を同期します'
-                              : 'Create an account to sync your calendar')
-                          : (_isJapanese
-                              ? 'ログインしてスケジュールを確認'
-                              : 'Sign in to access your schedule'),
-                      style: const TextStyle(fontSize: 14, color: appleSecondaryLabel),
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 24),
-                    CupertinoSlidingSegmentedControl<bool>(
-                      groupValue: _isRegisterMode,
-                      children: {
-                        false: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 7),
-                          child: Text(
-                            _isJapanese ? 'ログイン' : 'Sign In',
-                            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-                          ),
-                        ),
-                        true: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 7),
-                          child: Text(
-                            _isJapanese ? '新規登録' : 'Create Account',
-                            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-                          ),
-                        ),
-                      },
-                      onValueChanged: (val) {
-                        if (val != null) {
-                          setState(() {
-                            _isRegisterMode = val;
-                            _errorMessage = null;
-                            _successMessage = null;
-                            _passwordController.clear();
-                          });
-                        }
-                      },
-                    ),
-                    const SizedBox(height: 18),
-                    // Grouped Input Card
-                    Container(
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Column(
-                        children: [
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                            child: TextField(
-                              controller: _usernameController,
-                              enabled: !_isSubmitting,
-                              keyboardType: _isRegisterMode ? TextInputType.text : TextInputType.emailAddress,
-                              decoration: InputDecoration(
-                                hintText: _isRegisterMode
-                                    ? (_isJapanese ? 'ユーザー名（3文字以上）' : 'Username (min 3 characters)')
-                                    : (_isJapanese ? 'ユーザー名またはメールアドレス' : 'Username or Email'),
-                                hintStyle: const TextStyle(color: CupertinoColors.placeholderText),
-                                border: InputBorder.none,
-                              ),
-                            ),
-                          ),
-                          if (_isRegisterMode) ...[
-                            const Divider(height: 1, thickness: 0.5, indent: 16, color: appleHairline),
-                            Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                              child: TextField(
-                                controller: _emailController,
-                                enabled: !_isSubmitting,
-                                keyboardType: TextInputType.emailAddress,
-                                decoration: InputDecoration(
-                                  hintText: _isJapanese ? 'メールアドレス' : 'Email address',
-                                  hintStyle: const TextStyle(color: CupertinoColors.placeholderText),
-                                  border: InputBorder.none,
                                 ),
                               ),
-                            ),
-                          ],
-                          const Divider(height: 1, thickness: 0.5, indent: 16, color: appleHairline),
-                          Padding(
-                            padding: const EdgeInsets.only(left: 16, right: 6, top: 4, bottom: 4),
-                            child: TextField(
-                              controller: _passwordController,
-                              enabled: !_isSubmitting,
-                              obscureText: _obscurePassword,
-                              onSubmitted: (_) => _sumbmitAuth(),
-                              decoration: InputDecoration(
-                                hintText: _isJapanese
-                                    ? 'パスワード（6文字以上）'
-                                    : 'Password (min 6 characters)',
-                                hintStyle: const TextStyle(color: CupertinoColors.placeholderText),
-                                border: InputBorder.none,
-                                suffixIcon: IconButton(
-                                  icon: Icon(
-                                    _obscurePassword ? CupertinoIcons.eye : CupertinoIcons.eye_slash,
-                                    size: 19,
-                                    color: appleSecondaryLabel,
+                              if (_isRegisterMode) ...[
+                                const Divider(height: 1, thickness: 0.5, indent: 16, color: appleHairline),
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                                  child: TextField(
+                                    controller: _emailController,
+                                    enabled: !_isSubmitting,
+                                    keyboardType: TextInputType.emailAddress,
+                                    decoration: InputDecoration(
+                                      hintText: _isJapanese ? 'メールアドレス' : 'Email address',
+                                      hintStyle: const TextStyle(color: CupertinoColors.placeholderText),
+                                      border: InputBorder.none,
+                                    ),
                                   ),
-                                  onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
+                                ),
+                              ],
+                              const Divider(height: 1, thickness: 0.5, indent: 16, color: appleHairline),
+                              Padding(
+                                padding: const EdgeInsets.only(left: 16, right: 6, top: 4, bottom: 4),
+                                child: TextField(
+                                  controller: _passwordController,
+                                  enabled: !_isSubmitting,
+                                  obscureText: _obscurePassword,
+                                  onSubmitted: (_) => _sumbmitAuth(),
+                                  decoration: InputDecoration(
+                                    hintText: _isJapanese
+                                        ? 'パスワード（6文字以上）'
+                                        : 'Password (min 6 characters)',
+                                    hintStyle: const TextStyle(color: CupertinoColors.placeholderText),
+                                    border: InputBorder.none,
+                                    suffixIcon: IconButton(
+                                      icon: Icon(
+                                        _obscurePassword ? CupertinoIcons.eye : CupertinoIcons.eye_slash,
+                                        size: 19,
+                                        color: appleSecondaryLabel,
+                                      ),
+                                      onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
+                                    ),
+                                  ),
                                 ),
                               ),
+                            ],
+                          ),
+                        ),
+                        if (!_isRegisterMode)
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: CupertinoButton(
+                              padding: const EdgeInsets.only(top: 6, right: 2),
+                              minSize: 28,
+                              onPressed: _isSubmitting ? null : _showForgotPasswordModal,
+                              child: Text(
+                                _isJapanese ? 'パスワードをお忘れですか？' : 'Forgot Password?',
+                                style: const TextStyle(fontSize: 13, color: appleRed),
+                              ),
                             ),
+                          ),
+                        if (_successMessage != null) ...[
+                          const SizedBox(height: 10),
+                          Text(
+                            _successMessage!,
+                            style: const TextStyle(color: Color(0xFF34C759), fontSize: 13, fontWeight: FontWeight.w500),
+                            textAlign: TextAlign.center,
                           ),
                         ],
-                      ),
-                    ),
-                    if (!_isRegisterMode)
-                      Align(
-                        alignment: Alignment.centerRight,
-                        child: CupertinoButton(
-                          padding: const EdgeInsets.only(top: 6, right: 2),
-                          minSize: 28,
-                          onPressed: _isSubmitting ? null : _showForgotPasswordModal,
-                          child: Text(
-                            _isJapanese ? 'パスワードをお忘れですか？' : 'Forgot Password?',
-                            style: const TextStyle(fontSize: 13, color: appleRed),
+                        if (_errorMessage != null) ...[
+                          const SizedBox(height: 10),
+                          Text(
+                            _errorMessage!,
+                            style: const TextStyle(color: appleRed, fontSize: 13),
+                            textAlign: TextAlign.center,
                           ),
+                        ],
+                        const SizedBox(height: 18),
+                        CupertinoButton(
+                          color: appleRed,
+                          borderRadius: BorderRadius.circular(12),
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          onPressed: _isSubmitting ? null : _sumbmitAuth,
+                          child: _isSubmitting
+                              ? const CupertinoActivityIndicator(color: Colors.white)
+                              : Text(
+                                  _isRegisterMode
+                                      ? (_isJapanese ? 'アカウント作成' : 'Create Account')
+                                      : (_isJapanese ? 'ログイン' : 'Sign In'),
+                                  style: const TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w600,
+                                    color: Colors.white,
+                                  ),
+                                ),
                         ),
-                      ),
-                    if (_successMessage != null) ...[
-                      const SizedBox(height: 10),
-                      Text(
-                        _successMessage!,
-                        style: const TextStyle(color: Color(0xFF34C759), fontSize: 13, fontWeight: FontWeight.w500),
-                        textAlign: TextAlign.center,
-                      ),
-                    ],
-                    if (_errorMessage != null) ...[
-                      const SizedBox(height: 10),
-                      Text(
-                        _errorMessage!,
-                        style: const TextStyle(color: appleRed, fontSize: 13),
-                        textAlign: TextAlign.center,
-                      ),
-                    ],
-                    const SizedBox(height: 18),
-                    CupertinoButton(
-                      color: appleRed,
-                      borderRadius: BorderRadius.circular(12),
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      onPressed: _isSubmitting ? null : _sumbmitAuth,
-                      child: _isSubmitting
-                          ? const CupertinoActivityIndicator(color: Colors.white)
-                          : Text(
-                              _isRegisterMode
-                                  ? (_isJapanese ? 'アカウント作成' : 'Create Account')
-                                  : (_isJapanese ? 'ログイン' : 'Sign In'),
-                              style: const TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w600,
-                                color: Colors.white,
-                              ),
-                            ),
+                      ],
                     ),
-                  ],
+                  ),
                 ),
               ),
-            ),
+              // Language Selector pinned to top-right
+              Positioned(
+                top: 12,
+                right: 16,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: appleHairline, width: 0.8),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(CupertinoIcons.globe, color: appleRed, size: 17),
+                      const SizedBox(width: 6),
+                      DropdownButtonHideUnderline(
+                        child: DropdownButton<bool>(
+                          value: _isJapanese,
+                          isDense: true,
+                          icon: const Icon(
+                            CupertinoIcons.chevron_up_chevron_down,
+                            size: 14,
+                            color: appleSecondaryLabel,
+                          ),
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w500,
+                            color: Colors.black87,
+                          ),
+                          items: const [
+                            DropdownMenuItem<bool>(
+                              value: false,
+                              child: Text('English'),
+                            ),
+                            DropdownMenuItem<bool>(
+                              value: true,
+                              child: Text('日本語 (Japanese)'),
+                            ),
+                          ],
+                          onChanged: _isSubmitting
+                              ? null
+                              : (bool? val) {
+                                  if (val != null) {
+                                    setState(() {
+                                      _isJapanese = val;
+                                      _errorMessage = null;
+                                    });
+                                  }
+                                },
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       ),
