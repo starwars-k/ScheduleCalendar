@@ -635,9 +635,9 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
   final TextEditingController _currentCtrl = TextEditingController();
   final TextEditingController _newCtrl = TextEditingController();
   final TextEditingController _confirmCtrl = TextEditingController();
-  bool _obscure1 = true;
-  bool _obscure2 = true;
-  bool _obscure3 = true;
+  bool _obscure1 = false;
+  bool _obscure2 = false;
+  bool _obscure3 = false;
   bool _submitting = false;
   String? _errText;
 
