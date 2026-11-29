@@ -12,6 +12,7 @@ import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/services.dart';
 
 import 'dart:convert';
 import 'dart:async';
@@ -616,6 +617,8 @@ class _CalendarPageState extends State<CalendarPage> {
             );
           }
 
+
+
           Widget buildInlineWheelTimePicker({
             required String pickerKey,
             required DateTime currentTime,
@@ -884,8 +887,29 @@ class _CalendarPageState extends State<CalendarPage> {
                                         if (!_isAllDay)
                                           buildApplePill(
                                             label: DateFormat('HH:mm').format(_startTime),
-                                            isActive: activePicker == 'startTime',
-                                            onTap: () => togglePicker('startTime'),
+                                            isActive: false,
+                                            onTap: () async {
+                                              setDialogState(() => activePicker = null);
+                                              final picked = await showAppleHybridTimePicker(
+                                                context: context,
+                                                initialTime: TimeOfDay.fromDateTime(_startTime),
+                                                isJa: isJapanese,
+                                              );
+                                              if (picked != null && context.mounted) {
+                                                setDialogState(() {
+                                                  _startTime = DateTime(
+                                                    _startTime.year,
+                                                    _startTime.month,
+                                                    _startTime.day,
+                                                    picked.hour,
+                                                    picked.minute,
+                                                  );
+                                                  if (_endTime.isBefore(_startTime)) {
+                                                    _endTime = _startTime.add(const Duration(hours: 1));
+                                                  }
+                                                });
+                                              }
+                                            },
                                           ),
                                         buildApplePill(
                                           icon: Icons.public,
@@ -912,25 +936,6 @@ class _CalendarPageState extends State<CalendarPage> {
                                               _endTime = _isAllDay
                                                   ? DateTime(picked.year, picked.month, picked.day, 23, 59, 59)
                                                   : _startTime.add(const Duration(hours: 1));
-                                            }
-                                          });
-                                        },
-                                      ),
-                                    if (activePicker == 'startTime' && !_isAllDay)
-                                      buildInlineWheelTimePicker(
-                                        pickerKey: 'startTime',
-                                        currentTime: _startTime,
-                                        onTimeChanged: (picked) {
-                                          setDialogState(() {
-                                            _startTime = DateTime(
-                                              _startTime.year,
-                                              _startTime.month,
-                                              _startTime.day,
-                                              picked.hour,
-                                              picked.minute,
-                                            );
-                                            if (_endTime.isBefore(_startTime)) {
-                                              _endTime = _startTime.add(const Duration(hours: 1));
                                             }
                                           });
                                         },
@@ -976,8 +981,29 @@ class _CalendarPageState extends State<CalendarPage> {
                                       if ((!_isTodo && !_isAllDay) || (_isTodo && _setDueTime))
                                         buildApplePill(
                                           label: DateFormat('HH:mm').format(_endTime),
-                                          isActive: activePicker == 'endTime',
-                                          onTap: () => togglePicker('endTime'),
+                                          isActive: false,
+                                          onTap: () async {
+                                            setDialogState(() => activePicker = null);
+                                            final picked = await showAppleHybridTimePicker(
+                                              context: context,
+                                              initialTime: TimeOfDay.fromDateTime(_endTime),
+                                              isJa: isJapanese,
+                                            );
+                                            if (picked != null && context.mounted) {
+                                              setDialogState(() {
+                                                _endTime = DateTime(
+                                                  _endTime.year,
+                                                  _endTime.month,
+                                                  _endTime.day,
+                                                  picked.hour,
+                                                  picked.minute,
+                                                );
+                                                if (!_isTodo && _startTime.isAfter(_endTime)) {
+                                                  _startTime = _endTime.subtract(const Duration(hours: 1));
+                                                }
+                                              });
+                                            }
+                                          },
                                         ),
                                       buildApplePill(
                                         icon: Icons.public,
@@ -1006,26 +1032,6 @@ class _CalendarPageState extends State<CalendarPage> {
                                             _startTime = keepAllDay
                                                 ? DateTime(picked.year, picked.month, picked.day, 0, 0, 0)
                                                 : _endTime.subtract(const Duration(hours: 1));
-                                          }
-                                        });
-                                      },
-                                    ),
-                                  if (activePicker == 'endTime' &&
-                                      ((!_isTodo && !_isAllDay) || (_isTodo && _setDueTime)))
-                                    buildInlineWheelTimePicker(
-                                      pickerKey: 'endTime',
-                                      currentTime: _endTime,
-                                      onTimeChanged: (picked) {
-                                        setDialogState(() {
-                                          _endTime = DateTime(
-                                            _endTime.year,
-                                            _endTime.month,
-                                            _endTime.day,
-                                            picked.hour,
-                                            picked.minute,
-                                          );
-                                          if (!_isTodo && _startTime.isAfter(_endTime)) {
-                                            _startTime = _endTime.subtract(const Duration(hours: 1));
                                           }
                                         });
                                       },
@@ -1537,6 +1543,187 @@ class _CalendarPageState extends State<CalendarPage> {
         );
       },
     );
+  }
+
+  Future<TimeOfDay?> showAppleHybridTimePicker({
+    required BuildContext context,
+    required TimeOfDay initialTime,
+    bool isJa = false,
+  }) async {
+    final hourCtrl = TextEditingController(
+      text: initialTime.hour.toString().padLeft(2, '0'),
+    );
+    final minuteCtrl = TextEditingController(
+      text: initialTime.minute.toString().padLeft(2, '0'),
+    );
+    int selectedHour = initialTime.hour;
+    int selectedMinute = initialTime.minute;
+
+    const appleRed = Color(0xFFFF3B30);
+    const appleGroupedBg = Color(0xFFF2F2F7);
+
+    final result = await showCupertinoModalPopup<TimeOfDay>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) {
+          void setMinutePreset(int minute) {
+            setModalState(() {
+              selectedMinute = minute;
+              minuteCtrl.text = minute.toString().padLeft(2, '0');
+            });
+          }
+
+          return Container(
+            padding: EdgeInsets.only(
+              bottom: MediaQuery.of(ctx).viewInsets.bottom + 16,
+            ),
+            decoration: const BoxDecoration(
+              color: appleGroupedBg,
+              borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+            ),
+            child: SafeArea(
+              top: false,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // Top Apple Toolbar
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: const BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        CupertinoButton(
+                          onPressed: () => Navigator.of(ctx).pop(null),
+                          child: Text(
+                            isJa ? 'キャンセル' : 'Cancel',
+                            style: const TextStyle(color: Color(0xFF8E8E93)),
+                          ),
+                        ),
+                        Text(
+                          isJa ? '時間を選択' : 'Select Time',
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                            color: Colors.black,
+                            decoration: TextDecoration.none,
+                          ),
+                        ),
+                        CupertinoButton(
+                          onPressed: () {
+                            final h = (int.tryParse(hourCtrl.text) ?? selectedHour).clamp(0, 23);
+                            final m = (int.tryParse(minuteCtrl.text) ?? selectedMinute).clamp(0, 59);
+                            Navigator.of(ctx).pop(TimeOfDay(hour: h, minute: m));
+                          },
+                          child: Text(
+                            isJa ? '完了' : 'Done',
+                            style: const TextStyle(
+                              color: appleRed,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+
+                  // Direct 24h Numeric Input Boxes
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      SizedBox(
+                        width: 84,
+                        child: CupertinoTextField(
+                          controller: hourCtrl,
+                          autofocus: true,
+                          textAlign: TextAlign.center,
+                          keyboardType: TextInputType.number,
+                          inputFormatters: [
+                            FilteringTextInputFormatter.digitsOnly,
+                            LengthLimitingTextInputFormatter(2),
+                          ],
+                          style: const TextStyle(fontSize: 32, fontWeight: FontWeight.bold),
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          onChanged: (v) {
+                            final parsed = int.tryParse(v);
+                            if (parsed != null && parsed >= 0 && parsed <= 23) {
+                              selectedHour = parsed;
+                            }
+                          },
+                        ),
+                      ),
+                      const Padding(
+                        padding: EdgeInsets.symmetric(horizontal: 10),
+                        child: Text(
+                          ':',
+                          style: TextStyle(
+                            fontSize: 32,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.black,
+                            decoration: TextDecoration.none,
+                          ),
+                        ),
+                      ),
+                      SizedBox(
+                        width: 84,
+                        child: CupertinoTextField(
+                          controller: minuteCtrl,
+                          textAlign: TextAlign.center,
+                          keyboardType: TextInputType.number,
+                          inputFormatters: [
+                            FilteringTextInputFormatter.digitsOnly,
+                            LengthLimitingTextInputFormatter(2),
+                          ],
+                          style: const TextStyle(fontSize: 32, fontWeight: FontWeight.bold),
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          onChanged: (v) {
+                            final parsed = int.tryParse(v);
+                            if (parsed != null && parsed >= 0 && parsed <= 59) {
+                              selectedMinute = parsed;
+                            }
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+
+                  // One-Tap Minute Presets (:00 / :15 / :30 / :45)
+                  Wrap(
+                    spacing: 8,
+                    children: [0, 15, 30, 45].map((m) {
+                      final active = selectedMinute == m;
+                      return CupertinoButton(
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                        color: active ? appleRed : Colors.white,
+                        borderRadius: BorderRadius.circular(20),
+                        onPressed: () => setMinutePreset(m),
+                        child: Text(
+                          ':${m.toString().padLeft(2, '0')}',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            color: active ? Colors.white : Colors.black,
+                          ),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+
+    hourCtrl.dispose();
+    minuteCtrl.dispose();
+    return result;
   }
 
   Future<T> showLoadingIfNeeded<T>(Future<T> Function() task) async {
