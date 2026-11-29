@@ -412,97 +412,105 @@ public class AuthService {
             eventRepository.deleteAll(legacyAutoBirthdays);
         }
 
-        if (!existingSeries.isEmpty()) {
-            boolean allUpToDate = true;
-            for (DailyEvent ev : existingSeries) {
-                if (ev.getStartTime() == null
-                        || !"Birthday".equals(ev.getEventType())
-                        || !targetZoneId.equals(ev.getEventTimezone())
-                        || !targetZoneId.equals(ev.getStartTimezone())
-                        || !targetZoneId.equals(ev.getEndTimezone())) {
-                    allUpToDate = false;
-                    break;
-                }
-                LocalDate evLocalDate = ZonedDateTime.of(ev.getStartTime(), ZoneOffset.UTC)
-                        .withZoneSameInstant(userZone)
-                        .toLocalDate();
-                String expectedTitle = buildBirthdayTitle(user, birthDate, evLocalDate.getYear());
-                if (evLocalDate.getMonthValue() != birthDate.getMonthValue()
-                        || evLocalDate.getDayOfMonth() != birthDate.getDayOfMonth()
-                        || !expectedTitle.equals(ev.getTitle())) {
-                    allUpToDate = false;
-                    break;
-                }
-            }
-            if (allUpToDate) {
-                return;
-            }
+        int birthYear = birthDate.getYear();
+        int currentYear = LocalDate.now(userZone).getYear();
+        int startYear = Math.min(birthYear, currentYear);
+        int horizonYear = currentYear + 9;
 
-            // Update existing occurrences in-place while preserving the same seriesId
-            for (DailyEvent ev : existingSeries) {
-                ZoneId oldZone;
-                try {
-                    oldZone = (ev.getStartTimezone() != null && !ev.getStartTimezone().isBlank())
-                            ? ZoneId.of(ev.getStartTimezone())
-                            : userZone;
-                } catch (Exception e) {
-                    oldZone = userZone;
-                }
-                int occurrenceYear = (ev.getStartTime() != null)
-                        ? ZonedDateTime.of(ev.getStartTime(), ZoneOffset.UTC).withZoneSameInstant(oldZone).getYear()
-                        : LocalDate.now(userZone).getYear();
-                LocalDate occurrenceDate = birthDate.withYear(occurrenceYear);
-                ev.setTitle(buildBirthdayTitle(user, birthDate, occurrenceYear));
-                ev.setDescription(expectedDesc);
-                ev.setEventType("Birthday");
-                ev.setIsAllDay(true);
-                ev.setIsRepeating(true);
-                ev.setRepeatType("Yearly");
-                ev.setEndOn(false);
-                ev.setSeriesId(birthdaySeriesId);
-                ev.setEventTimezone(targetZoneId);
-                ev.setStartTimezone(targetZoneId);
-                ev.setEndTimezone(targetZoneId);
-                ev.setStartTime(ZonedDateTime.of(occurrenceDate.atStartOfDay(), userZone)
-                        .withZoneSameInstant(ZoneOffset.UTC)
-                        .toLocalDateTime());
-                ev.setEndTime(ZonedDateTime.of(occurrenceDate.atTime(23, 59, 59), userZone)
-                        .withZoneSameInstant(ZoneOffset.UTC)
-                        .toLocalDateTime());
+        // Index existing occurrences by year so we update them in-place and backfill from birthYear
+        java.util.Map<Integer, DailyEvent> existingByYear = new java.util.HashMap<>();
+        List<DailyEvent> duplicatesToDelete = new java.util.ArrayList<>();
+        for (DailyEvent ev : existingSeries) {
+            ZoneId evZone;
+            try {
+                evZone = (ev.getStartTimezone() != null && !ev.getStartTimezone().isBlank())
+                        ? ZoneId.of(ev.getStartTimezone())
+                        : userZone;
+            } catch (Exception e) {
+                evZone = userZone;
             }
-            eventRepository.saveAll(existingSeries);
-            return;
+            int evYear = (ev.getStartTime() != null)
+                    ? ZonedDateTime.of(ev.getStartTime(), ZoneOffset.UTC).withZoneSameInstant(evZone).getYear()
+                    : currentYear;
+            if (existingByYear.containsKey(evYear)) {
+                duplicatesToDelete.add(ev);
+            } else {
+                existingByYear.put(evYear, ev);
+            }
+        }
+        if (!duplicatesToDelete.isEmpty()) {
+            eventRepository.deleteAll(duplicatesToDelete);
         }
 
-        int baseYear = LocalDate.now(userZone).getYear();
-        LocalDate occurrenceDate = birthDate.withYear(baseYear);
-        LocalDateTime startUtc = ZonedDateTime.of(occurrenceDate.atStartOfDay(), userZone)
-                .withZoneSameInstant(ZoneOffset.UTC)
-                .toLocalDateTime();
-        LocalDateTime endUtc = ZonedDateTime.of(occurrenceDate.atTime(23, 59, 59), userZone)
-                .withZoneSameInstant(ZoneOffset.UTC)
-                .toLocalDateTime();
+        List<DailyEvent> toSave = new java.util.ArrayList<>();
+        for (int year = startYear; year <= horizonYear; year++) {
+            LocalDate occurrenceDate = birthDate.withYear(year);
+            LocalDateTime expectedStartUtc = ZonedDateTime.of(occurrenceDate.atStartOfDay(), userZone)
+                    .withZoneSameInstant(ZoneOffset.UTC)
+                    .toLocalDateTime();
+            LocalDateTime expectedEndUtc = ZonedDateTime.of(occurrenceDate.atTime(23, 59, 59), userZone)
+                    .withZoneSameInstant(ZoneOffset.UTC)
+                    .toLocalDateTime();
+            String expectedTitle = buildBirthdayTitle(user, birthDate, year);
 
-        DailyEvent birthdayEvent = new DailyEvent(
-                buildBirthdayTitle(user, birthDate, baseYear),
-                expectedDesc,
-                startUtc,
-                endUtc,
-                "Birthday",
-                true,
-                true
-        );
-        birthdayEvent.setUserId(user.getId());
-        birthdayEvent.setEventTimezone(targetZoneId);
-        birthdayEvent.setStartTimezone(targetZoneId);
-        birthdayEvent.setEndTimezone(targetZoneId);
-        birthdayEvent.setRepeatType("Yearly");
-        birthdayEvent.setEndOn(false);
-        birthdayEvent.setSeriesId(birthdaySeriesId);
-        birthdayEvent.setIsNotificationEnabled(false);
-        birthdayEvent.setNotificationMinutesBefore(15);
+            DailyEvent existing = existingByYear.get(year);
+            if (existing != null) {
+                boolean needsUpdate = !expectedTitle.equals(existing.getTitle())
+                        || !expectedDesc.equals(existing.getDescription())
+                        || !"Birthday".equals(existing.getEventType())
+                        || !existing.getIsAllDay()
+                        || !existing.getIsRepeating()
+                        || !"Yearly".equals(existing.getRepeatType())
+                        || existing.getEndOn()
+                        || !birthdaySeriesId.equals(existing.getSeriesId())
+                        || !targetZoneId.equals(existing.getEventTimezone())
+                        || !targetZoneId.equals(existing.getStartTimezone())
+                        || !targetZoneId.equals(existing.getEndTimezone())
+                        || !expectedStartUtc.equals(existing.getStartTime())
+                        || !expectedEndUtc.equals(existing.getEndTime());
 
-        eventRepository.save(birthdayEvent);
+                if (needsUpdate) {
+                    existing.setTitle(expectedTitle);
+                    existing.setDescription(expectedDesc);
+                    existing.setEventType("Birthday");
+                    existing.setIsAllDay(true);
+                    existing.setIsRepeating(true);
+                    existing.setRepeatType("Yearly");
+                    existing.setEndOn(false);
+                    existing.setSeriesId(birthdaySeriesId);
+                    existing.setEventTimezone(targetZoneId);
+                    existing.setStartTimezone(targetZoneId);
+                    existing.setEndTimezone(targetZoneId);
+                    existing.setStartTime(expectedStartUtc);
+                    existing.setEndTime(expectedEndUtc);
+                    toSave.add(existing);
+                }
+            } else {
+                DailyEvent occurrence = new DailyEvent(
+                        expectedTitle,
+                        expectedDesc,
+                        expectedStartUtc,
+                        expectedEndUtc,
+                        "Birthday",
+                        true,
+                        true
+                );
+                occurrence.setUserId(user.getId());
+                occurrence.setEventTimezone(targetZoneId);
+                occurrence.setStartTimezone(targetZoneId);
+                occurrence.setEndTimezone(targetZoneId);
+                occurrence.setRepeatType("Yearly");
+                occurrence.setEndOn(false);
+                occurrence.setSeriesId(birthdaySeriesId);
+                occurrence.setIsNotificationEnabled(false);
+                occurrence.setNotificationMinutesBefore(15);
+                toSave.add(occurrence);
+            }
+        }
+
+        if (!toSave.isEmpty()) {
+            eventRepository.saveAll(toSave);
+        }
     }
 
     public String buildBirthdayTitle(User user, LocalDate birthDate, int targetYear) {
