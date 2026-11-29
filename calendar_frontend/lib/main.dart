@@ -397,10 +397,16 @@ class _CalendarPageState extends State<CalendarPage> {
     _isComplete = isEditing ? eventToEdit.isComplete : false;
     _isNotificationEnabled = isEditing ? eventToEdit.isNotificationEnabled : false;
     _notificationMinutesBefore = isEditing ? eventToEdit.notificationMinutesBefore : 15;
-    _startTime = isEditing
-        ? (eventToEdit.displayStartTime ?? eventToEdit.displayEndTime.subtract(const Duration(hours: 1)))
-        : DateTime(initialDate.year, initialDate.month, initialDate.day, DateTime.now().hour);
-    _endTime = isEditing ? eventToEdit.displayEndTime : _startTime.add(const Duration(hours: 1));
+    final DateTime now = DateTime.now();
+    final DateTime? previousStartTime = (isEditing && !eventToEdit.isAllDay)
+        ? (eventToEdit.displayStartTime ??
+            eventToEdit.displayEndTime.subtract(const Duration(hours: 1)))
+        : null;
+    final DateTime? previousEndTime =
+        (isEditing && !eventToEdit.isAllDay) ? eventToEdit.displayEndTime : null;
+    _startTime = previousStartTime ??
+        DateTime(initialDate.year, initialDate.month, initialDate.day, now.hour, now.minute);
+    _endTime = previousEndTime ?? _startTime.add(const Duration(hours: 1));
     _eventType = initialEventType ?? (isEditing ? eventToEdit.eventType : 'Task');
     _startTimezone = (isEditing && kSupportedTimezones.contains(eventToEdit.startTimezone))
         ? eventToEdit.startTimezone
@@ -844,6 +850,23 @@ class _CalendarPageState extends State<CalendarPage> {
                                                     59,
                                                     59,
                                                   );
+                                                } else if (previousEndTime != null) {
+                                                  _endTime = DateTime(
+                                                    _endTime.year,
+                                                    _endTime.month,
+                                                    _endTime.day,
+                                                    previousEndTime.hour,
+                                                    previousEndTime.minute,
+                                                  );
+                                                } else {
+                                                  final target = DateTime.now().add(const Duration(hours: 1));
+                                                  _endTime = DateTime(
+                                                    _endTime.year,
+                                                    _endTime.month,
+                                                    _endTime.day,
+                                                    target.hour,
+                                                    target.minute,
+                                                  );
                                                 }
                                               } else {
                                                 _isAllDay = value;
@@ -864,6 +887,31 @@ class _CalendarPageState extends State<CalendarPage> {
                                                     59,
                                                     59,
                                                   );
+                                                } else if (previousStartTime != null && previousEndTime != null) {
+                                                  _startTime = DateTime(
+                                                    _startTime.year,
+                                                    _startTime.month,
+                                                    _startTime.day,
+                                                    previousStartTime.hour,
+                                                    previousStartTime.minute,
+                                                  );
+                                                  _endTime = DateTime(
+                                                    _endTime.year,
+                                                    _endTime.month,
+                                                    _endTime.day,
+                                                    previousEndTime.hour,
+                                                    previousEndTime.minute,
+                                                  );
+                                                } else {
+                                                  final currentNow = DateTime.now();
+                                                  _startTime = DateTime(
+                                                    _startTime.year,
+                                                    _startTime.month,
+                                                    _startTime.day,
+                                                    currentNow.hour,
+                                                    currentNow.minute,
+                                                  );
+                                                  _endTime = _startTime.add(const Duration(hours: 1));
                                                 }
                                               }
                                             });
@@ -896,6 +944,12 @@ class _CalendarPageState extends State<CalendarPage> {
                                                 isJa: isJapanese,
                                               );
                                               if (picked != null && context.mounted) {
+                                                final Duration previousDuration =
+                                                    _endTime.difference(_startTime);
+                                                final Duration effectiveDuration =
+                                                    previousDuration.isNegative
+                                                        ? const Duration(hours: 1)
+                                                        : previousDuration;
                                                 setDialogState(() {
                                                   _startTime = DateTime(
                                                     _startTime.year,
@@ -905,7 +959,7 @@ class _CalendarPageState extends State<CalendarPage> {
                                                     picked.minute,
                                                   );
                                                   if (_endTime.isBefore(_startTime)) {
-                                                    _endTime = _startTime.add(const Duration(hours: 1));
+                                                    _endTime = _startTime.add(effectiveDuration);
                                                   }
                                                 });
                                               }
