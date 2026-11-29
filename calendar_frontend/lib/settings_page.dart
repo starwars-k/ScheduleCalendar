@@ -269,16 +269,144 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   Future<void> _showDeleteAccountDialog() async {
-    final deleted = await showDialog<bool>(
+    final passwordCtrl = TextEditingController();
+    bool obscure = true;
+    String? step1Error;
+
+    // Step 1: Apple UI Password Confirmation
+    final enteredPassword = await showCupertinoDialog<String>(
       context: context,
-      builder: (_) => _DeleteAccountDialog(
-        backendBaseUrl: widget.backendBaseUrl,
-        authToken: widget.authToken,
-        isJa: _isJa,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => CupertinoAlertDialog(
+          title: Text(_isJa ? 'アカウント削除の確認' : 'Delete Account'),
+          content: Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Column(
+              children: [
+                Text(
+                  _isJa
+                      ? '本人確認のためパスワードを入力してください。'
+                      : 'Enter your password to verify your identity.',
+                ),
+                const SizedBox(height: 12),
+                CupertinoTextField(
+                  controller: passwordCtrl,
+                  obscureText: obscure,
+                  autofocus: true,
+                  placeholder: _isJa ? 'パスワード' : 'Password',
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  suffix: GestureDetector(
+                    onTap: () => setDialogState(() => obscure = !obscure),
+                    child: Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: Icon(
+                        obscure ? CupertinoIcons.eye_slash : CupertinoIcons.eye,
+                        size: 18,
+                        color: appleSecondaryLabel,
+                      ),
+                    ),
+                  ),
+                ),
+                if (step1Error != null) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    step1Error!,
+                    style: const TextStyle(color: appleRed, fontSize: 12),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          actions: [
+            CupertinoDialogAction(
+              onPressed: () => Navigator.of(ctx).pop(null),
+              child: Text(_isJa ? 'キャンセル' : 'Cancel'),
+            ),
+            CupertinoDialogAction(
+              isDestructiveAction: true,
+              onPressed: () {
+                if (passwordCtrl.text.isEmpty) {
+                  setDialogState(() {
+                    step1Error = _isJa
+                        ? 'パスワードを入力してください。'
+                        : 'Please enter your password.';
+                  });
+                  return;
+                }
+                Navigator.of(ctx).pop(passwordCtrl.text);
+              },
+              child: Text(_isJa ? '次へ' : 'Continue'),
+            ),
+          ],
+        ),
       ),
     );
-    if (deleted == true && mounted) {
-      widget.onLogout();
+
+    passwordCtrl.dispose();
+    if (enteredPassword == null || enteredPassword.isEmpty || !mounted) return;
+
+    // Step 2: Apple UI Permanent Deletion ("Never Recover") Confirmation
+    final confirmedForever = await showCupertinoDialog<bool>(
+      context: context,
+      builder: (ctx) => CupertinoAlertDialog(
+        title: Text(_isJa ? '完全に削除しますか？' : 'Permanently Delete Account?'),
+        content: Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Text(
+            _isJa
+                ? 'この操作は取り消せません。アカウントとすべての予定・To-Doデータは完全に削除され、二度と復元できません。'
+                : 'This action cannot be undone. Your account and all data will be permanently deleted and can never be recovered.',
+          ),
+        ),
+        actions: [
+          CupertinoDialogAction(
+            isDefaultAction: true,
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(_isJa ? 'キャンセル' : 'Cancel'),
+          ),
+          CupertinoDialogAction(
+            isDestructiveAction: true,
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(_isJa ? '永久に削除' : 'Delete Forever'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmedForever != true || !mounted) return;
+
+    try {
+      final res = await http.delete(
+        Uri.parse('${widget.backendBaseUrl}/api/auth/account'),
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer ${widget.authToken}',
+        },
+        body: jsonEncode({'password': enteredPassword}),
+      );
+
+      if (!mounted) return;
+      if (res.statusCode == 200) {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.clear();
+        if (mounted) widget.onLogout();
+        return;
+      }
+
+      _showSnack(
+        _extractFriendlyError(
+          res,
+          _isJa ? 'アカウントの削除に失敗しました。' : 'Failed to delete account.',
+        ),
+        isError: true,
+      );
+    } catch (e) {
+      if (mounted) {
+        _showSnack(
+          _isJa ? 'サーバーに接続できませんでした: $e' : 'Network error: $e',
+          isError: true,
+        );
+      }
     }
   }
 
@@ -402,8 +530,8 @@ class _SettingsPageState extends State<SettingsPage> {
                 child: Column(
                   children: [
                     ListTile(
-                      title: Text(_isJa ? 'ユーザー名' : 'Username'),
-                      subtitle: Text(_savedUsername, style: const TextStyle(color: appleSecondaryLabel)),
+                      title: Text(_isJa ? 'ユーザー名' : 'Username', style: const TextStyle(color: appleSecondaryLabel)),
+                      subtitle: Text(_savedUsername, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.bold)),
                     ),
                     const Divider(height: 1, indent: 54, color: appleHairline),
                     ListTile(
@@ -425,22 +553,13 @@ class _SettingsPageState extends State<SettingsPage> {
                             _formatBirthday(_birthday),
                             style: const TextStyle(color: appleSecondaryLabel, fontSize: 14),
                           ),
-                          if (_birthday != null)
-                            IconButton(
-                              icon: const Icon(CupertinoIcons.clear_circled_solid, size: 18, color: appleSecondaryLabel),
-                              onPressed: () async {
-                                final prev = _birthday;
-                                setState(() => _birthday = null);
-                                final ok = await _autoSaveSettings(clearBirthday: true);
-                                if (!ok && mounted) {
-                                  setState(() => _birthday = prev);
-                                }
-                              },
-                            ),
-                          const Icon(CupertinoIcons.chevron_forward, size: 16, color: appleSecondaryLabel),
+                          if (_birthday == null)...[
+                            const SizedBox(width: 4),
+                            const Icon(CupertinoIcons.chevron_forward, size: 16, color: appleSecondaryLabel),
+                          ]
                         ],
                       ),
-                      onTap: _pickBirthday,
+                      onTap: _birthday == null ? _pickBirthday : null,
                     ),
                   ],
                 ),
@@ -483,6 +602,12 @@ class _SettingsPageState extends State<SettingsPage> {
                     SwitchListTile.adaptive(
                       secondary: const Icon(CupertinoIcons.checkmark_circle, color: appleRed),
                       title: Text(_isJa ? 'Todoリスト' : 'Todo List'),
+                      subtitle: Text(
+                        _isJa
+                            ? 'タスクや締切を管理し、カレンダーと連携します'
+                            : 'Manage tasks and deadlines synced with your calendar',
+                        style: const TextStyle(fontSize: 12, color: appleSecondaryLabel),
+                      ),
                       activeThumbColor: appleRed,
                       value: _enableTodoList,
                       onChanged: (v) async {
@@ -509,6 +634,12 @@ class _SettingsPageState extends State<SettingsPage> {
                           ),
                           _buildComingSoonBadge(),
                         ],
+                      ),
+                      subtitle: Text(
+                        _isJa
+                            ? 'シフトや勤務時間から見込み給与を自動計算します'
+                            : 'Track work hours and calculate estimated earnings',
+                        style: const TextStyle(fontSize: 12, color: appleSecondaryLabel),
                       ),
                       trailing: const CupertinoSwitch(value: false, onChanged: null),
                     ),
@@ -775,147 +906,6 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
           style: FilledButton.styleFrom(backgroundColor: const Color(0xFFFF3B30)),
           onPressed: _submitting ? null : _submit,
           child: Text(widget.isJa ? '変更する' : 'Update'),
-        ),
-      ],
-    );
-  }
-}
-
-class _DeleteAccountDialog extends StatefulWidget {
-  final String backendBaseUrl;
-  final String authToken;
-  final bool isJa;
-
-  const _DeleteAccountDialog({
-    required this.backendBaseUrl,
-    required this.authToken,
-    required this.isJa,
-  });
-
-  @override
-  State<_DeleteAccountDialog> createState() => _DeleteAccountDialogState();
-}
-
-class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
-  final TextEditingController _passwordCtrl = TextEditingController();
-  bool _obscure = true;
-  bool _deleting = false;
-  String? _errText;
-
-  @override
-  void dispose() {
-    _passwordCtrl.dispose();
-    super.dispose();
-  }
-
-  Future<void> _submit() async {
-    if (_deleting) return;
-    if (_passwordCtrl.text.isEmpty) {
-      setState(() => _errText = widget.isJa ? 'パスワードを入力してください。' : 'Please enter your password.');
-      return;
-    }
-
-    setState(() {
-      _deleting = true;
-      _errText = null;
-    });
-
-    try {
-      final res = await http.delete(
-        Uri.parse('${widget.backendBaseUrl}/api/auth/account'),
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': 'Bearer ${widget.authToken}',
-        },
-        body: jsonEncode({'password': _passwordCtrl.text}),
-      );
-
-      if (!mounted) return;
-      if (res.statusCode == 200) {
-        final prefs = await SharedPreferences.getInstance();
-        await prefs.clear();
-        if (mounted) Navigator.of(context).pop(true);
-        return;
-      }
-
-      if (res.statusCode == 404) {
-        setState(() {
-          _errText = widget.isJa
-              ? 'APIが見つかりません (404)。ローカルバックエンドに接続するか、Renderへデプロイしてください。'
-              : 'Account deletion endpoint not found (404). Connect to local backend or deploy updated backend.';
-          _deleting = false;
-        });
-        return;
-      }
-
-      String message = widget.isJa ? 'アカウントの削除に失敗しました。' : 'Failed to delete account.';
-      if (res.body.isNotEmpty) {
-        final body = jsonDecode(res.body);
-        if (body is Map<String, dynamic>) {
-          final err = body['error']?.toString();
-          if (err != null && err.isNotEmpty && err != 'Not Found') {
-            message = err;
-          }
-        }
-      }
-      setState(() {
-        _errText = message;
-        _deleting = false;
-      });
-    } catch (e) {
-      if (mounted) {
-        setState(() {
-          _errText = widget.isJa ? 'サーバーに接続できませんでした: $e' : 'Network error: $e';
-          _deleting = false;
-        });
-      }
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      title: Text(
-        widget.isJa ? 'アカウントを削除' : 'Delete Account',
-        style: const TextStyle(color: Color(0xFFFF3B30), fontWeight: FontWeight.w700),
-      ),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            widget.isJa
-                ? 'アカウントとすべての予定データが完全に削除され、元に戻せません。確認のためパスワードを入力してください。'
-                : 'Your account and all calendar events will be permanently deleted. Enter your password to confirm.',
-            style: const TextStyle(fontSize: 13),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _passwordCtrl,
-            obscureText: _obscure,
-            decoration: InputDecoration(
-              labelText: widget.isJa ? 'パスワード' : 'Password',
-              suffixIcon: IconButton(
-                icon: Icon(_obscure ? CupertinoIcons.eye_slash : CupertinoIcons.eye, size: 18),
-                onPressed: () => setState(() => _obscure = !_obscure),
-              ),
-            ),
-          ),
-          if (_errText != null) ...[
-            const SizedBox(height: 10),
-            Text(_errText!, style: const TextStyle(color: Color(0xFFFF3B30), fontSize: 13)),
-          ],
-        ],
-      ),
-      actions: [
-        TextButton(
-          onPressed: _deleting ? null : () => Navigator.of(context).pop(false),
-          child: Text(widget.isJa ? 'キャンセル' : 'Cancel'),
-        ),
-        FilledButton(
-          style: FilledButton.styleFrom(backgroundColor: const Color(0xFFFF3B30)),
-          onPressed: _deleting ? null : _submit,
-          child: Text(widget.isJa ? '完全に削除' : 'Delete Forever'),
         ),
       ],
     );
