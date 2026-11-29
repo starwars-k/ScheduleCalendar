@@ -587,13 +587,13 @@ class _LoginPageState extends State<LoginPage> {
                                   onSubmitted: (_) => _sumbmitAuth(),
                                   decoration: InputDecoration(
                                     hintText: _isJapanese
-                                        ? 'パスワード（6文字以上）'
+                                        ? 'パスワード(6文字以上)'
                                         : 'Password (min 6 characters)',
                                     hintStyle: const TextStyle(color: CupertinoColors.placeholderText),
                                     border: InputBorder.none,
                                     suffixIcon: IconButton(
                                       icon: Icon(
-                                        _obscurePassword ? CupertinoIcons.eye : CupertinoIcons.eye_slash,
+                                        !_obscurePassword ? CupertinoIcons.eye : CupertinoIcons.eye_slash,
                                         size: 19,
                                         color: appleSecondaryLabel,
                                       ),
