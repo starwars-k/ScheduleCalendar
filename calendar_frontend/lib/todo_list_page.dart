@@ -490,7 +490,14 @@ class _TodoListPageState extends State<TodoListPage> {
         minute: int.tryParse(parts[1]) ?? 0,
       );
     }
-    final DateTime defaultNewDue = DateTime.now().add(const Duration(hours: 1));
+    final DateTime defaultNewDueRaw = DateTime.now().add(const Duration(hours: 1));
+    final DateTime defaultNewDue = DateTime(
+      defaultNewDueRaw.year,
+      defaultNewDueRaw.month,
+      defaultNewDueRaw.day,
+      defaultNewDueRaw.hour,
+      0,
+    );
     DateTime dueDate = isEditing ? existing.dueDate : defaultNewDue;
     bool dueTimeOn = isEditing ? existing.dueTimeOn : false;
     TimeOfDay dueTime = previousDueTime ?? TimeOfDay.fromDateTime(defaultNewDue);
@@ -871,10 +878,9 @@ class _TodoListPageState extends State<TodoListPage> {
                                             dueTimeOn = val;
                                             if (!val && activePicker == 'dueTime') activePicker = null;
                                             if (val && !hasUserPickedDueTime) {
+                                              final target = DateTime.now().add(const Duration(hours: 1));
                                               dueTime = previousDueTime ??
-                                                  TimeOfDay.fromDateTime(
-                                                    DateTime.now().add(const Duration(hours: 1)),
-                                                  );
+                                                TimeOfDay(hour: target.hour, minute: 0);
                                             }
                                           }),
                                         ),
