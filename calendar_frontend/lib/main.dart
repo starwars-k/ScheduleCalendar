@@ -1562,8 +1562,9 @@ class _CalendarPageState extends State<CalendarPage> {
     const appleRed = Color(0xFFFF3B30);
     const appleGroupedBg = Color(0xFFF2F2F7);
 
-    final result = await showCupertinoModalPopup<TimeOfDay>(
+    final result = await showCupertinoDialog<TimeOfDay>(
       context: context,
+      barrierDismissible: true,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setModalState) {
           void setMinutePreset(int minute) {
@@ -1573,147 +1574,160 @@ class _CalendarPageState extends State<CalendarPage> {
             });
           }
 
-          return Container(
-            padding: EdgeInsets.only(
-              bottom: MediaQuery.of(ctx).viewInsets.bottom + 16,
-            ),
-            decoration: const BoxDecoration(
-              color: appleGroupedBg,
-              borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-            ),
-            child: SafeArea(
-              top: false,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  // Top Apple Toolbar
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                    decoration: const BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+          return Align(
+            alignment: const Alignment(0.0, -0.25),
+            child: Padding(
+              padding: EdgeInsets.only(
+                left: 20,
+                right: 20,
+                bottom: MediaQuery.of(ctx).viewInsets.bottom,
+              ),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 380),
+                child: Material(
+                  color: Colors.transparent,
+                  child: Container(
+                    padding: const EdgeInsets.only(bottom: 16),
+                    decoration: BoxDecoration(
+                      color: appleGroupedBg,
+                      borderRadius: BorderRadius.circular(16),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withOpacity(0.18),
+                          blurRadius: 24,
+                          offset: const Offset(0, 8),
+                        ),
+                      ],
                     ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        CupertinoButton(
-                          onPressed: () => Navigator.of(ctx).pop(null),
-                          child: Text(
-                            isJa ? 'キャンセル' : 'Cancel',
-                            style: const TextStyle(color: Color(0xFF8E8E93)),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          decoration: const BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+                          ),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              CupertinoButton(
+                                onPressed: () => Navigator.of(ctx).pop(null),
+                                child: Text(
+                                  isJa ? 'キャンセル' : 'Cancel',
+                                  style: const TextStyle(color: Color(0xFF8E8E93)),
+                                ),
+                              ),
+                              Text(
+                                isJa ? '時間を選択' : 'Select Time',
+                                style: const TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w600,
+                                  color: Colors.black,
+                                  decoration: TextDecoration.none,
+                                ),
+                              ),
+                              CupertinoButton(
+                                onPressed: () {
+                                  final h = (int.tryParse(hourCtrl.text) ?? selectedHour).clamp(0, 23);
+                                  final m = (int.tryParse(minuteCtrl.text) ?? selectedMinute).clamp(0, 59);
+                                  Navigator.of(ctx).pop(TimeOfDay(hour: h, minute: m));
+                                },
+                                child: Text(
+                                  isJa ? '完了' : 'Done',
+                                  style: const TextStyle(
+                                    color: appleRed,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                        Text(
-                          isJa ? '時間を選択' : 'Select Time',
-                          style: const TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w600,
-                            color: Colors.black,
-                            decoration: TextDecoration.none,
-                          ),
-                        ),
-                        CupertinoButton(
-                          onPressed: () {
-                            final h = (int.tryParse(hourCtrl.text) ?? selectedHour).clamp(0, 23);
-                            final m = (int.tryParse(minuteCtrl.text) ?? selectedMinute).clamp(0, 59);
-                            Navigator.of(ctx).pop(TimeOfDay(hour: h, minute: m));
-                          },
-                          child: Text(
-                            isJa ? '完了' : 'Done',
-                            style: const TextStyle(
-                              color: appleRed,
-                              fontWeight: FontWeight.w600,
+                        const SizedBox(height: 16),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            SizedBox(
+                              width: 84,
+                              child: CupertinoTextField(
+                                controller: hourCtrl,
+                                autofocus: true,
+                                textAlign: TextAlign.center,
+                                keyboardType: TextInputType.number,
+                                inputFormatters: [
+                                  FilteringTextInputFormatter.digitsOnly,
+                                  LengthLimitingTextInputFormatter(2),
+                                ],
+                                style: const TextStyle(fontSize: 32, fontWeight: FontWeight.bold),
+                                padding: const EdgeInsets.symmetric(vertical: 12),
+                                onChanged: (v) {
+                                  final parsed = int.tryParse(v);
+                                  if (parsed != null && parsed >= 0 && parsed <= 23) {
+                                    selectedHour = parsed;
+                                  }
+                                },
+                              ),
                             ),
-                          ),
+                            const Padding(
+                              padding: EdgeInsets.symmetric(horizontal: 10),
+                              child: Text(
+                                ':',
+                                style: TextStyle(
+                                  fontSize: 32,
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.black,
+                                  decoration: TextDecoration.none,
+                                ),
+                              ),
+                            ),
+                            SizedBox(
+                              width: 84,
+                              child: CupertinoTextField(
+                                controller: minuteCtrl,
+                                textAlign: TextAlign.center,
+                                keyboardType: TextInputType.number,
+                                inputFormatters: [
+                                  FilteringTextInputFormatter.digitsOnly,
+                                  LengthLimitingTextInputFormatter(2),
+                                ],
+                                style: const TextStyle(fontSize: 32, fontWeight: FontWeight.bold),
+                                padding: const EdgeInsets.symmetric(vertical: 12),
+                                onChanged: (v) {
+                                  final parsed = int.tryParse(v);
+                                  if (parsed != null && parsed >= 0 && parsed <= 59) {
+                                    selectedMinute = parsed;
+                                  }
+                                },
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 14),
+                        Wrap(
+                          spacing: 8,
+                          children: [0, 15, 30, 45].map((m) {
+                            final active = selectedMinute == m;
+                            return CupertinoButton(
+                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                              color: active ? appleRed : Colors.white,
+                              borderRadius: BorderRadius.circular(20),
+                              onPressed: () => setMinutePreset(m),
+                              child: Text(
+                                ':${m.toString().padLeft(2, '0')}',
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600,
+                                  color: active ? Colors.white : Colors.black,
+                                ),
+                              ),
+                            );
+                          }).toList(),
                         ),
                       ],
                     ),
                   ),
-                  const SizedBox(height: 16),
-
-                  // Direct 24h Numeric Input Boxes
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      SizedBox(
-                        width: 84,
-                        child: CupertinoTextField(
-                          controller: hourCtrl,
-                          autofocus: true,
-                          textAlign: TextAlign.center,
-                          keyboardType: TextInputType.number,
-                          inputFormatters: [
-                            FilteringTextInputFormatter.digitsOnly,
-                            LengthLimitingTextInputFormatter(2),
-                          ],
-                          style: const TextStyle(fontSize: 32, fontWeight: FontWeight.bold),
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                          onChanged: (v) {
-                            final parsed = int.tryParse(v);
-                            if (parsed != null && parsed >= 0 && parsed <= 23) {
-                              selectedHour = parsed;
-                            }
-                          },
-                        ),
-                      ),
-                      const Padding(
-                        padding: EdgeInsets.symmetric(horizontal: 10),
-                        child: Text(
-                          ':',
-                          style: TextStyle(
-                            fontSize: 32,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.black,
-                            decoration: TextDecoration.none,
-                          ),
-                        ),
-                      ),
-                      SizedBox(
-                        width: 84,
-                        child: CupertinoTextField(
-                          controller: minuteCtrl,
-                          textAlign: TextAlign.center,
-                          keyboardType: TextInputType.number,
-                          inputFormatters: [
-                            FilteringTextInputFormatter.digitsOnly,
-                            LengthLimitingTextInputFormatter(2),
-                          ],
-                          style: const TextStyle(fontSize: 32, fontWeight: FontWeight.bold),
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                          onChanged: (v) {
-                            final parsed = int.tryParse(v);
-                            if (parsed != null && parsed >= 0 && parsed <= 59) {
-                              selectedMinute = parsed;
-                            }
-                          },
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 14),
-
-                  // One-Tap Minute Presets (:00 / :15 / :30 / :45)
-                  Wrap(
-                    spacing: 8,
-                    children: [0, 15, 30, 45].map((m) {
-                      final active = selectedMinute == m;
-                      return CupertinoButton(
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                        color: active ? appleRed : Colors.white,
-                        borderRadius: BorderRadius.circular(20),
-                        onPressed: () => setMinutePreset(m),
-                        child: Text(
-                          ':${m.toString().padLeft(2, '0')}',
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            color: active ? Colors.white : Colors.black,
-                          ),
-                        ),
-                      );
-                    }).toList(),
-                  ),
-                ],
+                ),
               ),
             ),
           );
