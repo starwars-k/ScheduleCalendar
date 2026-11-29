@@ -324,7 +324,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 CupertinoTextField(
                   controller: newCtrl,
                   obscureText: obscure2,
-                  placeholder: _isJa ? '新しいパスワード(6文字以上)' : 'New Password (min 6 chars)',
+                  placeholder: _isJa ? '新しいパスワード' : 'New Password',
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                   suffix: GestureDetector(
                     onTap: () => setDialogState(() => obscure2 = !obscure2),
@@ -717,7 +717,6 @@ class _SettingsPageState extends State<SettingsPage> {
                               maxLines: 1,
                               style: const TextStyle(
                                 fontSize: 24, 
-                                fontWeight: FontWeight.bold,
                                 color: Colors.black,
                               ),
                             ),
@@ -728,10 +727,19 @@ class _SettingsPageState extends State<SettingsPage> {
                     const Divider(height: 1, indent: 54, color: appleHairline),
                     ListTile(
                       leading: const Icon(CupertinoIcons.mail, color: appleRed),
-                      title: Text(_isJa ? 'メールアドレス' : 'Email Address'),
-                      subtitle: Text(
-                        _savedEmail.isEmpty ? (_isJa ? '未設定' : 'Not set') : _savedEmail,
-                        style: const TextStyle(color: appleSecondaryLabel),
+                      title: Row(
+                        children: [
+                          Text(_isJa ? 'メールアドレス' : 'Email Address'),
+                          const SizedBox(width: 16),
+                          Expanded(
+                            child: Text(
+                              _savedEmail.isEmpty ? (_isJa ? '未設定' : 'Not set') : _savedEmail,
+                              textAlign: TextAlign.end,
+                              maxLines: 1,
+                              style: const TextStyle(color: appleSecondaryLabel),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                     const Divider(height: 1, indent: 54, color: appleHairline),
