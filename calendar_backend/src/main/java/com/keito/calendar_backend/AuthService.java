@@ -120,8 +120,8 @@ public class AuthService {
         DailyEvent projectStart = new DailyEvent(
                 "Project Start",
                 "Started developing the Schedule Calendar App",
-                LocalDateTime.of(2026, 3, 29),
-                LocalDateTime.of(2026, 3, 29),
+                LocalDateTime.of(2026, 3, 29, 0, 0, 0),
+                LocalDateTime.of(2026, 3, 29, 23, 59, 59),
                 "Personal",
                 true,
                 false
@@ -132,8 +132,8 @@ public class AuthService {
         DailyEvent backendUpload = new DailyEvent(
                 "Backend Upload on GitHub and RENDER",
                 "Uploaded the backend to GitHub and deployed on RENDER",
-                LocalDateTime.of(2026, 8, 20),
-                LocalDateTime.of(2026, 8, 20),
+                LocalDateTime.of(2026, 8, 20, 0, 0, 0),
+                LocalDateTime.of(2026, 8, 20, 23, 59, 59),
                 "Personal",
                 true,
                 false
