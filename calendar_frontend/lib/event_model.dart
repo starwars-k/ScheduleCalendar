@@ -83,22 +83,50 @@ class DailyEvent {
     );
   }
 
-  static int _fixedOffsetMinutes(String tzName) {
+  static DateTime _nthWeekdayOfMonth(int year, int month, int weekday, int n) {
+    final first = DateTime.utc(year, month, 1);
+    final offset = (weekday - first.weekday + 7) % 7;
+    return DateTime.utc(year, month, 1 + offset + (n - 1) * 7);
+  }
+
+  static DateTime _lastSundayOfMonth(int year, int month) {
+    final lastDay = DateTime.utc(year, month + 1, 0);
+    final offset = lastDay.weekday % 7;
+    return DateTime.utc(year, month, lastDay.day - offset);
+  }
+
+  static bool _isUsDst(DateTime utc, int standardOffsetHours) {
+    final dstStartLocal = _nthWeekdayOfMonth(utc.year, 3, DateTime.sunday, 2);
+    final dstStartUtc = DateTime.utc(utc.year, 3, dstStartLocal.day, 2 - standardOffsetHours);
+    final dstEndLocal = _nthWeekdayOfMonth(utc.year, 11, DateTime.sunday, 1);
+    final dstEndUtc = DateTime.utc(utc.year, 11, dstEndLocal.day, 2 - (standardOffsetHours + 1));
+    return !utc.isBefore(dstStartUtc) && utc.isBefore(dstEndUtc);
+  }
+
+  static bool _isEuropeDst(DateTime utc) {
+    final startSun = _lastSundayOfMonth(utc.year, 3);
+    final dstStartUtc = DateTime.utc(utc.year, 3, startSun.day, 1);
+    final endSun = _lastSundayOfMonth(utc.year, 10);
+    final dstEndUtc = DateTime.utc(utc.year, 10, endSun.day, 1);
+    return !utc.isBefore(dstStartUtc) && utc.isBefore(dstEndUtc);
+  }
+
+  static int _offsetMinutesForUtc(DateTime utc, String tzName) {
     switch (tzName) {
       case 'Asia/Tokyo':
         return 9 * 60;
       case 'Europe/London':
-        return 0;
+        return (_isEuropeDst(utc) ? 1 : 0) * 60;
       case 'Europe/Paris':
-        return 1 * 60;
+        return (_isEuropeDst(utc) ? 2 : 1) * 60;
       case 'America/New_York':
-        return -5 * 60;
+        return (_isUsDst(utc, -5) ? -4 : -5) * 60;
       case 'America/Chicago':
-        return -6 * 60;
+        return (_isUsDst(utc, -6) ? -5 : -6) * 60;
       case 'America/Denver':
-        return -7 * 60;
+        return (_isUsDst(utc, -7) ? -6 : -7) * 60;
       case 'America/Los_Angeles':
-        return -8 * 60;
+        return (_isUsDst(utc, -8) ? -7 : -8) * 60;
       case 'UTC':
       default:
         return 0;
@@ -115,7 +143,7 @@ class DailyEvent {
       utcOrParsed.second,
       utcOrParsed.millisecond,
     );
-    final shifted = utc.add(Duration(minutes: _fixedOffsetMinutes(tzName)));
+    final shifted = utc.add(Duration(minutes: _offsetMinutesForUtc(utc, tzName)));
     return DateTime(
       shifted.year,
       shifted.month,

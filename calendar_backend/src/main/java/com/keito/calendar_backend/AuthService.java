@@ -398,39 +398,80 @@ public class AuthService {
             userZone = ZoneOffset.UTC;
         }
 
-        if (!existingSeries.isEmpty()) {
-            DailyEvent sample = existingSeries.get(0);
-            if (sample.getStartTime() != null) {
-                ZoneId eventZone;
-                try {
-                    eventZone = ZoneId.of(sample.getStartTimezone());
-                } catch (Exception e) {
-                    eventZone = userZone;
-                }
-                LocalDate existingLocalDate = ZonedDateTime.of(sample.getStartTime(), ZoneOffset.UTC)
-                        .withZoneSameInstant(eventZone)
-                        .toLocalDate();
-                if (existingLocalDate.getMonthValue() == birthDate.getMonthValue()
-                        && existingLocalDate.getDayOfMonth() == birthDate.getDayOfMonth()) {
-                    return;
-                }
-            }
-            eventRepository.deleteAll(existingSeries);
+        String targetZoneId = userZone.getId();
+        boolean isJa = "ja".equalsIgnoreCase(user.getLanguage());
+        String expectedDesc = isJa ? "自動登録された誕生日イベント" : "Automatically created birthday event";
+
+        // Clean up any legacy auto-created birthday events that did not use birthdaySeriesId
+        List<DailyEvent> legacyAutoBirthdays = eventRepository.findByUserId(user.getId()).stream()
+                .filter(ev -> !birthdaySeriesId.equals(ev.getSeriesId()))
+                .filter(ev -> "Automatically created birthday event".equals(ev.getDescription())
+                        || "自動登録された誕生日イベント".equals(ev.getDescription()))
+                .toList();
+        if (!legacyAutoBirthdays.isEmpty()) {
+            eventRepository.deleteAll(legacyAutoBirthdays);
         }
 
-        List<DailyEvent> allUserEvents = eventRepository.findByUserId(user.getId());
-        for (DailyEvent ev : allUserEvents) {
-            if (ev.getStartTime() == null || ev.getTitle() == null) continue;
-            String titleLower = ev.getTitle().toLowerCase();
-            if (titleLower.contains("birthday") || ev.getTitle().contains("誕生日")) {
-                LocalDate evDate = ZonedDateTime.of(ev.getStartTime(), ZoneOffset.UTC)
+        if (!existingSeries.isEmpty()) {
+            boolean allUpToDate = true;
+            for (DailyEvent ev : existingSeries) {
+                if (ev.getStartTime() == null
+                        || !"Birthday".equals(ev.getEventType())
+                        || !targetZoneId.equals(ev.getEventTimezone())
+                        || !targetZoneId.equals(ev.getStartTimezone())
+                        || !targetZoneId.equals(ev.getEndTimezone())) {
+                    allUpToDate = false;
+                    break;
+                }
+                LocalDate evLocalDate = ZonedDateTime.of(ev.getStartTime(), ZoneOffset.UTC)
                         .withZoneSameInstant(userZone)
                         .toLocalDate();
-                if (evDate.getMonthValue() == birthDate.getMonthValue()
-                        && evDate.getDayOfMonth() == birthDate.getDayOfMonth()) {
-                    return;
+                String expectedTitle = buildBirthdayTitle(user, birthDate, evLocalDate.getYear());
+                if (evLocalDate.getMonthValue() != birthDate.getMonthValue()
+                        || evLocalDate.getDayOfMonth() != birthDate.getDayOfMonth()
+                        || !expectedTitle.equals(ev.getTitle())) {
+                    allUpToDate = false;
+                    break;
                 }
             }
+            if (allUpToDate) {
+                return;
+            }
+
+            // Update existing occurrences in-place while preserving the same seriesId
+            for (DailyEvent ev : existingSeries) {
+                ZoneId oldZone;
+                try {
+                    oldZone = (ev.getStartTimezone() != null && !ev.getStartTimezone().isBlank())
+                            ? ZoneId.of(ev.getStartTimezone())
+                            : userZone;
+                } catch (Exception e) {
+                    oldZone = userZone;
+                }
+                int occurrenceYear = (ev.getStartTime() != null)
+                        ? ZonedDateTime.of(ev.getStartTime(), ZoneOffset.UTC).withZoneSameInstant(oldZone).getYear()
+                        : LocalDate.now(userZone).getYear();
+                LocalDate occurrenceDate = birthDate.withYear(occurrenceYear);
+                ev.setTitle(buildBirthdayTitle(user, birthDate, occurrenceYear));
+                ev.setDescription(expectedDesc);
+                ev.setEventType("Birthday");
+                ev.setIsAllDay(true);
+                ev.setIsRepeating(true);
+                ev.setRepeatType("Yearly");
+                ev.setEndOn(false);
+                ev.setSeriesId(birthdaySeriesId);
+                ev.setEventTimezone(targetZoneId);
+                ev.setStartTimezone(targetZoneId);
+                ev.setEndTimezone(targetZoneId);
+                ev.setStartTime(ZonedDateTime.of(occurrenceDate.atStartOfDay(), userZone)
+                        .withZoneSameInstant(ZoneOffset.UTC)
+                        .toLocalDateTime());
+                ev.setEndTime(ZonedDateTime.of(occurrenceDate.atTime(23, 59, 59), userZone)
+                        .withZoneSameInstant(ZoneOffset.UTC)
+                        .toLocalDateTime());
+            }
+            eventRepository.saveAll(existingSeries);
+            return;
         }
 
         int baseYear = LocalDate.now(userZone).getYear();
@@ -442,20 +483,19 @@ public class AuthService {
                 .withZoneSameInstant(ZoneOffset.UTC)
                 .toLocalDateTime();
 
-        boolean isJa = "ja".equalsIgnoreCase(user.getLanguage());
         DailyEvent birthdayEvent = new DailyEvent(
-                isJa ? user.getUsername() + "の誕生日" : user.getUsername() + "'s Birthday",
-                isJa ? "自動登録された誕生日イベント" : "Automatically created birthday event",
+                buildBirthdayTitle(user, birthDate, baseYear),
+                expectedDesc,
                 startUtc,
                 endUtc,
-                "Personal",
+                "Birthday",
                 true,
                 true
         );
         birthdayEvent.setUserId(user.getId());
-        birthdayEvent.setEventTimezone(userZone.getId());
-        birthdayEvent.setStartTimezone(userZone.getId());
-        birthdayEvent.setEndTimezone(userZone.getId());
+        birthdayEvent.setEventTimezone(targetZoneId);
+        birthdayEvent.setStartTimezone(targetZoneId);
+        birthdayEvent.setEndTimezone(targetZoneId);
         birthdayEvent.setRepeatType("Yearly");
         birthdayEvent.setEndOn(false);
         birthdayEvent.setSeriesId(birthdaySeriesId);
@@ -463,6 +503,32 @@ public class AuthService {
         birthdayEvent.setNotificationMinutesBefore(15);
 
         eventRepository.save(birthdayEvent);
+    }
+
+    public String buildBirthdayTitle(User user, LocalDate birthDate, int targetYear) {
+        int age = targetYear - birthDate.getYear();
+        boolean isJa = "ja".equalsIgnoreCase(user.getLanguage());
+        if (isJa) {
+            return age > 0
+                    ? user.getUsername() + "の" + age + "歳の誕生日"
+                    : user.getUsername() + "の誕生日";
+        }
+        return age > 0
+                ? user.getUsername() + "'s " + formatOrdinal(age) + " Birthday"
+                : user.getUsername() + "'s Birthday";
+    }
+
+    private String formatOrdinal(int number) {
+        int mod100 = number % 100;
+        if (mod100 >= 11 && mod100 <= 13) {
+            return number + "th";
+        }
+        return switch (number % 10) {
+            case 1 -> number + "st";
+            case 2 -> number + "nd";
+            case 3 -> number + "rd";
+            default -> number + "th";
+        };
     }
 
     @Transactional

@@ -93,7 +93,7 @@ public class EventController {
         Long userId = userOpt.get().getId();
         authService.ensureBirthdayEventForUser(userOpt.get());
         List<DailyEvent> events = eventRepository.findByUserId(userId);
-        ensureYearlyEventsUpTo(userId, events, targetYear);
+        ensureYearlyEventsUpTo(userOpt.get(), events, targetYear);
         ensureHolidaysForUser(userOpt.get(), events, targetYear);
         for (DailyEvent event : events) {
             String fallbackTz = event.getEventTimezone() != null ? event.getEventTimezone() : "UTC";
@@ -107,7 +107,8 @@ public class EventController {
         return ResponseEntity.ok(events);
     }
 
-    private void ensureYearlyEventsUpTo(Long userId, List<DailyEvent> events, Integer targetYear) {
+    private void ensureYearlyEventsUpTo(User user, List<DailyEvent> events, Integer targetYear) {
+        Long userId = user.getId();
         Map<String, List<DailyEvent>> yearlySeriesMap = new HashMap<>();
         for (DailyEvent event : events) {
             if (event.getIsRepeating()
@@ -118,6 +119,13 @@ public class EventController {
                     && event.getEndTime() != null) {
                 yearlySeriesMap.computeIfAbsent(event.getSeriesId(), k -> new ArrayList<>()).add(event);
             }
+        }
+
+        LocalDate userBirthDate = null;
+        if (user.getBirthday() != null && !user.getBirthday().isBlank()){
+            try {
+                userBirthDate = LocalDate.parse(user.getBirthday().trim());
+            } catch (Exception ignored) {}
         }
 
         List<DailyEvent> newlyGenerated = new ArrayList<>();
@@ -141,6 +149,8 @@ public class EventController {
             int horizonYear = requestedYear + 9;
             if (latestStart.getYear() >= horizonYear) continue;
 
+            boolean isBirthdaySeries = "Birthday".equalsIgnoreCase(latest.getEventType()) || entry.getKey().startsWith("BIRTHDAY_");
+
             int step = 1;
             while (step <= 200) {
                 ZonedDateTime nextStart = latestStart.plusYears(step);
@@ -148,8 +158,12 @@ public class EventController {
                 if (nextStart.getYear() > horizonYear) break;
                 if (repeatEndLimit != null && nextStart.isAfter(repeatEndLimit)) break;
 
+                String occurrenceTitle = (isBirthdaySeries && userBirthDate != null)
+                    ? authService.buildBirthdayTitle(user, userBirthDate, nextStart.getYear())
+                    : latest.getTitle();
+
                 DailyEvent occurrence = new DailyEvent(
-                        latest.getTitle(),
+                        occurrenceTitle,
                         latest.getDescription(),
                         nextStart.withZoneSameInstant(ZoneOffset.UTC).toLocalDateTime(),
                         nextEnd.withZoneSameInstant(ZoneOffset.UTC).toLocalDateTime(),
@@ -539,8 +553,18 @@ public class EventController {
             ZonedDateTime currentEnd = advanceByRepeatType(baseEnd, updatedEvent.getRepeatType(), safetyCount);
             if (currentStart.isAfter(limitDate)) break;
 
+            String occurrenceTitle = updatedEvent.getTitle();
+            if ("Birthday".equalsIgnoreCase(updatedEvent.getEventType())
+                && "Yearly".equals(updatedEvent.getRepeatType())
+                && user.getBirthday() != null
+                && !user.getBirthday().isBlank()) {
+                try {                   
+                    LocalDate birthDate = LocalDate.parse(user.getBirthday().trim());
+                    occurrenceTitle = authService.buildBirthdayTitle(user, birthDate, currentStart.getYear());
+                } catch (Exception ignored) {}
+            }
             DailyEvent occurrence = new DailyEvent(
-                    updatedEvent.getTitle(),
+                    occurrenceTitle,
                     updatedEvent.getDescription(),
                     currentStart.withZoneSameInstant(ZoneOffset.UTC).toLocalDateTime(),
                     currentEnd.withZoneSameInstant(ZoneOffset.UTC).toLocalDateTime(),

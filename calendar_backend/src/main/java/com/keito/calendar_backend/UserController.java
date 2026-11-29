@@ -4,6 +4,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import com.keito.calendar_backend.AuthService;
 import com.keito.calendar_backend.EventRepository;
 import com.keito.calendar_backend.User;
 import com.keito.calendar_backend.UserRepository;
@@ -110,6 +111,7 @@ public class UserController {
 
         user.setSetupComplete(true);
         userRepository.save(user);
+        authService.ensureBirthdayEventForUser(user);
 
         return ResponseEntity.ok(buildSettingsResponse(user));
     }
