@@ -857,15 +857,6 @@ class _SettingsPageState extends State<SettingsPage> {
                           }
                         },
                       ),
-                      onTap: () async {
-                        final v = !_enableTodoList;
-                        final prev = _enableTodoList;
-                        setState(() => _enableTodoList = v);
-                        final ok = await _autoSaveSettings(enableTodoListOverride: v);
-                        if (!ok && mounted) {
-                          setState(() => _enableTodoList = prev);
-                        }
-                      },
                     ),
 
                     // 3. Payroll Page Setting
@@ -946,18 +937,6 @@ class _SettingsPageState extends State<SettingsPage> {
                           }
                         },
                       ),
-                      onTap: () async {
-                        final v = !_enableNotification;
-                        final prev = _enableNotification;
-                        setState(() => _enableNotification = v);
-                        if (v) {
-                          await requestBrowserNotificationPermission();
-                        }
-                        final ok = await _autoSaveSettings(enableNotificationsOverride: v);
-                        if (!ok && mounted) {
-                          setState(() => _enableNotification = prev);
-                        }
-                      },
                     ),
                   ],
                 ),

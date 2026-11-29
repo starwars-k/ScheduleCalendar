@@ -83,8 +83,8 @@ public class AuthService {
 
     @Transactional
     public User register(String username, String email, String rawPassword, String language) {
-        String normalizedUsername = username.trim().toLowerCase();
-        if (userRepository.existsByUsername(normalizedUsername)) {
+        String cleanUsername = username.trim();
+        if (userRepository.existsByUsername(cleanUsername)) {
             throw new IllegalArgumentException("Username is already taken");
         }
         String normalizedEmail = null;
@@ -94,7 +94,7 @@ public class AuthService {
                 throw new IllegalArgumentException("Email is already registered");
             }
         }
-        User user = new User(normalizedUsername, hashPassword(rawPassword));
+        User user = new User(cleanUsername, hashPassword(rawPassword));
         user.setEmail(normalizedEmail);
         if ("ja".equals(language)) {
             user.setLanguage("ja");
@@ -145,12 +145,12 @@ public class AuthService {
     }
 
     public Optional<User> authenticate(String identifier, String rawPassword) {
-        String normalized = identifier.trim().toLowerCase();
-        Optional<User> userOpt = normalized.contains("@")
-                ? userRepository.findByEmail(normalized)
-                : userRepository.findByUsername(normalized);
-        if (userOpt.isEmpty() && !normalized.contains("@")) {
-            userOpt = userRepository.findByEmail(normalized);
+        String trimmed = identifier.trim();
+        Optional<User> userOpt = trimmed.contains("@")
+                ? userRepository.findByEmail(trimmed.toLowerCase())
+                : userRepository.findByUsername(trimmed);
+        if (userOpt.isEmpty() && !trimmed.contains("@")) {
+            userOpt = userRepository.findByEmail(trimmed.toLowerCase());
         }
         return userOpt
                 .filter(user -> verifyPassword(rawPassword, user.getPasswordHash()));
@@ -306,15 +306,15 @@ public class AuthService {
         .orElseThrow(() -> new IllegalArgumentException("User not found"));
 
         if (username != null && !username.isBlank()) {
-        String normalizedUser = username.trim().toLowerCase();
-        if (normalizedUser.length() < 3) {
+        String cleanUser = username.trim();
+        if (cleanUser.length() < 3) {
             throw new IllegalArgumentException("Username must be at least 3 characters");
         }
-        Optional<User> existingUser = userRepository.findByUsername(normalizedUser);
+        Optional<User> existingUser = userRepository.findByUsername(cleanUser);
         if (existingUser.isPresent() && !existingUser.get().getId().equals(userId)) {
             throw new IllegalArgumentException("Username is already taken");
         }
-        user.setUsername(normalizedUser);
+        user.setUsername(cleanUser);
         }
         if (email != null) {
             String trimmedEmail = email.trim().toLowerCase();
