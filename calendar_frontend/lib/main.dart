@@ -405,7 +405,7 @@ class _CalendarPageState extends State<CalendarPage> {
     final DateTime? previousEndTime =
         (isEditing && !eventToEdit.isAllDay) ? eventToEdit.displayEndTime : null;
     _startTime = previousStartTime ??
-        DateTime(initialDate.year, initialDate.month, initialDate.day, now.hour, now.minute);
+        DateTime(initialDate.year, initialDate.month, initialDate.day, now.hour, 0);
     _endTime = previousEndTime ?? _startTime.add(const Duration(hours: 1));
     _eventType = initialEventType ?? (isEditing ? eventToEdit.eventType : 'Task');
     _startTimezone = (isEditing && kSupportedTimezones.contains(eventToEdit.startTimezone))
