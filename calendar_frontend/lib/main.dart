@@ -2802,33 +2802,6 @@ class _CalendarPageState extends State<CalendarPage> {
                   height: 54,
                   child: Row(
                     children: [
-                      if (activeTab == 'calendar')
-                        Padding(
-                          padding: const EdgeInsets.only(left: 12),
-                          child: CupertinoButton(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                            minSize: 32,
-                            onPressed: () async {
-                              final now = DateTime.now();
-                              final bool yearChanged = now.year != _focusedDay.year;
-                              setState(() {
-                                _focusedDay = now;
-                                _selectedDay = now;
-                              });
-                              if (yearChanged) {
-                                await fetchEventsFromJava(targetYear: now.year);
-                              }
-                            },
-                            child: Text(
-                              isJapanese ? '今日' : 'Today',
-                              style: const TextStyle(
-                                color: appleRed,
-                                fontSize: 16,
-                                fontWeight: FontWeight.w500,
-                              ),
-                            ),
-                          ),
-                        ),
                       Expanded(
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.spaceEvenly,
@@ -2862,10 +2835,23 @@ class _CalendarPageState extends State<CalendarPage> {
                             }
                             return GestureDetector(
                               behavior: HitTestBehavior.opaque,
+                              // Calendar tab jumps to Today when already on Calendar; otherwise switches tab
                               onTap: () async {
-                                setState(() => _currentTabIndex = index);
-                                if (key == 'calendar') {
-                                  await fetchEventsFromJava();
+                                if (key == 'calendar' && activeTab == 'calendar') {
+                                  final now = DateTime.now();
+                                  final bool yearChanged = now.year != _focusedDay.year;
+                                  setState(() {
+                                    _focusedDay = now;
+                                    _selectedDay = now;
+                                  });
+                                  if (yearChanged) {
+                                    await fetchEventsFromJava(targetYear: now.year);
+                                  }
+                                } else {
+                                  setState(() => _currentTabIndex = index);
+                                  if (key == 'calendar') {
+                                    await fetchEventsFromJava();
+                                  }
                                 }
                               },
                               child: Padding(
