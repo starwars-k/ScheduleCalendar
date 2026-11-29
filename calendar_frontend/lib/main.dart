@@ -839,7 +839,7 @@ class _CalendarPageState extends State<CalendarPage> {
                                             setDialogState(() {
                                               activePicker = null;
                                               if (_isTodo) {
-                                                _setDueTime = value;
+                                                _setDueTime = value; 
                                                 _isAllDay = !_setDueTime;
                                                 if (!_setDueTime) {
                                                   _endTime = DateTime(
@@ -909,7 +909,7 @@ class _CalendarPageState extends State<CalendarPage> {
                                                     _startTime.month,
                                                     _startTime.day,
                                                     currentNow.hour,
-                                                    currentNow.minute,
+                                                    0,
                                                   );
                                                   _endTime = _startTime.add(const Duration(hours: 1));
                                                 }
@@ -950,17 +950,16 @@ class _CalendarPageState extends State<CalendarPage> {
                                                     previousDuration.isNegative
                                                         ? const Duration(hours: 1)
                                                         : previousDuration;
+                                                final DateTime newStartTime = DateTime(
+                                                  _startTime.year,
+                                                  _startTime.month,
+                                                  _startTime.day,
+                                                  picked.hour,
+                                                  picked.minute,
+                                                );
                                                 setDialogState(() {
-                                                  _startTime = DateTime(
-                                                    _startTime.year,
-                                                    _startTime.month,
-                                                    _startTime.day,
-                                                    picked.hour,
-                                                    picked.minute,
-                                                  );
-                                                  if (_endTime.isBefore(_startTime)) {
-                                                    _endTime = _startTime.add(effectiveDuration);
-                                                  }
+                                                  _startTime = newStartTime;
+                                                  _endTime = newStartTime.add(effectiveDuration);
                                                 });
                                               }
                                             },
