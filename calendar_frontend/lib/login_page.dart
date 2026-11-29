@@ -375,12 +375,12 @@ class _LoginPageState extends State<LoginPage> {
                                 enabled: !sending,
                                 obscureText: obscureNewPassword,
                                 decoration: InputDecoration(
-                                  hintText: _isJapanese ? '新しいパスワード（6文字以上）' : 'New Password (min 6 chars)',
+                                  hintText: _isJapanese ? '新しいパスワード(6文字以上)' : 'New Password (min 6 chars)',
                                   hintStyle: const TextStyle(color: CupertinoColors.placeholderText),
                                   border: InputBorder.none,
                                   suffixIcon: IconButton(
                                     icon: Icon(
-                                      obscureNewPassword ? CupertinoIcons.eye : CupertinoIcons.eye_slash,
+                                      obscureNewPassword ? CupertinoIcons.eye_slash : CupertinoIcons.eye,
                                       size: 19,
                                       color: appleSecondaryLabel,
                                     ),
