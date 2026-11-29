@@ -108,8 +108,8 @@ public class AuthService {
         DailyEvent defaultEvent = new DailyEvent(
                 "Welcome to Your Calendar!",
                 "This is your first event. You can edit or delete it.",
-                LocalDateTime.now(ZoneOffset.UTC).withMinute(0).withSecond(0).withNano(0),
-                LocalDateTime.now(ZoneOffset.UTC).plusHours(1).withMinute(0).withSecond(0).withNano(0),
+                LocalDateTime.now().withMinute(0).withSecond(0),
+                LocalDateTime.now().plusHours(1).withMinute(0).withSecond(0),
                 "Personal",
                 true,
                 false
@@ -120,10 +120,10 @@ public class AuthService {
         DailyEvent projectStart = new DailyEvent(
                 "Project Start",
                 "Started developing the Schedule Calendar App",
-                LocalDateTime.of(2026, 3, 29, 21, 0),
-                LocalDateTime.of(2026, 3, 29, 22, 0),
+                LocalDateTime.of(2026, 3, 29),
+                LocalDateTime.of(2026, 3, 29),
                 "Personal",
-                false,
+                true,
                 false
         );
         projectStart.setUserId(userId);
@@ -132,10 +132,10 @@ public class AuthService {
         DailyEvent backendUpload = new DailyEvent(
                 "Backend Upload on GitHub and RENDER",
                 "Uploaded the backend to GitHub and deployed on RENDER",
-                LocalDateTime.of(2026, 8, 20, 21, 0),
-                LocalDateTime.of(2026, 8, 20, 22, 0),
+                LocalDateTime.of(2026, 8, 20),
+                LocalDateTime.of(2026, 8, 20),
                 "Personal",
-                false,
+                true,
                 false
         );
         backendUpload.setUserId(userId);
