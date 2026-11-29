@@ -482,16 +482,19 @@ class _TodoListPageState extends State<TodoListPage> {
     String priority = isEditing && _priorities.contains(existing.priority) ? existing.priority : 'MEDIUM';
     bool isFavorite = isEditing ? existing.isFavorite : false;
     bool isComplete = isEditing ? existing.isComplete : false;
-    DateTime dueDate = isEditing ? existing.dueDate : DateTime.now();
-    bool dueTimeOn = isEditing ? existing.dueTimeOn : false;
-    TimeOfDay dueTime = const TimeOfDay(hour: 18, minute: 0);
+    TimeOfDay? previousDueTime;
     if (isEditing && existing.dueTime != null && existing.dueTime!.contains(':')) {
       final parts = existing.dueTime!.split(':');
-      dueTime = TimeOfDay(
+      previousDueTime = TimeOfDay(
         hour: int.tryParse(parts[0]) ?? 18,
         minute: int.tryParse(parts[1]) ?? 0,
       );
     }
+    final DateTime defaultNewDue = DateTime.now().add(const Duration(hours: 1));
+    DateTime dueDate = isEditing ? existing.dueDate : defaultNewDue;
+    bool dueTimeOn = isEditing ? existing.dueTimeOn : false;
+    TimeOfDay dueTime = previousDueTime ?? TimeOfDay.fromDateTime(defaultNewDue);
+    bool hasUserPickedDueTime = false;
     bool reminderOn = isEditing && existing.reminder != null;
     DateTime reminderDateTime = isEditing && existing.reminder != null
         ? existing.reminder!
@@ -852,7 +855,10 @@ class _TodoListPageState extends State<TodoListPage> {
                                                 isJa: widget.isJapanese,
                                               );
                                               if (picked != null && ctx.mounted) {
-                                                setModalState(() => dueTime = picked);
+                                                setModalState(() {
+                                                  hasUserPickedDueTime = true;
+                                                  dueTime = picked;
+                                                });
                                               }
                                             },
                                           ),
@@ -864,6 +870,12 @@ class _TodoListPageState extends State<TodoListPage> {
                                           onChanged: (val) => setModalState(() {
                                             dueTimeOn = val;
                                             if (!val && activePicker == 'dueTime') activePicker = null;
+                                            if (val && !hasUserPickedDueTime) {
+                                              dueTime = previousDueTime ??
+                                                  TimeOfDay.fromDateTime(
+                                                    DateTime.now().add(const Duration(hours: 1)),
+                                                  );
+                                            }
                                           }),
                                         ),
                                       ],
