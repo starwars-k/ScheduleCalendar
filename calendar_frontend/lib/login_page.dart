@@ -593,7 +593,7 @@ class _LoginPageState extends State<LoginPage> {
                                     border: InputBorder.none,
                                     suffixIcon: IconButton(
                                       icon: Icon(
-                                        !_obscurePassword ? CupertinoIcons.eye : CupertinoIcons.eye_slash,
+                                        _obscurePassword ? CupertinoIcons.eye_slash : CupertinoIcons.eye,
                                         size: 19,
                                         color: appleSecondaryLabel,
                                       ),

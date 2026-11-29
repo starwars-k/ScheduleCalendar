@@ -635,9 +635,9 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
   final TextEditingController _currentCtrl = TextEditingController();
   final TextEditingController _newCtrl = TextEditingController();
   final TextEditingController _confirmCtrl = TextEditingController();
-  bool _obscure1 = false;
-  bool _obscure2 = false;
-  bool _obscure3 = false;
+  bool _obscure1 = true;
+  bool _obscure2 = true;
+  bool _obscure3 = true;
   bool _submitting = false;
   String? _errText;
 
@@ -731,7 +731,7 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
             decoration: InputDecoration(
               labelText: widget.isJa ? '現在のパスワード' : 'Current Password',
               suffixIcon: IconButton(
-                icon: Icon(!_obscure1 ? CupertinoIcons.eye : CupertinoIcons.eye_slash, size: 18),
+                icon: Icon(_obscure1 ? CupertinoIcons.eye_slash : CupertinoIcons.eye, size: 18),
                 onPressed: () => setState(() => _obscure1 = !_obscure1),
               ),
             ),
@@ -743,7 +743,7 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
             decoration: InputDecoration(
               labelText: widget.isJa ? '新しいパスワード(6文字以上)' : 'New Password (min 6 chars)',
               suffixIcon: IconButton(
-                icon: Icon(!_obscure2 ? CupertinoIcons.eye : CupertinoIcons.eye_slash, size: 18),
+                icon: Icon(_obscure2 ? CupertinoIcons.eye_slash : CupertinoIcons.eye, size: 18),
                 onPressed: () => setState(() => _obscure2 = !_obscure2),
               ),
             ),
@@ -755,7 +755,7 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
             decoration: InputDecoration(
               labelText: widget.isJa ? '新しいパスワード（確認）' : 'Confirm New Password',
               suffixIcon: IconButton(
-                icon: Icon(!_obscure3 ? CupertinoIcons.eye : CupertinoIcons.eye_slash, size: 18),
+                icon: Icon(_obscure3 ? CupertinoIcons.eye_slash : CupertinoIcons.eye, size: 18),
                 onPressed: () => setState(() => _obscure3 = !_obscure3),
               ),
             ),
@@ -896,7 +896,7 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
             decoration: InputDecoration(
               labelText: widget.isJa ? 'パスワード' : 'Password',
               suffixIcon: IconButton(
-                icon: Icon(!_obscure ? CupertinoIcons.eye : CupertinoIcons.eye_slash, size: 18),
+                icon: Icon(_obscure ? CupertinoIcons.eye_slash : CupertinoIcons.eye, size: 18),
                 onPressed: () => setState(() => _obscure = !_obscure),
               ),
             ),
