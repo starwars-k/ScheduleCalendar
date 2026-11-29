@@ -237,6 +237,7 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   Future<void> _pickBirthday() async {
+    if(_birthday != null) return;
     final now = DateTime.now();
     final prev = _birthday;
     final picked = await showDatePicker(
@@ -245,7 +246,36 @@ class _SettingsPageState extends State<SettingsPage> {
       firstDate: DateTime(1920, 1, 1),
       lastDate: now,
     );
-    if (picked != null) {
+    if (picked == null || !mounted) return;
+
+    final formatted = _formatBirthday(picked);
+    final confirmed = await showCupertinoDialog<bool>(
+      context: context,
+      builder: (ctx) => CupertinoAlertDialog(
+        title: Text(_isJa ? '誕生日の確認' : 'Confirm Birthday'),
+        content: Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Text(
+            _isJa
+                ? '誕生日を $formatted に設定しますか？\n一度設定すると後から変更できません。'
+                : 'Set your birthday to $formatted?\nOnce saved, your birthday cannot be changed.',
+          ),
+        ),
+        actions: [
+          CupertinoDialogAction(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(_isJa ? 'キャンセル' : 'Cancel'),
+          ),
+          CupertinoDialogAction(
+            isDefaultAction: true,
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(_isJa ? '確定' : 'Confirm'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true && mounted) {
       setState(() => _birthday = picked);
       final ok = await _autoSaveSettings(birthdayOverride: picked);
       if (!ok && mounted) {
@@ -255,16 +285,189 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   Future<void> _showChangePasswordDialog() async {
-    final changed = await showDialog<bool>(
+    final currentCtrl = TextEditingController();
+    final newCtrl = TextEditingController();
+    final confirmCtrl = TextEditingController();
+    bool obscure1 = true;
+    bool obscure2 = true;
+    bool obscure3 = true;
+    bool submitting = false;
+    String? errText;
+
+    final changed = await showCupertinoDialog<bool>(
       context: context,
-      builder: (_) => _ChangePasswordDialog(
-        backendBaseUrl: widget.backendBaseUrl,
-        authToken: widget.authToken,
-        isJa: _isJa,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => CupertinoAlertDialog(
+          title: Text(_isJa ? 'パスワードを変更' : 'Change Password'),
+          content: Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Column(
+              children: [
+                CupertinoTextField(
+                  controller: currentCtrl,
+                  obscureText: obscure1,
+                  placeholder: _isJa ? '現在のパスワード' : 'Current Password',
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  suffix: GestureDetector(
+                    onTap: () => setDialogState(() => obscure1 = !obscure1),
+                    child: Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: Icon(
+                        obscure1 ? CupertinoIcons.eye_slash : CupertinoIcons.eye,
+                        size: 18,
+                        color: appleSecondaryLabel,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                CupertinoTextField(
+                  controller: newCtrl,
+                  obscureText: obscure2,
+                  placeholder: _isJa ? '新しいパスワード(6文字以上)' : 'New Password (min 6 chars)',
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  suffix: GestureDetector(
+                    onTap: () => setDialogState(() => obscure2 = !obscure2),
+                    child: Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: Icon(
+                        obscure2 ? CupertinoIcons.eye_slash : CupertinoIcons.eye,
+                        size: 18,
+                        color: appleSecondaryLabel,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                CupertinoTextField(
+                  controller: confirmCtrl,
+                  obscureText: obscure3,
+                  placeholder: _isJa ? '新しいパスワード（確認）' : 'Confirm New Password',
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  suffix: GestureDetector(
+                    onTap: () => setDialogState(() => obscure3 = !obscure3),
+                    child: Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: Icon(
+                        obscure3 ? CupertinoIcons.eye_slash : CupertinoIcons.eye,
+                        size: 18,
+                        color: appleSecondaryLabel,
+                      ),
+                    ),
+                  ),
+                ),
+                if (errText != null) ...[
+                  const SizedBox(height: 8),
+                  Text(errText!, style: const TextStyle(color: appleRed, fontSize: 12)),
+                ],
+              ],
+            ),
+          ),
+          actions: [
+            CupertinoDialogAction(
+              onPressed: submitting ? null : () => Navigator.of(ctx).pop(false),
+              child: Text(_isJa ? 'キャンセル' : 'Cancel'),
+            ),
+            CupertinoDialogAction(
+              isDefaultAction: true,
+              onPressed: submitting
+                  ? null
+                  : () async {
+                      if (newCtrl.text.length < 6) {
+                        setDialogState(() => errText = _isJa
+                            ? '6文字以上で入力してください。'
+                            : 'Minimum 6 characters required.');
+                        return;
+                      }
+                      if (newCtrl.text != confirmCtrl.text) {
+                        setDialogState(() => errText = _isJa
+                            ? '新しいパスワードが一致しません。'
+                            : 'New passwords do not match.');
+                        return;
+                      }
+                      setDialogState(() {
+                        submitting = true;
+                        errText = null;
+                      });
+                      try {
+                        final res = await http.post(
+                          Uri.parse('${widget.backendBaseUrl}/api/auth/change-password'),
+                          headers: {
+                            'Content-Type': 'application/json',
+                            'Authorization': 'Bearer ${widget.authToken}',
+                          },
+                          body: jsonEncode({
+                            'currentPassword': currentCtrl.text,
+                            'newPassword': newCtrl.text,
+                          }),
+                        );
+                        if (!ctx.mounted) return;
+                        if (res.statusCode == 200) {
+                          Navigator.of(ctx).pop(true);
+                          return;
+                        }
+                        setDialogState(() {
+                          errText = _extractFriendlyError(
+                            res,
+                            _isJa ? 'パスワードの変更に失敗しました。' : 'Failed to change password.',
+                          );
+                          submitting = false;
+                        });
+                      } catch (e) {
+                        if (ctx.mounted) {
+                          setDialogState(() {
+                            errText = _isJa
+                                ? 'サーバーに接続できませんでした: $e'
+                                : 'Network error: $e';
+                            submitting = false;
+                          });
+                        }
+                      }
+                    },
+              child: Text(_isJa ? '変更する' : 'Update'),
+            ),
+          ],
+        ),
       ),
     );
+
+    currentCtrl.dispose();
+    newCtrl.dispose();
+    confirmCtrl.dispose();
+
     if (changed == true && mounted) {
       _showSnack(_isJa ? 'パスワードを変更しました。' : 'Password changed successfully.');
+    }
+  }
+
+  Future<void> _showLogoutConfirmDialog() async {
+    final confirmed = await showCupertinoDialog<bool>(
+      context: context,
+      builder: (ctx) => CupertinoAlertDialog(
+        title: Text(_isJa ? 'ログアウト' : 'Log Out'),
+        content: Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Text(
+            _isJa
+                ? '本当にログアウトしますか？'
+                : 'Are you sure you want to log out?',
+          ),
+        ),
+        actions: [
+          CupertinoDialogAction(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(_isJa ? 'キャンセル' : 'Cancel'),
+          ),
+          CupertinoDialogAction(
+            isDestructiveAction: true,
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(_isJa ? 'ログアウト' : 'Log Out'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true && mounted) {
+      widget.onLogout();
     }
   }
 
@@ -410,34 +613,6 @@ class _SettingsPageState extends State<SettingsPage> {
     }
   }
 
-  Future<void> _showLogoutConfirmDialog() async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(_isJa ? 'ログアウト' : 'Log Out'),
-        content: Text(
-          _isJa
-              ? '本当にログアウトしますか？'
-              : 'Are you sure you want to log out?',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: Text(_isJa ? 'キャンセル' : 'Cancel'),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: appleRed),
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: Text(_isJa ? 'ログアウト' : 'Log Out'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed == true && mounted) {
-      widget.onLogout();
-    }
-  }
-
   void _showSnack(String msg, {bool isError = false}) {
     if (!mounted) return;
     final messenger = ScaffoldMessenger.maybeOf(context);
@@ -530,8 +705,25 @@ class _SettingsPageState extends State<SettingsPage> {
                 child: Column(
                   children: [
                     ListTile(
-                      title: Text(_isJa ? 'ユーザー名' : 'Username', style: const TextStyle(color: appleSecondaryLabel)),
-                      subtitle: Text(_savedUsername, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.bold)),
+                      leading: const Icon(CupertinoIcons.person_fill, color: appleRed),
+                      title: Row(
+                        children: [
+                          Text(_isJa ? 'ユーザー名' : 'Username'),
+                          const SizedBox(width: 16),
+                          Expanded(
+                            child: Text(
+                              _savedUsername, 
+                              textAlign: TextAlign.end,
+                              maxLines: 1,
+                              style: const TextStyle(
+                                fontSize: 24, 
+                                fontWeight: FontWeight.bold,
+                                color: Colors.black,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                     const Divider(height: 1, indent: 54, color: appleHairline),
                     ListTile(
@@ -572,35 +764,80 @@ class _SettingsPageState extends State<SettingsPage> {
                 decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
                 child: Column(
                   children: [
-                    // 1. Language Seetings
+                    // 1. Language Settings
                     ListTile(
                       leading: const Icon(CupertinoIcons.globe, color: appleRed),
                       title: Text(_isJa ? '言語' : 'Language'),
-                      trailing: DropdownButtonHideUnderline(
-                        child: DropdownButton<String>(
-                          value: _language,
-                          items: const [
-                            DropdownMenuItem(value: 'en', child: Text('English')),
-                            DropdownMenuItem(value: 'ja', child: Text('日本語 (Japanese)')),
-                          ],
-                          onChanged: (v) async {
-                            if (v != null && v != _language) {
-                              final prev = _language;
-                              setState(() => _language = v);
-                              final ok = await _autoSaveSettings(languageOverride: v);
-                              if (!ok && mounted) {
-                                setState(() => _language = prev);
-                              }
-                            }
-                          },
-                        ),
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            _language == 'ja' ? '日本語 (Japanese)' : 'English',
+                            style: const TextStyle(color: appleSecondaryLabel, fontSize: 15),
+                          ),
+                          const SizedBox(width: 6),
+                          const Icon(
+                            CupertinoIcons.chevron_up_chevron_down,
+                            size: 16,
+                            color: appleSecondaryLabel,
+                          ),
+                        ],
                       ),
+                      onTap: () async {
+                        final selected = await showCupertinoModalPopup<String>(
+                          context: context,
+                          builder: (ctx) => CupertinoActionSheet(
+                            title: Text(_isJa ? '言語を選択' : 'Select Language'),
+                            actions: [
+                              CupertinoActionSheetAction(
+                                onPressed: () => Navigator.of(ctx).pop('en'),
+                                child: Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    const Text('English'),
+                                    if (_language == 'en') ...[
+                                      const SizedBox(width: 8),
+                                      const Icon(CupertinoIcons.checkmark, size: 17, color: appleRed),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                              CupertinoActionSheetAction(
+                                onPressed: () => Navigator.of(ctx).pop('ja'),
+                                child: Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    const Text('日本語 (Japanese)'),
+                                    if (_language == 'ja') ...[
+                                      const SizedBox(width: 8),
+                                      const Icon(CupertinoIcons.checkmark, size: 17, color: appleRed),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                            ],
+                            cancelButton: CupertinoActionSheetAction(
+                              isDefaultAction: true,
+                              onPressed: () => Navigator.of(ctx).pop(null),
+                              child: Text(_isJa ? 'キャンセル' : 'Cancel'),
+                            ),
+                          ),
+                        );
+                        if (selected != null && selected != _language) {
+                          final prev = _language;
+                          setState(() => _language = selected);
+                          final ok = await _autoSaveSettings(languageOverride: selected);
+                          if (!ok && mounted) {
+                            setState(() => _language = prev);
+                          }
+                        }
+                      },
                     ),
                     
                     // 2. Todo List Page Settings
                     const Divider(height: 1, indent: 54, color: appleHairline),
-                    SwitchListTile.adaptive(
-                      secondary: const Icon(CupertinoIcons.checkmark_circle, color: appleRed),
+                    ListTile(
+                      leading: const Icon(CupertinoIcons.checkmark_circle, color: appleRed),
                       title: Text(_isJa ? 'Todoリスト' : 'Todo List'),
                       subtitle: Text(
                         _isJa
@@ -608,9 +845,20 @@ class _SettingsPageState extends State<SettingsPage> {
                             : 'Manage tasks and deadlines synced with your calendar',
                         style: const TextStyle(fontSize: 12, color: appleSecondaryLabel),
                       ),
-                      activeThumbColor: appleRed,
-                      value: _enableTodoList,
-                      onChanged: (v) async {
+                      trailing: CupertinoSwitch(
+                        activeTrackColor: appleRed,
+                        value: _enableTodoList,
+                        onChanged: (v) async {
+                          final prev = _enableTodoList;
+                          setState(() => _enableTodoList = v);
+                          final ok = await _autoSaveSettings(enableTodoListOverride: v);
+                          if (!ok && mounted) {
+                            setState(() => _enableTodoList = prev);
+                          }
+                        },
+                      ),
+                      onTap: () async {
+                        final v = !_enableTodoList;
                         final prev = _enableTodoList;
                         setState(() => _enableTodoList = v);
                         final ok = await _autoSaveSettings(enableTodoListOverride: v);
@@ -674,8 +922,8 @@ class _SettingsPageState extends State<SettingsPage> {
 
                     // 5. Notification Setting
                     const Divider(height: 1, indent: 54, color: appleHairline),
-                    SwitchListTile.adaptive(
-                      secondary: const Icon(CupertinoIcons.bell_fill, color: appleRed),
+                    ListTile(
+                      leading: const Icon(CupertinoIcons.bell_fill, color: appleRed),
                       title: Text(_isJa ? '通知' : 'Notifications'),
                       subtitle: Text(
                         _isJa
@@ -683,9 +931,23 @@ class _SettingsPageState extends State<SettingsPage> {
                             : 'Receive reminders for events with alerts enabled',
                         style: const TextStyle(fontSize: 12, color: appleSecondaryLabel),
                       ),
-                      activeThumbColor: appleRed,
-                      value: _enableNotification,
-                      onChanged: (v) async {
+                      trailing: CupertinoSwitch(
+                        activeTrackColor: appleRed,
+                        value: _enableNotification,
+                        onChanged: (v) async {
+                          final prev = _enableNotification;
+                          setState(() => _enableNotification = v);
+                          if (v) {
+                            await requestBrowserNotificationPermission();
+                          }
+                          final ok = await _autoSaveSettings(enableNotificationsOverride: v);
+                          if (!ok && mounted) {
+                            setState(() => _enableNotification = prev);
+                          }
+                        },
+                      ),
+                      onTap: () async {
+                        final v = !_enableNotification;
                         final prev = _enableNotification;
                         setState(() => _enableNotification = v);
                         if (v) {
@@ -743,171 +1005,6 @@ class _SettingsPageState extends State<SettingsPage> {
           ),
         ),
       ),
-    );
-  }
-}
-
-class _ChangePasswordDialog extends StatefulWidget {
-  final String backendBaseUrl;
-  final String authToken;
-  final bool isJa;
-
-  const _ChangePasswordDialog({
-    required this.backendBaseUrl,
-    required this.authToken,
-    required this.isJa,
-  });
-
-  @override
-  State<_ChangePasswordDialog> createState() => _ChangePasswordDialogState();
-}
-
-class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
-  final TextEditingController _currentCtrl = TextEditingController();
-  final TextEditingController _newCtrl = TextEditingController();
-  final TextEditingController _confirmCtrl = TextEditingController();
-  bool _obscure1 = true;
-  bool _obscure2 = true;
-  bool _obscure3 = true;
-  bool _submitting = false;
-  String? _errText;
-
-  @override
-  void dispose() {
-    _currentCtrl.dispose();
-    _newCtrl.dispose();
-    _confirmCtrl.dispose();
-    super.dispose();
-  }
-
-  Future<void> _submit() async {
-    if (_submitting) return;
-    if (_newCtrl.text.length < 6) {
-      setState(() => _errText = widget.isJa ? '6文字以上で入力してください。' : 'Minimum 6 characters required.');
-      return;
-    }
-    if (_newCtrl.text != _confirmCtrl.text) {
-      setState(() => _errText = widget.isJa ? '新しいパスワードが一致しません。' : 'New passwords do not match.');
-      return;
-    }
-
-    setState(() {
-      _submitting = true;
-      _errText = null;
-    });
-
-    try {
-      final res = await http.post(
-        Uri.parse('${widget.backendBaseUrl}/api/auth/change-password'),
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': 'Bearer ${widget.authToken}',
-        },
-        body: jsonEncode({
-          'currentPassword': _currentCtrl.text,
-          'newPassword': _newCtrl.text,
-        }),
-      );
-
-      if (!mounted) return;
-      if (res.statusCode == 200) {
-        Navigator.of(context).pop(true);
-        return;
-      }
-
-      if (res.statusCode == 404) {
-        setState(() {
-          _errText = widget.isJa
-              ? 'APIが見つかりません (404)。ローカルバックエンドに接続するか、Renderへデプロイしてください。'
-              : 'Password endpoint not found (404). Connect to local backend or deploy updated backend.';
-          _submitting = false;
-        });
-        return;
-      }
-
-      String message = widget.isJa ? 'パスワードの変更に失敗しました。' : 'Failed to change password.';
-      if (res.body.isNotEmpty) {
-        final body = jsonDecode(res.body);
-        if (body is Map<String, dynamic>) {
-          final err = body['error']?.toString();
-          if (err != null && err.isNotEmpty && err != 'Not Found') {
-            message = err;
-          }
-        }
-      }
-      setState(() {
-        _errText = message;
-        _submitting = false;
-      });
-    } catch (e) {
-      if (mounted) {
-        setState(() {
-          _errText = widget.isJa ? 'サーバーに接続できませんでした: $e' : 'Network error: $e';
-          _submitting = false;
-        });
-      }
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      title: Text(widget.isJa ? 'パスワードを変更' : 'Change Password'),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          TextField(
-            controller: _currentCtrl,
-            obscureText: _obscure1,
-            decoration: InputDecoration(
-              labelText: widget.isJa ? '現在のパスワード' : 'Current Password',
-              suffixIcon: IconButton(
-                icon: Icon(_obscure1 ? CupertinoIcons.eye_slash : CupertinoIcons.eye, size: 18),
-                onPressed: () => setState(() => _obscure1 = !_obscure1),
-              ),
-            ),
-          ),
-          const SizedBox(height: 10),
-          TextField(
-            controller: _newCtrl,
-            obscureText: _obscure2,
-            decoration: InputDecoration(
-              labelText: widget.isJa ? '新しいパスワード(6文字以上)' : 'New Password (min 6 chars)',
-              suffixIcon: IconButton(
-                icon: Icon(_obscure2 ? CupertinoIcons.eye_slash : CupertinoIcons.eye, size: 18),
-                onPressed: () => setState(() => _obscure2 = !_obscure2),
-              ),
-            ),
-          ),
-          const SizedBox(height: 10),
-          TextField(
-            controller: _confirmCtrl,
-            obscureText: _obscure3,
-            decoration: InputDecoration(
-              labelText: widget.isJa ? '新しいパスワード（確認）' : 'Confirm New Password',
-              suffixIcon: IconButton(
-                icon: Icon(_obscure3 ? CupertinoIcons.eye_slash : CupertinoIcons.eye, size: 18),
-                onPressed: () => setState(() => _obscure3 = !_obscure3),
-              ),
-            ),
-          ),
-          if (_errText != null) ...[
-            const SizedBox(height: 10),
-            Text(_errText!, style: const TextStyle(color: Color(0xFFFF3B30), fontSize: 13)),
-          ],
-        ],
-      ),
-      actions: [
-        TextButton(
-          onPressed: _submitting ? null : () => Navigator.of(context).pop(false),
-          child: Text(widget.isJa ? 'キャンセル' : 'Cancel'),
-        ),
-        FilledButton(
-          style: FilledButton.styleFrom(backgroundColor: const Color(0xFFFF3B30)),
-          onPressed: _submitting ? null : _submit,
-          child: Text(widget.isJa ? '変更する' : 'Update'),
-        ),
-      ],
     );
   }
 }
