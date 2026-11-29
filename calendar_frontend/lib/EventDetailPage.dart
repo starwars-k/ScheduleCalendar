@@ -473,33 +473,27 @@ class _EventDetailPageState extends State<EventDetailPage> {
 
                       // Card 2: Calendar / Event Type Picker
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
                         decoration: BoxDecoration(
                           color: Colors.white,
                           borderRadius: BorderRadius.circular(12),
                         ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text(
-                              widget.isJapanese ? 'カレンダー' : 'Calendar',
-                              style: const TextStyle(fontSize: 15, color: Colors.black),
-                            ),
-                            DropdownButtonHideUnderline(
-                              child: DropdownButton<String>(
-                                value: _eventType.isNotEmpty
-                                    ? _eventType
-                                    : widget.allEventTypes.first,
-                                icon: const Icon(
-                                  CupertinoIcons.chevron_up_chevron_down,
-                                  size: 16,
-                                  color: _appleSecondaryLabel,
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(12),
+                          onTap: () async {
+                            final currentType = _eventType.isNotEmpty
+                                ? _eventType
+                                : widget.allEventTypes.first;
+                            final selected = await showCupertinoModalPopup<String>(
+                              context: context,
+                              builder: (ctx) => CupertinoActionSheet(
+                                title: Text(
+                                  widget.isJapanese ? 'カレンダーを選択' : 'Select Calendar',
                                 ),
-                                items: widget.allEventTypes.map((String type) {
-                                  return DropdownMenuItem<String>(
-                                    value: type,
+                                actions: widget.allEventTypes.map((String type) {
+                                  return CupertinoActionSheetAction(
+                                    onPressed: () => Navigator.of(ctx).pop(type),
                                     child: Row(
-                                      mainAxisSize: MainAxisSize.min,
+                                      mainAxisAlignment: MainAxisAlignment.center,
                                       children: [
                                         Container(
                                           width: 10,
@@ -510,29 +504,77 @@ class _EventDetailPageState extends State<EventDetailPage> {
                                           ),
                                         ),
                                         const SizedBox(width: 8),
-                                        Text(
-                                          type,
-                                          style: const TextStyle(
-                                            fontSize: 15,
-                                            color: Colors.black87,
+                                        Text(type),
+                                        if (currentType == type) ...[
+                                          const SizedBox(width: 8),
+                                          const Icon(
+                                            CupertinoIcons.checkmark,
+                                            size: 17,
+                                            color: _appleRed,
                                           ),
-                                        ),
+                                        ],
                                       ],
                                     ),
                                   );
                                 }).toList(),
-                                onChanged: (String? newValue) async {
-                                  if (newValue != null && newValue != _eventType) {
-                                    setState(() {
-                                      _eventType = newValue;
-                                    });
-                                    widget.onEventTypeChanged(newValue);
-                                    await _updateEventTypeOnServer(newValue);
-                                  }
-                                },
+                                cancelButton: CupertinoActionSheetAction(
+                                  isDefaultAction: true,
+                                  onPressed: () => Navigator.of(ctx).pop(null),
+                                  child: Text(widget.isJapanese ? 'キャンセル' : 'Cancel'),
+                                ),
                               ),
+                            );
+                            if (selected != null && selected != _eventType) {
+                              setState(() => _eventType = selected);
+                              widget.onEventTypeChanged(selected);
+                              await _updateEventTypeOnServer(selected);
+                            }
+                          },
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(
+                                  widget.isJapanese ? 'カレンダー' : 'Calendar',
+                                  style: const TextStyle(fontSize: 15, color: Colors.black),
+                                ),
+                                Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Container(
+                                      width: 10,
+                                      height: 10,
+                                      decoration: BoxDecoration(
+                                        color: _getEventColor(
+                                          _eventType.isNotEmpty
+                                              ? _eventType
+                                              : widget.allEventTypes.first,
+                                        ),
+                                        shape: BoxShape.circle,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      _eventType.isNotEmpty
+                                          ? _eventType
+                                          : widget.allEventTypes.first,
+                                      style: const TextStyle(
+                                        fontSize: 15,
+                                        color: _appleSecondaryLabel,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 6),
+                                    const Icon(
+                                      CupertinoIcons.chevron_up_chevron_down,
+                                      size: 16,
+                                      color: _appleSecondaryLabel,
+                                    ),
+                                  ],
+                                ),
+                              ],
                             ),
-                          ],
+                          ),
                         ),
                       ),
 

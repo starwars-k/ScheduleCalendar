@@ -891,31 +891,76 @@ class _SettingsPageState extends State<SettingsPage> {
                       trailing: const CupertinoSwitch(value: false, onChanged: null),
                     ),
                     
-                    // 4. Currency(通貨) Setting
+                    // 4.Payroll Currency(通貨) Picker
                     if(_enablePayroll) ...[
                       const Divider(height: 1, indent: 54, color: appleHairline),
                       ListTile(
                         leading: const Icon(CupertinoIcons.money_dollar_circle, color: appleRed),
                         title: Text(_isJa ? '通貨' : 'Currency'),
-                        trailing: DropdownButtonHideUnderline(
-                          child: DropdownButton<String>(
-                            value: _currency,
-                            items: const [
-                              DropdownMenuItem(value: 'USD', child: Text('\$ (USD)')),
-                              DropdownMenuItem(value: 'JPY', child: Text('¥ (JPY)')),
-                            ],
-                            onChanged: (v) async {
-                              if (v != null && v != _currency) {
-                                final prev = _currency;
-                                setState(() => _currency = v);
-                                final ok = await _autoSaveSettings(currencyOverride: v);
-                                if (!ok && mounted) {
-                                  setState(() => _currency = prev);
-                                }
-                              }
-                            },
-                          ),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              _currency == 'JPY' ? '¥ (JPY)' : '\$ (USD)',
+                              style: const TextStyle(color: appleSecondaryLabel, fontSize: 15),
+                            ),
+                            const SizedBox(width: 6),
+                            const Icon(
+                              CupertinoIcons.chevron_up_chevron_down,
+                              size: 16,
+                              color: appleSecondaryLabel,
+                            ),
+                          ],
                         ),
+                        onTap: () async {
+                          final selected = await showCupertinoModalPopup<String>(
+                            context: context,
+                            builder: (ctx) => CupertinoActionSheet(
+                              title: Text(_isJa ? '通貨を選択' : 'Select Currency'),
+                              actions: [
+                                CupertinoActionSheetAction(
+                                  onPressed: () => Navigator.of(ctx).pop('USD'),
+                                  child: Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      const Text('\$ (USD)'),
+                                      if (_currency == 'USD') ...[
+                                        const SizedBox(width: 8),
+                                        const Icon(CupertinoIcons.checkmark, size: 17, color: appleRed),
+                                      ],
+                                    ],
+                                  ),
+                                ),
+                                CupertinoActionSheetAction(
+                                  onPressed: () => Navigator.of(ctx).pop('JPY'),
+                                  child: Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      const Text('¥ (JPY)'),
+                                      if (_currency == 'JPY') ...[
+                                        const SizedBox(width: 8),
+                                        const Icon(CupertinoIcons.checkmark, size: 17, color: appleRed),
+                                      ],
+                                    ],
+                                  ),
+                                ),
+                              ],
+                              cancelButton: CupertinoActionSheetAction(
+                                isDefaultAction: true,
+                                onPressed: () => Navigator.of(ctx).pop(null),
+                                child: Text(_isJa ? 'キャンセル' : 'Cancel'),
+                              ),
+                            ),
+                          );
+                          if (selected != null && selected != _currency) {
+                            final prev = _currency;
+                            setState(() => _currency = selected);
+                            final ok = await _autoSaveSettings(currencyOverride: selected);
+                            if (!ok && mounted) {
+                              setState(() => _currency = prev);
+                            }
+                          }
+                        },
                       ),
                     ],
 

@@ -725,87 +725,173 @@ class _TodoListPageState extends State<TodoListPage> {
                             ]),
                             const SizedBox(height: 16),
                             buildGroupedCard([
-                              Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-                                child: Row(
-                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    Text(
-                                      widget.isJapanese ? 'カテゴリー' : 'Category',
-                                      style: const TextStyle(fontSize: 15),
-                                    ),
-                                    DropdownButtonHideUnderline(
-                                      child: DropdownButton<String>(
-                                        value: category,
-                                        icon: const Icon(
-                                          CupertinoIcons.chevron_up_chevron_down,
-                                          size: 16,
-                                          color: appleSecondaryLabel,
-                                        ),
-                                        items: _categories.map((c) {
-                                          return DropdownMenuItem(
-                                            value: c,
-                                            child: Row(
-                                              mainAxisSize: MainAxisSize.min,
-                                              children: [
-                                                Container(
-                                                  width: 10,
-                                                  height: 10,
-                                                  decoration: BoxDecoration(
-                                                    color: _categoryColor(c),
-                                                    shape: BoxShape.circle,
-                                                  ),
+                              // Task Category Picker
+                              GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                onTap: () async {
+                                  setModalState(() => activePicker = null);
+                                  final selected = await showCupertinoModalPopup<String>(
+                                    context: ctx,
+                                    builder: (sheetCtx) => CupertinoActionSheet(
+                                      title: Text(
+                                        widget.isJapanese ? 'カテゴリーを選択' : 'Select Category',
+                                      ),
+                                      actions: _categories.map((c) {
+                                        return CupertinoActionSheetAction(
+                                          onPressed: () => Navigator.of(sheetCtx).pop(c),
+                                          child: Row(
+                                            mainAxisAlignment: MainAxisAlignment.center,
+                                            children: [
+                                              Container(
+                                                width: 10,
+                                                height: 10,
+                                                decoration: BoxDecoration(
+                                                  color: _categoryColor(c),
+                                                  shape: BoxShape.circle,
                                                 ),
+                                              ),
+                                              const SizedBox(width: 8),
+                                              Text(c),
+                                              if (category == c) ...[
                                                 const SizedBox(width: 8),
-                                                Text(c, style: const TextStyle(fontSize: 15)),
+                                                const Icon(
+                                                  CupertinoIcons.checkmark,
+                                                  size: 17,
+                                                  color: appleRed,
+                                                ),
                                               ],
-                                            ),
-                                          );
-                                        }).toList(),
-                                        onChanged: (v) {
-                                          if (v != null) setModalState(() => category = v);
-                                        },
+                                            ],
+                                          ),
+                                        );
+                                      }).toList(),
+                                      cancelButton: CupertinoActionSheetAction(
+                                        isDefaultAction: true,
+                                        onPressed: () => Navigator.of(sheetCtx).pop(null),
+                                        child: Text(widget.isJapanese ? 'キャンセル' : 'Cancel'),
                                       ),
                                     ),
-                                  ],
+                                  );
+                                  if (selected != null) {
+                                    setModalState(() => category = selected);
+                                  }
+                                },
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                                  child: Row(
+                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      Text(
+                                        widget.isJapanese ? 'カテゴリー' : 'Category',
+                                        style: const TextStyle(fontSize: 15),
+                                      ),
+                                      Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Container(
+                                            width: 10,
+                                            height: 10,
+                                            decoration: BoxDecoration(
+                                              color: _categoryColor(category),
+                                              shape: BoxShape.circle,
+                                            ),
+                                          ),
+                                          const SizedBox(width: 8),
+                                          Text(
+                                            category,
+                                            style: const TextStyle(
+                                              fontSize: 15,
+                                              color: appleSecondaryLabel,
+                                            ),
+                                          ),
+                                          const SizedBox(width: 6),
+                                          const Icon(
+                                            CupertinoIcons.chevron_up_chevron_down,
+                                            size: 16,
+                                            color: appleSecondaryLabel,
+                                          ),
+                                        ],
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               ),
-                              Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-                                child: Row(
-                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    Text(
-                                      widget.isJapanese ? '優先度' : 'Priority',
-                                      style: const TextStyle(fontSize: 15),
-                                    ),
-                                    DropdownButtonHideUnderline(
-                                      child: DropdownButton<String>(
-                                        value: priority,
-                                        icon: const Icon(
-                                          CupertinoIcons.chevron_up_chevron_down,
-                                          size: 16,
-                                          color: appleSecondaryLabel,
-                                        ),
-                                        items: _priorities.map((p) {
-                                          return DropdownMenuItem(
-                                            value: p,
-                                            child: Text(
-                                              p,
-                                              style: TextStyle(
-                                                fontSize: 14,
-                                                fontWeight: FontWeight.w600,
-                                                color: _priorityColor(p),
+                              // Task Priority Picker
+                              GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                onTap: () async {
+                                  setModalState(() => activePicker = null);
+                                  final selected = await showCupertinoModalPopup<String>(
+                                    context: ctx,
+                                    builder: (sheetCtx) => CupertinoActionSheet(
+                                      title: Text(
+                                        widget.isJapanese ? '優先度を選択' : 'Select Priority',
+                                      ),
+                                      actions: _priorities.map((p) {
+                                        return CupertinoActionSheetAction(
+                                          onPressed: () => Navigator.of(sheetCtx).pop(p),
+                                          child: Row(
+                                            mainAxisAlignment: MainAxisAlignment.center,
+                                            children: [
+                                              Text(
+                                                p,
+                                                style: TextStyle(
+                                                  fontWeight: FontWeight.w600,
+                                                  color: _priorityColor(p),
+                                                ),
                                               ),
-                                            ),
-                                          );
-                                        }).toList(),
-                                        onChanged: (v) {
-                                          if (v != null) setModalState(() => priority = v);
-                                        },
+                                              if (priority == p) ...[
+                                                const SizedBox(width: 8),
+                                                const Icon(
+                                                  CupertinoIcons.checkmark,
+                                                  size: 17,
+                                                  color: appleRed,
+                                                ),
+                                              ],
+                                            ],
+                                          ),
+                                        );
+                                      }).toList(),
+                                      cancelButton: CupertinoActionSheetAction(
+                                        isDefaultAction: true,
+                                        onPressed: () => Navigator.of(sheetCtx).pop(null),
+                                        child: Text(widget.isJapanese ? 'キャンセル' : 'Cancel'),
                                       ),
                                     ),
-                                  ],
+                                  );
+                                  if (selected != null) {
+                                    setModalState(() => priority = selected);
+                                  }
+                                },
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                                  child: Row(
+                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      Text(
+                                        widget.isJapanese ? '優先度' : 'Priority',
+                                        style: const TextStyle(fontSize: 15),
+                                      ),
+                                      Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Text(
+                                            priority,
+                                            style: TextStyle(
+                                              fontSize: 14,
+                                              fontWeight: FontWeight.w600,
+                                              color: _priorityColor(priority),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 6),
+                                          const Icon(
+                                            CupertinoIcons.chevron_up_chevron_down,
+                                            size: 16,
+                                            color: appleSecondaryLabel,
+                                          ),
+                                        ],
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               ),
                             ]),

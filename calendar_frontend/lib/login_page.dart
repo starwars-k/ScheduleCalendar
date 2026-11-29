@@ -658,59 +658,96 @@ class _LoginPageState extends State<LoginPage> {
                   ),
                 ),
               ),
-              // Language Selector pinned to top-right
+              // Top-Right Language Picker
               Positioned(
                 top: 12,
                 right: 16,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: appleHairline, width: 0.8),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(CupertinoIcons.globe, color: appleRed, size: 17),
-                      const SizedBox(width: 6),
-                      DropdownButtonHideUnderline(
-                        child: DropdownButton<bool>(
-                          value: _isJapanese,
-                          isDense: true,
-                          icon: const Icon(
-                            CupertinoIcons.chevron_up_chevron_down,
-                            size: 14,
-                            color: appleSecondaryLabel,
-                          ),
+                child: GestureDetector(
+                  onTap: _isSubmitting
+                      ? null
+                      : () async {
+                          final selected = await showCupertinoModalPopup<bool>(
+                            context: context,
+                            builder: (ctx) => CupertinoActionSheet(
+                              title: Text(_isJapanese ? '言語を選択' : 'Select Language'),
+                              actions: [
+                                CupertinoActionSheetAction(
+                                  onPressed: () => Navigator.of(ctx).pop(false),
+                                  child: Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      const Text('English'),
+                                      if (!_isJapanese) ...[
+                                        const SizedBox(width: 8),
+                                        const Icon(
+                                          CupertinoIcons.checkmark,
+                                          size: 17,
+                                          color: appleRed,
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                ),
+                                CupertinoActionSheetAction(
+                                  onPressed: () => Navigator.of(ctx).pop(true),
+                                  child: Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      const Text('日本語 (Japanese)'),
+                                      if (_isJapanese) ...[
+                                        const SizedBox(width: 8),
+                                        const Icon(
+                                          CupertinoIcons.checkmark,
+                                          size: 17,
+                                          color: appleRed,
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                ),
+                              ],
+                              cancelButton: CupertinoActionSheetAction(
+                                isDefaultAction: true,
+                                onPressed: () => Navigator.of(ctx).pop(null),
+                                child: Text(_isJapanese ? 'キャンセル' : 'Cancel'),
+                              ),
+                            ),
+                          );
+                          if (selected != null && selected != _isJapanese) {
+                            setState(() {
+                              _isJapanese = selected;
+                              _errorMessage = null;
+                            });
+                          }
+                        },
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: appleHairline, width: 0.8),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(CupertinoIcons.globe, color: appleRed, size: 17),
+                        const SizedBox(width: 6),
+                        Text(
+                          _isJapanese ? '日本語 (Japanese)' : 'English',
                           style: const TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w500,
                             color: Colors.black87,
                           ),
-                          items: const [
-                            DropdownMenuItem<bool>(
-                              value: false,
-                              child: Text('English'),
-                            ),
-                            DropdownMenuItem<bool>(
-                              value: true,
-                              child: Text('日本語 (Japanese)'),
-                            ),
-                          ],
-                          onChanged: _isSubmitting
-                              ? null
-                              : (bool? val) {
-                                  if (val != null) {
-                                    setState(() {
-                                      _isJapanese = val;
-                                      _errorMessage = null;
-                                    });
-                                  }
-                                },
                         ),
-                      ),
-                    ],
+                        const SizedBox(width: 4),
+                        const Icon(
+                          CupertinoIcons.chevron_up_chevron_down,
+                          size: 14,
+                          color: appleSecondaryLabel,
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),

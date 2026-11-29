@@ -296,79 +296,133 @@ class _InitialSetupPageState extends State<InitialSetupPage> {
                       ),
                       child: Column(
                         children: [
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-                            child: Row(
-                              children: [
-                                const Icon(CupertinoIcons.globe, color: appleRed, size: 22),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Text(
-                                    _isJapanese ? '表示言語' : 'Language',
-                                    style: const TextStyle(fontSize: 15, color: Colors.black),
+                          // Display Language Picker
+                          GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: () async {
+                              final selected = await showCupertinoModalPopup<String>(
+                                context: context,
+                                builder: (ctx) => CupertinoActionSheet(
+                                  title: Text(_isJapanese ? '表示言語を選択' : 'Select Language'),
+                                  actions: _languageOptions.entries.map((entry) {
+                                    return CupertinoActionSheetAction(
+                                      onPressed: () => Navigator.of(ctx).pop(entry.key),
+                                      child: Row(
+                                        mainAxisAlignment: MainAxisAlignment.center,
+                                        children: [
+                                          Text(entry.value),
+                                          if (_selectedLanguage == entry.key) ...[
+                                            const SizedBox(width: 8),
+                                            const Icon(
+                                              CupertinoIcons.checkmark,
+                                              size: 17,
+                                              color: appleRed,
+                                            ),
+                                          ],
+                                        ],
+                                      ),
+                                    );
+                                  }).toList(),
+                                  cancelButton: CupertinoActionSheetAction(
+                                    isDefaultAction: true,
+                                    onPressed: () => Navigator.of(ctx).pop(null),
+                                    child: Text(_isJapanese ? 'キャンセル' : 'Cancel'),
                                   ),
                                 ),
-                                DropdownButtonHideUnderline(
-                                  child: DropdownButton<String>(
-                                    value: _selectedLanguage,
-                                    icon: const Icon(
-                                      CupertinoIcons.chevron_up_chevron_down,
-                                      size: 16,
-                                      color: appleSecondaryLabel,
+                              );
+                              if (selected != null) {
+                                setState(() => _selectedLanguage = selected);
+                              }
+                            },
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+                              child: Row(
+                                children: [
+                                  const Icon(CupertinoIcons.globe, color: appleRed, size: 22),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Text(
+                                      _isJapanese ? '表示言語' : 'Language',
+                                      style: const TextStyle(fontSize: 15, color: Colors.black),
                                     ),
-                                    style: const TextStyle(fontSize: 15, color: appleSecondaryLabel),
-                                    items: _languageOptions.entries.map((entry) {
-                                      return DropdownMenuItem<String>(
-                                        value: entry.key,
-                                        child: Text(entry.value),
-                                      );
-                                    }).toList(),
-                                    onChanged: (String? newValue) {
-                                      if (newValue != null) {
-                                        setState(() => _selectedLanguage = newValue);
-                                      }
-                                    },
                                   ),
-                                ),
-                              ],
+                                  Text(
+                                    _languageOptions[_selectedLanguage] ?? 'English',
+                                    style: const TextStyle(fontSize: 15, color: appleSecondaryLabel),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  const Icon(
+                                    CupertinoIcons.chevron_up_chevron_down,
+                                    size: 16,
+                                    color: appleSecondaryLabel,
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                           const Divider(height: 1, thickness: 0.5, indent: 50, color: appleHairline),
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-                            child: Row(
-                              children: [
-                                const Icon(CupertinoIcons.clock, color: appleRed, size: 22),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Text(
-                                    _isJapanese ? 'タイムゾーン' : 'Timezone',
-                                    style: const TextStyle(fontSize: 15, color: Colors.black),
+                          // Default Timezone Picker
+                          GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: () async {
+                              final selected = await showCupertinoModalPopup<String>(
+                                context: context,
+                                builder: (ctx) => CupertinoActionSheet(
+                                  title: Text(_isJapanese ? 'タイムゾーンを選択' : 'Select Timezone'),
+                                  actions: kSupportedTimezones.map((String tzName) {
+                                    return CupertinoActionSheetAction(
+                                      onPressed: () => Navigator.of(ctx).pop(tzName),
+                                      child: Row(
+                                        mainAxisAlignment: MainAxisAlignment.center,
+                                        children: [
+                                          Text(tzName),
+                                          if (_selectedTimezone == tzName) ...[
+                                            const SizedBox(width: 8),
+                                            const Icon(
+                                              CupertinoIcons.checkmark,
+                                              size: 17,
+                                              color: appleRed,
+                                            ),
+                                          ],
+                                        ],
+                                      ),
+                                    );
+                                  }).toList(),
+                                  cancelButton: CupertinoActionSheetAction(
+                                    isDefaultAction: true,
+                                    onPressed: () => Navigator.of(ctx).pop(null),
+                                    child: Text(_isJapanese ? 'キャンセル' : 'Cancel'),
                                   ),
                                 ),
-                                DropdownButtonHideUnderline(
-                                  child: DropdownButton<String>(
-                                    value: _selectedTimezone,
-                                    icon: const Icon(
-                                      CupertinoIcons.chevron_up_chevron_down,
-                                      size: 16,
-                                      color: appleSecondaryLabel,
+                              );
+                              if (selected != null) {
+                                setState(() => _selectedTimezone = selected);
+                              }
+                            },
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+                              child: Row(
+                                children: [
+                                  const Icon(CupertinoIcons.clock, color: appleRed, size: 22),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Text(
+                                      _isJapanese ? 'タイムゾーン' : 'Timezone',
+                                      style: const TextStyle(fontSize: 15, color: Colors.black),
                                     ),
-                                    style: const TextStyle(fontSize: 14, color: appleSecondaryLabel),
-                                    items: kSupportedTimezones.map((String tzName) {
-                                      return DropdownMenuItem<String>(
-                                        value: tzName,
-                                        child: Text(tzName),
-                                      );
-                                    }).toList(),
-                                    onChanged: (String? newValue) {
-                                      if (newValue != null) {
-                                        setState(() => _selectedTimezone = newValue);
-                                      }
-                                    },
                                   ),
-                                ),
-                              ],
+                                  Text(
+                                    _selectedTimezone,
+                                    style: const TextStyle(fontSize: 14, color: appleSecondaryLabel),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  const Icon(
+                                    CupertinoIcons.chevron_up_chevron_down,
+                                    size: 16,
+                                    color: appleSecondaryLabel,
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                         ],
