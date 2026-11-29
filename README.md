@@ -9,10 +9,10 @@ A full-stack schedule, task, and part-time income management application built w
 
 ## Tech Stack
 
-* **Frontend:** [Flutter](https://flutter.dev/) (Dart) – Web & Cross-Platform UI (Deployed on GitHub Pages)
-* **Backend:** [Spring Boot](https://spring.io/projects/spring-boot) (Java 17) – REST API, Business Logic & Token Authentication (Deployed on Render)
+* **Frontend:** [Flutter](https://flutter.dev/) (Dart) – Web & Cross-Platform UI using `table_calendar`, `shared_preferences`, `http`, and `intl` (Deployed on GitHub Pages)
+* **Backend:** [Spring Boot](https://spring.io/projects/spring-boot) (Java 17) – REST API, Business Logic & Token Authentication (Deployed on Render at `https://calendar-backend-qhny.onrender.com`)
 * **Database:** [PostgreSQL](https://www.postgresql.org/) – Serverless Cloud Database on [Neon](https://neon.tech/) *(migrated from H2/MySQL)*
-* **External Integrations:** [Nager.Date Public Holiday API](https://date.nager.at/) & [Resend](https://resend.com/) (optional password reset emails)
+* **External Integrations & Monitoring:** [Nager.Date Public Holiday API](https://date.nager.at/), [Resend](https://resend.com/) (optional password reset emails), and [UptimeRobot](https://uptimerobot.com/) (`/api/health` availability monitoring)
 
 ---
 
@@ -22,11 +22,16 @@ A full-stack schedule, task, and part-time income management application built w
 * **Timezone-Aware Scheduling:** Set independent start and end timezones per event; timestamps are normalized to UTC in PostgreSQL and rendered in the user's configured timezone.
 * **Recurring Series Management:** Supports `Daily`, `Weekly`, `Biweekly`, `Monthly`, and `Yearly` repeats with optional repeat end dates, single-occurrence edits, and bulk future deletion.
 * **Automatic Public Holidays:** Automatically populates localized public holidays (`US`, `JP`, `GB`, `KR`, `AU`) based on your timezone and language settings.
-* **Browser Notifications:** Configurable pre-event reminder alerts with browser notification support.
+* **Browser & In-App Notifications:** Configurable pre-event reminder alerts (`0`, `5`, `10`, `15`, `30`, `60`, `1440` minutes before) with browser notification permissions and duplicate-alert prevention.
+
+### Apple-Style Hybrid Time Picker & Smart Defaults
+* **Hybrid Time Selection:** Custom time picker modal supporting direct 24-hour keyboard entry alongside quick minute presets (`:00`, `:15`, `:30`, `:45`).
+* **Smart Default Times:** Defaults to the current hour at `:00` when creating a new event, `now + 1 hour` at `:00` when creating a new To-Do, and the previously saved time when editing existing items.
+* **Duration Preservation:** Automatically shifts an event's end time to preserve its previous duration whenever the start time is updated.
 
 ### Integrated To-Do List
 * **Optional Module:** Enable or disable the To-Do List during initial setup or anytime in Settings.
-* **Task & Calendar Sync:** Track tasks with categories, priorities (`LOW`, `MEDIUM`, `HIGH`), favorites, and optional due times, with two-way linking to calendar events.
+* **Task & Calendar Sync:** Track tasks with categories, priorities (`LOW`, `MEDIUM`, `HIGH`), favorites, reminders, and optional due times, with two-way linking to calendar events (`isTodo`, `linkedEventId`).
 
 ### Account, Profile & Localization
 * **Guided Initial Setup:** First-time onboarding flow to configure display language, timezone, and optional modules.
@@ -39,18 +44,38 @@ A full-stack schedule, task, and part-time income management application built w
 
 ---
 
+## Database (Neon PostgreSQL)
+
+* **Cloud Persistence:** Migrated from local H2/MySQL setups to a managed serverless **PostgreSQL** instance on **Neon** (`sslmode=require`), configured via `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, and `SPRING_DATASOURCE_PASSWORD`.
+* **Stored Data Models:**
+  * **Users & Preferences:** Account credentials, profile details, birthday metadata, and `UserAppSettings` (`timezone`, `language`, `enableTodoList`, `enablePayroll`, `enableNotifications`, `setupComplete`).
+  * **Calendar Events:** Event titles, notes, categories (`eventType`), UTC-normalized timestamps with independent `startTimezone` / `endTimezone`, all-day flags, recurrence rules (`isRepeating`, `repeatType`, `endOn`, `repeatEndOn`), and alert offsets.
+  * **To-Do Items:** Task titles, descriptions, categories, priorities, completion states, due dates/times, reminder timestamps, and `linkedEventId` references for calendar synchronization.
+
+---
+
+## Caching & Performance Optimizations
+
+* **Year-Scoped Event Cache (`SharedPreferences`):** Calendar events are serialized to JSON and cached locally on the client under `cached_events_<year>`. On app startup or year navigation, cached events render immediately while `fetchEventsFromJava(silent: true)` refreshes data from the backend in the background.
+* **Session & Settings Cache:** Authentication state (`auth_token`, `auth_username`, `auth_userId`) and user preferences (`auth_user_settings`) are persisted locally for instant startup before syncing with `GET /api/user/settings`.
+* **Logout Cache Invalidation:** Logging out clears all stored authentication keys, cached settings, and `cached_events_*` entries to prevent stale or cross-account data leaks.
+* **Cold-Start Mitigation & Smooth Loading:** Fires a non-blocking `GET /api/health` warm-up request on app launch (`main()`) alongside UptimeRobot health checks to wake Render's free-tier container early, and delays the loading overlay by `100ms` (`showLoadingIfNeeded`) to avoid spinner flicker on fast responses.
+
+---
+
 ## Project Architecture
 
 ```text
 ScheduleCalendar/
 ├── calendar_frontend/          # Flutter (Dart) web & cross-platform client
 │   └── lib/
-│       ├── main.dart               # Calendar views, navigation & app state
+│       ├── main.dart               # Calendar views, caching, navigation & app state
 │       ├── login_page.dart         # Login, registration & password reset
 │       ├── initialSetupPage.dart   # First-time onboarding & UserAppSettings model
 │       ├── settings_page.dart      # Profile, preferences, security & account controls
-│       ├── event_detail_page.dart  # Event creation, editing & recurrence options
-│       ├── todo_list_page.dart     # Task list, filters & event linking
+│       ├── EventDetailPage.dart    # Event details, editing & recurrence deletion
+│       ├── event_model.dart        # DailyEvent model & timezone conversion helpers
+│       ├── todo_list_page.dart     # Task list, filters, hybrid time picker & event linking
 │       └── notification_service.dart
 └── calendar_backend/           # Spring Boot (Java 17) REST API
     └── src/main/java/com/keito/calendar_backend/
@@ -75,7 +100,7 @@ ScheduleCalendar/
 | **Events** | `GET /api/events`, `POST /api/events` | Fetch user events (with yearly/holiday/birthday sync) or create events |
 | **Events** | `PUT /api/events/{id}`, `DELETE /api/events/{id}`, `DELETE /api/events/future/{id}` | Update an event, delete a single event, or delete future occurrences |
 | **Todos** | `GET /api/todos`, `POST /api/todos`, `PUT /api/todos/{id}`, `DELETE /api/todos/{id}` | Manage to-do items and synced calendar tasks |
-| **Health** | `GET /api/health` | Service health check |
+| **Health** | `GET /api/health` | Service health check and cold-start warm-up endpoint |
 
 ---
 
