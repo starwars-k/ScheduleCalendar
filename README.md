@@ -40,6 +40,7 @@ A full-stack schedule, task, and part-time income management application built w
 ### Payroll
 * **Job Profiles:** Add, edit, and delete jobs with a title, place, salary type (`YEARLY`, `MONTHLY`, `DAILY`, or `HOURLY`), and salary amount. Job profiles are stored per account.
 * **Shift-Based Earnings:** Link calendar `Job` events to a job profile to calculate hourly earnings from worked hours or daily earnings from distinct worked dates. Monthly and yearly salary profiles contribute their base rates to both totals.
+* **Bonus Pay:** Add, edit, and delete dated bonuses with an optional job link and notes. Monthly and annual income breakdowns add bonus pay to base/shift pay.
 * **Monthly & Annual Totals:** Review per-job estimates and combined monthly/yearly income in USD or JPY. Existing unlinked shifts continue to use the locally saved default hourly rate.
 
 ### Account, Profile & Localization
@@ -59,6 +60,7 @@ A full-stack schedule, task, and part-time income management application built w
   * **Calendar Events:** Event titles, notes, categories (`eventType`), UTC-normalized timestamps with independent `startTimezone` / `endTimezone`, all-day flags, recurrence rules (`isRepeating`, `repeatType`, `endOn`, `repeatEndOn`), and per-event notification settings (`isNotificationEnabled`, `notificationMinutesBefore`).
   * **To-Do Items:** Task titles, descriptions, categories, priorities, completion states, due dates/times, reminder timestamps, and `linkedEventId` references for calendar synchronization.
   * **Job Profiles:** Job title, place, salary type, salary amount, and creation time, scoped to the owning user. Calendar events may store an optional `jobId` association.
+  * **Bonus Pay:** Bonus title, amount, date, optional job association, and memo, scoped to the owning user.
 
 ---
 
@@ -92,6 +94,8 @@ ScheduleCalendar/
         ├── EventController.java    # Event CRUD, recurrence expansion & holiday sync
         ├── JobController.java      # Authenticated job-profile CRUD
         ├── Job.java                # Job profile and salary fields
+        ├── BonusPayController.java # Authenticated bonus-pay CRUD
+        ├── BonusPay.java           # Bonus pay fields
         ├── TodoController.java     # To-Do CRUD & linked event synchronization
         ├── UserController.java     # Initial setup & user preferences endpoints
         └── WebConfig.java          # CORS configuration
@@ -113,7 +117,9 @@ ScheduleCalendar/
 | **Todos** | `GET /api/todos`, `POST /api/todos`, `PUT /api/todos/{id}`, `DELETE /api/todos/{id}` | Manage to-do items and synced calendar tasks |
 | **Todos** | `PATCH`, `PUT`, or `POST /api/todos/{id}/toggle` and `/favorite` | Toggle completion and favorite state |
 | **Jobs** | `GET /api/jobs`, `POST /api/jobs` | List the authenticated user's jobs or create a job profile |
-| **Jobs** | `PUT /api/jobs/{id}`, `DELETE /api/jobs/{id}` | Update or delete a job profile; deleting a job unlinks its calendar events |
+| **Jobs** | `PUT /api/jobs/{id}`, `DELETE /api/jobs/{id}` | Update or delete a job profile; deleting a job unlinks its calendar events and bonuses |
+| **Bonuses** | `GET /api/bonuses`, `POST /api/bonuses` | List or create bonus-pay records, optionally linked to an owned job |
+| **Bonuses** | `PUT /api/bonuses/{id}`, `DELETE /api/bonuses/{id}` | Update or delete an authenticated user's bonus-pay record |
 | **Health** | `GET /api/health` | Service health check and cold-start warm-up endpoint |
 
 ---
