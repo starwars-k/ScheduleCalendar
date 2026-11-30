@@ -2278,18 +2278,100 @@ class _CalendarPageState extends State<CalendarPage> {
                           GestureDetector(
                             behavior: HitTestBehavior.opaque,
                             onTap: () async {
-                              final DateTime? picked = await showDatePicker(
+                              final DateTime minDate = DateTime(1920, 1, 1);
+                              final DateTime maxDate = DateTime(2100, 12, 31);
+                              DateTime tempPicked = DateTime(
+                                _focusedDay.year,
+                                _focusedDay.month,
+                                _focusedDay.day,
+                              );
+                              if (tempPicked.isBefore(minDate)) tempPicked = minDate;
+                              if (tempPicked.isAfter(maxDate)) tempPicked = maxDate;
+
+                              final DateTime? picked = await showCupertinoModalPopup<DateTime>(
                                 context: context,
-                                initialDate: _focusedDay,
-                                firstDate: DateTime(2000, 1, 1),
-                                lastDate: DateTime(2100, 12, 31),
+                                builder: (ctx) => Container(
+                                  height: 300,
+                                  decoration: const BoxDecoration(
+                                    color: Color(0xFFF2F2F7),
+                                    borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+                                  ),
+                                  child: SafeArea(
+                                    top: false,
+                                    child: Column(
+                                      children: [
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                          decoration: const BoxDecoration(
+                                            color: Colors.white,
+                                            borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+                                            border: Border(
+                                              bottom: BorderSide(color: appleHairline, width: 0.5),
+                                            ),
+                                          ),
+                                          child: Row(
+                                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                            children: [
+                                              CupertinoButton(
+                                                padding: const EdgeInsets.symmetric(horizontal: 12),
+                                                onPressed: () => Navigator.of(ctx).pop(null),
+                                                child: Text(
+                                                  isJapanese ? 'キャンセル' : 'Cancel',
+                                                  style: const TextStyle(
+                                                    color: appleSecondaryLabel,
+                                                    fontSize: 16,
+                                                  ),
+                                                ),
+                                              ),
+                                              Text(
+                                                isJapanese ? '日付を選択' : 'Select Date',
+                                                style: const TextStyle(
+                                                  fontSize: 16,
+                                                  fontWeight: FontWeight.w600,
+                                                  color: Colors.black,
+                                                  decoration: TextDecoration.none,
+                                                ),
+                                              ),
+                                              CupertinoButton(
+                                                padding: const EdgeInsets.symmetric(horizontal: 12),
+                                                onPressed: () => Navigator.of(ctx).pop(tempPicked),
+                                                child: Text(
+                                                  isJapanese ? '完了' : 'Done',
+                                                  style: const TextStyle(
+                                                    color: appleRed,
+                                                    fontSize: 16,
+                                                    fontWeight: FontWeight.w600,
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                        Expanded(
+                                          child: CupertinoDatePicker(
+                                            mode: CupertinoDatePickerMode.date,
+                                            initialDateTime: tempPicked,
+                                            minimumDate: minDate,
+                                            maximumDate: maxDate,
+                                            onDateTimeChanged: (DateTime newDate) {
+                                              tempPicked = newDate;
+                                            },
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
                               );
                               if (picked != null) {
+                                final bool yearChanged = picked.year != _focusedDay.year;
                                 setState(() {
                                   _focusedDay = picked;
                                   _selectedDay = picked;
                                 });
-                                await fetchEventsFromJava(targetYear: picked.year);
+                                if (yearChanged) {
+                                  await fetchEventsFromJava(targetYear: picked.year);
+                                }
                               }
                             },
                             child: Padding(
