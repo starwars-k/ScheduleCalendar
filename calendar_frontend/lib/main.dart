@@ -3003,14 +3003,6 @@ class _CalendarPageState extends State<CalendarPage> {
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          if (widget.username.isNotEmpty)
-                            Text(
-                              widget.username,
-                              style: const TextStyle(
-                                fontSize: 12,
-                                color: appleSecondaryLabel,
-                              ),
-                            ),
                           Text(
                             nonCalendarTitle,
                             style: TextStyle(

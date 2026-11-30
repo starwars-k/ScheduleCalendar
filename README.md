@@ -20,6 +20,7 @@ A full-stack schedule, task, and part-time income management application built w
 
 ### Multi-Timezone Calendar & Recurring Events
 * **Apple Calendar Views:** Browse a monthly calendar and a continuous year view covering 1920–2100. The year view shows twelve mini-months per year and returns to the selected month when a mini-month is tapped.
+* **Consistent Tab Headers:** Main tabs display the `Schedule Calendar` app header; To-Do List, Payroll, and Settings show their page title without a username above it.
 * **Timezone-Aware Scheduling:** Set independent start and end timezones per event; timestamps are normalized to UTC in PostgreSQL and rendered in the user's configured timezone.
 * **Recurring Series Management:** Supports `Daily`, `Weekly`, `Biweekly`, `Monthly`, and `Yearly` repeats with optional repeat end dates, single-occurrence edits, and bulk future deletion.
 * **Automatic Public Holidays:** Automatically populates localized public holidays (`US`, `JP`, `GB`, `KR`, `AU`) based on your timezone and language settings.
