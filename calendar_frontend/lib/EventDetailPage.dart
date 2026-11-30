@@ -44,6 +44,10 @@ class _EventDetailPageState extends State<EventDetailPage> {
   late String _eventType;
   late String _eventTitle;
   late String _eventDescription;
+  late bool _isRepeating;
+  late String _repeatType;
+  late Set<String> _repeatDays;
+  bool _isRepeatDirty = false;
   late int? _jobId;
   late int _breakMinutes;
   late double _deductionAmount;
@@ -60,6 +64,33 @@ class _EventDetailPageState extends State<EventDetailPage> {
   static const Color _appleGroupedBg = Color(0xFFF2F2F7);
   static const Color _appleHairline = Color(0xFFE5E5EA);
   static const Color _appleSecondaryLabel = Color(0xFF8E8E93);
+  static const List<String> _repeatDayTokens = [
+    'SUN',
+    'MON',
+    'TUE',
+    'WED',
+    'THU',
+    'FRI',
+    'SAT',
+  ];
+  static const List<String> _repeatDayLabelsEn = [
+    'Sun',
+    'Mon',
+    'Tue',
+    'Wed',
+    'Thu',
+    'Fri',
+    'Sat',
+  ];
+  static const List<String> _repeatDayLabelsJa = [
+    '日',
+    '月',
+    '火',
+    '水',
+    '木',
+    '金',
+    '土',
+  ];
 
   Map<String, String> _headers({bool json = false}) {
     final headers = <String, String>{
@@ -114,6 +145,13 @@ class _EventDetailPageState extends State<EventDetailPage> {
     _eventType = widget.event.eventType;
     _eventTitle = widget.event.title;
     _eventDescription = widget.event.description;
+    _isRepeating = widget.event.isRepeating == true;
+    _repeatType = widget.event.repeatType ?? 'None';
+    _repeatDays = (widget.event.repeatDays ?? '')
+        .split(',')
+        .map((day) => day.trim().toUpperCase())
+        .where(_repeatDayTokens.contains)
+        .toSet();
     _jobId = widget.event.jobId;
     _breakMinutes = widget.event.breakMinutes;
     _deductionAmount = widget.event.deductionAmount;
@@ -144,6 +182,68 @@ class _EventDetailPageState extends State<EventDetailPage> {
 
   String _formatPayrollAmount(double amount) =>
       amount.toStringAsFixed(widget.currency == 'JPY' ? 0 : 2);
+
+  String _repeatTypeLabel(String type) {
+    if (type == 'CUSTOM') {
+      return widget.isJapanese ? '曜日指定（日〜土）' : 'Custom (Sun - Sat)';
+    }
+    return type;
+  }
+
+  Future<void> _selectRepeatType() async {
+    final selected = await showCupertinoModalPopup<String>(
+      context: context,
+      builder: (sheetContext) => CupertinoActionSheet(
+        title: Text(widget.isJapanese ? '繰り返し' : 'Repeat'),
+        actions: [
+          for (final type in [
+            'None',
+            'Daily',
+            'Weekly',
+            'Biweekly',
+            'Monthly',
+            'Yearly',
+            'CUSTOM',
+          ])
+            CupertinoActionSheetAction(
+              onPressed: () => Navigator.pop(sheetContext, type),
+              child: Text(_repeatTypeLabel(type)),
+            ),
+        ],
+        cancelButton: CupertinoActionSheetAction(
+          isDefaultAction: true,
+          onPressed: () => Navigator.pop(sheetContext),
+          child: Text(widget.isJapanese ? 'キャンセル' : 'Cancel'),
+        ),
+      ),
+    );
+    if (selected == null || !mounted) return;
+    setState(() {
+      _isRepeating = selected != 'None';
+      _repeatType = selected;
+      if (selected == 'CUSTOM' && _repeatDays.isEmpty) {
+        final start = widget.event.displayStartTime ?? widget.event.displayEndTime;
+        _repeatDays.add(_repeatDayTokens[start.weekday % 7]);
+      }
+      _isRepeatDirty = true;
+    });
+  }
+
+  Future<void> _saveRepeatSettings() async {
+    if (_isRepeating && _repeatType == 'CUSTOM' && _repeatDays.isEmpty) {
+      _showShiftPayrollMessage(
+        widget.isJapanese
+            ? '繰り返す曜日を1つ以上選択してください'
+            : 'Select at least one weekday for this repeat.',
+      );
+      return;
+    }
+    if (!await _updateEventOnServer() && mounted) {
+      _showShiftPayrollMessage(
+        widget.isJapanese ? '繰り返し設定を保存できませんでした' : 'Could not save repeat settings.',
+      );
+    }
+  }
 
   Future<void> _deleteSingleEvent() async {
     try {
@@ -299,8 +399,11 @@ class _EventDetailPageState extends State<EventDetailPage> {
           'startTimezone': widget.event.startTimezone,
           'endTimezone': widget.event.endTimezone,
           'isAllDay': widget.event.isAllDay,
-          'isRepeating': widget.event.isRepeating,
-          'repeatType': widget.event.repeatType ?? 'None',
+          'isRepeating': _isRepeating,
+          'repeatType': _isRepeating ? _repeatType : 'None',
+          'repeatDays': _isRepeating && _repeatType == 'CUSTOM'
+              ? _repeatDayTokens.where(_repeatDays.contains).join(',')
+              : null,
           'endOn': widget.event.endOn ?? (widget.event.repeatEndOn != null),
           'repeatEndOn': widget.event.repeatEndOn != null
               ? DailyEvent.convertUtcToTimezone(
@@ -320,6 +423,9 @@ class _EventDetailPageState extends State<EventDetailPage> {
         );
         if (response.statusCode == 200 || response.statusCode == 204) {
           widget.onUpdate();
+          if (_isRepeatDirty && mounted) {
+            setState(() => _isRepeatDirty = false);
+          }
           succeeded = true;
         } else if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -762,10 +868,7 @@ class _EventDetailPageState extends State<EventDetailPage> {
   Widget build(BuildContext context) {
     final Color eventColor = _getEventColor(_eventType);
     final List<String> timeLines = _buildAppleTimeLines();
-    final bool hasRepeat =
-        widget.event.isRepeating == true &&
-        widget.event.repeatType != null &&
-        widget.event.repeatType != 'None';
+    final bool hasRepeat = _isRepeating && _repeatType != 'None';
 
     return PopScope(
       canPop: true,
@@ -924,8 +1027,8 @@ class _EventDetailPageState extends State<EventDetailPage> {
                                   const SizedBox(width: 6),
                                   Text(
                                     widget.isJapanese
-                                        ? '繰り返し: ${widget.event.repeatType}'
-                                        : 'Repeats ${widget.event.repeatType}',
+                                        ? '繰り返し: ${_repeatTypeLabel(_repeatType)}'
+                                        : 'Repeats ${_repeatTypeLabel(_repeatType)}',
                                     style: const TextStyle(
                                       fontSize: 14,
                                       fontWeight: FontWeight.w500,
@@ -966,6 +1069,154 @@ class _EventDetailPageState extends State<EventDetailPage> {
                         ),
                       ),
                       const SizedBox(height: 16),
+
+                      if (!widget.event.isTodo) ...[
+                        Container(
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Column(
+                            children: [
+                              CupertinoButton(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                  vertical: 12,
+                                ),
+                                onPressed: _selectRepeatType,
+                                child: Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Text(
+                                      widget.isJapanese
+                                          ? '繰り返し'
+                                          : 'Repeat',
+                                      style: const TextStyle(
+                                        color: Colors.black,
+                                        fontSize: 15,
+                                      ),
+                                    ),
+                                    Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Text(
+                                          _repeatTypeLabel(
+                                            _isRepeating
+                                                ? _repeatType
+                                                : 'None',
+                                          ),
+                                          style: const TextStyle(
+                                            color: _appleSecondaryLabel,
+                                            fontSize: 15,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 6),
+                                        const Icon(
+                                          CupertinoIcons
+                                              .chevron_up_chevron_down,
+                                          size: 16,
+                                          color: _appleSecondaryLabel,
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              if (_isRepeating && _repeatType == 'CUSTOM') ...[
+                                const Divider(
+                                  height: 1,
+                                  indent: 16,
+                                  color: _appleHairline,
+                                ),
+                                Padding(
+                                  padding: const EdgeInsets.all(12),
+                                  child: Row(
+                                    children: List.generate(
+                                      _repeatDayTokens.length,
+                                      (index) {
+                                        final token = _repeatDayTokens[index];
+                                        final selected = _repeatDays.contains(
+                                          token,
+                                        );
+                                        return Expanded(
+                                          child: Padding(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 2,
+                                            ),
+                                            child: GestureDetector(
+                                              behavior: HitTestBehavior.opaque,
+                                              onTap: () => setState(() {
+                                                if (selected) {
+                                                  _repeatDays.remove(token);
+                                                } else {
+                                                  _repeatDays.add(token);
+                                                }
+                                                _isRepeatDirty = true;
+                                              }),
+                                              child: AnimatedContainer(
+                                                duration: const Duration(
+                                                  milliseconds: 150,
+                                                ),
+                                                height: 34,
+                                                decoration: BoxDecoration(
+                                                  color: selected
+                                                      ? _appleRed
+                                                      : _appleGroupedBg,
+                                                  borderRadius:
+                                                      BorderRadius.circular(18),
+                                                ),
+                                                alignment: Alignment.center,
+                                                child: Text(
+                                                  widget.isJapanese
+                                                      ? _repeatDayLabelsJa[index]
+                                                      : _repeatDayLabelsEn[index],
+                                                  style: TextStyle(
+                                                    color: selected
+                                                        ? Colors.white
+                                                        : Colors.black87,
+                                                    fontSize: 12,
+                                                    fontWeight: FontWeight.w600,
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                        );
+                                      },
+                                    ),
+                                  ),
+                                ),
+                              ],
+                              if (_isRepeatDirty) ...[
+                                const Divider(
+                                  height: 1,
+                                  indent: 16,
+                                  color: _appleHairline,
+                                ),
+                                CupertinoButton(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 16,
+                                    vertical: 10,
+                                  ),
+                                  onPressed: _saveRepeatSettings,
+                                  child: Text(
+                                    widget.isJapanese
+                                        ? '繰り返し設定を保存'
+                                        : 'Save Repeat Settings',
+                                    style: const TextStyle(
+                                      color: _appleRed,
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                      ],
 
                       // Card 2: Calendar / Event Type Picker
                       Container(
