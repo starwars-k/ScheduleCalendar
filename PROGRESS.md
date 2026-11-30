@@ -4,8 +4,8 @@ Last updated: 2026-11-30
 
 ## In Progress / Open Branches & Issues
 
-- **Current task:** `refactor/plain-inquiry-content-triage` for [Issue #37](https://github.com/starwars-k/ScheduleCalendar/issues/37); the existing inquiry implementation is verified, and this PR corrects the progress snapshot.
-- **Open Pull Requests:** None at the time of this update.
+- **Current task:** `refactor/plain-inquiry-content-triage` for [Issue #37](https://github.com/starwars-k/ScheduleCalendar/issues/37); the existing inquiry implementation is verified, and [PR #38](https://github.com/starwars-k/ScheduleCalendar/pull/38) corrects the progress snapshot.
+- **Open Pull Requests:** [PR #38](https://github.com/starwars-k/ScheduleCalendar/pull/38), closing Issue #37 on merge.
 - The example branch `feat/settings-inquiry-copilot-trigger` is already merged as [PR #28](https://github.com/starwars-k/ScheduleCalendar/pull/28), not open work.
 - **Remote branch refs without open PRs:** `origin/feat/apple-year-date-picker` and `origin/fix/birthday-event-type-timezone` have no commits ahead of `main`; they appear stale and need review before cleanup.
 - **Open issues with unchecked checklists, although implementation has merged:**
