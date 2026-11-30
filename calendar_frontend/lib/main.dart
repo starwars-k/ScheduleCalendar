@@ -221,9 +221,6 @@ class _CalendarPageState extends State<CalendarPage> {
   final Set<String> _sentNotificationKeys = {};
   int _currentTabIndex = 0;
   late UserAppSettings _activeSettings;
-  bool _showStartTimezonePicker = false;
-  bool _showEndTimezonePicker = false;
-  final bool _isSearching = false;
   DateTime _repeatEndDate = DateTime.now().add(const Duration(days: 1));
   CalendarFormat _calendarFormat = CalendarFormat.month;
   bool _isYearView = false;
@@ -508,8 +505,6 @@ class _CalendarPageState extends State<CalendarPage> {
         : _startTimezone;
     _isAllDay = isEditing ? eventToEdit.isAllDay : false;
     _isRepeating = isEditing ? eventToEdit.isRepeating : false;
-    _showStartTimezonePicker = false;
-    _showEndTimezonePicker = false;
     _repeatType =
         (_isRepeating &&
             isEditing &&
