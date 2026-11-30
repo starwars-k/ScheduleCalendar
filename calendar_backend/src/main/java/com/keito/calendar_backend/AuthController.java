@@ -31,6 +31,7 @@ public class AuthController {
         res.put("enableTodoList", user.isEnableTodoList());
         res.put("enablePayroll", user.isEnablePayroll());
         res.put("enableNotifications", user.isEnableNotifications());
+        res.put("showBirthdayAge", user.isShowBirthdayAge());
         res.put("setupComplete", user.isSetupComplete());
         return res;
     }
@@ -91,21 +92,14 @@ public class AuthController {
             return ResponseEntity.badRequest().body(Map.of("error", "Please enter a valid email address"));
         }
 
-        Optional<String> tokenOpt = authService.initiatePasswordReset(email);
-        if (tokenOpt.isEmpty()) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "No account found with that email address"));
+        if (!authService.isEmailDeliveryConfigured()) {
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                    .body(Map.of("error", "Password reset is unavailable right now."));
         }
-        boolean emailSent = authService.isEmailDeliveryConfigured();
-        if (emailSent) {
-            return ResponseEntity.ok(Map.of(
-                    "emailSent", true,
-                    "message", "Password reset code sent to your email."
-            ));
-        }
+        authService.initiatePasswordReset(email);
         return ResponseEntity.ok(Map.of(
-                "emailSent", false,
-                "resetToken", tokenOpt.get(),
-                "message", "Use the reset code below to set a new password."
+                "emailSent", true,
+                "message", "If an account exists for that address, a password reset code has been sent."
         ));
     }
 
@@ -155,11 +149,12 @@ public class AuthController {
             Boolean enableTodoList = request.get("enableTodoList") instanceof Boolean b1 ? b1 : null;
             Boolean enablePayroll = request.get("enablePayroll") instanceof Boolean b2 ? b2 : null;
             Boolean enableNotifications = request.get("enableNotifications") instanceof Boolean b3 ? b3 : null;
-            Boolean setupComplete = request.get("setupComplete") instanceof Boolean b4 ? b4 : null;
+            Boolean showBirthdayAge = request.get("showBirthdayAge") instanceof Boolean b4 ? b4 : null;
+            Boolean setupComplete = request.get("setupComplete") instanceof Boolean b5 ? b5 : null;
 
             User updated = authService.updateUserSettings(
                     userId, username, email, birthday, currency, timezone, language,
-                    enableTodoList, enablePayroll, enableNotifications, setupComplete
+                    enableTodoList, enablePayroll, enableNotifications, showBirthdayAge, setupComplete
             );
             return ResponseEntity.ok(buildAuthResponse(token, updated));
         } catch (IllegalArgumentException e) {

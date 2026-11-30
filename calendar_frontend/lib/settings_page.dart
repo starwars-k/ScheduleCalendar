@@ -35,6 +35,7 @@ class _SettingsPageState extends State<SettingsPage> {
   late bool _enableTodoList;
   late bool _enablePayroll;
   late bool _enableNotification;
+  late bool _showBirthdayAge;
   late String _savedUsername;
   late String _savedEmail;
   DateTime? _birthday;
@@ -55,6 +56,7 @@ class _SettingsPageState extends State<SettingsPage> {
     _enableTodoList = widget.initialSettings.enableTodoList;
     _enablePayroll = widget.initialSettings.enablePayroll;
     _enableNotification = widget.initialSettings.enableNotifications;
+    _showBirthdayAge = widget.initialSettings.showBirthdayAge;
     _savedUsername = widget.username;
     _savedEmail = widget.initialSettings.email;
     if (widget.initialSettings.birthday.isNotEmpty) {
@@ -107,7 +109,9 @@ class _SettingsPageState extends State<SettingsPage> {
     String? currencyOverride,
     String? languageOverride,
     bool? enableTodoListOverride,
+    bool? enablePayrollOverride,
     bool? enableNotificationsOverride,
+    bool? showBirthdayAgeOverride,
     bool showSuccessToast = false,
   }) async {
     final nextUsername = (usernameOverride ?? _savedUsername).trim();
@@ -134,7 +138,10 @@ class _SettingsPageState extends State<SettingsPage> {
     final nextCurrency = currencyOverride ?? _currency;
     final nextLanguage = languageOverride ?? _language;
     final nextTodo = enableTodoListOverride ?? _enableTodoList;
+    final nextPayroll = enablePayrollOverride ?? _enablePayroll;
     final nextNotification = enableNotificationsOverride ?? _enableNotification;
+    final nextShowBirthdayAge =
+        showBirthdayAgeOverride ?? _showBirthdayAge;
 
     try {
       final response = await http.put(
@@ -151,8 +158,9 @@ class _SettingsPageState extends State<SettingsPage> {
           'timezone': _timezone,
           'language': nextLanguage,
           'enableTodoList': nextTodo,
-          'enablePayroll': false,
+          'enablePayroll': nextPayroll,
           'enableNotifications': nextNotification,
+          'showBirthdayAge': nextShowBirthdayAge,
           'setupComplete': true,
         }),
       );
@@ -175,6 +183,7 @@ class _SettingsPageState extends State<SettingsPage> {
             _enableTodoList = updated.enableTodoList;
             _enablePayroll = updated.enablePayroll;
             _enableNotification = updated.enableNotifications;
+            _showBirthdayAge = updated.showBirthdayAge;
             _birthday = updated.birthday.isNotEmpty ? DateTime.tryParse(updated.birthday) : null;
           });
         }
@@ -219,6 +228,7 @@ class _SettingsPageState extends State<SettingsPage> {
           enableTodoList: _enableTodoList,
           enablePayroll: _enablePayroll,
           enableNotifications: _enableNotification,
+          showBirthdayAge: _showBirthdayAge,
           setupComplete: true,
         ),
         isJa: _isJa,
@@ -230,6 +240,7 @@ class _SettingsPageState extends State<SettingsPage> {
       setState(() {
         _savedUsername = updatedUsername;
         _savedEmail = updated.email;
+        _showBirthdayAge = updated.showBirthdayAge;
       });
       widget.onSettingsUpdated(updated);
       _showSnack(_isJa ? 'アカウント情報を更新しました。' : 'Account info updated.');
@@ -240,11 +251,42 @@ class _SettingsPageState extends State<SettingsPage> {
     if(_birthday != null) return;
     final now = DateTime.now();
     final prev = _birthday;
-    final picked = await showDatePicker(
+    DateTime selectedDate = _birthday ?? DateTime(2000, 1, 1);
+    final picked = await showCupertinoModalPopup<DateTime>(
       context: context,
-      initialDate: _birthday ?? DateTime(2000, 1, 1),
-      firstDate: DateTime(1920, 1, 1),
-      lastDate: now,
+      builder: (ctx) => SafeArea(
+        top: false,
+        child: Container(
+          height: 280,
+          color: CupertinoColors.systemBackground.resolveFrom(ctx),
+          child: Column(
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  CupertinoButton(
+                    onPressed: () => Navigator.of(ctx).pop(),
+                    child: Text(_isJa ? 'キャンセル' : 'Cancel'),
+                  ),
+                  CupertinoButton(
+                    onPressed: () => Navigator.of(ctx).pop(selectedDate),
+                    child: Text(_isJa ? '完了' : 'Done'),
+                  ),
+                ],
+              ),
+              Expanded(
+                child: CupertinoDatePicker(
+                  mode: CupertinoDatePickerMode.date,
+                  initialDateTime: selectedDate,
+                  minimumDate: DateTime(1920, 1, 1),
+                  maximumDate: now,
+                  onDateTimeChanged: (date) => selectedDate = date,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
     if (picked == null || !mounted) return;
 
@@ -640,24 +682,6 @@ class _SettingsPageState extends State<SettingsPage> {
     );
   }
 
-  Widget _buildComingSoonBadge() {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-      decoration: BoxDecoration(
-        color: Colors.amber.shade100,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Text(
-        _isJa ? '順次追加予定' : 'Coming Soon',
-        style: TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w600,
-          color: Colors.amber.shade900,
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -842,7 +866,29 @@ class _SettingsPageState extends State<SettingsPage> {
                       },
                     ),
                     
-                    // 2. Todo List Page Settings
+                    // Birthday event display
+                    ListTile(
+                      leading: const Icon(CupertinoIcons.gift, color: appleRed),
+                      title: Text(
+                        _isJa
+                            ? '誕生日イベントの年齢表示'
+                            : 'Show Age on Birthday Events',
+                      ),
+                      trailing: CupertinoSwitch(
+                        activeTrackColor: appleRed,
+                        value: _showBirthdayAge,
+                        onChanged: (value) async {
+                          final previous = _showBirthdayAge;
+                          setState(() => _showBirthdayAge = value);
+                          final ok = await _autoSaveSettings(
+                            showBirthdayAgeOverride: value,
+                          );
+                          if (!ok && mounted) {
+                            setState(() => _showBirthdayAge = previous);
+                          }
+                        },
+                      ),
+                    ),
                     const Divider(height: 1, indent: 54, color: appleHairline),
                     ListTile(
                       leading: const Icon(CupertinoIcons.checkmark_circle, color: appleRed),
@@ -870,25 +916,28 @@ class _SettingsPageState extends State<SettingsPage> {
                     // 3. Payroll Page Setting
                     const Divider(height: 1, indent: 54, color: appleHairline),
                     ListTile(
-                      leading: const Icon(CupertinoIcons.money_dollar_circle, color: appleSecondaryLabel),
-                      title: Wrap(
-                        spacing: 8,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          Text(
-                            _isJa ? '給与計算' : 'Payroll',
-                            style: const TextStyle(color: appleSecondaryLabel),
-                          ),
-                          _buildComingSoonBadge(),
-                        ],
-                      ),
+                      leading: const Icon(CupertinoIcons.money_dollar_circle, color: appleRed),
+                      title: Text(_isJa ? '給与計算' : 'Payroll'),
                       subtitle: Text(
                         _isJa
-                            ? 'シフトや勤務時間から見込み給与を自動計算します'
-                            : 'Track work hours and calculate estimated earnings',
+                            ? '勤務予定から見込み給与を計算します'
+                            : 'Estimate earnings from scheduled Job shifts',
                         style: const TextStyle(fontSize: 12, color: appleSecondaryLabel),
                       ),
-                      trailing: const CupertinoSwitch(value: false, onChanged: null),
+                      trailing: CupertinoSwitch(
+                        activeTrackColor: appleRed,
+                        value: _enablePayroll,
+                        onChanged: (v) async {
+                          final prev = _enablePayroll;
+                          setState(() => _enablePayroll = v);
+                          final ok = await _autoSaveSettings(
+                            enablePayrollOverride: v,
+                          );
+                          if (!ok && mounted) {
+                            setState(() => _enablePayroll = prev);
+                          }
+                        },
+                      ),
                     ),
                     
                     // 4.Payroll Currency(通貨) Picker
@@ -1123,6 +1172,7 @@ class _EditAccountDialogState extends State<_EditAccountDialog> {
           'enableTodoList': widget.currentSettings.enableTodoList,
           'enablePayroll': widget.currentSettings.enablePayroll,
           'enableNotifications': widget.currentSettings.enableNotifications,
+          'showBirthdayAge': widget.currentSettings.showBirthdayAge,
           'setupComplete': true,
         }),
       );

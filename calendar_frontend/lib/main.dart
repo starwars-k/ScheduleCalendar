@@ -3,6 +3,7 @@ import 'package:calendar_frontend/login_page.dart';
 import 'package:calendar_frontend/initialSetupPage.dart';
 import 'package:calendar_frontend/event_model.dart';
 import 'package:calendar_frontend/todo_list_page.dart';
+import 'package:calendar_frontend/payroll_page.dart';
 import 'package:calendar_frontend/settings_page.dart';
 import 'package:calendar_frontend/notification_service.dart';
 
@@ -33,33 +34,31 @@ void main() {
         .catchError((_) => http.Response('', 503)),
   );
   runApp(
-      MaterialApp(
-        title: 'Schedule Calendar',
-        home: const AuthGatePage(),
-        builder: (context, child) {
-          return Stack(
-            children: [
-              child!,
-              ValueListenableBuilder<bool>(
-                valueListenable: globalLoading,
-                builder: (context, isLoading, child) {
-                  if (!isLoading) return const SizedBox.shrink();
-                  return Container(
-                    color: Colors.black.withOpacity(0.3),
-                    child: const Center(
-                      child: CircularProgressIndicator(
-                        color: Colors.black,
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ],
-          );
-        },
-      ),
-    );
-  }
+    MaterialApp(
+      title: 'Schedule Calendar',
+      home: const AuthGatePage(),
+      builder: (context, child) {
+        return Stack(
+          children: [
+            child!,
+            ValueListenableBuilder<bool>(
+              valueListenable: globalLoading,
+              builder: (context, isLoading, child) {
+                if (!isLoading) return const SizedBox.shrink();
+                return Container(
+                  color: Colors.black.withOpacity(0.3),
+                  child: const Center(
+                    child: CircularProgressIndicator(color: Colors.black),
+                  ),
+                );
+              },
+            ),
+          ],
+        );
+      },
+    ),
+  );
+}
 
 class AuthGatePage extends StatefulWidget {
   const AuthGatePage({super.key});
@@ -89,7 +88,9 @@ class _AuthGatePageState extends State<AuthGatePage> {
 
     if (!mounted) return;
     setState(() {
-      _token = (savedToken != null && savedToken.isNotEmpty) ? savedToken : null;
+      _token = (savedToken != null && savedToken.isNotEmpty)
+          ? savedToken
+          : null;
       _username = savedUsername;
       _appSettings = cachedSettings;
       _checkingAuth = false;
@@ -109,7 +110,7 @@ class _AuthGatePageState extends State<AuthGatePage> {
           setState(() {
             _appSettings = freshSettings;
           });
-        }else if (response.statusCode == 401 && mounted){
+        } else if (response.statusCode == 401 && mounted) {
           await _logout();
         }
       } catch (_) {}
@@ -122,7 +123,11 @@ class _AuthGatePageState extends State<AuthGatePage> {
     await prefs.remove('auth_username');
     await prefs.remove('auth_userId');
     await prefs.remove('auth_user_settings');
-    for (final key in prefs.getKeys().where((k) => k.startsWith('cached_events_')).toList()) {
+    for (final key
+        in prefs
+            .getKeys()
+            .where((k) => k.startsWith('cached_events_'))
+            .toList()) {
       await prefs.remove(key);
     }
     if (!mounted) return;
@@ -137,9 +142,7 @@ class _AuthGatePageState extends State<AuthGatePage> {
   @override
   Widget build(BuildContext context) {
     if (_checkingAuth) {
-      return const Scaffold(
-        body: Center(child: CircularProgressIndicator()),
-      );
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
     if (_token == null) {
       return LoginPage(
@@ -243,16 +246,46 @@ class _CalendarPageState extends State<CalendarPage> {
       if (event.isTodo) {
         return isSameDay(event.displayEndTime, _selectedDay);
       }
-      final dayStart = DateTime(_selectedDay.year, _selectedDay.month, _selectedDay.day, 0, 0, 0);
-      final dayEnd = DateTime(_selectedDay.year, _selectedDay.month, _selectedDay.day, 23, 59, 59);
-      return event.displayEffectiveTime.isBefore(dayEnd) && event.displayEndTime.isAfter(dayStart);
+      final dayStart = DateTime(
+        _selectedDay.year,
+        _selectedDay.month,
+        _selectedDay.day,
+        0,
+        0,
+        0,
+      );
+      final dayEnd = DateTime(
+        _selectedDay.year,
+        _selectedDay.month,
+        _selectedDay.day,
+        23,
+        59,
+        59,
+      );
+      return event.displayEffectiveTime.isBefore(dayEnd) &&
+          event.displayEndTime.isAfter(dayStart);
     }).toList();
-    list.sort((a, b) => a.displayEffectiveTime.compareTo(b.displayEffectiveTime));
+    list.sort(
+      (a, b) => a.displayEffectiveTime.compareTo(b.displayEffectiveTime),
+    );
     return list;
   }
 
-  final List<String> _eventTypes = ['Task', 'Job', 'Class', 'Birthday', 'Personal', 'Holiday'];
-  final List<String> _repeatOptions = ['Daily', 'Weekly', 'Biweekly', 'Monthly', 'Yearly'];
+  final List<String> _eventTypes = [
+    'Task',
+    'Job',
+    'Class',
+    'Birthday',
+    'Personal',
+    'Holiday',
+  ];
+  final List<String> _repeatOptions = [
+    'Daily',
+    'Weekly',
+    'Biweekly',
+    'Monthly',
+    'Yearly',
+  ];
 
   Color _getEventColor(String type) {
     switch (type) {
@@ -270,6 +303,26 @@ class _CalendarPageState extends State<CalendarPage> {
         return Colors.grey;
       default:
         return Colors.black;
+    }
+  }
+
+  String _eventTypeLabel(String type, bool isJapanese) {
+    if (!isJapanese) return type;
+    switch (type) {
+      case 'Task':
+        return 'タスク';
+      case 'Job':
+        return '仕事';
+      case 'Class':
+        return '授業';
+      case 'Birthday':
+        return '誕生日';
+      case 'Personal':
+        return '個人';
+      case 'Holiday':
+        return '祝日';
+      default:
+        return type;
     }
   }
 
@@ -314,12 +367,26 @@ class _CalendarPageState extends State<CalendarPage> {
       if (!event.isNotificationEnabled || event.isComplete) continue;
       final DateTime baseTime = event.isTodo
           ? (event.isAllDay
-              ? DateTime(event.displayEndTime.year, event.displayEndTime.month, event.displayEndTime.day, 9, 0)
-              : event.displayEndTime)
+                ? DateTime(
+                    event.displayEndTime.year,
+                    event.displayEndTime.month,
+                    event.displayEndTime.day,
+                    9,
+                    0,
+                  )
+                : event.displayEndTime)
           : (event.isAllDay
-              ? DateTime(event.displayEffectiveTime.year, event.displayEffectiveTime.month, event.displayEffectiveTime.day, 9, 0)
-              : event.displayEffectiveTime);
-      final DateTime notifyAt = baseTime.subtract(Duration(minutes: event.notificationMinutesBefore));
+                ? DateTime(
+                    event.displayEffectiveTime.year,
+                    event.displayEffectiveTime.month,
+                    event.displayEffectiveTime.day,
+                    9,
+                    0,
+                  )
+                : event.displayEffectiveTime);
+      final DateTime notifyAt = baseTime.subtract(
+        Duration(minutes: event.notificationMinutesBefore),
+      );
       final diffSeconds = now.difference(notifyAt).inSeconds;
       if (diffSeconds >= 0 && diffSeconds < 120) {
         final key = '${event.id ?? event.title}_${notifyAt.toIso8601String()}';
@@ -338,12 +405,19 @@ class _CalendarPageState extends State<CalendarPage> {
             backgroundColor: const Color(0xFF1C1C1E),
             content: Row(
               children: [
-                const Icon(CupertinoIcons.bell_fill, color: Color(0xFFFF3B30), size: 18),
+                const Icon(
+                  CupertinoIcons.bell_fill,
+                  color: Color(0xFFFF3B30),
+                  size: 18,
+                ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
                     '${event.title} ($timeLabel)',
-                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
               ],
@@ -352,7 +426,7 @@ class _CalendarPageState extends State<CalendarPage> {
         );
       }
     }
-  }  
+  }
 
   Future<void> _initLoadEvents() async {
     final bool hasCache = await _loadCachedEvents(_focusedDay.year);
@@ -384,7 +458,6 @@ class _CalendarPageState extends State<CalendarPage> {
     } catch (_) {}
   }
 
-
   Future<bool?> _showAddEventDialog(
     BuildContext context,
     DateTime initialDate, {
@@ -395,48 +468,70 @@ class _CalendarPageState extends State<CalendarPage> {
     _titleController.text = isEditing ? eventToEdit.title : '';
     _memoController.text = isEditing ? eventToEdit.description : '';
     _isTodo = _activeSettings.enableTodoList
-      ?(isEditing ? eventToEdit.isTodo : false)
-      :false;
+        ? (isEditing ? eventToEdit.isTodo : false)
+        : false;
     _setDueTime = (_isTodo && isEditing) ? !eventToEdit.isAllDay : false;
     _isComplete = isEditing ? eventToEdit.isComplete : false;
-    _isNotificationEnabled = isEditing ? eventToEdit.isNotificationEnabled : false;
-    _notificationMinutesBefore = isEditing ? eventToEdit.notificationMinutesBefore : 15;
+    _isNotificationEnabled = isEditing
+        ? eventToEdit.isNotificationEnabled
+        : false;
+    _notificationMinutesBefore = isEditing
+        ? eventToEdit.notificationMinutesBefore
+        : 15;
     final DateTime now = DateTime.now();
     final DateTime? previousStartTime = (isEditing && !eventToEdit.isAllDay)
         ? (eventToEdit.displayStartTime ??
-            eventToEdit.displayEndTime.subtract(const Duration(hours: 1)))
+              eventToEdit.displayEndTime.subtract(const Duration(hours: 1)))
         : null;
-    final DateTime? previousEndTime =
-        (isEditing && !eventToEdit.isAllDay) ? eventToEdit.displayEndTime : null;
-    _startTime = previousStartTime ??
-        DateTime(initialDate.year, initialDate.month, initialDate.day, now.hour, 0);
+    final DateTime? previousEndTime = (isEditing && !eventToEdit.isAllDay)
+        ? eventToEdit.displayEndTime
+        : null;
+    _startTime =
+        previousStartTime ??
+        DateTime(
+          initialDate.year,
+          initialDate.month,
+          initialDate.day,
+          now.hour,
+          0,
+        );
     _endTime = previousEndTime ?? _startTime.add(const Duration(hours: 1));
-    _eventType = initialEventType ?? (isEditing ? eventToEdit.eventType : 'Task');
-    _startTimezone = (isEditing && kSupportedTimezones.contains(eventToEdit.startTimezone))
+    _eventType =
+        initialEventType ?? (isEditing ? eventToEdit.eventType : 'Task');
+    _startTimezone =
+        (isEditing && kSupportedTimezones.contains(eventToEdit.startTimezone))
         ? eventToEdit.startTimezone
         : _defaultUserTimezone();
-    _endTimezone = (isEditing && kSupportedTimezones.contains(eventToEdit.endTimezone))
+    _endTimezone =
+        (isEditing && kSupportedTimezones.contains(eventToEdit.endTimezone))
         ? eventToEdit.endTimezone
         : _startTimezone;
     _isAllDay = isEditing ? eventToEdit.isAllDay : false;
     _isRepeating = isEditing ? eventToEdit.isRepeating : false;
     _showStartTimezonePicker = false;
     _showEndTimezonePicker = false;
-    _repeatType = (_isRepeating &&
+    _repeatType =
+        (_isRepeating &&
             isEditing &&
             eventToEdit.repeatType != null &&
             _repeatOptions.contains(eventToEdit.repeatType))
         ? eventToEdit.repeatType!
         : (_isRepeating ? 'Daily' : 'None');
-    _endOn = isEditing ? (eventToEdit.endOn ?? (eventToEdit.repeatEndOn != null)) : false;
+    _endOn = isEditing
+        ? (eventToEdit.endOn ?? (eventToEdit.repeatEndOn != null))
+        : false;
 
     if (isEditing && eventToEdit.repeatEndOn != null) {
-      _repeatEndDate = DailyEvent.convertUtcToTimezone(eventToEdit.repeatEndOn!, eventToEdit.startTimezone);
+      _repeatEndDate = DailyEvent.convertUtcToTimezone(
+        eventToEdit.repeatEndOn!,
+        eventToEdit.startTimezone,
+      );
     } else {
       _repeatEndDate = initialDate.add(const Duration(days: 1));
     }
     final bool isJapanese = _activeSettings.language == 'ja';
-    String? activePicker; // 'startDate', 'startTime', 'startTz', 'endDate', 'endTime', 'endTz', 'repeatEnd'
+    String?
+    activePicker; // 'startDate', 'startTime', 'startTz', 'endDate', 'endTime', 'endTz', 'repeatEnd'
     String repeatDisplayLabel(String value) {
       if (isJapanese) {
         switch (value) {
@@ -486,19 +581,13 @@ class _CalendarPageState extends State<CalendarPage> {
           }
 
           Future<void> handleSubmit() async {
-            if (_titleController.text.trim().isEmpty) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text(
-                    isJapanese ? 'タイトルを入力してください' : 'Event title cannot be empty!',
-                  ),
-                ),
-              );
-              return;
-            }
             if (isEditing && eventToEdit.id != null) {
               globalLoading.value = true;
-              final bool success = await _updateEvent(eventToEdit.id!, _startTime, _endTime);
+              final bool success = await _updateEvent(
+                eventToEdit.id!,
+                _startTime,
+                _endTime,
+              );
               if (success && context.mounted) {
                 Navigator.pop(context, true);
               }
@@ -540,7 +629,10 @@ class _CalendarPageState extends State<CalendarPage> {
             return GestureDetector(
               onTap: onTap,
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
+                ),
                 decoration: BoxDecoration(
                   color: isActive
                       ? CupertinoColors.activeBlue.withOpacity(0.14)
@@ -554,7 +646,9 @@ class _CalendarPageState extends State<CalendarPage> {
                       Icon(
                         icon,
                         size: 13,
-                        color: isActive ? CupertinoColors.activeBlue : Colors.black87,
+                        color: isActive
+                            ? CupertinoColors.activeBlue
+                            : Colors.black87,
                       ),
                       const SizedBox(width: 4),
                     ],
@@ -563,7 +657,9 @@ class _CalendarPageState extends State<CalendarPage> {
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w500,
-                        color: isActive ? CupertinoColors.activeBlue : Colors.black87,
+                        color: isActive
+                            ? CupertinoColors.activeBlue
+                            : Colors.black87,
                       ),
                     ),
                   ],
@@ -579,11 +675,17 @@ class _CalendarPageState extends State<CalendarPage> {
           }) {
             if (isVeryNarrow) {
               return Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 10,
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(label, style: const TextStyle(fontSize: 15, color: Colors.black)),
+                    Text(
+                      label,
+                      style: const TextStyle(fontSize: 15, color: Colors.black),
+                    ),
                     const SizedBox(height: 8),
                     Wrap(spacing: 6, runSpacing: 6, children: pills),
                   ],
@@ -594,7 +696,10 @@ class _CalendarPageState extends State<CalendarPage> {
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
               child: Row(
                 children: [
-                  Text(label, style: const TextStyle(fontSize: 15, color: Colors.black)),
+                  Text(
+                    label,
+                    style: const TextStyle(fontSize: 15, color: Colors.black),
+                  ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Wrap(
@@ -619,7 +724,11 @@ class _CalendarPageState extends State<CalendarPage> {
               child: CupertinoDatePicker(
                 key: ValueKey(pickerKey),
                 mode: CupertinoDatePickerMode.date,
-                initialDateTime: DateTime(currentDate.year, currentDate.month, currentDate.day),
+                initialDateTime: DateTime(
+                  currentDate.year,
+                  currentDate.month,
+                  currentDate.day,
+                ),
                 minimumDate: DateTime(2000, 1, 1),
                 maximumDate: DateTime(2100, 12, 31),
                 onDateTimeChanged: onDateChanged,
@@ -641,39 +750,32 @@ class _CalendarPageState extends State<CalendarPage> {
               child: CupertinoPicker(
                 key: ValueKey(pickerKey),
                 itemExtent: 36,
-                scrollController: FixedExtentScrollController(initialItem: initialIdx),
-                onSelectedItemChanged: (idx) => onTimezoneChanged(kSupportedTimezones[idx]),
+                scrollController: FixedExtentScrollController(
+                  initialItem: initialIdx,
+                ),
+                onSelectedItemChanged: (idx) =>
+                    onTimezoneChanged(kSupportedTimezones[idx]),
                 children: kSupportedTimezones
-                    .map((tz) => Center(child: Text(tz, style: const TextStyle(fontSize: 16))))
+                    .map(
+                      (tz) => Center(
+                        child: Text(tz, style: const TextStyle(fontSize: 16)),
+                      ),
+                    )
                     .toList(),
               ),
             );
           }
 
-          Widget buildInlineWheelTimePicker({
-            required String pickerKey,
-            required DateTime currentTime,
-            required void Function(DateTime picked) onTimeChanged,
-          }) {
-            return SizedBox(
-              height: 180,
-              child: CupertinoDatePicker(
-                key: ValueKey(pickerKey),
-                mode: CupertinoDatePickerMode.time,
-                initialDateTime: currentTime,
-                use24hFormat: true,
-                onDateTimeChanged: onTimeChanged,
-              ),
-            );
-          }
-
-          final bool canSubmit = _titleController.text.trim().isNotEmpty;
           final String datePattern = isJapanese ? 'yyyy/MM/dd' : 'MMM d, yyyy';
 
           return Padding(
-            padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+            padding: EdgeInsets.only(
+              bottom: MediaQuery.of(context).viewInsets.bottom,
+            ),
             child: ClipRRect(
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(20),
+              ),
               child: Container(
                 height: MediaQuery.of(context).size.height * 0.94,
                 color: const Color(0xFFF2F2F7),
@@ -687,7 +789,12 @@ class _CalendarPageState extends State<CalendarPage> {
                         // Apple Calendar Top Drag Handle + Navigation Bar
                         Container(
                           color: const Color(0xFFF9F9FB),
-                          padding: const EdgeInsets.only(top: 8, bottom: 4, left: 8, right: 8),
+                          padding: const EdgeInsets.only(
+                            top: 8,
+                            bottom: 4,
+                            left: 8,
+                            right: 8,
+                          ),
                           child: Column(
                             children: [
                               Container(
@@ -699,11 +806,15 @@ class _CalendarPageState extends State<CalendarPage> {
                                 ),
                               ),
                               Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
                                 children: [
                                   CupertinoButton(
-                                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                                    onPressed: () => Navigator.pop(context, false),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                    ),
+                                    onPressed: () =>
+                                        Navigator.pop(context, false),
                                     child: Text(
                                       isJapanese ? 'キャンセル' : 'Cancel',
                                       style: const TextStyle(
@@ -723,8 +834,10 @@ class _CalendarPageState extends State<CalendarPage> {
                                     ),
                                   ),
                                   CupertinoButton(
-                                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                                    onPressed: canSubmit ? handleSubmit : null,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                    ),
+                                    onPressed: handleSubmit,
                                     child: Text(
                                       isEditing
                                           ? (isJapanese ? '更新' : 'Update')
@@ -732,9 +845,7 @@ class _CalendarPageState extends State<CalendarPage> {
                                       style: TextStyle(
                                         fontSize: 16,
                                         fontWeight: FontWeight.w600,
-                                        color: canSubmit
-                                            ? CupertinoColors.activeBlue
-                                            : CupertinoColors.inactiveGray,
+                                        color: CupertinoColors.activeBlue,
                                       ),
                                     ),
                                   ),
@@ -743,41 +854,68 @@ class _CalendarPageState extends State<CalendarPage> {
                             ],
                           ),
                         ),
-                        const Divider(height: 1, thickness: 0.5, color: Color(0xFFD1D1D6)),
+                        const Divider(
+                          height: 1,
+                          thickness: 0.5,
+                          color: Color(0xFFD1D1D6),
+                        ),
 
                         // Scrollable Grouped Cards
                         Expanded(
                           child: SingleChildScrollView(
                             physics: const BouncingScrollPhysics(),
-                            padding: EdgeInsets.fromLTRB(outerPadding, 16, outerPadding, 40),
+                            padding: EdgeInsets.fromLTRB(
+                              outerPadding,
+                              16,
+                              outerPadding,
+                              40,
+                            ),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
                                 // Card 1: Title & Notes (Apple Calendar style)
                                 buildGroupedCard([
                                   Padding(
-                                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 16,
+                                      vertical: 4,
+                                    ),
                                     child: TextField(
                                       controller: _titleController,
-                                      style: const TextStyle(fontSize: 16, color: Colors.black),
+                                      style: const TextStyle(
+                                        fontSize: 16,
+                                        color: Colors.black,
+                                      ),
                                       decoration: InputDecoration(
                                         hintText: isJapanese ? 'タイトル' : 'Title',
-                                        hintStyle: const TextStyle(color: CupertinoColors.placeholderText),
+                                        hintStyle: const TextStyle(
+                                          color:
+                                              CupertinoColors.placeholderText,
+                                        ),
                                         border: InputBorder.none,
                                       ),
                                       onChanged: (_) => setDialogState(() {}),
                                     ),
                                   ),
                                   Padding(
-                                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 16,
+                                      vertical: 4,
+                                    ),
                                     child: TextField(
                                       controller: _memoController,
                                       maxLines: 3,
                                       minLines: 1,
-                                      style: const TextStyle(fontSize: 15, color: Colors.black87),
+                                      style: const TextStyle(
+                                        fontSize: 15,
+                                        color: Colors.black87,
+                                      ),
                                       decoration: InputDecoration(
                                         hintText: isJapanese ? 'メモ' : 'Notes',
-                                        hintStyle: const TextStyle(color: CupertinoColors.placeholderText),
+                                        hintStyle: const TextStyle(
+                                          color:
+                                              CupertinoColors.placeholderText,
+                                        ),
                                         border: InputBorder.none,
                                       ),
                                     ),
@@ -789,25 +927,39 @@ class _CalendarPageState extends State<CalendarPage> {
                                 if (_activeSettings.enableTodoList) ...[
                                   buildGroupedCard([
                                     Padding(
-                                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 16,
+                                        vertical: 8,
+                                      ),
                                       child: Row(
                                         children: [
                                           Expanded(
                                             child: Column(
-                                              crossAxisAlignment: CrossAxisAlignment.start,
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
                                               children: [
                                                 Text(
-                                                  isJapanese ? 'To-Do リストに追加' : 'Add to To-Do List',
-                                                  style: const TextStyle(fontSize: 15, color: Colors.black),
+                                                  isJapanese
+                                                      ? 'To-Do リストに追加'
+                                                      : 'Add to To-Do List',
+                                                  style: const TextStyle(
+                                                    fontSize: 15,
+                                                    color: Colors.black,
+                                                  ),
                                                 ),
                                                 const SizedBox(height: 2),
                                                 Text(
                                                   _isTodo
                                                       ? (isJapanese
-                                                          ? '期限日・時刻のみ使用し To-Do と同期'
-                                                          : 'Uses Due Date / Time & syncs with To-Do')
-                                                      : (isJapanese ? '通常のカレンダー予定' : 'Standard calendar event'),
-                                                  style: const TextStyle(fontSize: 12, color: Colors.grey),
+                                                            ? '期限日・時刻のみ使用し To-Do と同期'
+                                                            : 'Uses Due Date / Time & syncs with To-Do')
+                                                      : (isJapanese
+                                                            ? '通常のカレンダー予定'
+                                                            : 'Standard calendar event'),
+                                                  style: const TextStyle(
+                                                    fontSize: 12,
+                                                    color: Colors.grey,
+                                                  ),
                                                 ),
                                               ],
                                             ),
@@ -848,23 +1000,34 @@ class _CalendarPageState extends State<CalendarPage> {
                                 // Card 3: All-day, Starts, Ends / Due Date & Timezone
                                 buildGroupedCard([
                                   Padding(
-                                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 16,
+                                      vertical: 8,
+                                    ),
                                     child: Row(
-                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.spaceBetween,
                                       children: [
                                         Text(
                                           _isTodo
-                                              ? (isJapanese ? '期限時刻を設定' : 'Set Due Time')
+                                              ? (isJapanese
+                                                    ? '期限時刻を設定'
+                                                    : 'Set Due Time')
                                               : (isJapanese ? '終日' : 'All-day'),
-                                          style: const TextStyle(fontSize: 15, color: Colors.black),
+                                          style: const TextStyle(
+                                            fontSize: 15,
+                                            color: Colors.black,
+                                          ),
                                         ),
                                         CupertinoSwitch(
-                                          value: _isTodo ? _setDueTime : _isAllDay,
+                                          value: _isTodo
+                                              ? _setDueTime
+                                              : _isAllDay,
                                           onChanged: (bool value) {
                                             setDialogState(() {
                                               activePicker = null;
                                               if (_isTodo) {
-                                                _setDueTime = value; 
+                                                _setDueTime = value;
                                                 _isAllDay = !_setDueTime;
                                                 if (!_setDueTime) {
                                                   _endTime = DateTime(
@@ -875,7 +1038,8 @@ class _CalendarPageState extends State<CalendarPage> {
                                                     59,
                                                     59,
                                                   );
-                                                } else if (previousEndTime != null) {
+                                                } else if (previousEndTime !=
+                                                    null) {
                                                   _endTime = DateTime(
                                                     _endTime.year,
                                                     _endTime.month,
@@ -884,7 +1048,12 @@ class _CalendarPageState extends State<CalendarPage> {
                                                     previousEndTime.minute,
                                                   );
                                                 } else {
-                                                  final target = DateTime.now().add(const Duration(hours: 1));
+                                                  final target = DateTime.now()
+                                                      .add(
+                                                        const Duration(
+                                                          hours: 1,
+                                                        ),
+                                                      );
                                                   _endTime = DateTime(
                                                     _endTime.year,
                                                     _endTime.month,
@@ -912,7 +1081,9 @@ class _CalendarPageState extends State<CalendarPage> {
                                                     59,
                                                     59,
                                                   );
-                                                } else if (previousStartTime != null && previousEndTime != null) {
+                                                } else if (previousStartTime !=
+                                                        null &&
+                                                    previousEndTime != null) {
                                                   _startTime = DateTime(
                                                     _startTime.year,
                                                     _startTime.month,
@@ -928,7 +1099,8 @@ class _CalendarPageState extends State<CalendarPage> {
                                                     previousEndTime.minute,
                                                   );
                                                 } else {
-                                                  final currentNow = DateTime.now();
+                                                  final currentNow =
+                                                      DateTime.now();
                                                   _startTime = DateTime(
                                                     _startTime.year,
                                                     _startTime.month,
@@ -936,7 +1108,9 @@ class _CalendarPageState extends State<CalendarPage> {
                                                     currentNow.hour,
                                                     0,
                                                   );
-                                                  _endTime = _startTime.add(const Duration(hours: 1));
+                                                  _endTime = _startTime.add(
+                                                    const Duration(hours: 1),
+                                                  );
                                                 }
                                               }
                                             });
@@ -953,38 +1127,55 @@ class _CalendarPageState extends State<CalendarPage> {
                                       isVeryNarrow: isVeryNarrow,
                                       pills: [
                                         buildApplePill(
-                                          label: DateFormat(datePattern).format(_startTime),
+                                          label: DateFormat(
+                                            datePattern,
+                                          ).format(_startTime),
                                           isActive: activePicker == 'startDate',
-                                          onTap: () => togglePicker('startDate'),
+                                          onTap: () =>
+                                              togglePicker('startDate'),
                                         ),
                                         if (!_isAllDay)
                                           buildApplePill(
-                                            label: DateFormat('HH:mm').format(_startTime),
+                                            label: DateFormat(
+                                              'HH:mm',
+                                            ).format(_startTime),
                                             isActive: false,
                                             onTap: () async {
-                                              setDialogState(() => activePicker = null);
-                                              final picked = await showAppleHybridTimePicker(
-                                                context: context,
-                                                initialTime: TimeOfDay.fromDateTime(_startTime),
-                                                isJa: isJapanese,
+                                              setDialogState(
+                                                () => activePicker = null,
                                               );
-                                              if (picked != null && context.mounted) {
-                                                final Duration previousDuration =
-                                                    _endTime.difference(_startTime);
-                                                final Duration effectiveDuration =
+                                              final picked =
+                                                  await showAppleHybridTimePicker(
+                                                    context: context,
+                                                    initialTime:
+                                                        TimeOfDay.fromDateTime(
+                                                          _startTime,
+                                                        ),
+                                                    isJa: isJapanese,
+                                                  );
+                                              if (picked != null &&
+                                                  context.mounted) {
+                                                final Duration
+                                                previousDuration = _endTime
+                                                    .difference(_startTime);
+                                                final Duration
+                                                effectiveDuration =
                                                     previousDuration.isNegative
-                                                        ? const Duration(hours: 1)
-                                                        : previousDuration;
-                                                final DateTime newStartTime = DateTime(
-                                                  _startTime.year,
-                                                  _startTime.month,
-                                                  _startTime.day,
-                                                  picked.hour,
-                                                  picked.minute,
-                                                );
+                                                    ? const Duration(hours: 1)
+                                                    : previousDuration;
+                                                final DateTime newStartTime =
+                                                    DateTime(
+                                                      _startTime.year,
+                                                      _startTime.month,
+                                                      _startTime.day,
+                                                      picked.hour,
+                                                      picked.minute,
+                                                    );
                                                 setDialogState(() {
                                                   _startTime = newStartTime;
-                                                  _endTime = newStartTime.add(effectiveDuration);
+                                                  _endTime = newStartTime.add(
+                                                    effectiveDuration,
+                                                  );
                                                 });
                                               }
                                             },
@@ -1012,8 +1203,17 @@ class _CalendarPageState extends State<CalendarPage> {
                                             );
                                             if (_endTime.isBefore(_startTime)) {
                                               _endTime = _isAllDay
-                                                  ? DateTime(picked.year, picked.month, picked.day, 23, 59, 59)
-                                                  : _startTime.add(const Duration(hours: 1));
+                                                  ? DateTime(
+                                                      picked.year,
+                                                      picked.month,
+                                                      picked.day,
+                                                      23,
+                                                      59,
+                                                      59,
+                                                    )
+                                                  : _startTime.add(
+                                                      const Duration(hours: 1),
+                                                    );
                                             }
                                           });
                                         },
@@ -1024,9 +1224,11 @@ class _CalendarPageState extends State<CalendarPage> {
                                         pickerKey: 'startTz',
                                         currentTimezone: _startTimezone,
                                         onTimezoneChanged: (val) {
-                                          setDialogState(() => _startTimezone = val);
+                                          setDialogState(
+                                            () => _startTimezone = val,
+                                          );
                                         },
-                                      ),    
+                                      ),
                                   ],
 
                                   // Ends / Due Row
@@ -1037,22 +1239,34 @@ class _CalendarPageState extends State<CalendarPage> {
                                     isVeryNarrow: isVeryNarrow,
                                     pills: [
                                       buildApplePill(
-                                        label: DateFormat(datePattern).format(_endTime),
+                                        label: DateFormat(
+                                          datePattern,
+                                        ).format(_endTime),
                                         isActive: activePicker == 'endDate',
                                         onTap: () => togglePicker('endDate'),
                                       ),
-                                      if ((!_isTodo && !_isAllDay) || (_isTodo && _setDueTime))
+                                      if ((!_isTodo && !_isAllDay) ||
+                                          (_isTodo && _setDueTime))
                                         buildApplePill(
-                                          label: DateFormat('HH:mm').format(_endTime),
+                                          label: DateFormat(
+                                            'HH:mm',
+                                          ).format(_endTime),
                                           isActive: false,
                                           onTap: () async {
-                                            setDialogState(() => activePicker = null);
-                                            final picked = await showAppleHybridTimePicker(
-                                              context: context,
-                                              initialTime: TimeOfDay.fromDateTime(_endTime),
-                                              isJa: isJapanese,
+                                            setDialogState(
+                                              () => activePicker = null,
                                             );
-                                            if (picked != null && context.mounted) {
+                                            final picked =
+                                                await showAppleHybridTimePicker(
+                                                  context: context,
+                                                  initialTime:
+                                                      TimeOfDay.fromDateTime(
+                                                        _endTime,
+                                                      ),
+                                                  isJa: isJapanese,
+                                                );
+                                            if (picked != null &&
+                                                context.mounted) {
                                               setDialogState(() {
                                                 _endTime = DateTime(
                                                   _endTime.year,
@@ -1061,8 +1275,16 @@ class _CalendarPageState extends State<CalendarPage> {
                                                   picked.hour,
                                                   picked.minute,
                                                 );
-                                                if (!_isTodo && _startTime.isAfter(_endTime)) {
-                                                  _startTime = _endTime.subtract(const Duration(hours: 1));
+                                                if (!_isTodo &&
+                                                    _startTime.isAfter(
+                                                      _endTime,
+                                                    )) {
+                                                  _startTime = _endTime
+                                                      .subtract(
+                                                        const Duration(
+                                                          hours: 1,
+                                                        ),
+                                                      );
                                                 }
                                               });
                                             }
@@ -1082,7 +1304,9 @@ class _CalendarPageState extends State<CalendarPage> {
                                       currentDate: _endTime,
                                       onDateChanged: (picked) {
                                         setDialogState(() {
-                                          final bool keepAllDay = _isTodo ? !_setDueTime : _isAllDay;
+                                          final bool keepAllDay = _isTodo
+                                              ? !_setDueTime
+                                              : _isAllDay;
                                           _endTime = DateTime(
                                             picked.year,
                                             picked.month,
@@ -1091,10 +1315,20 @@ class _CalendarPageState extends State<CalendarPage> {
                                             keepAllDay ? 59 : _endTime.minute,
                                             keepAllDay ? 59 : 0,
                                           );
-                                          if (!_isTodo && _startTime.isAfter(_endTime)) {
+                                          if (!_isTodo &&
+                                              _startTime.isAfter(_endTime)) {
                                             _startTime = keepAllDay
-                                                ? DateTime(picked.year, picked.month, picked.day, 0, 0, 0)
-                                                : _endTime.subtract(const Duration(hours: 1));
+                                                ? DateTime(
+                                                    picked.year,
+                                                    picked.month,
+                                                    picked.day,
+                                                    0,
+                                                    0,
+                                                    0,
+                                                  )
+                                                : _endTime.subtract(
+                                                    const Duration(hours: 1),
+                                                  );
                                           }
                                         });
                                       },
@@ -1121,38 +1355,74 @@ class _CalendarPageState extends State<CalendarPage> {
                                     GestureDetector(
                                       behavior: HitTestBehavior.opaque,
                                       onTap: () async {
-                                        setDialogState(() => activePicker = null);
-                                        final currentOpt = _isRepeating ? _repeatType : 'None';
-                                        final selected = await showCupertinoModalPopup<String>(
-                                          context: context,
-                                          builder: (ctx) => CupertinoActionSheet(
-                                            title: Text(isJapanese ? '繰り返し' : 'Repeat'),
-                                            actions: ['None', ..._repeatOptions].map((opt) {
-                                              return CupertinoActionSheetAction(
-                                                onPressed: () => Navigator.of(ctx).pop(opt),
-                                                child: Row(
-                                                  mainAxisAlignment: MainAxisAlignment.center,
-                                                  children: [
-                                                    Text(repeatDisplayLabel(opt)),
-                                                    if (currentOpt == opt) ...[
-                                                      const SizedBox(width: 8),
-                                                      const Icon(
-                                                        CupertinoIcons.checkmark,
-                                                        size: 17,
-                                                        color: CupertinoColors.activeBlue,
-                                                      ),
-                                                    ],
-                                                  ],
-                                                ),
-                                              );
-                                            }).toList(),
-                                            cancelButton: CupertinoActionSheetAction(
-                                              isDefaultAction: true,
-                                              onPressed: () => Navigator.of(ctx).pop(null),
-                                              child: Text(isJapanese ? 'キャンセル' : 'Cancel'),
-                                            ),
-                                          ),
+                                        setDialogState(
+                                          () => activePicker = null,
                                         );
+                                        final currentOpt = _isRepeating
+                                            ? _repeatType
+                                            : 'None';
+                                        final selected =
+                                            await showCupertinoModalPopup<
+                                              String
+                                            >(
+                                              context: context,
+                                              builder: (ctx) => CupertinoActionSheet(
+                                                title: Text(
+                                                  isJapanese
+                                                      ? '繰り返し'
+                                                      : 'Repeat',
+                                                ),
+                                                actions: ['None', ..._repeatOptions].map((
+                                                  opt,
+                                                ) {
+                                                  return CupertinoActionSheetAction(
+                                                    onPressed: () =>
+                                                        Navigator.of(
+                                                          ctx,
+                                                        ).pop(opt),
+                                                    child: Row(
+                                                      mainAxisAlignment:
+                                                          MainAxisAlignment
+                                                              .center,
+                                                      children: [
+                                                        Text(
+                                                          repeatDisplayLabel(
+                                                            opt,
+                                                          ),
+                                                        ),
+                                                        if (currentOpt ==
+                                                            opt) ...[
+                                                          const SizedBox(
+                                                            width: 8,
+                                                          ),
+                                                          const Icon(
+                                                            CupertinoIcons
+                                                                .checkmark,
+                                                            size: 17,
+                                                            color:
+                                                                CupertinoColors
+                                                                    .activeBlue,
+                                                          ),
+                                                        ],
+                                                      ],
+                                                    ),
+                                                  );
+                                                }).toList(),
+                                                cancelButton:
+                                                    CupertinoActionSheetAction(
+                                                      isDefaultAction: true,
+                                                      onPressed: () =>
+                                                          Navigator.of(
+                                                            ctx,
+                                                          ).pop(null),
+                                                      child: Text(
+                                                        isJapanese
+                                                            ? 'キャンセル'
+                                                            : 'Cancel',
+                                                      ),
+                                                    ),
+                                              ),
+                                            );
                                         if (selected == null) return;
                                         setDialogState(() {
                                           if (selected == 'None') {
@@ -1168,31 +1438,48 @@ class _CalendarPageState extends State<CalendarPage> {
                                               _startTime.day,
                                             );
                                             if (_repeatType == 'Yearly' &&
-                                                _repeatEndDate.isBefore(minYearlyEnd)) {
+                                                _repeatEndDate.isBefore(
+                                                  minYearlyEnd,
+                                                )) {
                                               _repeatEndDate = minYearlyEnd;
                                             }
                                           }
                                         });
                                       },
                                       child: Padding(
-                                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 16,
+                                          vertical: 12,
+                                        ),
                                         child: Row(
-                                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.spaceBetween,
                                           children: [
                                             Text(
                                               isJapanese ? '繰り返し' : 'Repeat',
-                                              style: const TextStyle(fontSize: 15, color: Colors.black),
+                                              style: const TextStyle(
+                                                fontSize: 15,
+                                                color: Colors.black,
+                                              ),
                                             ),
                                             Row(
                                               mainAxisSize: MainAxisSize.min,
                                               children: [
                                                 Text(
-                                                  repeatDisplayLabel(_isRepeating ? _repeatType : 'None'),
-                                                  style: const TextStyle(fontSize: 15, color: Colors.grey),
+                                                  repeatDisplayLabel(
+                                                    _isRepeating
+                                                        ? _repeatType
+                                                        : 'None',
+                                                  ),
+                                                  style: const TextStyle(
+                                                    fontSize: 15,
+                                                    color: Colors.grey,
+                                                  ),
                                                 ),
                                                 const SizedBox(width: 6),
                                                 const Icon(
-                                                  CupertinoIcons.chevron_up_chevron_down,
+                                                  CupertinoIcons
+                                                      .chevron_up_chevron_down,
                                                   size: 16,
                                                   color: Colors.grey,
                                                 ),
@@ -1204,20 +1491,31 @@ class _CalendarPageState extends State<CalendarPage> {
                                     ),
                                     if (_isRepeating) ...[
                                       Padding(
-                                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 16,
+                                          vertical: 8,
+                                        ),
                                         child: Row(
-                                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.spaceBetween,
                                           children: [
                                             Text(
-                                              isJapanese ? '繰り返し終了日' : 'End Repeat',
-                                              style: const TextStyle(fontSize: 15, color: Colors.black),
+                                              isJapanese
+                                                  ? '繰り返し終了日'
+                                                  : 'End Repeat',
+                                              style: const TextStyle(
+                                                fontSize: 15,
+                                                color: Colors.black,
+                                              ),
                                             ),
                                             CupertinoSwitch(
                                               value: _endOn,
                                               onChanged: (val) {
                                                 setDialogState(() {
                                                   _endOn = val;
-                                                  if (!_endOn && activePicker == 'repeatEnd') {
+                                                  if (!_endOn &&
+                                                      activePicker ==
+                                                          'repeatEnd') {
                                                     activePicker = null;
                                                   }
                                                 });
@@ -1228,13 +1526,19 @@ class _CalendarPageState extends State<CalendarPage> {
                                       ),
                                       if (_endOn) ...[
                                         buildResponsivePickerRow(
-                                          label: isJapanese ? '終了日' : 'End Date',
+                                          label: isJapanese
+                                              ? '終了日'
+                                              : 'End Date',
                                           isVeryNarrow: isVeryNarrow,
                                           pills: [
                                             buildApplePill(
-                                              label: DateFormat(datePattern).format(_repeatEndDate),
-                                              isActive: activePicker == 'repeatEnd',
-                                              onTap: () => togglePicker('repeatEnd'),
+                                              label: DateFormat(
+                                                datePattern,
+                                              ).format(_repeatEndDate),
+                                              isActive:
+                                                  activePicker == 'repeatEnd',
+                                              onTap: () =>
+                                                  togglePicker('repeatEnd'),
                                             ),
                                           ],
                                         ),
@@ -1263,64 +1567,107 @@ class _CalendarPageState extends State<CalendarPage> {
                                       setDialogState(() => activePicker = null);
                                       final allTypes = <String>[
                                         ..._eventTypes,
-                                        if (!_eventTypes.contains('Holiday')) 'Holiday',
+                                        if (!_eventTypes.contains('Holiday'))
+                                          'Holiday',
                                       ];
-                                      final currentType = allTypes.contains(_eventType)
+                                      final currentType =
+                                          allTypes.contains(_eventType)
                                           ? _eventType
                                           : _eventTypes.first;
-                                      final selected = await showCupertinoModalPopup<String>(
-                                        context: context,
-                                        builder: (ctx) => CupertinoActionSheet(
-                                          title: Text(
-                                            isJapanese ? 'カレンダー種類を選択' : 'Select Calendar',
-                                          ),
-                                          actions: allTypes.map((String type) {
-                                            return CupertinoActionSheetAction(
-                                              onPressed: () => Navigator.of(ctx).pop(type),
-                                              child: Row(
-                                                mainAxisAlignment: MainAxisAlignment.center,
-                                                children: [
-                                                  Container(
-                                                    width: 10,
-                                                    height: 10,
-                                                    decoration: BoxDecoration(
-                                                      color: _getEventColor(type),
-                                                      shape: BoxShape.circle,
+                                      final selected =
+                                          await showCupertinoModalPopup<String>(
+                                            context: context,
+                                            builder: (ctx) => CupertinoActionSheet(
+                                              title: Text(
+                                                isJapanese
+                                                    ? 'カレンダー種類を選択'
+                                                    : 'Select Calendar',
+                                              ),
+                                              actions: allTypes.map((
+                                                String type,
+                                              ) {
+                                                return CupertinoActionSheetAction(
+                                                  onPressed: () => Navigator.of(
+                                                    ctx,
+                                                  ).pop(type),
+                                                  child: Row(
+                                                    mainAxisAlignment:
+                                                        MainAxisAlignment
+                                                            .center,
+                                                    children: [
+                                                      Container(
+                                                        width: 10,
+                                                        height: 10,
+                                                        decoration:
+                                                            BoxDecoration(
+                                                              color:
+                                                                  _getEventColor(
+                                                                    type,
+                                                                  ),
+                                                              shape: BoxShape
+                                                                  .circle,
+                                                            ),
+                                                      ),
+                                                      const SizedBox(width: 8),
+                                                      Text(
+                                                        _eventTypeLabel(
+                                                          type,
+                                                          isJapanese,
+                                                        ),
+                                                      ),
+                                                      if (currentType ==
+                                                          type) ...[
+                                                        const SizedBox(
+                                                          width: 8,
+                                                        ),
+                                                        const Icon(
+                                                          CupertinoIcons
+                                                              .checkmark,
+                                                          size: 17,
+                                                          color: CupertinoColors
+                                                              .activeBlue,
+                                                        ),
+                                                      ],
+                                                    ],
+                                                  ),
+                                                );
+                                              }).toList(),
+                                              cancelButton:
+                                                  CupertinoActionSheetAction(
+                                                    isDefaultAction: true,
+                                                    onPressed: () =>
+                                                        Navigator.of(
+                                                          ctx,
+                                                        ).pop(null),
+                                                    child: Text(
+                                                      isJapanese
+                                                          ? 'キャンセル'
+                                                          : 'Cancel',
                                                     ),
                                                   ),
-                                                  const SizedBox(width: 8),
-                                                  Text(type),
-                                                  if (currentType == type) ...[
-                                                    const SizedBox(width: 8),
-                                                    const Icon(
-                                                      CupertinoIcons.checkmark,
-                                                      size: 17,
-                                                      color: CupertinoColors.activeBlue,
-                                                    ),
-                                                  ],
-                                                ],
-                                              ),
-                                            );
-                                          }).toList(),
-                                          cancelButton: CupertinoActionSheetAction(
-                                            isDefaultAction: true,
-                                            onPressed: () => Navigator.of(ctx).pop(null),
-                                            child: Text(isJapanese ? 'キャンセル' : 'Cancel'),
-                                          ),
-                                        ),
-                                      );
+                                            ),
+                                          );
                                       if (selected != null) {
-                                        setDialogState(() => _eventType = selected);
+                                        setDialogState(
+                                          () => _eventType = selected,
+                                        );
                                       }
                                     },
                                     child: Padding(
-                                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 16,
+                                        vertical: 12,
+                                      ),
                                       child: Row(
-                                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.spaceBetween,
                                         children: [
                                           Text(
                                             isJapanese ? 'カレンダー種類' : 'Calendar',
-                                            style: const TextStyle(fontSize: 15, color: Colors.black),
+                                            style: const TextStyle(
+                                              fontSize: 15,
+                                              color: Colors.black,
+                                            ),
                                           ),
                                           Row(
                                             mainAxisSize: MainAxisSize.min,
@@ -1329,18 +1676,27 @@ class _CalendarPageState extends State<CalendarPage> {
                                                 width: 10,
                                                 height: 10,
                                                 decoration: BoxDecoration(
-                                                  color: _getEventColor(_eventType),
+                                                  color: _getEventColor(
+                                                    _eventType,
+                                                  ),
                                                   shape: BoxShape.circle,
                                                 ),
                                               ),
                                               const SizedBox(width: 8),
                                               Text(
-                                                _eventType,
-                                                style: const TextStyle(fontSize: 15, color: Colors.black87),
+                                                _eventTypeLabel(
+                                                  _eventType,
+                                                  isJapanese,
+                                                ),
+                                                style: const TextStyle(
+                                                  fontSize: 15,
+                                                  color: Colors.black87,
+                                                ),
                                               ),
                                               const SizedBox(width: 6),
                                               const Icon(
-                                                CupertinoIcons.chevron_up_chevron_down,
+                                                CupertinoIcons
+                                                    .chevron_up_chevron_down,
                                                 size: 16,
                                                 color: Colors.grey,
                                               ),
@@ -1356,26 +1712,44 @@ class _CalendarPageState extends State<CalendarPage> {
                                 // Card 6: Per-Event Notification Setting
                                 buildGroupedCard([
                                   Padding(
-                                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 16,
+                                      vertical: 8,
+                                    ),
                                     child: Row(
-                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.spaceBetween,
                                       children: [
                                         Expanded(
                                           child: Column(
-                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
                                             children: [
                                               Text(
-                                                isJapanese ? '通知' : 'Notification',
-                                                style: const TextStyle(fontSize: 15, color: Colors.black),
+                                                isJapanese
+                                                    ? '通知'
+                                                    : 'Notification',
+                                                style: const TextStyle(
+                                                  fontSize: 15,
+                                                  color: Colors.black,
+                                                ),
                                               ),
-                                              if (!_activeSettings.enableNotifications && _isNotificationEnabled)
+                                              if (!_activeSettings
+                                                      .enableNotifications &&
+                                                  _isNotificationEnabled)
                                                 Padding(
-                                                  padding: const EdgeInsets.only(top: 2),
+                                                  padding:
+                                                      const EdgeInsets.only(
+                                                        top: 2,
+                                                      ),
                                                   child: Text(
                                                     isJapanese
                                                         ? '※設定画面の通知がOFFのため通知されません'
                                                         : 'Global notifications are OFF in Settings',
-                                                    style: const TextStyle(fontSize: 11, color: Color(0xFFFF3B30)),
+                                                    style: const TextStyle(
+                                                      fontSize: 11,
+                                                      color: Color(0xFFFF3B30),
+                                                    ),
                                                   ),
                                                 ),
                                             ],
@@ -1383,10 +1757,17 @@ class _CalendarPageState extends State<CalendarPage> {
                                         ),
                                         CupertinoSwitch(
                                           value: _isNotificationEnabled,
-                                          activeTrackColor: const Color(0xFFFF3B30),
+                                          activeTrackColor: const Color(
+                                            0xFFFF3B30,
+                                          ),
                                           onChanged: (bool val) async {
-                                            setDialogState(() => _isNotificationEnabled = val);
-                                            if (val && _activeSettings.enableNotifications) {
+                                            setDialogState(
+                                              () =>
+                                                  _isNotificationEnabled = val,
+                                            );
+                                            if (val &&
+                                                _activeSettings
+                                                    .enableNotifications) {
                                               await requestBrowserNotificationPermission();
                                             }
                                           },
@@ -1399,72 +1780,148 @@ class _CalendarPageState extends State<CalendarPage> {
                                     Builder(
                                       builder: (context) {
                                         String alertLabel(int mins) {
-                                          if (mins == 0) return isJapanese ? '予定の時刻' : 'At time of event';
-                                          if (mins < 60) return isJapanese ? '$mins分前' : '$mins min before';
-                                          if (mins == 60) return isJapanese ? '1時間前' : '1 hour before';
-                                          return isJapanese ? '1日前' : '1 day before';
+                                          if (mins == 0)
+                                            return isJapanese
+                                                ? '予定の時刻'
+                                                : 'At time of event';
+                                          if (mins < 60)
+                                            return isJapanese
+                                                ? '$mins分前'
+                                                : '$mins min before';
+                                          if (mins == 60)
+                                            return isJapanese
+                                                ? '1時間前'
+                                                : '1 hour before';
+                                          return isJapanese
+                                              ? '1日前'
+                                              : '1 day before';
                                         }
-                                        final currentMins = [0, 5, 10, 15, 30, 60, 1440]
-                                                .contains(_notificationMinutesBefore)
+
+                                        final currentMins =
+                                            [
+                                              0,
+                                              5,
+                                              10,
+                                              15,
+                                              30,
+                                              60,
+                                              1440,
+                                            ].contains(
+                                              _notificationMinutesBefore,
+                                            )
                                             ? _notificationMinutesBefore
                                             : 15;
                                         return GestureDetector(
                                           behavior: HitTestBehavior.opaque,
                                           onTap: () async {
-                                            setDialogState(() => activePicker = null);
+                                            setDialogState(
+                                              () => activePicker = null,
+                                            );
                                             final selected = await showCupertinoModalPopup<int>(
                                               context: context,
                                               builder: (ctx) => CupertinoActionSheet(
-                                                title: Text(isJapanese ? '通知タイミング' : 'Alert'),
-                                                actions: [0, 5, 10, 15, 30, 60, 1440].map((mins) {
-                                                  return CupertinoActionSheetAction(
-                                                    onPressed: () => Navigator.of(ctx).pop(mins),
-                                                    child: Row(
-                                                      mainAxisAlignment: MainAxisAlignment.center,
-                                                      children: [
-                                                        Text(alertLabel(mins)),
-                                                        if (currentMins == mins) ...[
-                                                          const SizedBox(width: 8),
-                                                          const Icon(
-                                                            CupertinoIcons.checkmark,
-                                                            size: 17,
-                                                            color: CupertinoColors.activeBlue,
-                                                          ),
-                                                        ],
-                                                      ],
-                                                    ),
-                                                  );
-                                                }).toList(),
-                                                cancelButton: CupertinoActionSheetAction(
-                                                  isDefaultAction: true,
-                                                  onPressed: () => Navigator.of(ctx).pop(null),
-                                                  child: Text(isJapanese ? 'キャンセル' : 'Cancel'),
+                                                title: Text(
+                                                  isJapanese
+                                                      ? '通知タイミング'
+                                                      : 'Alert',
                                                 ),
+                                                actions:
+                                                    [
+                                                      0,
+                                                      5,
+                                                      10,
+                                                      15,
+                                                      30,
+                                                      60,
+                                                      1440,
+                                                    ].map((mins) {
+                                                      return CupertinoActionSheetAction(
+                                                        onPressed: () =>
+                                                            Navigator.of(
+                                                              ctx,
+                                                            ).pop(mins),
+                                                        child: Row(
+                                                          mainAxisAlignment:
+                                                              MainAxisAlignment
+                                                                  .center,
+                                                          children: [
+                                                            Text(
+                                                              alertLabel(mins),
+                                                            ),
+                                                            if (currentMins ==
+                                                                mins) ...[
+                                                              const SizedBox(
+                                                                width: 8,
+                                                              ),
+                                                              const Icon(
+                                                                CupertinoIcons
+                                                                    .checkmark,
+                                                                size: 17,
+                                                                color: CupertinoColors
+                                                                    .activeBlue,
+                                                              ),
+                                                            ],
+                                                          ],
+                                                        ),
+                                                      );
+                                                    }).toList(),
+                                                cancelButton:
+                                                    CupertinoActionSheetAction(
+                                                      isDefaultAction: true,
+                                                      onPressed: () =>
+                                                          Navigator.of(
+                                                            ctx,
+                                                          ).pop(null),
+                                                      child: Text(
+                                                        isJapanese
+                                                            ? 'キャンセル'
+                                                            : 'Cancel',
+                                                      ),
+                                                    ),
                                               ),
                                             );
                                             if (selected != null) {
-                                              setDialogState(() => _notificationMinutesBefore = selected);
+                                              setDialogState(
+                                                () =>
+                                                    _notificationMinutesBefore =
+                                                        selected,
+                                              );
                                             }
                                           },
                                           child: Padding(
-                                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 16,
+                                              vertical: 12,
+                                            ),
                                             child: Row(
-                                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                              mainAxisAlignment:
+                                                  MainAxisAlignment
+                                                      .spaceBetween,
                                               children: [
                                                 Text(
-                                                  isJapanese ? '通知タイミング' : 'Alert',
-                                                  style: const TextStyle(fontSize: 15, color: Colors.black),
+                                                  isJapanese
+                                                      ? '通知タイミング'
+                                                      : 'Alert',
+                                                  style: const TextStyle(
+                                                    fontSize: 15,
+                                                    color: Colors.black,
+                                                  ),
                                                 ),
                                                 Row(
-                                                  mainAxisSize: MainAxisSize.min,
+                                                  mainAxisSize:
+                                                      MainAxisSize.min,
                                                   children: [
                                                     Text(
                                                       alertLabel(currentMins),
-                                                      style: const TextStyle(fontSize: 14, color: Colors.grey),
+                                                      style: const TextStyle(
+                                                        fontSize: 14,
+                                                        color: Colors.grey,
+                                                      ),
                                                     ),
                                                     const SizedBox(width: 6),
                                                     const Icon(
-                                                      CupertinoIcons.chevron_up_chevron_down,
+                                                      CupertinoIcons
+                                                          .chevron_up_chevron_down,
                                                       size: 16,
                                                       color: Colors.grey,
                                                     ),
@@ -1493,18 +1950,20 @@ class _CalendarPageState extends State<CalendarPage> {
     );
   }
 
-  Future<void> fetchEventsFromJava({int? targetYear, bool silent = false}) async {
-    Future<void> loadTask() async{
+  Future<void> fetchEventsFromJava({
+    int? targetYear,
+    bool silent = false,
+  }) async {
+    Future<void> loadTask() async {
       try {
         final int yearToLoad = targetYear ?? _focusedDay.year;
         final String baseUrl = kBackendBaseUrl.endsWith('/')
             ? kBackendBaseUrl.substring(0, kBackendBaseUrl.length - 1)
             : kBackendBaseUrl;
-        final Uri requestUri = Uri.parse('$baseUrl/api/events?targetYear=$yearToLoad');
-        final response = await http.get(
-          requestUri,
-          headers: _authHeaders(),
+        final Uri requestUri = Uri.parse(
+          '$baseUrl/api/events?targetYear=$yearToLoad',
         );
+        final response = await http.get(requestUri, headers: _authHeaders());
         if (response.statusCode == 200) {
           List<dynamic> body = jsonDecode(response.body);
           Set<int> highPriorityIds = {};
@@ -1530,9 +1989,9 @@ class _CalendarPageState extends State<CalendarPage> {
           }
           if (!mounted) return;
           final loadedEvents = body
-            .map((dynamic item) => DailyEvent.fromJson(item))
-            .cast<DailyEvent>()
-            .toList();
+              .map((dynamic item) => DailyEvent.fromJson(item))
+              .cast<DailyEvent>()
+              .toList();
           await _saveCachedEvents(yearToLoad, loadedEvents);
           setState(() {
             _events = loadedEvents;
@@ -1541,12 +2000,15 @@ class _CalendarPageState extends State<CalendarPage> {
         } else if (response.statusCode == 401) {
           await widget.onLogout();
         } else {
-          debugPrint("Failed to load events: ${response.statusCode} -> $requestUri");
+          debugPrint(
+            "Failed to load events: ${response.statusCode} -> $requestUri",
+          );
         }
       } catch (e) {
         debugPrint("FLUTTER ERROR: $e");
       }
     }
+
     if (silent) {
       await loadTask();
     } else {
@@ -1563,8 +2025,25 @@ class _CalendarPageState extends State<CalendarPage> {
         );
         if (response.statusCode == 200 || response.statusCode == 204) {
           await fetchEventsFromJava();
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                behavior: SnackBarBehavior.floating,
+                margin: const EdgeInsets.fromLTRB(16, 0, 16, 100),
+                backgroundColor: const Color(0xFF1C1C1E),
+                content: Text(
+                  _activeSettings.language == 'ja'
+                      ? '予定を削除しました'
+                      : 'Event deleted',
+                  style: const TextStyle(color: Colors.white),
+                ),
+              ),
+            );
+          }
         } else {
-          debugPrint("Failed to delete event. Status code: ${response.statusCode}");
+          debugPrint(
+            "Failed to delete event. Status code: ${response.statusCode}",
+          );
         }
       } catch (e) {
         debugPrint("ERROR deleting event: $e");
@@ -1578,9 +2057,15 @@ class _CalendarPageState extends State<CalendarPage> {
     return '$base.$ms';
   }
 
-  Map<String, dynamic> _buildEventPayload(DateTime startTime, DateTime endTime) {
+  Map<String, dynamic> _buildEventPayload(
+    DateTime startTime,
+    DateTime endTime,
+  ) {
+    final title = _titleController.text.trim();
     return {
-      'title': _titleController.text,
+      'title': title.isEmpty
+          ? (_activeSettings.language == 'ja' ? '新規予定' : 'New Event')
+          : title,
       'description': _memoController.text,
       'startTime': _isTodo ? null : _formatToBackendIso(startTime),
       'endTime': _formatToBackendIso(endTime),
@@ -1593,10 +2078,21 @@ class _CalendarPageState extends State<CalendarPage> {
       'repeatType': (_isTodo || !_isRepeating) ? 'None' : _repeatType,
       'endOn': (!_isTodo && _isRepeating) ? _endOn : false,
       'repeatEndOn': (!_isTodo && _isRepeating && _endOn)
-          ? _formatToBackendIso(DateTime(_repeatEndDate.year, _repeatEndDate.month, _repeatEndDate.day, 23, 59, 59))
+          ? _formatToBackendIso(
+              DateTime(
+                _repeatEndDate.year,
+                _repeatEndDate.month,
+                _repeatEndDate.day,
+                23,
+                59,
+                59,
+              ),
+            )
           : null,
       'isTodo': _isTodo,
       'isComplete': _isTodo ? _isComplete : false,
+      'isNotificationEnabled': _isNotificationEnabled,
+      'notificationMinutesBefore': _notificationMinutesBefore,
     };
   }
 
@@ -1612,7 +2108,9 @@ class _CalendarPageState extends State<CalendarPage> {
           await fetchEventsFromJava();
           if (mounted) Navigator.pop(context, true);
         } else {
-          debugPrint("Failed to save event. Status code: ${response.statusCode}");
+          debugPrint(
+            "Failed to save event. Status code: ${response.statusCode}",
+          );
           debugPrint("Response body: ${response.body}");
         }
       } catch (e) {
@@ -1621,7 +2119,11 @@ class _CalendarPageState extends State<CalendarPage> {
     });
   }
 
-  Future<bool> _updateEvent(int id, DateTime startTime, DateTime endTime) async {
+  Future<bool> _updateEvent(
+    int id,
+    DateTime startTime,
+    DateTime endTime,
+  ) async {
     bool isSuccess = false;
     await showLoadingIfNeeded(() async {
       try {
@@ -1636,7 +2138,9 @@ class _CalendarPageState extends State<CalendarPage> {
           }
           isSuccess = true;
         } else {
-          debugPrint("Failed to update event. Status code: ${response.statusCode}");
+          debugPrint(
+            "Failed to update event. Status code: ${response.statusCode}",
+          );
           isSuccess = false;
         }
       } catch (e) {
@@ -1645,59 +2149,6 @@ class _CalendarPageState extends State<CalendarPage> {
       }
     });
     return isSuccess;
-  }
-
-  Future<TimeOfDay?> _showAppleStyleTimePicker({
-    required BuildContext context,
-    required DateTime initialTime,
-  }) async {
-    DateTime selected = initialTime;
-    return await showModalBottomSheet<TimeOfDay>(
-      context: context,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(100.0)),
-      ),
-      builder: (BuildContext builderContext) {
-        return Container(
-          height: 300,
-          color: CupertinoColors.systemBackground.resolveFrom(context),
-          child: Column(
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  CupertinoButton(
-                    child: const Text('Cancel'),
-                    onPressed: () {
-                      Navigator.of(builderContext).pop();
-                    },
-                  ),
-                  CupertinoButton(
-                    child: const Text('Done', style: TextStyle(fontWeight: FontWeight.bold)),
-                    onPressed: () {
-                      Navigator.of(builderContext).pop(
-                        TimeOfDay(hour: selected.hour, minute: selected.minute),
-                      );
-                    },
-                  ),
-                ],
-              ),
-              const Divider(height: 1),
-              Expanded(
-                child: CupertinoDatePicker(
-                  mode: CupertinoDatePickerMode.time,
-                  initialDateTime: initialTime,
-                  use24hFormat: true,
-                  onDateTimeChanged: (DateTime newDateTime) {
-                    selected = newDateTime;
-                  },
-                ),
-              ),
-            ],
-          ),
-        );
-      },
-    );
   }
 
   Future<TimeOfDay?> showAppleHybridTimePicker({
@@ -1758,10 +2209,15 @@ class _CalendarPageState extends State<CalendarPage> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
                           decoration: const BoxDecoration(
                             color: Colors.white,
-                            borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+                            borderRadius: BorderRadius.vertical(
+                              top: Radius.circular(16),
+                            ),
                           ),
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -1770,7 +2226,9 @@ class _CalendarPageState extends State<CalendarPage> {
                                 onPressed: () => Navigator.of(ctx).pop(null),
                                 child: Text(
                                   isJa ? 'キャンセル' : 'Cancel',
-                                  style: const TextStyle(color: Color(0xFF8E8E93)),
+                                  style: const TextStyle(
+                                    color: Color(0xFF8E8E93),
+                                  ),
                                 ),
                               ),
                               Text(
@@ -1784,9 +2242,17 @@ class _CalendarPageState extends State<CalendarPage> {
                               ),
                               CupertinoButton(
                                 onPressed: () {
-                                  final h = (int.tryParse(hourCtrl.text) ?? selectedHour).clamp(0, 23);
-                                  final m = (int.tryParse(minuteCtrl.text) ?? selectedMinute).clamp(0, 59);
-                                  Navigator.of(ctx).pop(TimeOfDay(hour: h, minute: m));
+                                  final h =
+                                      (int.tryParse(hourCtrl.text) ??
+                                              selectedHour)
+                                          .clamp(0, 23);
+                                  final m =
+                                      (int.tryParse(minuteCtrl.text) ??
+                                              selectedMinute)
+                                          .clamp(0, 59);
+                                  Navigator.of(
+                                    ctx,
+                                  ).pop(TimeOfDay(hour: h, minute: m));
                                 },
                                 child: Text(
                                   isJa ? '完了' : 'Done',
@@ -1814,11 +2280,18 @@ class _CalendarPageState extends State<CalendarPage> {
                                   FilteringTextInputFormatter.digitsOnly,
                                   LengthLimitingTextInputFormatter(2),
                                 ],
-                                style: const TextStyle(fontSize: 32, fontWeight: FontWeight.bold),
-                                padding: const EdgeInsets.symmetric(vertical: 12),
+                                style: const TextStyle(
+                                  fontSize: 32,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 12,
+                                ),
                                 onChanged: (v) {
                                   final parsed = int.tryParse(v);
-                                  if (parsed != null && parsed >= 0 && parsed <= 23) {
+                                  if (parsed != null &&
+                                      parsed >= 0 &&
+                                      parsed <= 23) {
                                     selectedHour = parsed;
                                   }
                                 },
@@ -1846,11 +2319,18 @@ class _CalendarPageState extends State<CalendarPage> {
                                   FilteringTextInputFormatter.digitsOnly,
                                   LengthLimitingTextInputFormatter(2),
                                 ],
-                                style: const TextStyle(fontSize: 32, fontWeight: FontWeight.bold),
-                                padding: const EdgeInsets.symmetric(vertical: 12),
+                                style: const TextStyle(
+                                  fontSize: 32,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 12,
+                                ),
                                 onChanged: (v) {
                                   final parsed = int.tryParse(v);
-                                  if (parsed != null && parsed >= 0 && parsed <= 59) {
+                                  if (parsed != null &&
+                                      parsed >= 0 &&
+                                      parsed <= 59) {
                                     selectedMinute = parsed;
                                   }
                                 },
@@ -1864,7 +2344,10 @@ class _CalendarPageState extends State<CalendarPage> {
                           children: [0, 15, 30, 45].map((m) {
                             final active = selectedMinute == m;
                             return CupertinoButton(
-                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 6,
+                              ),
                               color: active ? appleRed : Colors.white,
                               borderRadius: BorderRadius.circular(20),
                               onPressed: () => setMinutePreset(m),
@@ -1936,14 +2419,21 @@ class _CalendarPageState extends State<CalendarPage> {
     final String activeTab = tabKeys[_currentTabIndex];
     final bool isJapanese = _activeSettings.language == 'ja';
 
-    Future<void> openAppleSearchMenu(BuildContext anchorContext, double screenWidth) async {
+    Future<void> openAppleSearchMenu(
+      BuildContext anchorContext,
+      double screenWidth,
+    ) async {
       localQuery = '';
       final RenderBox button = anchorContext.findRenderObject() as RenderBox;
-      final RenderBox overlay = Overlay.of(context).context.findRenderObject() as RenderBox;
+      final RenderBox overlay =
+          Overlay.of(context).context.findRenderObject() as RenderBox;
       final RelativeRect position = RelativeRect.fromRect(
         Rect.fromPoints(
           button.localToGlobal(Offset.zero, ancestor: overlay),
-          button.localToGlobal(button.size.bottomRight(Offset.zero), ancestor: overlay),
+          button.localToGlobal(
+            button.size.bottomRight(Offset.zero),
+            ancestor: overlay,
+          ),
         ),
         Offset.zero & overlay.size,
       );
@@ -1963,10 +2453,16 @@ class _CalendarPageState extends State<CalendarPage> {
                 final suggestions = _events.where((event) {
                   if (localQuery.isEmpty) return false;
                   if (isSearchByName) {
-                    return event.title.toLowerCase().startsWith(localQuery.toLowerCase()) ||
-                      event.title.toLowerCase().contains(localQuery.toLowerCase());
+                    return event.title.toLowerCase().startsWith(
+                          localQuery.toLowerCase(),
+                        ) ||
+                        event.title.toLowerCase().contains(
+                          localQuery.toLowerCase(),
+                        );
                   } else {
-                    return event.eventType.toLowerCase().startsWith(localQuery.toLowerCase());
+                    return event.eventType.toLowerCase().startsWith(
+                      localQuery.toLowerCase(),
+                    );
                   }
                 }).toList();
                 return SizedBox(
@@ -1981,9 +2477,14 @@ class _CalendarPageState extends State<CalendarPage> {
                                 ? TextField(
                                     controller: searchController,
                                     autofocus: true,
-                                    style: const TextStyle(fontSize: 14, color: Colors.black),
+                                    style: const TextStyle(
+                                      fontSize: 14,
+                                      color: Colors.black,
+                                    ),
                                     decoration: InputDecoration(
-                                      hintText: isJapanese ? 'タイトルで検索...' : 'Search by title...',
+                                      hintText: isJapanese
+                                          ? 'タイトルで検索...'
+                                          : 'Search by title...',
                                       hintStyle: const TextStyle(
                                         fontSize: 13,
                                         color: CupertinoColors.placeholderText,
@@ -1993,31 +2494,37 @@ class _CalendarPageState extends State<CalendarPage> {
                                         size: 16,
                                         color: appleSecondaryLabel,
                                       ),
-                                      prefixIconConstraints: const BoxConstraints(
-                                        minWidth: 32,
-                                        minHeight: 34,
-                                      ),
+                                      prefixIconConstraints:
+                                          const BoxConstraints(
+                                            minWidth: 32,
+                                            minHeight: 34,
+                                          ),
                                       suffixIcon: localQuery.isEmpty
                                           ? null
                                           : GestureDetector(
                                               onTap: () {
                                                 searchController.clear();
-                                                menuSetState(() => localQuery = '');
+                                                menuSetState(
+                                                  () => localQuery = '',
+                                                );
                                               },
                                               child: const Icon(
-                                                CupertinoIcons.clear_thick_circled,
+                                                CupertinoIcons
+                                                    .clear_thick_circled,
                                                 size: 16,
                                                 color: appleSecondaryLabel,
                                               ),
                                             ),
-                                      suffixIconConstraints: const BoxConstraints(
-                                        minWidth: 30,
-                                        minHeight: 34,
-                                      ),
-                                      contentPadding: const EdgeInsets.symmetric(
-                                        horizontal: 8,
-                                        vertical: 8,
-                                      ),
+                                      suffixIconConstraints:
+                                          const BoxConstraints(
+                                            minWidth: 30,
+                                            minHeight: 34,
+                                          ),
+                                      contentPadding:
+                                          const EdgeInsets.symmetric(
+                                            horizontal: 8,
+                                            vertical: 8,
+                                          ),
                                       isDense: true,
                                       filled: true,
                                       fillColor: appleGroupedBg,
@@ -2026,56 +2533,95 @@ class _CalendarPageState extends State<CalendarPage> {
                                         borderSide: BorderSide.none,
                                       ),
                                     ),
-                                    onChanged: (value) => menuSetState(() => localQuery = value),
+                                    onChanged: (value) =>
+                                        menuSetState(() => localQuery = value),
                                   )
                                 // Search Event Type Filter Picker
                                 : GestureDetector(
                                     onTap: () async {
-                                      final selected = await showCupertinoModalPopup<String>(
-                                        context: context,
-                                        builder: (ctx) => CupertinoActionSheet(
-                                          title: Text(isJapanese ? '種類を選択' : 'Select a type'),
-                                          actions: _eventTypes.map((String typeName) {
-                                            return CupertinoActionSheetAction(
-                                              onPressed: () => Navigator.of(ctx).pop(typeName),
-                                              child: Row(
-                                                mainAxisAlignment: MainAxisAlignment.center,
-                                                children: [
-                                                  Container(
-                                                    width: 9,
-                                                    height: 9,
-                                                    decoration: BoxDecoration(
-                                                      color: _getEventColor(typeName),
-                                                      shape: BoxShape.circle,
+                                      final selected =
+                                          await showCupertinoModalPopup<String>(
+                                            context: context,
+                                            builder: (ctx) => CupertinoActionSheet(
+                                              title: Text(
+                                                isJapanese
+                                                    ? '種類を選択'
+                                                    : 'Select a type',
+                                              ),
+                                              actions: _eventTypes.map((
+                                                String typeName,
+                                              ) {
+                                                return CupertinoActionSheetAction(
+                                                  onPressed: () => Navigator.of(
+                                                    ctx,
+                                                  ).pop(typeName),
+                                                  child: Row(
+                                                    mainAxisAlignment:
+                                                        MainAxisAlignment
+                                                            .center,
+                                                    children: [
+                                                      Container(
+                                                        width: 9,
+                                                        height: 9,
+                                                        decoration:
+                                                            BoxDecoration(
+                                                              color:
+                                                                  _getEventColor(
+                                                                    typeName,
+                                                                  ),
+                                                              shape: BoxShape
+                                                                  .circle,
+                                                            ),
+                                                      ),
+                                                      const SizedBox(width: 8),
+                                                      Text(
+                                                        _eventTypeLabel(
+                                                          typeName,
+                                                          isJapanese,
+                                                        ),
+                                                      ),
+                                                      if (localQuery ==
+                                                          typeName) ...[
+                                                        const SizedBox(
+                                                          width: 8,
+                                                        ),
+                                                        const Icon(
+                                                          CupertinoIcons
+                                                              .checkmark,
+                                                          size: 16,
+                                                          color: appleRed,
+                                                        ),
+                                                      ],
+                                                    ],
+                                                  ),
+                                                );
+                                              }).toList(),
+                                              cancelButton:
+                                                  CupertinoActionSheetAction(
+                                                    isDefaultAction: true,
+                                                    onPressed: () =>
+                                                        Navigator.of(
+                                                          ctx,
+                                                        ).pop(null),
+                                                    child: Text(
+                                                      isJapanese
+                                                          ? 'キャンセル'
+                                                          : 'Cancel',
                                                     ),
                                                   ),
-                                                  const SizedBox(width: 8),
-                                                  Text(typeName),
-                                                  if (localQuery == typeName) ...[
-                                                    const SizedBox(width: 8),
-                                                    const Icon(
-                                                      CupertinoIcons.checkmark,
-                                                      size: 16,
-                                                      color: appleRed,
-                                                    ),
-                                                  ],
-                                                ],
-                                              ),
-                                            );
-                                          }).toList(),
-                                          cancelButton: CupertinoActionSheetAction(
-                                            isDefaultAction: true,
-                                            onPressed: () => Navigator.of(ctx).pop(null),
-                                            child: Text(isJapanese ? 'キャンセル' : 'Cancel'),
-                                          ),
-                                        ),
-                                      );
+                                            ),
+                                          );
                                       if (selected != null) {
-                                        menuSetState(() => localQuery = selected);
+                                        menuSetState(
+                                          () => localQuery = selected,
+                                        );
                                       }
                                     },
                                     child: Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 10,
+                                        vertical: 8,
+                                      ),
                                       decoration: BoxDecoration(
                                         color: appleGroupedBg,
                                         borderRadius: BorderRadius.circular(10),
@@ -2087,7 +2633,9 @@ class _CalendarPageState extends State<CalendarPage> {
                                               width: 8,
                                               height: 8,
                                               decoration: BoxDecoration(
-                                                color: _getEventColor(localQuery),
+                                                color: _getEventColor(
+                                                  localQuery,
+                                                ),
                                                 shape: BoxShape.circle,
                                               ),
                                             ),
@@ -2096,19 +2644,26 @@ class _CalendarPageState extends State<CalendarPage> {
                                           Expanded(
                                             child: Text(
                                               localQuery.isEmpty
-                                                  ? (isJapanese ? '種類を選択' : 'Select a type')
-                                                  : localQuery,
+                                                  ? (isJapanese
+                                                        ? '種類を選択'
+                                                        : 'Select a type')
+                                                  : _eventTypeLabel(
+                                                      localQuery,
+                                                      isJapanese,
+                                                    ),
                                               overflow: TextOverflow.ellipsis,
                                               style: TextStyle(
                                                 fontSize: 13,
                                                 color: localQuery.isEmpty
-                                                    ? CupertinoColors.placeholderText
+                                                    ? CupertinoColors
+                                                          .placeholderText
                                                     : Colors.black,
                                               ),
                                             ),
                                           ),
                                           const Icon(
-                                            CupertinoIcons.chevron_up_chevron_down,
+                                            CupertinoIcons
+                                                .chevron_up_chevron_down,
                                             size: 14,
                                             color: appleSecondaryLabel,
                                           ),
@@ -2123,17 +2678,29 @@ class _CalendarPageState extends State<CalendarPage> {
                             padding: const EdgeInsets.all(2),
                             children: {
                               true: Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                  vertical: 4,
+                                ),
                                 child: Text(
                                   isJapanese ? 'タイトル' : 'Title',
-                                  style: const TextStyle(fontSize: 11, color: Colors.black),
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    color: Colors.black,
+                                  ),
                                 ),
                               ),
                               false: Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                  vertical: 4,
+                                ),
                                 child: Text(
                                   isJapanese ? '種類' : 'Type',
-                                  style: const TextStyle(fontSize: 11, color: Colors.black),
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    color: Colors.black,
+                                  ),
                                 ),
                               ),
                             },
@@ -2157,12 +2724,15 @@ class _CalendarPageState extends State<CalendarPage> {
                           child: ListView.separated(
                             shrinkWrap: true,
                             itemCount: suggestions.length,
-                            separatorBuilder: (_, __) => const Divider(height: 1),
+                            separatorBuilder: (_, __) =>
+                                const Divider(height: 1),
                             itemBuilder: (context, index) {
                               final event = suggestions[index];
                               return ListTile(
                                 dense: true,
-                                contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+                                contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 4,
+                                ),
                                 leading: Container(
                                   width: 4,
                                   height: 24,
@@ -2173,23 +2743,35 @@ class _CalendarPageState extends State<CalendarPage> {
                                 ),
                                 title: Text(
                                   event.title,
-                                  style: const TextStyle(fontSize: 14, color: Colors.black, fontWeight: FontWeight.w500),
+                                  style: const TextStyle(
+                                    fontSize: 14,
+                                    color: Colors.black,
+                                    fontWeight: FontWeight.w500,
+                                  ),
                                   overflow: TextOverflow.ellipsis,
                                 ),
                                 trailing: Text(
-                                  DateFormat('yyyy-MM-dd').format(event.displayEffectiveTime),
-                                  style: const TextStyle(fontSize: 12, color: appleSecondaryLabel),
+                                  DateFormat(
+                                    isJapanese ? 'yyyy/MM/dd' : 'yyyy-MM-dd',
+                                  ).format(event.displayEffectiveTime),
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    color: appleSecondaryLabel,
+                                  ),
                                 ),
                                 onTap: () async {
                                   Navigator.pop(context);
                                   final target = event.displayEffectiveTime;
-                                  final bool yearChanged = target.year != _focusedDay.year;
+                                  final bool yearChanged =
+                                      target.year != _focusedDay.year;
                                   setState(() {
                                     _selectedDay = target;
                                     _focusedDay = target;
                                   });
                                   if (yearChanged) {
-                                    await fetchEventsFromJava(targetYear: target.year);
+                                    await fetchEventsFromJava(
+                                      targetYear: target.year,
+                                    );
                                   }
                                 },
                               );
@@ -2205,7 +2787,10 @@ class _CalendarPageState extends State<CalendarPage> {
                           child: Center(
                             child: Text(
                               isJapanese ? '予定が見つかりません' : 'No matching events',
-                              style: const TextStyle(fontSize: 13, color: appleSecondaryLabel),
+                              style: const TextStyle(
+                                fontSize: 13,
+                                color: appleSecondaryLabel,
+                              ),
                             ),
                           ),
                         ),
@@ -2229,8 +2814,10 @@ class _CalendarPageState extends State<CalendarPage> {
           : DateFormat('MMMM').format(_focusedDay);
 
       String nonCalendarTitle = isJapanese ? 'To-Do リスト' : 'To-Do List';
-      if (activeTab == 'payroll') nonCalendarTitle = isJapanese ? '給与計算' : 'Payroll';
-      if (activeTab == 'settings') nonCalendarTitle = isJapanese ? '設定' : 'Settings';
+      if (activeTab == 'payroll')
+        nonCalendarTitle = isJapanese ? '給与計算' : 'Payroll';
+      if (activeTab == 'settings')
+        nonCalendarTitle = isJapanese ? '設定' : 'Settings';
 
       return Container(
         decoration: const BoxDecoration(
@@ -2257,11 +2844,7 @@ class _CalendarPageState extends State<CalendarPage> {
                   ),
                   child: const Row(
                     children: [
-                      Icon(
-                        CupertinoIcons.calendar,
-                        size: 16,
-                        color: appleRed,
-                      ),
+                      Icon(CupertinoIcons.calendar, size: 16, color: appleRed),
                       SizedBox(width: 6),
                       Text(
                         'Schedule Calendar',
@@ -2281,130 +2864,171 @@ class _CalendarPageState extends State<CalendarPage> {
                     children: [
                       // Switch to Apple iOS Year View (< 2026)
                       GestureDetector(
-                              behavior: HitTestBehavior.opaque,
-                              onTap: () {
-                                _yearScrollController?.dispose();
-                                _yearScrollController = null;
-                                setState(() => _isYearView = true);
-                              },
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    const Icon(
-                                      CupertinoIcons.chevron_left,
-                                      size: 15,
-                                      color: appleRed,
-                                    ),
-                                    const SizedBox(width: 2),
-                                    Text(
-                                      isJapanese ? '$yearText年' : yearText,
-                                      style: const TextStyle(
-                                        fontSize: 16,
-                                        fontWeight: FontWeight.w600,
-                                        color: appleRed,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                            SizedBox(width: isCompact ? 6 : 10),
-                            // Month Title + Prev/Next Month Arrows
-                            Expanded(
-                              child: Row(
-                                children: [
-                                  Flexible(
-                                    child: Text(
-                                      monthTitle,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        fontSize: isCompact ? 22 : 28,
-                                        fontWeight: FontWeight.w700,
-                                        letterSpacing: -0.6,
-                                        color: Colors.black,
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 2),
-                                  CupertinoButton(
-                                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                                    minSize: 24,
-                                    onPressed: () {
-                                      final prev = DateTime(_focusedDay.year, _focusedDay.month - 1, 1);
-                                      setState(() => _focusedDay = prev);
-                                      fetchEventsFromJava(targetYear: prev.year, silent: true);
-                                    },
-                                    child: const Icon(
-                                      CupertinoIcons.chevron_left,
-                                      size: 15,
-                                      color: appleSecondaryLabel,
-                                    ),
-                                  ),
-                                  CupertinoButton(
-                                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                                    minSize: 24,
-                                    onPressed: () {
-                                      final next = DateTime(_focusedDay.year, _focusedDay.month + 1, 1);
-                                      setState(() => _focusedDay = next);
-                                      fetchEventsFromJava(targetYear: next.year, silent: true);
-                                    },
-                                    child: const Icon(
-                                      CupertinoIcons.chevron_right,
-                                      size: 15,
-                                      color: appleSecondaryLabel,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          //Apple Red Action Icons (Serch, Add +)
-                          Builder(
-                            builder: (btnCtx) => CupertinoButton(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                              minSize: 44,
-                              onPressed: () => openAppleSearchMenu(btnCtx, screenWidth),
-                              child: const Icon(CupertinoIcons.search, color: appleRed, size: 27),
-                            ),
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () {
+                          _yearScrollController?.dispose();
+                          _yearScrollController = null;
+                          setState(() => _isYearView = true);
+                        },
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            vertical: 6,
+                            horizontal: 2,
                           ),
-                          const SizedBox(width: 4),
-                          CupertinoButton(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                            minSize: 44,
-                            onPressed: globalLoading.value
-                                ? null
-                                : () => _showAddEventDialog(context, _selectedDay),
-                            child: const Icon(CupertinoIcons.plus, color: appleRed, size: 30),
-                          ),
-                        ],
-                      )
-                    else if (activeTab != 'calendar')
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
                             children: [
-                              if (widget.username.isNotEmpty)
-                                Text(
-                                  widget.username,
-                                  style: const TextStyle(fontSize: 12, color: appleSecondaryLabel),
-                                ),
+                              const Icon(
+                                CupertinoIcons.chevron_left,
+                                size: 15,
+                                color: appleRed,
+                              ),
+                              const SizedBox(width: 2),
                               Text(
-                                nonCalendarTitle,
+                                isJapanese ? '$yearText年' : yearText,
+                                style: const TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w600,
+                                  color: appleRed,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      SizedBox(width: isCompact ? 6 : 10),
+                      // Month Title + Prev/Next Month Arrows
+                      Expanded(
+                        child: Row(
+                          children: [
+                            Flexible(
+                              child: Text(
+                                monthTitle,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
-                                  fontSize: isCompact ? 24 : 28,
+                                  fontSize: isCompact ? 22 : 28,
                                   fontWeight: FontWeight.w700,
                                   letterSpacing: -0.6,
                                   color: Colors.black,
                                 ),
                               ),
-                            ],
+                            ),
+                            const SizedBox(width: 2),
+                            CupertinoButton(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 4,
+                                vertical: 2,
+                              ),
+                              minSize: 24,
+                              onPressed: () {
+                                final prev = DateTime(
+                                  _focusedDay.year,
+                                  _focusedDay.month - 1,
+                                  1,
+                                );
+                                setState(() => _focusedDay = prev);
+                                fetchEventsFromJava(
+                                  targetYear: prev.year,
+                                  silent: true,
+                                );
+                              },
+                              child: const Icon(
+                                CupertinoIcons.chevron_left,
+                                size: 15,
+                                color: appleSecondaryLabel,
+                              ),
+                            ),
+                            CupertinoButton(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 4,
+                                vertical: 2,
+                              ),
+                              minSize: 24,
+                              onPressed: () {
+                                final next = DateTime(
+                                  _focusedDay.year,
+                                  _focusedDay.month + 1,
+                                  1,
+                                );
+                                setState(() => _focusedDay = next);
+                                fetchEventsFromJava(
+                                  targetYear: next.year,
+                                  silent: true,
+                                );
+                              },
+                              child: const Icon(
+                                CupertinoIcons.chevron_right,
+                                size: 15,
+                                color: appleSecondaryLabel,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      //Apple Red Action Icons (Serch, Add +)
+                      Builder(
+                        builder: (btnCtx) => CupertinoButton(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
+                          minSize: 44,
+                          onPressed: () =>
+                              openAppleSearchMenu(btnCtx, screenWidth),
+                          child: const Icon(
+                            CupertinoIcons.search,
+                            color: appleRed,
+                            size: 27,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      CupertinoButton(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        minSize: 44,
+                        onPressed: globalLoading.value
+                            ? null
+                            : () => _showAddEventDialog(context, _selectedDay),
+                        child: const Icon(
+                          CupertinoIcons.plus,
+                          color: appleRed,
+                          size: 30,
+                        ),
+                      ),
+                    ],
+                  )
+                else if (activeTab != 'calendar')
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (widget.username.isNotEmpty)
+                            Text(
+                              widget.username,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: appleSecondaryLabel,
+                              ),
+                            ),
+                          Text(
+                            nonCalendarTitle,
+                            style: TextStyle(
+                              fontSize: isCompact ? 24 : 28,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: -0.6,
+                              color: Colors.black,
+                            ),
                           ),
                         ],
                       ),
+                    ],
+                  ),
               ],
             ),
           ),
@@ -2450,7 +3074,11 @@ class _CalendarPageState extends State<CalendarPage> {
           alignment: Alignment.center,
           child: Text(
             '${day.day}',
-            style: TextStyle(fontSize: 16, fontWeight: weight, color: textColor),
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: weight,
+              color: textColor,
+            ),
           ),
         ),
       );
@@ -2503,23 +3131,37 @@ class _CalendarPageState extends State<CalendarPage> {
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
-                    color: isWeekend ? appleSecondaryLabel : const Color(0xFF3C3C43),
+                    color: isWeekend
+                        ? appleSecondaryLabel
+                        : const Color(0xFF3C3C43),
                   ),
                 ),
               );
             },
-            defaultBuilder: (context, day, focusedDay) =>
-                buildAppleDayCell(day, isSelected: false, isToday: false, isOutside: false),
-            todayBuilder: (context, day, focusedDay) =>
-                buildAppleDayCell(day, isSelected: false, isToday: true, isOutside: false),
+            defaultBuilder: (context, day, focusedDay) => buildAppleDayCell(
+              day,
+              isSelected: false,
+              isToday: false,
+              isOutside: false,
+            ),
+            todayBuilder: (context, day, focusedDay) => buildAppleDayCell(
+              day,
+              isSelected: false,
+              isToday: true,
+              isOutside: false,
+            ),
             selectedBuilder: (context, day, focusedDay) => buildAppleDayCell(
               day,
               isSelected: true,
               isToday: isSameDay(day, DateTime.now()),
               isOutside: false,
             ),
-            outsideBuilder: (context, day, focusedDay) =>
-                buildAppleDayCell(day, isSelected: false, isToday: false, isOutside: true),
+            outsideBuilder: (context, day, focusedDay) => buildAppleDayCell(
+              day,
+              isSelected: false,
+              isToday: false,
+              isOutside: true,
+            ),
             markerBuilder: (context, date, events) {
               if (events.isEmpty) return const SizedBox.shrink();
               return Positioned(
@@ -2551,17 +3193,25 @@ class _CalendarPageState extends State<CalendarPage> {
       final double horizontalPad = isCompact ? 14.0 : 20.0;
       final double colGap = isCompact ? 12.0 : 18.0;
       final double rowGap = isCompact ? 12.0 : 16.0;
-      final double monthColWidth = (availableWidth - (horizontalPad * 2) - (colGap * 2)) / 3.0;
+      final double monthColWidth =
+          (availableWidth - (horizontalPad * 2) - (colGap * 2)) / 3.0;
       final double dayCellSize = (monthColWidth / 7.0).clamp(11.0, 22.0);
       final double monthHeaderHeight = isCompact ? 22.0 : 26.0;
       final double monthCellHeight = monthHeaderHeight + (dayCellSize * 6.0);
       final double yearHeaderHeight = isCompact ? 42.0 : 48.0;
       final double yearBlockHeight =
-          yearHeaderHeight + 10.0 + (monthCellHeight * 4.0) + (rowGap * 3.0) + 28.0;
+          yearHeaderHeight +
+          10.0 +
+          (monthCellHeight * 4.0) +
+          (rowGap * 3.0) +
+          28.0;
 
       const int minYear = 1920;
       const int maxYear = 2100;
-      final int initialIndex = (_focusedDay.year - minYear).clamp(0, maxYear - minYear);
+      final int initialIndex = (_focusedDay.year - minYear).clamp(
+        0,
+        maxYear - minYear,
+      );
       _yearScrollController ??= ScrollController(
         initialScrollOffset: initialIndex * yearBlockHeight,
       );
@@ -2571,7 +3221,8 @@ class _CalendarPageState extends State<CalendarPage> {
         final String monthLabel = isJapanese
             ? '$month月'
             : DateFormat('MMM').format(DateTime(year, month, 1));
-        final int firstWeekdayOffset = DateTime(year, month, 1).weekday % 7; // 0 = Sun
+        final int firstWeekdayOffset =
+            DateTime(year, month, 1).weekday % 7; // 0 = Sun
         final int daysInMonth = DateTime(year, month + 1, 0).day;
 
         return GestureDetector(
@@ -2614,12 +3265,18 @@ class _CalendarPageState extends State<CalendarPage> {
                         Builder(
                           builder: (_) {
                             final int cellIndex = week * 7 + dow;
-                            final int dayNum = cellIndex - firstWeekdayOffset + 1;
+                            final int dayNum =
+                                cellIndex - firstWeekdayOffset + 1;
                             if (dayNum < 1 || dayNum > daysInMonth) {
-                              return SizedBox(width: dayCellSize, height: dayCellSize);
+                              return SizedBox(
+                                width: dayCellSize,
+                                height: dayCellSize,
+                              );
                             }
                             final bool isTodayCell =
-                                (year == now.year && month == now.month && dayNum == now.day);
+                                (year == now.year &&
+                                month == now.month &&
+                                dayNum == now.day);
                             return Container(
                               width: dayCellSize,
                               height: dayCellSize,
@@ -2634,8 +3291,12 @@ class _CalendarPageState extends State<CalendarPage> {
                                 '$dayNum',
                                 style: TextStyle(
                                   fontSize: isCompact ? 8.5 : 10.0,
-                                  fontWeight: isTodayCell ? FontWeight.w700 : FontWeight.w500,
-                                  color: isTodayCell ? Colors.white : Colors.black87,
+                                  fontWeight: isTodayCell
+                                      ? FontWeight.w700
+                                      : FontWeight.w500,
+                                  color: isTodayCell
+                                      ? Colors.white
+                                      : Colors.black87,
                                   height: 1.0,
                                 ),
                               ),
@@ -2735,7 +3396,10 @@ class _CalendarPageState extends State<CalendarPage> {
                       isJapanese
                           ? '${_selectedEvents.length}件'
                           : '${_selectedEvents.length} ${_selectedEvents.length == 1 ? 'event' : 'events'}',
-                      style: const TextStyle(fontSize: 12, color: appleSecondaryLabel),
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: appleSecondaryLabel,
+                      ),
                     ),
                 ],
               ),
@@ -2756,13 +3420,22 @@ class _CalendarPageState extends State<CalendarPage> {
                           ),
                           const SizedBox(height: 6),
                           CupertinoButton(
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 4,
+                            ),
                             onPressed: globalLoading.value
                                 ? null
-                                : () => _showAddEventDialog(context, _selectedDay),
+                                : () => _showAddEventDialog(
+                                    context,
+                                    _selectedDay,
+                                  ),
                             child: Text(
                               isJapanese ? '+ 予定を追加' : '+ New Event',
-                              style: const TextStyle(fontSize: 14, color: appleRed),
+                              style: const TextStyle(
+                                fontSize: 14,
+                                color: appleRed,
+                              ),
                             ),
                           ),
                         ],
@@ -2774,24 +3447,35 @@ class _CalendarPageState extends State<CalendarPage> {
                       separatorBuilder: (_, __) => const SizedBox(height: 8),
                       itemBuilder: (context, index) {
                         final event = _selectedEvents[index];
-                        final Color eventColor = _getEventColor(event.eventType);
-                        final bool isHighPriorityTodo = event.isTodo &&
+                        final Color eventColor = _getEventColor(
+                          event.eventType,
+                        );
+                        final bool isHighPriorityTodo =
+                            event.isTodo &&
                             event.id != null &&
                             _highPriorityTodoEventIds.contains(event.id);
 
                         final String primaryTime = event.isTodo
                             ? (event.isAllDay
-                                ? (isJapanese ? '期限' : 'Due')
-                                : DateFormat('HH:mm').format(event.displayEndTime))
+                                  ? (isJapanese ? '期限' : 'Due')
+                                  : DateFormat(
+                                      'HH:mm',
+                                    ).format(event.displayEndTime))
                             : (event.isAllDay
-                                ? (isJapanese ? '終日' : 'All-day')
-                                : DateFormat('HH:mm').format(event.displayEffectiveTime));
+                                  ? (isJapanese ? '終日' : 'All-day')
+                                  : DateFormat(
+                                      'HH:mm',
+                                    ).format(event.displayEffectiveTime));
 
                         final String secondaryTime = event.isTodo
-                            ? (event.isAllDay ? 'To-Do' : event.timezone.split('/').last)
+                            ? (event.isAllDay
+                                  ? (isJapanese ? 'タスク' : 'To-Do')
+                                  : event.timezone.split('/').last)
                             : (event.isAllDay
-                                ? event.eventType
-                                : DateFormat('HH:mm').format(event.displayEndTime));
+                                  ? _eventTypeLabel(event.eventType, isJapanese)
+                                  : DateFormat(
+                                      'HH:mm',
+                                    ).format(event.displayEndTime));
 
                         return Material(
                           color: Colors.white,
@@ -2809,13 +3493,15 @@ class _CalendarPageState extends State<CalendarPage> {
                                     onDelete: (id) => _deleteEvent(id),
                                     onUpdate: () => fetchEventsFromJava(),
                                     onEdit: (currentEventType) async {
-                                      final bool? isUpdated = await _showAddEventDialog(
-                                        context,
-                                        event.displayEffectiveTime,
-                                        eventToEdit: event,
-                                        initialEventType: currentEventType,
-                                      );
-                                      if (isUpdated == true && context.mounted) {
+                                      final bool? isUpdated =
+                                          await _showAddEventDialog(
+                                            context,
+                                            event.displayEffectiveTime,
+                                            eventToEdit: event,
+                                            initialEventType: currentEventType,
+                                          );
+                                      if (isUpdated == true &&
+                                          context.mounted) {
                                         Navigator.pop(context);
                                       }
                                     },
@@ -2828,7 +3514,10 @@ class _CalendarPageState extends State<CalendarPage> {
                               );
                             },
                             child: Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 11,
+                              ),
                               child: Row(
                                 children: [
                                   // Apple Calendar Left Vertical Color Bar
@@ -2843,14 +3532,16 @@ class _CalendarPageState extends State<CalendarPage> {
                                   const SizedBox(width: 12),
                                   Expanded(
                                     child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
                                       children: [
                                         Row(
                                           children: [
                                             if (event.isTodo) ...[
                                               Icon(
                                                 event.isComplete
-                                                    ? CupertinoIcons.checkmark_circle_fill
+                                                    ? CupertinoIcons
+                                                          .checkmark_circle_fill
                                                     : CupertinoIcons.circle,
                                                 size: 16,
                                                 color: eventColor,
@@ -2865,11 +3556,16 @@ class _CalendarPageState extends State<CalendarPage> {
                                                 style: TextStyle(
                                                   fontSize: 15,
                                                   fontWeight: FontWeight.w600,
-                                                  color: (event.isTodo && event.isComplete)
+                                                  color:
+                                                      (event.isTodo &&
+                                                          event.isComplete)
                                                       ? appleSecondaryLabel
                                                       : Colors.black,
-                                                  decoration: (event.isTodo && event.isComplete)
-                                                      ? TextDecoration.lineThrough
+                                                  decoration:
+                                                      (event.isTodo &&
+                                                          event.isComplete)
+                                                      ? TextDecoration
+                                                            .lineThrough
                                                       : TextDecoration.none,
                                                 ),
                                               ),
@@ -2877,17 +3573,21 @@ class _CalendarPageState extends State<CalendarPage> {
                                             if (isHighPriorityTodo) ...[
                                               const SizedBox(width: 6),
                                               Container(
-                                                padding: const EdgeInsets.symmetric(
-                                                  horizontal: 6,
-                                                  vertical: 2,
-                                                ),
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                      horizontal: 6,
+                                                      vertical: 2,
+                                                    ),
                                                 decoration: BoxDecoration(
-                                                  color: appleRed.withOpacity(0.12),
-                                                  borderRadius: BorderRadius.circular(6),
+                                                  color: appleRed.withOpacity(
+                                                    0.12,
+                                                  ),
+                                                  borderRadius:
+                                                      BorderRadius.circular(6),
                                                 ),
-                                                child: const Text(
-                                                  'HIGH',
-                                                  style: TextStyle(
+                                                child: Text(
+                                                  isJapanese ? '高' : 'HIGH',
+                                                  style: const TextStyle(
                                                     fontSize: 10,
                                                     fontWeight: FontWeight.w700,
                                                     color: appleRed,
@@ -2955,7 +3655,9 @@ class _CalendarPageState extends State<CalendarPage> {
           child: Container(
             decoration: BoxDecoration(
               color: const Color(0xFFF9F9FB).withOpacity(0.92),
-              border: const Border(top: BorderSide(color: appleHairline, width: 0.5)),
+              border: const Border(
+                top: BorderSide(color: appleHairline, width: 0.5),
+              ),
             ),
             child: SafeArea(
               top: false,
@@ -2979,7 +3681,7 @@ class _CalendarPageState extends State<CalendarPage> {
                                 icon = selected
                                     ? CupertinoIcons.checkmark_circle_fill
                                     : CupertinoIcons.checkmark_circle;
-                                label = 'To-Do';
+                                label = isJapanese ? 'タスク' : 'To-Do';
                                 break;
                               case 'payroll':
                                 icon = selected
@@ -2988,12 +3690,16 @@ class _CalendarPageState extends State<CalendarPage> {
                                 label = isJapanese ? '給与' : 'Payroll';
                                 break;
                               case 'settings':
-                                icon = selected ? CupertinoIcons.gear_solid : CupertinoIcons.gear;
+                                icon = selected
+                                    ? CupertinoIcons.gear_solid
+                                    : CupertinoIcons.gear;
                                 label = isJapanese ? '設定' : 'Settings';
                                 break;
                               case 'calendar':
                               default:
-                                icon = selected ? CupertinoIcons.calendar_today : CupertinoIcons.calendar;
+                                icon = selected
+                                    ? CupertinoIcons.calendar_today
+                                    : CupertinoIcons.calendar;
                                 label = isJapanese ? 'カレンダー' : 'Calendar';
                                 break;
                             }
@@ -3001,16 +3707,20 @@ class _CalendarPageState extends State<CalendarPage> {
                               behavior: HitTestBehavior.opaque,
                               // Calendar tab jumps to Today when already on Calendar; otherwise switches tab
                               onTap: () async {
-                                if (key == 'calendar' && activeTab == 'calendar') {
+                                if (key == 'calendar' &&
+                                    activeTab == 'calendar') {
                                   final now = DateTime.now();
-                                  final bool yearChanged = now.year != _focusedDay.year;
+                                  final bool yearChanged =
+                                      now.year != _focusedDay.year;
                                   setState(() {
                                     _isYearView = false;
                                     _focusedDay = now;
                                     _selectedDay = now;
                                   });
                                   if (yearChanged) {
-                                    await fetchEventsFromJava(targetYear: now.year);
+                                    await fetchEventsFromJava(
+                                      targetYear: now.year,
+                                    );
                                   }
                                 } else {
                                   setState(() => _currentTabIndex = index);
@@ -3020,22 +3730,31 @@ class _CalendarPageState extends State<CalendarPage> {
                                 }
                               },
                               child: Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 4,
+                                ),
                                 child: Column(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
                                     Icon(
                                       icon,
                                       size: 22,
-                                      color: selected ? appleRed : appleSecondaryLabel,
+                                      color: selected
+                                          ? appleRed
+                                          : appleSecondaryLabel,
                                     ),
                                     const SizedBox(height: 2),
                                     Text(
                                       label,
                                       style: TextStyle(
                                         fontSize: 10,
-                                        fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                                        color: selected ? appleRed : appleSecondaryLabel,
+                                        fontWeight: selected
+                                            ? FontWeight.w600
+                                            : FontWeight.w500,
+                                        color: selected
+                                            ? appleRed
+                                            : appleSecondaryLabel,
                                       ),
                                     ),
                                   ],
@@ -3070,9 +3789,14 @@ class _CalendarPageState extends State<CalendarPage> {
                         username: widget.username,
                         initialSettings: _activeSettings,
                         onSettingsUpdated: (updated) {
+                          final birthdayAgeChanged =
+                              updated.showBirthdayAge !=
+                              _activeSettings.showBirthdayAge;
                           setState(() {
                             _activeSettings = updated;
-                            if (kSupportedTimezones.contains(updated.timezone)) {
+                            if (kSupportedTimezones.contains(
+                              updated.timezone,
+                            )) {
                               _startTimezone = updated.timezone;
                               _endTimezone = updated.timezone;
                             }
@@ -3082,39 +3806,57 @@ class _CalendarPageState extends State<CalendarPage> {
                               if (updated.enablePayroll) 'payroll',
                               'settings',
                             ];
-                            final settingsIdx = updatedTabKeys.indexOf('settings');
+                            final settingsIdx = updatedTabKeys.indexOf(
+                              'settings',
+                            );
                             if (settingsIdx != -1) {
                               _currentTabIndex = settingsIdx;
                             }
                           });
+                          if (birthdayAgeChanged) {
+                            unawaited(
+                              fetchEventsFromJava(
+                                targetYear: _focusedDay.year,
+                                silent: true,
+                              ),
+                            );
+                          }
                         },
-                        onLogout: () async{
-                          final authState = context.findAncestorStateOfType<_AuthGatePageState>();
-                          if (authState != null){
+                        onLogout: () async {
+                          final authState = context
+                              .findAncestorStateOfType<_AuthGatePageState>();
+                          if (authState != null) {
                             await authState._logout();
-                          }else{
+                          } else {
                             await widget.onLogout();
                           }
                         },
                       )
                     : activeTab == 'todo'
-                        ? TodoListPage(
-                            backendBaseUrl: kBackendBaseUrl,
-                            authToken: widget.authToken,
-                            defaultTimezone: _defaultUserTimezone(),
-                            isJapanese: isJapanese,
-                            onTodoChanged: () => fetchEventsFromJava(),
-                          )
-                        : activeTab == 'payroll'
-                            ? const Center(child: Text('Payroll Page'))
-                            : _isYearView
-                                ? buildAppleYearGrid(constraints.maxWidth)
-                                : Column(
-                                    children: [
-                                      buildAppleMonthGrid(constraints.maxWidth),
-                                      Expanded(child: buildSelectedDayAgenda()),
-                                    ],
-                                  ),
+                    ? TodoListPage(
+                        backendBaseUrl: kBackendBaseUrl,
+                        authToken: widget.authToken,
+                        defaultTimezone: _defaultUserTimezone(),
+                        isJapanese: isJapanese,
+                        onTodoChanged: () => fetchEventsFromJava(),
+                      )
+                    : activeTab == 'payroll'
+                    ? PayrollPage(
+                        events: _events,
+                        currency: _activeSettings.currency,
+                        isJapanese: isJapanese,
+                        username: widget.username,
+                        onYearChanged: (year) =>
+                            fetchEventsFromJava(targetYear: year, silent: true),
+                      )
+                    : _isYearView
+                    ? buildAppleYearGrid(constraints.maxWidth)
+                    : Column(
+                        children: [
+                          buildAppleMonthGrid(constraints.maxWidth),
+                          Expanded(child: buildSelectedDayAgenda()),
+                        ],
+                      ),
               ),
             ],
           ),

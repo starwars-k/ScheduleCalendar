@@ -1,6 +1,6 @@
 {
-    "name": "calendar_frontend",
-    "short_name": "calendar_frontend",
+    "name": "Schedule Calendar",
+    "short_name": "Schedule Calendar",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",

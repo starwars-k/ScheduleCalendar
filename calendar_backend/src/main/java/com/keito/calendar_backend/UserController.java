@@ -53,6 +53,7 @@ public class UserController {
         res.put("enableTodoList", user.isEnableTodoList());
         res.put("enablePayroll", user.isEnablePayroll());
         res.put("enableNotifications", user.isEnableNotifications());
+        res.put("showBirthdayAge", user.isShowBirthdayAge());
         res.put("setupComplete", user.isSetupComplete());
         return res;
     }
@@ -108,9 +109,16 @@ public class UserController {
         if (request.get("enablePayroll") instanceof Boolean payrollFlag) {
             user.setEnablePayroll(payrollFlag);
         }
+        if (request.get("enableNotifications") instanceof Boolean notificationsFlag) {
+            user.setEnableNotifications(notificationsFlag);
+        }
+        if (request.get("showBirthdayAge") instanceof Boolean showBirthdayAge) {
+            user.setShowBirthdayAge(showBirthdayAge);
+        }
 
         user.setSetupComplete(true);
         userRepository.save(user);
+        authService.syncWelcomeEventTimezone(user);
         authService.ensureBirthdayEventForUser(user);
 
         return ResponseEntity.ok(buildSettingsResponse(user));

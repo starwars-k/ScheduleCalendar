@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import 'package:calendar_frontend/event_model.dart';
 import 'package:calendar_frontend/main.dart';
+import 'package:calendar_frontend/notification_service.dart';
 
 import 'package:intl/intl.dart';
 import 'package:http/http.dart' as http;
@@ -37,6 +38,8 @@ class EventDetailPage extends StatefulWidget {
 
 class _EventDetailPageState extends State<EventDetailPage> {
   late String _eventType;
+  late bool _isNotificationEnabled;
+  late int _notificationMinutesBefore;
   static const String _baseUrl = kBackendBaseUrl;
 
   static const Color _appleRed = Color(0xFFFF3B30);
@@ -71,10 +74,32 @@ class _EventDetailPageState extends State<EventDetailPage> {
     }
   }
 
+  String _eventTypeLabel(String type) {
+    if (!widget.isJapanese) return type;
+    switch (type) {
+      case 'Task':
+        return 'タスク';
+      case 'Job':
+        return '仕事';
+      case 'Class':
+        return '授業';
+      case 'Birthday':
+        return '誕生日';
+      case 'Personal':
+        return '個人';
+      case 'Holiday':
+        return '祝日';
+      default:
+        return type;
+    }
+  }
+
   @override
   void initState() {
     super.initState();
     _eventType = widget.event.eventType;
+    _isNotificationEnabled = widget.event.isNotificationEnabled;
+    _notificationMinutesBefore = widget.event.notificationMinutesBefore;
   }
 
   Future<void> _deleteSingleEvent() async {
@@ -178,13 +203,14 @@ class _EventDetailPageState extends State<EventDetailPage> {
     }
   }
 
-  Future<void> _updateEventTypeOnServer(String newType) async {
+  Future<bool> _updateEventOnServer() async {
+    var succeeded = false;
     await showLoadingIfNeeded(() async {
       try {
         final Map<String, dynamic> eventData = {
           'title': widget.event.title,
           'description': widget.event.description,
-          'eventType': newType,
+          'eventType': _eventType,
           'startTime': widget.event.isTodo
               ? null
               : widget.event.displayStartTime?.toIso8601String(),
@@ -204,8 +230,8 @@ class _EventDetailPageState extends State<EventDetailPage> {
               : null,
           'isTodo': widget.event.isTodo,
           'isComplete': widget.event.isComplete,
-          'isNotificationEnabled': widget.event.isNotificationEnabled,
-          'notificationMinutesBefore': widget.event.notificationMinutesBefore,
+          'isNotificationEnabled': _isNotificationEnabled,
+          'notificationMinutesBefore': _notificationMinutesBefore,
         };
         final response = await http.put(
           Uri.parse('$_baseUrl/api/events/${widget.event.id}'),
@@ -214,11 +240,36 @@ class _EventDetailPageState extends State<EventDetailPage> {
         );
         if (response.statusCode == 200 || response.statusCode == 204) {
           widget.onUpdate();
+          succeeded = true;
+        } else if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              behavior: SnackBarBehavior.floating,
+              content: Text(
+                widget.isJapanese
+                    ? '予定の更新に失敗しました (${response.statusCode})'
+                    : 'Failed to update event (${response.statusCode})',
+              ),
+            ),
+          );
         }
       } catch (e) {
-        debugPrint("Error updating eventType: $e");
+        debugPrint("Error updating event: $e");
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              behavior: SnackBarBehavior.floating,
+              content: Text(
+                widget.isJapanese
+                    ? '通信エラーで予定を更新できませんでした'
+                    : 'Could not update event due to a network error',
+              ),
+            ),
+          );
+        }
       }
     });
+    return succeeded;
   }
 
   Future<T> showLoadingIfNeeded<T>(Future<T> Function() task) async {
@@ -382,6 +433,16 @@ class _EventDetailPageState extends State<EventDetailPage> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
+                            Text(
+                              widget.isJapanese ? '日時ログ' : 'Day/Time Log',
+                              style: const TextStyle(
+                                color: _appleSecondaryLabel,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                letterSpacing: 0.4,
+                              ),
+                            ),
+                            const SizedBox(height: 10),
                             Row(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
@@ -441,7 +502,7 @@ class _EventDetailPageState extends State<EventDetailPage> {
                                 ],
                               ),
                             ],
-                            if (widget.event.isNotificationEnabled) ...[
+                            if (_isNotificationEnabled) ...[
                               const SizedBox(height: 6),
                               Row(
                                 children: [
@@ -452,11 +513,11 @@ class _EventDetailPageState extends State<EventDetailPage> {
                                   ),
                                   const SizedBox(width: 6),
                                   Text(
-                                    widget.event.notificationMinutesBefore == 0
+                                    _notificationMinutesBefore == 0
                                         ? (widget.isJapanese ? '予定の時刻に通知' : 'Alert at time of event')
                                         : (widget.isJapanese
-                                            ? '${widget.event.notificationMinutesBefore}分前に通知'
-                                            : 'Alert ${widget.event.notificationMinutesBefore} min before'),
+                                            ? '$_notificationMinutesBefore分前に通知'
+                                            : 'Alert $_notificationMinutesBefore min before'),
                                     style: const TextStyle(
                                       fontSize: 14,
                                       fontWeight: FontWeight.w500,
@@ -504,7 +565,7 @@ class _EventDetailPageState extends State<EventDetailPage> {
                                           ),
                                         ),
                                         const SizedBox(width: 8),
-                                        Text(type),
+                                        Text(_eventTypeLabel(type)),
                                         if (currentType == type) ...[
                                           const SizedBox(width: 8),
                                           const Icon(
@@ -525,9 +586,13 @@ class _EventDetailPageState extends State<EventDetailPage> {
                               ),
                             );
                             if (selected != null && selected != _eventType) {
+                              final previous = _eventType;
                               setState(() => _eventType = selected);
-                              widget.onEventTypeChanged(selected);
-                              await _updateEventTypeOnServer(selected);
+                              if (await _updateEventOnServer()) {
+                                widget.onEventTypeChanged(selected);
+                              } else if (mounted) {
+                                setState(() => _eventType = previous);
+                              }
                             }
                           },
                           child: Padding(
@@ -548,7 +613,7 @@ class _EventDetailPageState extends State<EventDetailPage> {
                                       decoration: BoxDecoration(
                                         color: _getEventColor(
                                           _eventType.isNotEmpty
-                                              ? _eventType
+                                              ? _eventTypeLabel(_eventType)
                                               : widget.allEventTypes.first,
                                         ),
                                         shape: BoxShape.circle,
@@ -557,7 +622,7 @@ class _EventDetailPageState extends State<EventDetailPage> {
                                     const SizedBox(width: 8),
                                     Text(
                                       _eventType.isNotEmpty
-                                          ? _eventType
+                                          ? _eventTypeLabel(_eventType)
                                           : widget.allEventTypes.first,
                                       style: const TextStyle(
                                         fontSize: 15,
@@ -575,6 +640,177 @@ class _EventDetailPageState extends State<EventDetailPage> {
                               ],
                             ),
                           ),
+                        ),
+                      ),
+
+                      const SizedBox(height: 16),
+                      Container(
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Column(
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 8,
+                              ),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      widget.isJapanese ? '通知' : 'Notification',
+                                      style: const TextStyle(fontSize: 15),
+                                    ),
+                                  ),
+                                  CupertinoSwitch(
+                                    value: _isNotificationEnabled,
+                                    activeTrackColor: _appleRed,
+                                    onChanged: (enabled) async {
+                                      final previous = _isNotificationEnabled;
+                                      setState(() => _isNotificationEnabled = enabled);
+                                      if (enabled) {
+                                        await requestBrowserNotificationPermission();
+                                      }
+                                      if (!await _updateEventOnServer() && mounted) {
+                                        setState(() =>
+                                            _isNotificationEnabled = previous);
+                                      }
+                                    },
+                                  ),
+                                ],
+                              ),
+                            ),
+                            if (_isNotificationEnabled) ...[
+                              const Divider(
+                                height: 1,
+                                indent: 16,
+                                color: _appleHairline,
+                              ),
+                              CupertinoButton(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                  vertical: 12,
+                                ),
+                                onPressed: () async {
+                                  final previous = _notificationMinutesBefore;
+                                  final selected =
+                                      await showCupertinoModalPopup<int>(
+                                    context: context,
+                                    builder: (ctx) => CupertinoActionSheet(
+                                      title: Text(
+                                        widget.isJapanese
+                                            ? '通知タイミング'
+                                            : 'Alert',
+                                      ),
+                                      actions: [0, 5, 10, 15, 30, 60, 1440]
+                                          .map((minutes) {
+                                        final label = minutes == 0
+                                            ? (widget.isJapanese
+                                                ? '予定の時刻'
+                                                : 'At time of event')
+                                            : minutes < 60
+                                                ? (widget.isJapanese
+                                                    ? '$minutes分前'
+                                                    : '$minutes min before')
+                                                : minutes == 60
+                                                    ? (widget.isJapanese
+                                                        ? '1時間前'
+                                                        : '1 hour before')
+                                                    : (widget.isJapanese
+                                                        ? '1日前'
+                                                        : '1 day before');
+                                        return CupertinoActionSheetAction(
+                                          onPressed: () =>
+                                              Navigator.of(ctx).pop(minutes),
+                                          child: Row(
+                                            mainAxisAlignment:
+                                                MainAxisAlignment.center,
+                                            children: [
+                                              Text(label),
+                                              if (minutes ==
+                                                  _notificationMinutesBefore) ...[
+                                                const SizedBox(width: 8),
+                                                const Icon(
+                                                  CupertinoIcons.checkmark,
+                                                  color: _appleRed,
+                                                  size: 17,
+                                                ),
+                                              ],
+                                            ],
+                                          ),
+                                        );
+                                      }).toList(),
+                                      cancelButton: CupertinoActionSheetAction(
+                                        isDefaultAction: true,
+                                        onPressed: () =>
+                                            Navigator.of(ctx).pop(null),
+                                        child: Text(
+                                          widget.isJapanese
+                                              ? 'キャンセル'
+                                              : 'Cancel',
+                                        ),
+                                      ),
+                                    ),
+                                  );
+                                  if (selected == null || !mounted) return;
+                                  setState(() =>
+                                      _notificationMinutesBefore = selected);
+                                  if (!await _updateEventOnServer() && mounted) {
+                                    setState(() =>
+                                        _notificationMinutesBefore = previous);
+                                  }
+                                },
+                                child: Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Text(
+                                      widget.isJapanese
+                                          ? '通知タイミング'
+                                          : 'Alert',
+                                      style: const TextStyle(
+                                        color: Colors.black,
+                                        fontSize: 15,
+                                      ),
+                                    ),
+                                    Row(
+                                      children: [
+                                        Text(
+                                          _notificationMinutesBefore == 0
+                                              ? (widget.isJapanese
+                                                  ? '予定の時刻'
+                                                  : 'At time of event')
+                                              : _notificationMinutesBefore < 60
+                                                  ? (widget.isJapanese
+                                                      ? '$_notificationMinutesBefore分前'
+                                                      : '$_notificationMinutesBefore min before')
+                                                  : _notificationMinutesBefore ==
+                                                          60
+                                                      ? (widget.isJapanese
+                                                          ? '1時間前'
+                                                          : '1 hour before')
+                                                      : (widget.isJapanese
+                                                          ? '1日前'
+                                                          : '1 day before'),
+                                          style: const TextStyle(
+                                            color: _appleSecondaryLabel,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 6),
+                                        const Icon(
+                                          CupertinoIcons.chevron_up_chevron_down,
+                                          color: _appleSecondaryLabel,
+                                          size: 16,
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ],
                         ),
                       ),
 

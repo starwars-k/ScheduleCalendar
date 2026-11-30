@@ -33,6 +33,9 @@ public class User {
     @Column(nullable = false, columnDefinition = "boolean default false")
     private Boolean enablePayroll = false;
 
+    @Column(nullable = false, columnDefinition = "boolean default true")
+    private boolean showBirthdayAge = true;
+
     @Column(nullable = false, columnDefinition = "boolean default false")
     private boolean enableNotifications = true;
 
@@ -90,6 +93,9 @@ public class User {
 
     public Boolean getEnablePayroll() {return enablePayroll;}
     public void setEnablePayroll(Boolean enablePayroll) {this.enablePayroll = enablePayroll;}
+
+    public boolean isShowBirthdayAge() {return showBirthdayAge;}
+    public void setShowBirthdayAge(boolean showBirthdayAge) {this.showBirthdayAge = showBirthdayAge;}
 
     public boolean isEnableNotifications() {return enableNotifications;}
     public void setEnableNotifications(boolean enableNotifications) {this.enableNotifications = enableNotifications;}

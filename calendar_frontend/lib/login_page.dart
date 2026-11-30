@@ -195,10 +195,6 @@ class _LoginPageState extends State<LoginPage> {
                   ? jsonDecode(res.body) as Map<String, dynamic>
                   : {};
               if (res.statusCode == 200) {
-                final returnedToken = body['resetToken']?.toString() ?? '';
-                if (returnedToken.isNotEmpty) {
-                  resetTokenCtrl.text = returnedToken;
-                }
                 setModalState(() {
                   stepTwo = true;
                   modalInfo = body['emailSent'] == true
@@ -206,8 +202,8 @@ class _LoginPageState extends State<LoginPage> {
                           ? '登録メールアドレスにリセットコードを送信しました。'
                           : 'A reset code has been sent to your email.')
                       : (_isJapanese
-                          ? '下の再設定コードと新しいパスワードを入力してください。'
-                          : 'Enter the reset code below and choose a new password.');
+                          ? 'アカウントが確認できる場合、登録メールアドレスに案内を送信します。'
+                          : 'If the account is eligible, reset instructions will be sent to its registered email.');
                 });
               } else {
                 setModalState(() {
