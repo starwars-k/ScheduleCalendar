@@ -22,6 +22,7 @@ public interface EventRepository extends JpaRepository<DailyEvent, Long> {
     void deleteBySeriesIdAndStartTimeGreaterThanEqualAndUserId(String seriesId, LocalDateTime startTime, Long userId);
 
     List<DailyEvent> findBySeriesIdAndUserId(String seriesId, Long userId);
+    List<DailyEvent> findByJobIdAndUserId(Long jobId, Long userId);
 
     @Transactional
     void deleteByUserIdIsNull();

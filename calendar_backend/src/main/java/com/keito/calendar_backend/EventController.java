@@ -31,17 +31,20 @@ public class EventController {
 
     private final AuthService authService;
     private final TodoRepository todoRepository;
+    private final JobRepository jobRepository;
 
     public EventController(
             EventRepository eventRepository,
             UserRepository userRepository,
             AuthService authService,
-            TodoRepository todoRepository
+            TodoRepository todoRepository,
+            JobRepository jobRepository
     ) {
         this.eventRepository = eventRepository;
         this.userRepository = userRepository;
         this.authService = authService;
         this.todoRepository = todoRepository;
+        this.jobRepository = jobRepository;
     }
 
     private Optional<User> getAuthenticatedUser(String authHeader) {
@@ -179,6 +182,7 @@ public class EventController {
                 occurrence.setEndOn(latest.getEndOn());
                 occurrence.setRepeatEndOn(latest.getRepeatEndOn());
                 occurrence.setSeriesId(entry.getKey());
+                occurrence.setJobId(latest.getJobId());
                 occurrence.setIsNotificationEnabled(latest.getIsNotificationEnabled());
                 occurrence.setNotificationMinutesBefore(latest.getNotificationMinutesBefore());
                 newlyGenerated.add(occurrence);
@@ -338,6 +342,10 @@ public class EventController {
         }
 
         User user = userOpt.get();
+        if (event.getJobId() != null
+                && jobRepository.findByIdAndUserId(event.getJobId(), user.getId()).isEmpty()) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Job not found"));
+        }
         event.setTitle(defaultEventTitle(user, event.getTitle()));
         ZoneId userDefaultZone = resolveZoneId(user.getTimezone(), ZoneOffset.UTC);
         ZoneId baseZone = resolveZoneId(event.getEventTimezone(), userDefaultZone);
@@ -427,6 +435,7 @@ public class EventController {
             occurrence.setEndOn(Boolean.TRUE.equals(event.getEndOn()));
             occurrence.setRepeatEndOn(toUtc(event.getRepeatEndOn(), startZone));
             occurrence.setSeriesId(seriesId);
+            occurrence.setJobId(event.getJobId());
             occurrence.setIsNotificationEnabled(Boolean.TRUE.equals(event.getIsNotificationEnabled()));
             occurrence.setNotificationMinutesBefore(event.getNotificationMinutesBefore());
             eventsToSave.add(occurrence);
@@ -451,6 +460,10 @@ public class EventController {
         }
 
         User user = userOpt.get();
+        if (updatedEvent.getJobId() != null
+                && jobRepository.findByIdAndUserId(updatedEvent.getJobId(), user.getId()).isEmpty()) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Job not found"));
+        }
         Optional<DailyEvent> existingOpt = eventRepository.findById(id);
         if (existingOpt.isEmpty() || !user.getId().equals(existingOpt.get().getUserId())) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Event not found"));
@@ -471,6 +484,7 @@ public class EventController {
         existing.setIsAllDay(Boolean.TRUE.equals(updatedEvent.getIsAllDay()));
         existing.setIsNotificationEnabled(Boolean.TRUE.equals(updatedEvent.getIsNotificationEnabled()));
         existing.setNotificationMinutesBefore(updatedEvent.getNotificationMinutesBefore());
+        existing.setJobId(updatedEvent.getJobId());
 
         if (Boolean.TRUE.equals(updatedEvent.getIsTodo())) {
             LocalDateTime dueLocal = updatedEvent.getEndTime() != null ? updatedEvent.getEndTime() : LocalDateTime.now(endZone);
@@ -588,6 +602,7 @@ public class EventController {
             occurrence.setEndOn(Boolean.TRUE.equals(updatedEvent.getEndOn()));
             occurrence.setRepeatEndOn(toUtc(updatedEvent.getRepeatEndOn(), startZone));
             occurrence.setSeriesId(seriesId);
+            occurrence.setJobId(updatedEvent.getJobId());
             occurrence.setIsNotificationEnabled(Boolean.TRUE.equals(updatedEvent.getIsNotificationEnabled()));
             occurrence.setNotificationMinutesBefore(updatedEvent.getNotificationMinutesBefore());
 

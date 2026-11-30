@@ -14,6 +14,7 @@ class DailyEvent {
   final bool? endOn;
   final DateTime? repeatEndOn;
   final String? seriesId;
+  final int? jobId;
   final bool isTodo;
   final int? linkedTodoId;
   final bool isComplete;
@@ -36,6 +37,7 @@ class DailyEvent {
     this.repeatEndOn,
     this.endOn,
     this.seriesId,
+    this.jobId,
     this.isTodo = false,
     this.linkedTodoId,
     this.isComplete = false,
@@ -50,7 +52,9 @@ class DailyEvent {
     final bool isTodoFlag = json['isTodo'] == true;
 
     return DailyEvent(
-      id: json['id'] is int ? json['id'] : (int.tryParse(json['id']?.toString() ?? '0') ?? 0),
+      id: json['id'] is int
+          ? json['id']
+          : (int.tryParse(json['id']?.toString() ?? '0') ?? 0),
       title: json['title'] ?? 'No Title',
       description: json['description']?.toString() ?? '',
       startTime: json['startTime'] != null
@@ -71,6 +75,9 @@ class DailyEvent {
           : null,
       endOn: json['endOn'] ?? false,
       seriesId: json['seriesId']?.toString(),
+      jobId: json['jobId'] is int
+          ? json['jobId'] as int
+          : int.tryParse(json['jobId']?.toString() ?? ''),
       isTodo: isTodoFlag,
       linkedTodoId: json['linkedTodoId'] is int
           ? json['linkedTodoId']
@@ -79,7 +86,10 @@ class DailyEvent {
       isNotificationEnabled: json['isNotificationEnabled'] == true,
       notificationMinutesBefore: json['notificationMinutesBefore'] is int
           ? json['notificationMinutesBefore'] as int
-          : (int.tryParse(json['notificationMinutesBefore']?.toString() ?? '') ?? 15),
+          : (int.tryParse(
+                  json['notificationMinutesBefore']?.toString() ?? '',
+                ) ??
+                15),
     );
   }
 
@@ -97,9 +107,19 @@ class DailyEvent {
 
   static bool _isUsDst(DateTime utc, int standardOffsetHours) {
     final dstStartLocal = _nthWeekdayOfMonth(utc.year, 3, DateTime.sunday, 2);
-    final dstStartUtc = DateTime.utc(utc.year, 3, dstStartLocal.day, 2 - standardOffsetHours);
+    final dstStartUtc = DateTime.utc(
+      utc.year,
+      3,
+      dstStartLocal.day,
+      2 - standardOffsetHours,
+    );
     final dstEndLocal = _nthWeekdayOfMonth(utc.year, 11, DateTime.sunday, 1);
-    final dstEndUtc = DateTime.utc(utc.year, 11, dstEndLocal.day, 2 - (standardOffsetHours + 1));
+    final dstEndUtc = DateTime.utc(
+      utc.year,
+      11,
+      dstEndLocal.day,
+      2 - (standardOffsetHours + 1),
+    );
     return !utc.isBefore(dstStartUtc) && utc.isBefore(dstEndUtc);
   }
 
@@ -143,7 +163,9 @@ class DailyEvent {
       utcOrParsed.second,
       utcOrParsed.millisecond,
     );
-    final shifted = utc.add(Duration(minutes: _offsetMinutesForUtc(utc, tzName)));
+    final shifted = utc.add(
+      Duration(minutes: _offsetMinutesForUtc(utc, tzName)),
+    );
     return DateTime(
       shifted.year,
       shifted.month,
@@ -155,10 +177,12 @@ class DailyEvent {
     );
   }
 
-  DateTime? get displayStartTime =>
-      startTime != null ? convertUtcToTimezone(startTime!, startTimezone) : null;
+  DateTime? get displayStartTime => startTime != null
+      ? convertUtcToTimezone(startTime!, startTimezone)
+      : null;
   DateTime get displayEndTime => convertUtcToTimezone(endTime, endTimezone);
-  DateTime get displayEffectiveTime => isTodo ? displayEndTime : (displayStartTime ?? displayEndTime);
+  DateTime get displayEffectiveTime =>
+      isTodo ? displayEndTime : (displayStartTime ?? displayEndTime);
 
   Map<String, dynamic> toJson() => {
     'id': id,
@@ -176,6 +200,7 @@ class DailyEvent {
     'repeatEndOn': repeatEndOn?.toIso8601String(),
     'endOn': endOn,
     'seriesId': seriesId,
+    'jobId': jobId,
     'isTodo': isTodo,
     'linkedTodoId': linkedTodoId,
     'isComplete': isComplete,

@@ -38,8 +38,9 @@ A full-stack schedule, task, and part-time income management application built w
 * **Task & Calendar Sync:** Track tasks with categories, priorities (`LOW`, `MEDIUM`, `HIGH`), favorites, reminders, and optional due times, with two-way linking to calendar events (`isTodo`, `linkedEventId`).
 
 ### Payroll
-* **Monthly Shift Totals:** Calculates hours and estimated pay from timed calendar events categorized as `Job`.
-* **Hourly Rate & Currency:** Set an hourly rate saved locally on the device; display totals in USD or JPY.
+* **Job Profiles:** Add, edit, and delete jobs with a title, place, salary type (`YEARLY`, `MONTHLY`, `DAILY`, or `HOURLY`), and salary amount. Job profiles are stored per account.
+* **Shift-Based Earnings:** Link calendar `Job` events to a job profile to calculate hourly earnings from worked hours or daily earnings from distinct worked dates. Monthly and yearly salary profiles contribute their base rates to both totals.
+* **Monthly & Annual Totals:** Review per-job estimates and combined monthly/yearly income in USD or JPY. Existing unlinked shifts continue to use the locally saved default hourly rate.
 
 ### Account, Profile & Localization
 * **Guided Initial Setup:** First-time onboarding flow to configure display language and timezone; To-Do List, Payroll, and notifications are enabled by default and can be changed later.
@@ -57,6 +58,7 @@ A full-stack schedule, task, and part-time income management application built w
   * **Users & Preferences:** Account credentials, profile details, birthday metadata, and settings such as `timezone`, `language`, `enableTodoList`, `enablePayroll`, `enableNotifications`, `showBirthdayAge`, `currency`, and `setupComplete`.
   * **Calendar Events:** Event titles, notes, categories (`eventType`), UTC-normalized timestamps with independent `startTimezone` / `endTimezone`, all-day flags, recurrence rules (`isRepeating`, `repeatType`, `endOn`, `repeatEndOn`), and per-event notification settings (`isNotificationEnabled`, `notificationMinutesBefore`).
   * **To-Do Items:** Task titles, descriptions, categories, priorities, completion states, due dates/times, reminder timestamps, and `linkedEventId` references for calendar synchronization.
+  * **Job Profiles:** Job title, place, salary type, salary amount, and creation time, scoped to the owning user. Calendar events may store an optional `jobId` association.
 
 ---
 
@@ -88,6 +90,8 @@ ScheduleCalendar/
         ├── AuthController.java     # Auth, password management & profile settings endpoints
         ├── AuthService.java        # Token signing, password hashing & birthday event helper
         ├── EventController.java    # Event CRUD, recurrence expansion & holiday sync
+        ├── JobController.java      # Authenticated job-profile CRUD
+        ├── Job.java                # Job profile and salary fields
         ├── TodoController.java     # To-Do CRUD & linked event synchronization
         ├── UserController.java     # Initial setup & user preferences endpoints
         └── WebConfig.java          # CORS configuration
@@ -108,6 +112,8 @@ ScheduleCalendar/
 | **Events** | `PUT /api/events/{id}`, `DELETE /api/events/{id}`, `DELETE /api/events/future/{id}` | Update an event, delete a single event, or delete future occurrences |
 | **Todos** | `GET /api/todos`, `POST /api/todos`, `PUT /api/todos/{id}`, `DELETE /api/todos/{id}` | Manage to-do items and synced calendar tasks |
 | **Todos** | `PATCH`, `PUT`, or `POST /api/todos/{id}/toggle` and `/favorite` | Toggle completion and favorite state |
+| **Jobs** | `GET /api/jobs`, `POST /api/jobs` | List the authenticated user's jobs or create a job profile |
+| **Jobs** | `PUT /api/jobs/{id}`, `DELETE /api/jobs/{id}` | Update or delete a job profile; deleting a job unlinks its calendar events |
 | **Health** | `GET /api/health` | Service health check and cold-start warm-up endpoint |
 
 ---

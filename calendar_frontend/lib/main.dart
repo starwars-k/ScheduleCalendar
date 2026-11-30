@@ -3833,6 +3833,8 @@ class _CalendarPageState extends State<CalendarPage> {
                         currency: _activeSettings.currency,
                         isJapanese: isJapanese,
                         username: widget.username,
+                        backendBaseUrl: kBackendBaseUrl,
+                        authToken: widget.authToken,
                         onYearChanged: (year) =>
                             fetchEventsFromJava(targetYear: year, silent: true),
                       )
