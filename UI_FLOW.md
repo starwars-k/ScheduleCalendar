@@ -6,16 +6,14 @@ The authenticated app opens on the Calendar tab. The bottom navigation provides 
 
 ## Payroll
 
-1. Open **Payroll** and use the month arrows to choose the month being reviewed.
-2. The income summary shows estimated monthly and annual totals in the account currency.
-3. Use **Add New Job** to open the Apple-style job sheet. Enter a title, optional place, salary type (Yearly, Monthly, Daily, or Hourly), and salary amount.
-4. Saved job cards show their rate, estimated monthly and annual earnings, and linked shift activity. Use the edit or delete controls to maintain a profile. Deleting a profile unlinks its calendar events and bonuses.
-5. Hourly jobs calculate from linked shift hours; daily jobs count distinct linked work dates; monthly jobs use the monthly base rate; yearly jobs use the annual base rate divided across months.
-6. Existing Job events without a job profile remain in **Unlinked Work Shifts** and use the locally saved default hourly rate.
-7. Use **Add Bonus Pay** to record a bonus title, amount, date, optional job, and notes. The date uses an Apple-style calendar picker; job linking uses an Apple-style selector.
-8. Bonus records for the selected month appear in **Bonus Pay**. Edit or delete a record from its card. The income summary shows monthly and annual calculations as Base/Shift Pay + Bonus Pay = Total Pay.
-9. Tap the Payroll gear to open **Job Settings**. Manage job salary and transportation rates, all bonus records, tax enablement/rate, fixed monthly deductions, and the payroll target in localized Apple-style cards.
-10. The default tax rate and target follow currency (`10.21%` and `¥50,000` for JPY; `0%` and `$1,000` for USD). Custom settings are saved to the authenticated user profile.
+1. Open **Payroll** and choose **Yearly**, **Monthly**, or **Daily** with the segmented control. Use the period arrows to navigate; **Today / 今月に戻る** returns to the current date.
+2. The circular summary shows the selected period target, earned-to-date amount, worked hours, and estimated pay. Tap the target badge to edit the target.
+3. Use **Gross / withTax** to switch between gross amounts and take-home estimates after the saved fixed deduction and tax rate. **View Breakdown** shows base pay, transportation, allowances, bonus, deductions, and tax.
+4. The per-job table lists worked hours, estimated pay, and earned-to-date amounts, followed by a total row. Hourly shifts use saved hours, daily jobs count distinct worked dates, and salary profiles use their configured base rate.
+5. **Add New Job** and **Add Bonus Pay** remain available below the dashboard. Bonus records in the selected period appear in **Bonus Pay**.
+6. Tap the Payroll gear to open **Job Settings**. Manage job salary and transportation rates, all bonus records, tax enablement/rate, fixed monthly deductions, and the payroll target in localized Apple-style cards.
+7. The default tax rate and target follow currency (`10.21%` and `¥50,000` for JPY; `0%` and `$1,000` for USD). Custom settings are saved to the authenticated user profile.
+8. Existing Job events without a job profile remain in **Unlinked Work Shifts** and use the locally saved default hourly rate.
 
 ## Calendar Job Associations
 
