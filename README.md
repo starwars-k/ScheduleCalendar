@@ -57,7 +57,7 @@ A full-stack schedule, task, and part-time income management application built w
 * **Birthday Events:** Saving a birthday creates yearly all-day events from the birth year through `currentYear + 9`. The Settings toggle (`showBirthdayAge`, on by default) controls whether localized event titles include each year's age.
 * **Profile & Account Security:** Edit account details, change passwords, request an email-delivered password reset code, log out with confirmation, or permanently delete the account. Password reset uses SMTP or the Resend HTTPS API; the reset code is not returned by the API.
 * **Settings Inquiry Form:** A standard bilingual Contact & Feedback form collects a category, subject, and details. The backend silently creates a GitHub issue and applies content-based triage: sufficiently detailed UI changes and bug fixes qualify for Copilot; feature requests qualify only when they relate to Calendar, To-Do List, or Payroll; general inquiries, short requests, and personal account support wait for owner approval. Users receive only a generic confirmation and the API returns only the submission status.
-* **Credential Protection:** Passwords use PBKDF2-HMAC-SHA256 hashing and API access uses signed Bearer tokens.
+* **Credential Protection & Data Isolation:** Passwords use PBKDF2-HMAC-SHA256 hashing and API access uses signed Bearer tokens. All event, todo, job, and bonus read/write endpoints strictly enforce authenticated-principal ownership, and user settings/auth payloads omit internal credential hashes and serialization references.
 
 ---
 
