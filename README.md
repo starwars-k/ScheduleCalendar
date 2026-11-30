@@ -51,7 +51,8 @@ A full-stack schedule, task, and part-time income management application built w
 * **Monthly & Annual Totals:** Review per-job estimates and combined income in USD or JPY, including custom salary amounts for unlinked shifts.
 
 ### Account, Profile & Localization
-* **Guided Initial Setup:** First-time onboarding flow to configure display language and timezone; To-Do List, Payroll, and notifications are enabled by default and can be changed later.
+* **Guided Initial Setup:** First-time onboarding flow to configure display language and timezone; To-Do List, Payroll, notifications, and Birthday Age Display are enabled by default and can be changed later.
+* **App Theme:** Choose System, Light, or Dark in Settings. The selection is persisted locally and applies through the app's Apple-inspired Material and Cupertino themes.
 * **Bilingual Support:** Full English (`en`) and Japanese (`ja`) support across both the UI and backend-generated events.
 * **Birthday Events:** Saving a birthday creates yearly all-day events from the birth year through `currentYear + 9`. The Settings toggle (`showBirthdayAge`, on by default) controls whether localized event titles include each year's age.
 * **Profile & Account Security:** Edit account details, change passwords, request an email-delivered password reset code, log out with confirmation, or permanently delete the account. Password reset uses SMTP or the Resend HTTPS API; the reset code is not returned by the API.

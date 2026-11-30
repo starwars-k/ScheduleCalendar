@@ -13,6 +13,8 @@ class SettingsPage extends StatefulWidget {
   final UserAppSettings initialSettings;
   final void Function(UserAppSettings updated) onSettingsUpdated;
   final VoidCallback onLogout;
+  final ThemeMode initialThemeMode;
+  final Future<void> Function(ThemeMode mode)? onThemeModeChanged;
 
   const SettingsPage({
     super.key,
@@ -22,6 +24,8 @@ class SettingsPage extends StatefulWidget {
     required this.initialSettings,
     required this.onSettingsUpdated,
     required this.onLogout,
+    this.initialThemeMode = ThemeMode.system,
+    this.onThemeModeChanged,
   });
 
   @override
@@ -36,6 +40,7 @@ class _SettingsPageState extends State<SettingsPage> {
   late bool _enablePayroll;
   late bool _enableNotification;
   late bool _showBirthdayAge;
+  late ThemeMode _themeMode;
   late String _savedUsername;
   late String _savedEmail;
   DateTime? _birthday;
@@ -57,6 +62,7 @@ class _SettingsPageState extends State<SettingsPage> {
     _enablePayroll = widget.initialSettings.enablePayroll;
     _enableNotification = widget.initialSettings.enableNotifications;
     _showBirthdayAge = widget.initialSettings.showBirthdayAge;
+    _themeMode = widget.initialThemeMode;
     _savedUsername = widget.username;
     _savedEmail = widget.initialSettings.email;
     if (widget.initialSettings.birthday.isNotEmpty) {
@@ -70,6 +76,83 @@ class _SettingsPageState extends State<SettingsPage> {
     final m = dt.month.toString().padLeft(2, '0');
     final d = dt.day.toString().padLeft(2, '0');
     return '$y-$m-$d';
+  }
+
+  String _themeModeLabel(ThemeMode mode) {
+    if (_isJa) {
+      return switch (mode) {
+        ThemeMode.system => 'システム',
+        ThemeMode.light => 'ライト',
+        ThemeMode.dark => 'ダーク',
+      };
+    }
+    return switch (mode) {
+      ThemeMode.system => 'System',
+      ThemeMode.light => 'Light',
+      ThemeMode.dark => 'Dark',
+    };
+  }
+
+  Future<void> _selectThemeMode() async {
+    final selected = await showCupertinoModalPopup<ThemeMode>(
+      context: context,
+      builder: (sheetContext) => CupertinoActionSheet(
+        title: Text(_isJa ? 'テーマ設定' : 'Theme'),
+        actions: [
+          for (final mode in [
+            ThemeMode.system,
+            ThemeMode.light,
+            ThemeMode.dark,
+          ])
+            CupertinoActionSheetAction(
+              onPressed: () => Navigator.pop(sheetContext, mode),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(_themeModeLabel(mode)),
+                  if (mode == _themeMode) ...[
+                    const SizedBox(width: 8),
+                    const Icon(
+                      CupertinoIcons.checkmark,
+                      size: 17,
+                      color: appleRed,
+                    ),
+                  ],
+                ],
+              ),
+            ),
+        ],
+        cancelButton: CupertinoActionSheetAction(
+          isDefaultAction: true,
+          onPressed: () => Navigator.pop(sheetContext),
+          child: Text(_isJa ? 'キャンセル' : 'Cancel'),
+        ),
+      ),
+    );
+    if (selected == null || selected == _themeMode) return;
+
+    final previous = _themeMode;
+    setState(() => _themeMode = selected);
+    try {
+      await widget.onThemeModeChanged?.call(selected);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _themeMode = previous);
+      _showSnack(
+        _isJa
+            ? 'テーマ設定を保存できませんでした: $error'
+            : 'Could not save theme setting: $error',
+        isError: true,
+      );
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant SettingsPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.initialThemeMode != widget.initialThemeMode) {
+      _themeMode = widget.initialThemeMode;
+    }
   }
 
   String _extractFriendlyError(http.Response response, String fallback) {
@@ -1201,6 +1284,34 @@ class _SettingsPageState extends State<SettingsPage> {
                           }
                         }
                       },
+                    ),
+
+                    const Divider(height: 1, indent: 54, color: appleHairline),
+                    ListTile(
+                      leading: const Icon(
+                        CupertinoIcons.sun_max,
+                        color: appleRed,
+                      ),
+                      title: Text(_isJa ? 'テーマ設定' : 'Theme'),
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            _themeModeLabel(_themeMode),
+                            style: const TextStyle(
+                              color: appleSecondaryLabel,
+                              fontSize: 15,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          const Icon(
+                            CupertinoIcons.chevron_up_chevron_down,
+                            size: 16,
+                            color: appleSecondaryLabel,
+                          ),
+                        ],
+                      ),
+                      onTap: _selectThemeMode,
                     ),
 
                     // Birthday event display
