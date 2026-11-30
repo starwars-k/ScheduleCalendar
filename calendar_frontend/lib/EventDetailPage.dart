@@ -207,8 +207,11 @@ class _EventDetailPageState extends State<EventDetailPage> {
     var succeeded = false;
     await showLoadingIfNeeded(() async {
       try {
+        final title = widget.event.title.trim();
         final Map<String, dynamic> eventData = {
-          'title': widget.event.title,
+          'title': title.isEmpty
+              ? (widget.isJapanese ? '新規予定' : 'New Event')
+              : title,
           'description': widget.event.description,
           'eventType': _eventType,
           'startTime': widget.event.isTodo
