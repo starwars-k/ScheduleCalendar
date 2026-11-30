@@ -4,8 +4,8 @@ Last updated: 2026-11-30
 
 ## In Progress / Open Branches & Issues
 
-- **Current task:** `feat/theme-and-initial-defaults` for [Issue #43](https://github.com/starwars-k/ScheduleCalendar/issues/43); implementation and verification are complete, and the branch is ready for its PR.
-- **Open Pull Requests:** none for the current task yet.
+- **Current task:** `feat/theme-and-initial-defaults` for [Issue #43](https://github.com/starwars-k/ScheduleCalendar/issues/43); implementation and verification are complete.
+- **Open Pull Requests:** [PR #44](https://github.com/starwars-k/ScheduleCalendar/pull/44), closing Issue #43 on merge.
 - The example branch `feat/settings-inquiry-copilot-trigger` is already merged as [PR #28](https://github.com/starwars-k/ScheduleCalendar/pull/28), not open work.
 - **Remote branch refs without open PRs:** `origin/docs/auto-update-progress`, `origin/feat/apple-year-date-picker`, `origin/fix/birthday-event-type-timezone`, and `origin/refactor/plain-inquiry-content-triage` remain on the remote and need review before cleanup.
 - **Open issues with unchecked checklists, although implementation has merged:**
