@@ -64,6 +64,33 @@ class PayrollJob {
   );
 }
 
+class PayrollBonus {
+  final int id;
+  final int? jobId;
+  final String title;
+  final double amount;
+  final DateTime bonusDate;
+  final String memo;
+
+  const PayrollBonus({
+    required this.id,
+    required this.jobId,
+    required this.title,
+    required this.amount,
+    required this.bonusDate,
+    required this.memo,
+  });
+
+  factory PayrollBonus.fromJson(Map<String, dynamic> json) => PayrollBonus(
+    id: (json['id'] as num).toInt(),
+    jobId: (json['jobId'] as num?)?.toInt(),
+    title: json['title']?.toString() ?? '',
+    amount: (json['amount'] as num?)?.toDouble() ?? 0,
+    bonusDate: DateTime.parse(json['bonusDate'].toString()),
+    memo: json['memo']?.toString() ?? '',
+  );
+}
+
 class PayrollPage extends StatefulWidget {
   final List<DailyEvent> events;
   final String currency;
@@ -103,6 +130,9 @@ class _PayrollPageState extends State<PayrollPage> {
   List<PayrollJob> _jobs = [];
   bool _isLoadingJobs = true;
   String? _jobsError;
+  List<PayrollBonus> _bonuses = [];
+  bool _isLoadingBonuses = true;
+  String? _bonusesError;
 
   bool get _isJapanese => widget.isJapanese;
   bool get _isYen => widget.currency == 'JPY';
@@ -113,6 +143,7 @@ class _PayrollPageState extends State<PayrollPage> {
     super.initState();
     _loadHourlyRate();
     _loadJobs();
+    _loadBonuses();
   }
 
   @override
@@ -176,6 +207,41 @@ class _PayrollPageState extends State<PayrollPage> {
         _jobsError = _isJapanese
             ? '勤務先を読み込めませんでした: $error'
             : 'Could not load jobs: $error';
+      });
+    }
+  }
+
+  Future<void> _loadBonuses() async {
+    if (mounted) {
+      setState(() {
+        _isLoadingBonuses = true;
+        _bonusesError = null;
+      });
+    }
+    try {
+      final response = await http.get(
+        Uri.parse('${widget.backendBaseUrl}/api/bonuses'),
+        headers: _authHeaders,
+      );
+      if (response.statusCode != 200) {
+        throw Exception('HTTP ${response.statusCode}: ${response.body}');
+      }
+      final payload = jsonDecode(response.body) as List<dynamic>;
+      final bonuses = payload
+          .map((item) => PayrollBonus.fromJson(item as Map<String, dynamic>))
+          .toList();
+      if (!mounted) return;
+      setState(() {
+        _bonuses = bonuses;
+        _isLoadingBonuses = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _isLoadingBonuses = false;
+        _bonusesError = _isJapanese
+            ? 'ボーナス給与を読み込めませんでした: $error'
+            : 'Could not load bonus pay: $error';
       });
     }
   }
@@ -299,13 +365,42 @@ class _PayrollPageState extends State<PayrollPage> {
 
   double get _unlinkedAnnualPay => _hours(_shiftsForYear()) * _hourlyRate;
 
-  double get _monthlyTotal =>
+  List<PayrollBonus> get _monthlyBonuses => _bonuses
+      .where(
+        (bonus) =>
+            bonus.bonusDate.year == _month.year &&
+            bonus.bonusDate.month == _month.month,
+      )
+      .toList();
+
+  List<PayrollBonus> get _annualBonuses =>
+      _bonuses.where((bonus) => bonus.bonusDate.year == _month.year).toList();
+
+  double get _monthlyBonusTotal =>
+      _monthlyBonuses.fold(0.0, (total, bonus) => total + bonus.amount);
+
+  double get _annualBonusTotal =>
+      _annualBonuses.fold(0.0, (total, bonus) => total + bonus.amount);
+
+  double get _baseMonthlyTotal =>
       _jobs.fold(0.0, (total, job) => total + _jobMonthlyPay(job)) +
       _unlinkedMonthlyPay;
 
-  double get _annualTotal =>
+  double get _baseAnnualTotal =>
       _jobs.fold(0.0, (total, job) => total + _jobAnnualPay(job)) +
       _unlinkedAnnualPay;
+
+  double get _monthlyTotal => _baseMonthlyTotal + _monthlyBonusTotal;
+
+  double get _annualTotal => _baseAnnualTotal + _annualBonusTotal;
+
+  PayrollJob? _findJob(int? id) {
+    if (id == null) return null;
+    for (final job in _jobs) {
+      if (job.id == id) return job;
+    }
+    return null;
+  }
 
   Future<void> _showJobForm({PayrollJob? job}) async {
     final titleController = TextEditingController(text: job?.title ?? '');
@@ -544,6 +639,378 @@ class _PayrollPageState extends State<PayrollPage> {
     if (didSave == true) await _loadJobs();
   }
 
+  Future<void> _showBonusForm({PayrollBonus? bonus}) async {
+    final titleController = TextEditingController(
+      text: bonus?.title ?? (_isJapanese ? 'ボーナス給与' : 'Bonus'),
+    );
+    final amountController = TextEditingController(
+      text: bonus == null ? '' : bonus.amount.toStringAsFixed(_isYen ? 0 : 2),
+    );
+    final memoController = TextEditingController(text: bonus?.memo ?? '');
+    var bonusDate = bonus?.bonusDate ?? DateTime.now();
+    int? selectedJobId = bonus?.jobId;
+    var isSaving = false;
+    String? errorText;
+
+    final didSave = await showCupertinoModalPopup<bool>(
+      context: context,
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (context, setSheetState) {
+          final viewInsets = MediaQuery.viewInsetsOf(context);
+          final linkedJob = _findJob(selectedJobId);
+          final dateLabel = _isJapanese
+              ? DateFormat('yyyy年M月d日', 'ja').format(bonusDate)
+              : DateFormat('MMM d, yyyy').format(bonusDate);
+          final jobLabel = linkedJob == null
+              ? (_isJapanese ? 'なし' : 'None')
+              : '${linkedJob.title}${linkedJob.place.isEmpty ? '' : ' • ${linkedJob.place}'}';
+          return AnimatedPadding(
+            duration: const Duration(milliseconds: 180),
+            padding: EdgeInsets.only(bottom: viewInsets.bottom),
+            child: SafeArea(
+              top: false,
+              child: Material(
+                color: Colors.white,
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(18),
+                ),
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxHeight: MediaQuery.sizeOf(context).height * 0.9,
+                  ),
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Center(
+                          child: Container(
+                            width: 36,
+                            height: 5,
+                            decoration: BoxDecoration(
+                              color: _appleHairline,
+                              borderRadius: BorderRadius.circular(3),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        Row(
+                          children: [
+                            CupertinoButton(
+                              padding: EdgeInsets.zero,
+                              onPressed: isSaving
+                                  ? null
+                                  : () => Navigator.pop(sheetContext, false),
+                              child: Text(_isJapanese ? 'キャンセル' : 'Cancel'),
+                            ),
+                            Expanded(
+                              child: Text(
+                                bonus == null
+                                    ? (_isJapanese
+                                          ? 'ボーナス給与を追加'
+                                          : 'Add Bonus Pay')
+                                    : (_isJapanese
+                                          ? 'ボーナス給与を編集'
+                                          : 'Edit Bonus Pay'),
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                  fontSize: 17,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                            CupertinoButton(
+                              padding: EdgeInsets.zero,
+                              onPressed: isSaving
+                                  ? null
+                                  : () async {
+                                      final amount = double.tryParse(
+                                        amountController.text.trim(),
+                                      );
+                                      if (amount == null ||
+                                          !amount.isFinite ||
+                                          amount < 0) {
+                                        setSheetState(() {
+                                          errorText = _isJapanese
+                                              ? '有効な支給額を入力してください'
+                                              : 'Enter a valid bonus amount';
+                                        });
+                                        return;
+                                      }
+                                      setSheetState(() {
+                                        isSaving = true;
+                                        errorText = null;
+                                      });
+                                      try {
+                                        final payload = jsonEncode({
+                                          'title':
+                                              titleController.text
+                                                  .trim()
+                                                  .isEmpty
+                                              ? (_isJapanese
+                                                    ? 'ボーナス給与'
+                                                    : 'Bonus')
+                                              : titleController.text.trim(),
+                                          'jobId': selectedJobId,
+                                          'amount': amount,
+                                          'bonusDate': bonusDate
+                                              .toIso8601String()
+                                              .split('T')
+                                              .first,
+                                          'memo': memoController.text.trim(),
+                                        });
+                                        final response = bonus == null
+                                            ? await http.post(
+                                                Uri.parse(
+                                                  '${widget.backendBaseUrl}/api/bonuses',
+                                                ),
+                                                headers: _authHeaders,
+                                                body: payload,
+                                              )
+                                            : await http.put(
+                                                Uri.parse(
+                                                  '${widget.backendBaseUrl}/api/bonuses/${bonus.id}',
+                                                ),
+                                                headers: _authHeaders,
+                                                body: payload,
+                                              );
+                                        if (response.statusCode != 200 &&
+                                            response.statusCode != 201) {
+                                          throw Exception(
+                                            'HTTP ${response.statusCode}: ${response.body}',
+                                          );
+                                        }
+                                        if (sheetContext.mounted) {
+                                          Navigator.pop(sheetContext, true);
+                                        }
+                                      } catch (error) {
+                                        setSheetState(() {
+                                          isSaving = false;
+                                          errorText = _isJapanese
+                                              ? 'ボーナス給与を保存できませんでした: $error'
+                                              : 'Could not save bonus pay: $error';
+                                        });
+                                      }
+                                    },
+                              child: isSaving
+                                  ? const CupertinoActivityIndicator()
+                                  : Text(
+                                      _isJapanese ? '保存' : 'Save',
+                                      style: const TextStyle(
+                                        color: _appleRed,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        _buildFormField(
+                          controller: titleController,
+                          label: _isJapanese ? 'タイトル' : 'Title',
+                          placeholder: _isJapanese ? 'ボーナス給与' : 'Bonus',
+                        ),
+                        const SizedBox(height: 12),
+                        _buildFormField(
+                          controller: amountController,
+                          label: _isJapanese ? '支給額' : 'Amount',
+                          placeholder: _isYen ? '0' : '0.00',
+                          prefix: _currencySymbol,
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                          ),
+                          inputFormatters: [
+                            FilteringTextInputFormatter.allow(
+                              _isYen
+                                  ? RegExp(r'^\d*')
+                                  : RegExp(r'^\d*\.?\d{0,2}'),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        _buildSelectorRow(
+                          label: _isJapanese ? '支給日' : 'Bonus Date',
+                          value: dateLabel,
+                          onTap: () async {
+                            final selected = await _showBonusDatePicker(
+                              bonusDate,
+                            );
+                            if (selected != null) {
+                              setSheetState(() => bonusDate = selected);
+                            }
+                          },
+                        ),
+                        const SizedBox(height: 12),
+                        _buildSelectorRow(
+                          label: _isJapanese ? '勤務先 (任意)' : 'Job (Optional)',
+                          value: jobLabel,
+                          onTap: () async {
+                            final selected = await showCupertinoModalPopup<String>(
+                              context: context,
+                              builder: (context) => CupertinoActionSheet(
+                                title: Text(
+                                  _isJapanese ? '勤務先を選択' : 'Select Job',
+                                ),
+                                actions: [
+                                  CupertinoActionSheetAction(
+                                    onPressed: () =>
+                                        Navigator.pop(context, 'none'),
+                                    child: Text(_isJapanese ? 'なし' : 'No Job'),
+                                  ),
+                                  for (final item in _jobs)
+                                    CupertinoActionSheetAction(
+                                      onPressed: () => Navigator.pop(
+                                        context,
+                                        item.id.toString(),
+                                      ),
+                                      child: Text(
+                                        '${item.title}${item.place.isEmpty ? '' : ' • ${item.place}'}',
+                                      ),
+                                    ),
+                                ],
+                                cancelButton: CupertinoActionSheetAction(
+                                  onPressed: () => Navigator.pop(context),
+                                  child: Text(_isJapanese ? 'キャンセル' : 'Cancel'),
+                                ),
+                              ),
+                            );
+                            if (selected != null) {
+                              setSheetState(() {
+                                selectedJobId = selected == 'none'
+                                    ? null
+                                    : int.parse(selected);
+                              });
+                            }
+                          },
+                        ),
+                        const SizedBox(height: 12),
+                        _buildFormField(
+                          controller: memoController,
+                          label: _isJapanese ? 'メモ' : 'Notes',
+                          placeholder: _isJapanese ? 'メモを追加' : 'Add notes',
+                          maxLines: 3,
+                        ),
+                        if (errorText != null) ...[
+                          const SizedBox(height: 10),
+                          Text(
+                            errorText!,
+                            style: const TextStyle(
+                              color: _appleRed,
+                              fontSize: 13,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+    titleController.dispose();
+    amountController.dispose();
+    memoController.dispose();
+    if (didSave == true) await _loadBonuses();
+  }
+
+  Future<DateTime?> _showBonusDatePicker(DateTime initialDate) {
+    var selectedDate = initialDate;
+    return showCupertinoModalPopup<DateTime>(
+      context: context,
+      builder: (context) => Container(
+        height: 320,
+        color: Colors.white,
+        child: SafeArea(
+          top: false,
+          child: Column(
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  CupertinoButton(
+                    onPressed: () => Navigator.pop(context),
+                    child: Text(_isJapanese ? 'キャンセル' : 'Cancel'),
+                  ),
+                  CupertinoButton(
+                    onPressed: () => Navigator.pop(context, selectedDate),
+                    child: Text(
+                      _isJapanese ? '完了' : 'Done',
+                      style: const TextStyle(color: _appleRed),
+                    ),
+                  ),
+                ],
+              ),
+              Expanded(
+                child: CupertinoDatePicker(
+                  mode: CupertinoDatePickerMode.date,
+                  initialDateTime: initialDate,
+                  onDateTimeChanged: (value) => selectedDate = value,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _deleteBonus(PayrollBonus bonus) async {
+    final confirmed = await showCupertinoDialog<bool>(
+      context: context,
+      builder: (context) => CupertinoAlertDialog(
+        title: Text(_isJapanese ? 'ボーナス給与を削除' : 'Delete Bonus Pay'),
+        content: Text(
+          _isJapanese ? '「${bonus.title}」を削除しますか？' : 'Delete “${bonus.title}”?',
+        ),
+        actions: [
+          CupertinoDialogAction(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(_isJapanese ? 'キャンセル' : 'Cancel'),
+          ),
+          CupertinoDialogAction(
+            isDestructiveAction: true,
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(_isJapanese ? '削除' : 'Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    try {
+      final response = await http.delete(
+        Uri.parse('${widget.backendBaseUrl}/api/bonuses/${bonus.id}'),
+        headers: _authHeaders,
+      );
+      if (response.statusCode != 204) {
+        throw Exception('HTTP ${response.statusCode}: ${response.body}');
+      }
+      await _loadBonuses();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(_isJapanese ? 'ボーナス給与を削除しました' : 'Bonus pay deleted'),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            _isJapanese
+                ? '削除できませんでした: $error'
+                : 'Could not delete bonus pay: $error',
+          ),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
+  }
+
   Widget _buildFormField({
     required TextEditingController controller,
     required String label,
@@ -551,6 +1018,7 @@ class _PayrollPageState extends State<PayrollPage> {
     String? prefix,
     TextInputType? keyboardType,
     List<TextInputFormatter>? inputFormatters,
+    int maxLines = 1,
   }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -582,6 +1050,7 @@ class _PayrollPageState extends State<PayrollPage> {
                   placeholder: placeholder,
                   keyboardType: keyboardType,
                   inputFormatters: inputFormatters,
+                  maxLines: maxLines,
                   padding: const EdgeInsets.symmetric(vertical: 11),
                   decoration: const BoxDecoration(),
                 ),
@@ -761,14 +1230,26 @@ class _PayrollPageState extends State<PayrollPage> {
                     letterSpacing: -0.5,
                   ),
                 ),
+                const SizedBox(height: 10),
+                Text(
+                  _isJapanese
+                      ? '月間: 基本・シフト ${_formatMoney(_baseMonthlyTotal)} + ボーナス ${_formatMoney(_monthlyBonusTotal)} = 合計 ${_formatMoney(_monthlyTotal)}'
+                      : 'Monthly: Base/Shift ${_formatMoney(_baseMonthlyTotal)} + Bonus ${_formatMoney(_monthlyBonusTotal)} = Total ${_formatMoney(_monthlyTotal)}',
+                  style: const TextStyle(
+                    color: _appleSecondaryLabel,
+                    fontSize: 12,
+                    height: 1.4,
+                  ),
+                ),
                 const SizedBox(height: 4),
                 Text(
                   _isJapanese
-                      ? '月間 • 年間 ${_formatMoney(_annualTotal)}'
-                      : 'Monthly • Annual ${_formatMoney(_annualTotal)}',
+                      ? '年間: 基本・シフト ${_formatMoney(_baseAnnualTotal)} + ボーナス ${_formatMoney(_annualBonusTotal)} = 合計 ${_formatMoney(_annualTotal)}'
+                      : 'Annual: Base/Shift ${_formatMoney(_baseAnnualTotal)} + Bonus ${_formatMoney(_annualBonusTotal)} = Total ${_formatMoney(_annualTotal)}',
                   style: const TextStyle(
                     color: _appleSecondaryLabel,
-                    fontSize: 14,
+                    fontSize: 12,
+                    height: 1.4,
                   ),
                 ),
               ],
@@ -851,6 +1332,81 @@ class _PayrollPageState extends State<PayrollPage> {
             for (var index = 0; index < _jobs.length; index++) ...[
               _buildJobCard(_jobs[index]),
               if (index < _jobs.length - 1) const SizedBox(height: 8),
+            ],
+          const SizedBox(height: 20),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  _isJapanese ? 'ボーナス給与' : 'BONUS PAY',
+                  style: const TextStyle(
+                    color: _appleSecondaryLabel,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 0.5,
+                  ),
+                ),
+              ),
+              CupertinoButton(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                onPressed: () => _showBonusForm(),
+                child: Text(
+                  _isJapanese ? '+ ボーナス給与を追加' : '+ Add Bonus Pay',
+                  style: const TextStyle(
+                    color: _appleRed,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          if (_isLoadingBonuses)
+            const Padding(
+              padding: EdgeInsets.all(20),
+              child: Center(child: CupertinoActivityIndicator()),
+            )
+          else if (_bonusesError != null)
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    _bonusesError!,
+                    style: const TextStyle(color: _appleRed, height: 1.4),
+                  ),
+                  CupertinoButton(
+                    padding: EdgeInsets.zero,
+                    onPressed: _loadBonuses,
+                    child: Text(_isJapanese ? '再試行' : 'Retry'),
+                  ),
+                ],
+              ),
+            )
+          else if (_monthlyBonuses.isEmpty)
+            Container(
+              padding: const EdgeInsets.all(18),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Text(
+                _isJapanese
+                    ? 'この月のボーナス給与はありません。'
+                    : 'No bonus pay for this month.',
+                style: const TextStyle(color: _appleSecondaryLabel),
+              ),
+            )
+          else
+            for (var index = 0; index < _monthlyBonuses.length; index++) ...[
+              _buildBonusCard(_monthlyBonuses[index]),
+              if (index < _monthlyBonuses.length - 1) const SizedBox(height: 8),
             ],
           const SizedBox(height: 18),
           Container(
@@ -973,6 +1529,84 @@ class _PayrollPageState extends State<PayrollPage> {
               fontSize: 12,
               height: 1.4,
             ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildBonusCard(PayrollBonus bonus) {
+    final job = _findJob(bonus.jobId);
+    final details = <String>[
+      _isJapanese
+          ? DateFormat('M月d日', 'ja').format(bonus.bonusDate)
+          : DateFormat('MMM d').format(bonus.bonusDate),
+      if (job != null) job.title,
+    ].join(' • ');
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        children: [
+          const Icon(CupertinoIcons.gift_fill, color: _appleRed, size: 20),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  bonus.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  details,
+                  style: const TextStyle(
+                    color: _appleSecondaryLabel,
+                    fontSize: 12,
+                  ),
+                ),
+                if (bonus.memo.isNotEmpty) ...[
+                  const SizedBox(height: 3),
+                  Text(
+                    bonus.memo,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: _appleSecondaryLabel,
+                      fontSize: 12,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(width: 6),
+          Text(
+            _formatMoney(bonus.amount),
+            style: const TextStyle(fontWeight: FontWeight.w600),
+          ),
+          CupertinoButton(
+            padding: const EdgeInsets.all(6),
+            onPressed: () => _showBonusForm(bonus: bonus),
+            child: const Icon(
+              CupertinoIcons.pencil,
+              size: 18,
+              color: _appleSecondaryLabel,
+            ),
+          ),
+          CupertinoButton(
+            padding: const EdgeInsets.all(6),
+            onPressed: () => _deleteBonus(bonus),
+            child: const Icon(CupertinoIcons.trash, size: 18, color: _appleRed),
           ),
         ],
       ),

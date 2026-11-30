@@ -18,17 +18,20 @@ public class JobController {
 
     private final JobRepository jobRepository;
     private final EventRepository eventRepository;
+    private final BonusPayRepository bonusPayRepository;
     private final UserRepository userRepository;
     private final AuthService authService;
 
     public JobController(
             JobRepository jobRepository,
             EventRepository eventRepository,
+            BonusPayRepository bonusPayRepository,
             UserRepository userRepository,
             AuthService authService
     ) {
         this.jobRepository = jobRepository;
         this.eventRepository = eventRepository;
+        this.bonusPayRepository = bonusPayRepository;
         this.userRepository = userRepository;
         this.authService = authService;
     }
@@ -133,6 +136,10 @@ public class JobController {
         eventRepository.findByJobIdAndUserId(id, user.get().getId()).forEach(event -> {
             event.setJobId(null);
             eventRepository.save(event);
+        });
+        bonusPayRepository.findByJobIdAndUserId(id, user.get().getId()).forEach(bonus -> {
+            bonus.setJobId(null);
+            bonusPayRepository.save(bonus);
         });
         jobRepository.delete(existing.get());
         return ResponseEntity.noContent().build();
