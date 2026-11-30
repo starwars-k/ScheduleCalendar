@@ -414,7 +414,7 @@ public class AuthService {
 
         int birthYear = birthDate.getYear();
         int currentYear = LocalDate.now(userZone).getYear();
-        int startYear = Math.min(birthYear, currentYear);
+        int startYear = birthYear;
         int horizonYear = currentYear + 9;
 
         // Index existing occurrences by year so we update them in-place and backfill from birthYear
