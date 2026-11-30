@@ -7,13 +7,7 @@ import 'package:calendar_frontend/initialSetupPage.dart';
 
 class LoginPage extends StatefulWidget {
   final String backendBaseUrl;
-  final void Function(
-    String token,
-    String username,
-    UserAppSettings settings,
-    bool isRegisterMode,
-  )
-  onLoginSuccess;
+  final void Function(String token, String username, UserAppSettings settings, bool isRegisterMode) onLoginSuccess;
   const LoginPage({
     super.key,
     required this.backendBaseUrl,
@@ -49,9 +43,7 @@ class _LoginPageState extends State<LoginPage> {
     final email = _emailController.text.trim();
     final password = _passwordController.text;
 
-    if (identifierOrUsername.isEmpty ||
-        password.isEmpty ||
-        (_isRegisterMode && email.isEmpty)) {
+    if (identifierOrUsername.isEmpty || password.isEmpty || (_isRegisterMode && email.isEmpty)) {
       setState(() {
         _errorMessage = _isJapanese
             ? 'すべての必須項目を入力してください。'
@@ -61,8 +53,7 @@ class _LoginPageState extends State<LoginPage> {
       return;
     }
 
-    if (_isRegisterMode &&
-        !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)) {
+    if (_isRegisterMode && !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)) {
       setState(() {
         _errorMessage = _isJapanese
             ? '有効なメールアドレスを入力してください。'
@@ -129,8 +120,7 @@ class _LoginPageState extends State<LoginPage> {
         }
       } else {
         setState(() {
-          _errorMessage =
-              data['error']?.toString() ??
+          _errorMessage = data['error']?.toString() ??
               (_isJapanese
                   ? 'サーバーエラー (${response.statusCode}) が発生しました。'
                   : 'Server error (${response.statusCode}). Please try again.');
@@ -205,7 +195,6 @@ class _LoginPageState extends State<LoginPage> {
                   ? jsonDecode(res.body) as Map<String, dynamic>
                   : {};
               if (res.statusCode == 200) {
-                resetTokenCtrl.clear();
                 setModalState(() {
                   stepTwo = true;
                   modalInfo = _isJapanese
@@ -216,12 +205,12 @@ class _LoginPageState extends State<LoginPage> {
                 setModalState(() {
                   modalError = res.statusCode >= 500
                       ? (_isJapanese
-                            ? 'リセットメールを送信できませんでした。時間をおいて再度お試しください。'
-                            : 'The reset email could not be sent. Please try again later.')
+                          ? 'リセットメールを送信できませんでした。時間をおいて再度お試しください。'
+                          : 'The reset email could not be sent. Please try again later.')
                       : body['error']?.toString() ??
-                            (_isJapanese
-                                ? '有効なメールアドレスを入力してください。'
-                                : 'Please enter a valid email address.');
+                          (_isJapanese
+                              ? '有効なメールアドレスを入力してください。'
+                              : 'Please enter a valid email address.');
                 });
               }
             } catch (_) {
@@ -254,7 +243,10 @@ class _LoginPageState extends State<LoginPage> {
               final res = await http.post(
                 Uri.parse('${widget.backendBaseUrl}/api/auth/reset-password'),
                 headers: {'Content-Type': 'application/json'},
-                body: jsonEncode({'resetToken': code, 'newPassword': newPass}),
+                body: jsonEncode({
+                  'resetToken': code,
+                  'newPassword': newPass,
+                }),
               );
               final Map<String, dynamic> body = res.body.isNotEmpty
                   ? jsonDecode(res.body) as Map<String, dynamic>
@@ -272,18 +264,13 @@ class _LoginPageState extends State<LoginPage> {
                 }
               } else {
                 setModalState(() {
-                  modalError =
-                      body['error']?.toString() ??
-                      (_isJapanese
-                          ? 'コードが無効または期限切れです。'
-                          : 'Invalid or expired reset code.');
+                  modalError = body['error']?.toString() ??
+                      (_isJapanese ? 'コードが無効または期限切れです。' : 'Invalid or expired reset code.');
                 });
               }
             } catch (_) {
               setModalState(() {
-                modalError = _isJapanese
-                    ? '通信エラーが発生しました。'
-                    : 'Network error. Please try again.';
+                modalError = _isJapanese ? '通信エラーが発生しました。' : 'Network error. Please try again.';
               });
             } finally {
               setModalState(() => sending = false);
@@ -291,13 +278,9 @@ class _LoginPageState extends State<LoginPage> {
           }
 
           return Padding(
-            padding: EdgeInsets.only(
-              bottom: MediaQuery.of(ctx).viewInsets.bottom,
-            ),
+            padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
             child: ClipRRect(
-              borderRadius: const BorderRadius.vertical(
-                top: Radius.circular(20),
-              ),
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
               child: Container(
                 color: appleGroupedBg,
                 padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
@@ -324,18 +307,12 @@ class _LoginPageState extends State<LoginPage> {
                           onPressed: () => Navigator.pop(ctx),
                           child: Text(
                             _isJapanese ? 'キャンセル' : 'Cancel',
-                            style: const TextStyle(
-                              color: appleRed,
-                              fontSize: 15,
-                            ),
+                            style: const TextStyle(color: appleRed, fontSize: 15),
                           ),
                         ),
                         Text(
                           _isJapanese ? 'パスワード再設定' : 'Reset Password',
-                          style: const TextStyle(
-                            fontSize: 17,
-                            fontWeight: FontWeight.w600,
-                          ),
+                          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
                         ),
                         const SizedBox(width: 60),
                       ],
@@ -345,12 +322,9 @@ class _LoginPageState extends State<LoginPage> {
                       stepTwo
                           ? (modalInfo ?? '')
                           : (_isJapanese
-                                ? '登録済みのメールアドレスを入力してください。'
-                                : 'Enter your registered email address.'),
-                      style: const TextStyle(
-                        fontSize: 13,
-                        color: appleSecondaryLabel,
-                      ),
+                              ? '登録済みのメールアドレスを入力してください。'
+                              : 'Enter your registered email address.'),
+                      style: const TextStyle(fontSize: 13, color: appleSecondaryLabel),
                       textAlign: TextAlign.center,
                     ),
                     const SizedBox(height: 16),
@@ -363,81 +337,50 @@ class _LoginPageState extends State<LoginPage> {
                         children: [
                           if (!stepTwo)
                             Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 16,
-                                vertical: 4,
-                              ),
+                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
                               child: TextField(
                                 controller: emailCtrl,
                                 enabled: !sending,
                                 keyboardType: TextInputType.emailAddress,
                                 autofillHints: const [AutofillHints.email],
                                 decoration: InputDecoration(
-                                  hintText: _isJapanese
-                                      ? 'メールアドレス'
-                                      : 'Email address',
-                                  hintStyle: const TextStyle(
-                                    color: CupertinoColors.placeholderText,
-                                  ),
+                                  hintText: _isJapanese ? 'メールアドレス' : 'Email address',
+                                  hintStyle: const TextStyle(color: CupertinoColors.placeholderText),
                                   border: InputBorder.none,
                                 ),
                               ),
                             )
                           else ...[
                             Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 16,
-                                vertical: 4,
-                              ),
+                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
                               child: TextField(
                                 controller: resetTokenCtrl,
                                 enabled: !sending,
                                 decoration: InputDecoration(
-                                  hintText: _isJapanese
-                                      ? 'リセットコード'
-                                      : 'Reset Code',
-                                  hintStyle: const TextStyle(
-                                    color: CupertinoColors.placeholderText,
-                                  ),
+                                  hintText: _isJapanese ? 'リセットコード' : 'Reset Code',
+                                  hintStyle: const TextStyle(color: CupertinoColors.placeholderText),
                                   border: InputBorder.none,
                                 ),
                               ),
                             ),
-                            const Divider(
-                              height: 1,
-                              thickness: 0.5,
-                              indent: 16,
-                              color: appleHairline,
-                            ),
+                            const Divider(height: 1, thickness: 0.5, indent: 16, color: appleHairline),
                             Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 16,
-                                vertical: 4,
-                              ),
+                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
                               child: TextField(
                                 controller: newPasswordCtrl,
                                 enabled: !sending,
                                 obscureText: obscureNewPassword,
                                 decoration: InputDecoration(
-                                  hintText: _isJapanese
-                                      ? '新しいパスワード(6文字以上)'
-                                      : 'New Password (min 6 chars)',
-                                  hintStyle: const TextStyle(
-                                    color: CupertinoColors.placeholderText,
-                                  ),
+                                  hintText: _isJapanese ? '新しいパスワード(6文字以上)' : 'New Password (min 6 chars)',
+                                  hintStyle: const TextStyle(color: CupertinoColors.placeholderText),
                                   border: InputBorder.none,
                                   suffixIcon: IconButton(
                                     icon: Icon(
-                                      obscureNewPassword
-                                          ? CupertinoIcons.eye_slash
-                                          : CupertinoIcons.eye,
+                                      obscureNewPassword ? CupertinoIcons.eye_slash : CupertinoIcons.eye,
                                       size: 19,
                                       color: appleSecondaryLabel,
                                     ),
-                                    onPressed: () => setModalState(
-                                      () => obscureNewPassword =
-                                          !obscureNewPassword,
-                                    ),
+                                    onPressed: () => setModalState(() => obscureNewPassword = !obscureNewPassword),
                                   ),
                                 ),
                               ),
@@ -459,18 +402,12 @@ class _LoginPageState extends State<LoginPage> {
                       color: appleRed,
                       borderRadius: BorderRadius.circular(12),
                       padding: const EdgeInsets.symmetric(vertical: 13),
-                      onPressed: sending
-                          ? null
-                          : (stepTwo ? submitNewPassword : requestResetCode),
+                      onPressed: sending ? null : (stepTwo ? submitNewPassword : requestResetCode),
                       child: sending
-                          ? const CupertinoActivityIndicator(
-                              color: Colors.white,
-                            )
+                          ? const CupertinoActivityIndicator(color: Colors.white)
                           : Text(
                               stepTwo
-                                  ? (_isJapanese
-                                        ? 'パスワードを変更'
-                                        : 'Update Password')
+                                  ? (_isJapanese ? 'パスワードを変更' : 'Update Password')
                                   : (_isJapanese ? '次へ' : 'Continue'),
                               style: const TextStyle(
                                 fontSize: 16,
@@ -558,15 +495,12 @@ class _LoginPageState extends State<LoginPage> {
                         Text(
                           _isRegisterMode
                               ? (_isJapanese
-                                    ? 'アカウントを作成して予定を同期します'
-                                    : 'Create an account to sync your calendar')
+                                  ? 'アカウントを作成して予定を同期します'
+                                  : 'Create an account to sync your calendar')
                               : (_isJapanese
-                                    ? 'ログインしてスケジュールを確認'
-                                    : 'Sign in to access your schedule'),
-                          style: const TextStyle(
-                            fontSize: 14,
-                            color: appleSecondaryLabel,
-                          ),
+                                  ? 'ログインしてスケジュールを確認'
+                                  : 'Sign in to access your schedule'),
+                          style: const TextStyle(fontSize: 14, color: appleSecondaryLabel),
                           textAlign: TextAlign.center,
                         ),
                         const SizedBox(height: 24),
@@ -577,20 +511,14 @@ class _LoginPageState extends State<LoginPage> {
                               padding: const EdgeInsets.symmetric(vertical: 7),
                               child: Text(
                                 _isJapanese ? 'ログイン' : 'Sign In',
-                                style: const TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                ),
+                                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
                               ),
                             ),
                             true: Padding(
                               padding: const EdgeInsets.symmetric(vertical: 7),
                               child: Text(
                                 _isJapanese ? '新規登録' : 'Create Account',
-                                style: const TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                ),
+                                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
                               ),
                             ),
                           },
@@ -615,72 +543,39 @@ class _LoginPageState extends State<LoginPage> {
                           child: Column(
                             children: [
                               Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 16,
-                                  vertical: 4,
-                                ),
+                                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
                                 child: TextField(
                                   controller: _usernameController,
                                   enabled: !_isSubmitting,
-                                  keyboardType: _isRegisterMode
-                                      ? TextInputType.text
-                                      : TextInputType.emailAddress,
+                                  keyboardType: _isRegisterMode ? TextInputType.text : TextInputType.emailAddress,
                                   decoration: InputDecoration(
                                     hintText: _isRegisterMode
-                                        ? (_isJapanese
-                                              ? 'ユーザー名（3文字以上）'
-                                              : 'Username (min 3 characters)')
-                                        : (_isJapanese
-                                              ? 'ユーザー名またはメールアドレス'
-                                              : 'Username or Email'),
-                                    hintStyle: const TextStyle(
-                                      color: CupertinoColors.placeholderText,
-                                    ),
+                                        ? (_isJapanese ? 'ユーザー名（3文字以上）' : 'Username (min 3 characters)')
+                                        : (_isJapanese ? 'ユーザー名またはメールアドレス' : 'Username or Email'),
+                                    hintStyle: const TextStyle(color: CupertinoColors.placeholderText),
                                     border: InputBorder.none,
                                   ),
                                 ),
                               ),
                               if (_isRegisterMode) ...[
-                                const Divider(
-                                  height: 1,
-                                  thickness: 0.5,
-                                  indent: 16,
-                                  color: appleHairline,
-                                ),
+                                const Divider(height: 1, thickness: 0.5, indent: 16, color: appleHairline),
                                 Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 16,
-                                    vertical: 4,
-                                  ),
+                                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
                                   child: TextField(
                                     controller: _emailController,
                                     enabled: !_isSubmitting,
                                     keyboardType: TextInputType.emailAddress,
                                     decoration: InputDecoration(
-                                      hintText: _isJapanese
-                                          ? 'メールアドレス'
-                                          : 'Email address',
-                                      hintStyle: const TextStyle(
-                                        color: CupertinoColors.placeholderText,
-                                      ),
+                                      hintText: _isJapanese ? 'メールアドレス' : 'Email address',
+                                      hintStyle: const TextStyle(color: CupertinoColors.placeholderText),
                                       border: InputBorder.none,
                                     ),
                                   ),
                                 ),
                               ],
-                              const Divider(
-                                height: 1,
-                                thickness: 0.5,
-                                indent: 16,
-                                color: appleHairline,
-                              ),
+                              const Divider(height: 1, thickness: 0.5, indent: 16, color: appleHairline),
                               Padding(
-                                padding: const EdgeInsets.only(
-                                  left: 16,
-                                  right: 6,
-                                  top: 4,
-                                  bottom: 4,
-                                ),
+                                padding: const EdgeInsets.only(left: 16, right: 6, top: 4, bottom: 4),
                                 child: TextField(
                                   controller: _passwordController,
                                   enabled: !_isSubmitting,
@@ -690,22 +585,15 @@ class _LoginPageState extends State<LoginPage> {
                                     hintText: _isJapanese
                                         ? 'パスワード(6文字以上)'
                                         : 'Password (min 6 characters)',
-                                    hintStyle: const TextStyle(
-                                      color: CupertinoColors.placeholderText,
-                                    ),
+                                    hintStyle: const TextStyle(color: CupertinoColors.placeholderText),
                                     border: InputBorder.none,
                                     suffixIcon: IconButton(
                                       icon: Icon(
-                                        _obscurePassword
-                                            ? CupertinoIcons.eye_slash
-                                            : CupertinoIcons.eye,
+                                        _obscurePassword ? CupertinoIcons.eye_slash : CupertinoIcons.eye,
                                         size: 19,
                                         color: appleSecondaryLabel,
                                       ),
-                                      onPressed: () => setState(
-                                        () => _obscurePassword =
-                                            !_obscurePassword,
-                                      ),
+                                      onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
                                     ),
                                   ),
                                 ),
@@ -719,17 +607,10 @@ class _LoginPageState extends State<LoginPage> {
                             child: CupertinoButton(
                               padding: const EdgeInsets.only(top: 6, right: 2),
                               minSize: 28,
-                              onPressed: _isSubmitting
-                                  ? null
-                                  : _showForgotPasswordModal,
+                              onPressed: _isSubmitting ? null : _showForgotPasswordModal,
                               child: Text(
-                                _isJapanese
-                                    ? 'パスワードをお忘れですか？'
-                                    : 'Forgot Password?',
-                                style: const TextStyle(
-                                  fontSize: 13,
-                                  color: appleRed,
-                                ),
+                                _isJapanese ? 'パスワードをお忘れですか？' : 'Forgot Password?',
+                                style: const TextStyle(fontSize: 13, color: appleRed),
                               ),
                             ),
                           ),
@@ -737,11 +618,7 @@ class _LoginPageState extends State<LoginPage> {
                           const SizedBox(height: 10),
                           Text(
                             _successMessage!,
-                            style: const TextStyle(
-                              color: Color(0xFF34C759),
-                              fontSize: 13,
-                              fontWeight: FontWeight.w500,
-                            ),
+                            style: const TextStyle(color: Color(0xFF34C759), fontSize: 13, fontWeight: FontWeight.w500),
                             textAlign: TextAlign.center,
                           ),
                         ],
@@ -749,10 +626,7 @@ class _LoginPageState extends State<LoginPage> {
                           const SizedBox(height: 10),
                           Text(
                             _errorMessage!,
-                            style: const TextStyle(
-                              color: appleRed,
-                              fontSize: 13,
-                            ),
+                            style: const TextStyle(color: appleRed, fontSize: 13),
                             textAlign: TextAlign.center,
                           ),
                         ],
@@ -763,14 +637,10 @@ class _LoginPageState extends State<LoginPage> {
                           padding: const EdgeInsets.symmetric(vertical: 14),
                           onPressed: _isSubmitting ? null : _sumbmitAuth,
                           child: _isSubmitting
-                              ? const CupertinoActivityIndicator(
-                                  color: Colors.white,
-                                )
+                              ? const CupertinoActivityIndicator(color: Colors.white)
                               : Text(
                                   _isRegisterMode
-                                      ? (_isJapanese
-                                            ? 'アカウント作成'
-                                            : 'Create Account')
+                                      ? (_isJapanese ? 'アカウント作成' : 'Create Account')
                                       : (_isJapanese ? 'ログイン' : 'Sign In'),
                                   style: const TextStyle(
                                     fontSize: 16,
@@ -795,9 +665,7 @@ class _LoginPageState extends State<LoginPage> {
                           final selected = await showCupertinoModalPopup<bool>(
                             context: context,
                             builder: (ctx) => CupertinoActionSheet(
-                              title: Text(
-                                _isJapanese ? '言語を選択' : 'Select Language',
-                              ),
+                              title: Text(_isJapanese ? '言語を選択' : 'Select Language'),
                               actions: [
                                 CupertinoActionSheetAction(
                                   onPressed: () => Navigator.of(ctx).pop(false),
@@ -849,10 +717,7 @@ class _LoginPageState extends State<LoginPage> {
                           }
                         },
                   child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 7,
-                    ),
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
                     decoration: BoxDecoration(
                       color: Colors.white,
                       borderRadius: BorderRadius.circular(10),
@@ -861,11 +726,7 @@ class _LoginPageState extends State<LoginPage> {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(
-                          CupertinoIcons.globe,
-                          color: appleRed,
-                          size: 17,
-                        ),
+                        const Icon(CupertinoIcons.globe, color: appleRed, size: 17),
                         const SizedBox(width: 6),
                         Text(
                           _isJapanese ? '日本語 (Japanese)' : 'English',
