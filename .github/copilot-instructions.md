@@ -59,3 +59,11 @@
 - **In Progress / Open Branches & Issues:** List active feature branches, open Pull Requests, and open issues or incomplete checklist items (`- [ ]`). If there are none, say so.
 - **Recently Completed Features & PRs:** Record merged PRs or commits with the date, a short change summary, and verification status for `flutter analyze` and `./mvnw test-compile`. Mark a check as not applicable for documentation-only changes; report informational diagnostics or unrun checks accurately rather than implying a clean pass.
 - **Next Planned Tasks:** Maintain a short, prioritized queue of upcoming tasks based on known open work; state when no feature is currently prioritized.
+
+## Handover Readiness
+- Always create the GitHub Issue and feature branch BEFORE editing any files so another agent (Cline) can immediately identify the active task from `git branch --show-current`, `git diff`, and `gh issue list` if session limits occur mid-task.
+
+## Full Autonomous Execution Policy
+- When given a task prompt, execute the entire end-to-end workflow autonomously without pausing to ask clarifying questions or waiting for intermediate confirmation unless a destructive/irreversible action or genuine ambiguity blocks progress.
+- Follow Issue-First strictly: create/check the GitHub Issue and create a dedicated feature/fix branch before modifying code.
+- Implement changes, run relevant verification commands (`./gradlew test`, `flutter analyze`, build checks as applicable), update `PROGRESS.md` and `UI_FLOW.md` when behavior or progress changes, commit cleanly, and open/update the Pull Request in a single continuous run.

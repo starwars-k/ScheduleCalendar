@@ -4,10 +4,10 @@ Last updated: 2026-11-30
 
 ## In Progress / Open Branches & Issues
 
-- **Current task:** `security/user-data-isolation-and-builder-guard` for [Issue #45](https://github.com/starwars-k/ScheduleCalendar/issues/45); implementation and unit testing complete.
+- **Current task:** `feat/workspace-reorg-and-owner-app` (Issue #25 reconciliation; Issue #25 is fully implemented via PR #21).
 - **Open Pull Requests:** [PR #44](https://github.com/starwars-k/ScheduleCalendar/pull/44), closing Issue #43 on merge.
 - - **Open issues with unchecked checklists, although implementation has merged:**
-  - [Issue #22](https://github.com/starwars-k/ScheduleCalendar/issues/22) — Issue-First rules; implemented in [PR #34](https://github.com/starwars-k/ScheduleCalendar/pull/34).
+  - [Issue #22](https://github.com/starwars-k/ScheduleCalendar/issues/22) — Issue-First rules; implemented in [PR #34](https://github.com/starwars-k/ScheduleCalendar/pull/34) and closed.
   - [Issue #23](https://github.com/starwars-k/ScheduleCalendar/issues/23) — Job Settings; implemented in [PR #19](https://github.com/starwars-k/ScheduleCalendar/pull/19).
   - [Issue #24](https://github.com/starwars-k/ScheduleCalendar/issues/24) — Payroll circle dashboard; implemented in [PR #20](https://github.com/starwars-k/ScheduleCalendar/pull/20).
   - [Issue #25](https://github.com/starwars-k/ScheduleCalendar/issues/25) — Calendar shift payroll details; implemented in [PR #21](https://github.com/starwars-k/ScheduleCalendar/pull/21).
@@ -26,6 +26,14 @@ Last updated: 2026-11-30
 | 2026-11-30 | [PR #40](https://github.com/starwars-k/ScheduleCalendar/pull/40) | Added per-shift salary for unlinked jobs and simplified Payroll period controls and worked-hour totals. | Backend `./mvnw test-compile` and focused Flutter tests passed. Strict Flutter analysis reported baseline info-level diagnostics; `--no-fatal-infos` passed. |
 | 2026-11-30 | [PR #42](https://github.com/starwars-k/ScheduleCalendar/pull/42) | Added custom weekday recurrence and the 24-hour Calendar Day timeline. | Focused Flutter model tests and backend recurrence tests passed; `flutter analyze --no-fatal-infos` and `./mvnw test-compile` passed. |
 | 2026-11-30 | Issue #45 | Hardened user data isolation and ownership checks for all user endpoints and entity endpoints. | `./mvnw test -Dtest=UserDataIsolationTest...` passed. `flutter analyze --no-fatal-infos` passed. |
+
+
+## Workspace Structure & Owner App
+- **`Project/ScheduleCalendar/`**: Contains `calendar_frontend` (Flutter) and `calendar_backend` (Spring Boot).
+- **`Project/Owner/`**: Minimal Owner dashboard web app featuring:
+  - Inquiry viewer for customer submissions from ScheduleCalendar.
+  - Version selector `DropDownButton` tracking historical merges into `main` (PR #45, #42, #40, #34, #20).
+  - Inquiry auto-edit condition controls (target category, min character length, exclusion keywords) with a validate and save check mark button (`✓`) and visual feedback.
 
 ## Next Planned Tasks
 

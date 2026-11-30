@@ -1,6 +1,14 @@
-# UI Flow
+# UI Flow - ScheduleCalendar & Owner App
 
-## Main Navigation
+## ScheduleCalendar UI Flow
+- **Dashboard**: Yearly, Monthly, and Daily calendar views with circular payroll take-home indicators and shift details.
+- **Job Settings & Shifts**: Configure rates, breaks, transport, allowances, and deductions per job.
+- **Inquiry Form**: User support submissions with automatic triage.
+
+## Owner App UI Flow
+- **Inquiry Dashboard**: View customer inquiries, status badges, submission timestamps, and resolution toggles.
+- **Version / Merge Selector**: `DropDownButton` to inspect historical merges into `main` (PR #45 down to PR #20).
+- **Auto-Edit Conditions**: Configure auto-edit rules (category, min character length, exclusion keywords) with check mark (`✓`) validation and save feedback.
 
 The authenticated app opens on the Calendar tab. The bottom navigation provides Calendar, optional To-Do List, optional Payroll, and Settings. The `Schedule Calendar` app title remains at the top of each main tab.
 

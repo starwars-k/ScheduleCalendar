@@ -1,0 +1,7 @@
+Always read and strictly follow all workflow, Issue-First, branch/PR, documentation sync, and coding rules defined in `.github/copilot-instructions.md`.
+
+## Seamless Handover Protocol (When Taking Over from Copilot)
+When the user says "引き継いで", "resume", or "continue" without detailed instructions, immediately execute the following recovery sequence without asking clarifying questions:
+1. Run `git branch --show-current`, `git status`, `git diff`, and `git log -n 5 --oneline` to inspect exact in-progress code changes.
+2. Run `gh issue list --state open` and `gh pr list --state open`, and read `PROGRESS.md` to identify the active task and remaining acceptance criteria.
+3. Summarize the detected state in 2-3 lines, then immediately resume implementation, run verification (`flutter analyze` / `./gradlew test` as applicable), update documentation (`PROGRESS.md` / `UI_FLOW.md`), and complete the PR workflow.

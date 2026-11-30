@@ -1,0 +1,23 @@
+name: owner_app
+description: Flutter Web application for app owners to manage inquiries, inspect Copilot main merge versions via DropDownButton, and configure inquiry auto-edit conditions with a check mark button.
+publish_to: "none"
+
+environment:
+  sdk: ">=3.0.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  cupertino_icons: ^1.0.8
+  http: ^1.2.0
+  shared_preferences: ^2.2.2
+  intl: ^0.19.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^3.0.0
+
+flutter:
+  uses-material-design: true
+
