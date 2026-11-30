@@ -2272,98 +2272,97 @@ class _CalendarPageState extends State<CalendarPage> {
                 ),
                 activeTab == 'calendar'
                     ? Row(
-                      crossAxisAlignment: CrossAxisAlignment.end,
+                        crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
-                          // Apple Calendar Year + Bold Month Title (Tap to jump date)
-                          Expanded(
-                            child: GestureDetector(
-                              behavior: HitTestBehavior.opaque,
-                              onTap: () async {
-                                final DateTime? picked = await showDatePicker(
-                                  context: context,
-                                  initialDate: _focusedDay,
-                                  firstDate: DateTime(2000, 1, 1),
-                                  lastDate: DateTime(2100, 12, 31),
-                                );
-                                if (picked != null) {
-                                  setState(() {
-                                    _focusedDay = picked;
-                                    _selectedDay = picked;
-                                  });
-                                  await fetchEventsFromJava(targetYear: picked.year);
-                                }
-                              },
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
+                          // Year & Date Picker Button (< 2026)
+                          GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: () async {
+                              final DateTime? picked = await showDatePicker(
+                                context: context,
+                                initialDate: _focusedDay,
+                                firstDate: DateTime(2000, 1, 1),
+                                lastDate: DateTime(2100, 12, 31),
+                              );
+                              if (picked != null) {
+                                setState(() {
+                                  _focusedDay = picked;
+                                  _selectedDay = picked;
+                                });
+                                await fetchEventsFromJava(targetYear: picked.year);
+                              }
+                            },
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
+                              child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      const Icon(
-                                        CupertinoIcons.chevron_left,
-                                        size: 13,
-                                        color: appleRed,
-                                      ),
-                                      const SizedBox(width: 2),
-                                      Text(
-                                        isJapanese ? '$yearText年' : yearText,
-                                        style: const TextStyle(
-                                          fontSize: 14,
-                                          fontWeight: FontWeight.w500,
-                                          color: appleRed,
-                                        ),
-                                      ),
-                                    ],
+                                  const Icon(
+                                    CupertinoIcons.chevron_left,
+                                    size: 15,
+                                    color: appleRed,
                                   ),
-                                  Row(
-                                    children: [
-                                      Flexible(
-                                        child: Text(
-                                          monthTitle,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: TextStyle(
-                                            fontSize: isCompact ? 22 : 28,
-                                            fontWeight: FontWeight.w700,
-                                            letterSpacing: -0.6,
-                                            color: Colors.black,
-                                          ),
-                                        ),
-                                      ),
-                                      const SizedBox(width: 2),
-                                      CupertinoButton(
-                                        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                                        minSize: 24,
-                                        onPressed: () {
-                                          final prev = DateTime(_focusedDay.year, _focusedDay.month - 1, 1);
-                                          setState(() => _focusedDay = prev);
-                                          fetchEventsFromJava(targetYear: prev.year, silent: true);
-                                        },
-                                        child: const Icon(
-                                          CupertinoIcons.chevron_left,
-                                          size: 15,
-                                          color: appleSecondaryLabel,
-                                        ),
-                                      ),
-                                      CupertinoButton(
-                                        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                                        minSize: 24,
-                                        onPressed: () {
-                                          final next = DateTime(_focusedDay.year, _focusedDay.month + 1, 1);
-                                          setState(() => _focusedDay = next);
-                                          fetchEventsFromJava(targetYear: next.year, silent: true);
-                                        },
-                                        child: const Icon(
-                                          CupertinoIcons.chevron_right,
-                                          size: 15,
-                                          color: appleSecondaryLabel,
-                                        ),
-                                      ),
-                                    ],
+                                  const SizedBox(width: 2),
+                                  Text(
+                                    isJapanese ? '$yearText年' : yearText,
+                                    style: const TextStyle(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w600,
+                                      color: appleRed,
+                                    ),
                                   ),
                                 ],
                               ),
+                            ),
+                          ),
+                          SizedBox(width: isCompact ? 6 : 10),
+                          // Month Title + Prev/Next Month Arrows
+                          Expanded(
+                            child: Row(
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    monthTitle,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: isCompact ? 22 : 28,
+                                      fontWeight: FontWeight.w700,
+                                      letterSpacing: -0.6,
+                                      color: Colors.black,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 2),
+                                CupertinoButton(
+                                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                                  minSize: 24,
+                                  onPressed: () {
+                                    final prev = DateTime(_focusedDay.year, _focusedDay.month - 1, 1);
+                                    setState(() => _focusedDay = prev);
+                                    fetchEventsFromJava(targetYear: prev.year, silent: true);
+                                  },
+                                  child: const Icon(
+                                    CupertinoIcons.chevron_left,
+                                    size: 15,
+                                    color: appleSecondaryLabel,
+                                  ),
+                                ),
+                                CupertinoButton(
+                                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                                  minSize: 24,
+                                  onPressed: () {
+                                    final next = DateTime(_focusedDay.year, _focusedDay.month + 1, 1);
+                                    setState(() => _focusedDay = next);
+                                    fetchEventsFromJava(targetYear: next.year, silent: true);
+                                  },
+                                  child: const Icon(
+                                    CupertinoIcons.chevron_right,
+                                    size: 15,
+                                    color: appleSecondaryLabel,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                           //Apple Red Action Icons (Serch, Add +)
