@@ -183,6 +183,7 @@ public class EventController {
                 occurrence.setRepeatEndOn(latest.getRepeatEndOn());
                 occurrence.setSeriesId(entry.getKey());
                 occurrence.setJobId(latest.getJobId());
+                copyShiftPayrollFields(latest, occurrence);
                 occurrence.setIsNotificationEnabled(latest.getIsNotificationEnabled());
                 occurrence.setNotificationMinutesBefore(latest.getNotificationMinutesBefore());
                 newlyGenerated.add(occurrence);
@@ -330,6 +331,23 @@ public class EventController {
         return "ja".equalsIgnoreCase(user.getLanguage()) ? "新規予定" : "New Event";
     }
 
+    private void copyShiftPayrollFields(DailyEvent source, DailyEvent target) {
+        target.setBreakMinutes(source.getBreakMinutes());
+        target.setDeductionAmount(source.getDeductionAmount());
+        target.setAllowanceType(source.getAllowanceType());
+        target.setAllowanceAmount(source.getAllowanceAmount());
+    }
+
+    private boolean hasValidShiftPayrollFields(DailyEvent event) {
+        return event.getBreakMinutes() >= 0
+                && event.getBreakMinutes() <= 1440
+                && Double.isFinite(event.getDeductionAmount())
+                && event.getDeductionAmount() >= 0
+                && Set.of("NONE", "MEAL", "BONUS", "OTHER").contains(event.getAllowanceType())
+                && Double.isFinite(event.getAllowanceAmount())
+                && event.getAllowanceAmount() >= 0;
+    }
+
     // 2. 新規イベント作成（isAllDayも含め、timezoneを保存し時刻をUTCに統一して保存）
     @PostMapping({"", "/"})
     public ResponseEntity<?> createEvent(
@@ -342,6 +360,9 @@ public class EventController {
         }
 
         User user = userOpt.get();
+        if (!hasValidShiftPayrollFields(event)) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Invalid shift payroll fields"));
+        }
         if (event.getJobId() != null
                 && jobRepository.findByIdAndUserId(event.getJobId(), user.getId()).isEmpty()) {
             return ResponseEntity.badRequest().body(Map.of("error", "Job not found"));
@@ -436,6 +457,7 @@ public class EventController {
             occurrence.setRepeatEndOn(toUtc(event.getRepeatEndOn(), startZone));
             occurrence.setSeriesId(seriesId);
             occurrence.setJobId(event.getJobId());
+            copyShiftPayrollFields(event, occurrence);
             occurrence.setIsNotificationEnabled(Boolean.TRUE.equals(event.getIsNotificationEnabled()));
             occurrence.setNotificationMinutesBefore(event.getNotificationMinutesBefore());
             eventsToSave.add(occurrence);
@@ -460,6 +482,9 @@ public class EventController {
         }
 
         User user = userOpt.get();
+        if (!hasValidShiftPayrollFields(updatedEvent)) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Invalid shift payroll fields"));
+        }
         if (updatedEvent.getJobId() != null
                 && jobRepository.findByIdAndUserId(updatedEvent.getJobId(), user.getId()).isEmpty()) {
             return ResponseEntity.badRequest().body(Map.of("error", "Job not found"));
@@ -485,6 +510,7 @@ public class EventController {
         existing.setIsNotificationEnabled(Boolean.TRUE.equals(updatedEvent.getIsNotificationEnabled()));
         existing.setNotificationMinutesBefore(updatedEvent.getNotificationMinutesBefore());
         existing.setJobId(updatedEvent.getJobId());
+        copyShiftPayrollFields(updatedEvent, existing);
 
         if (Boolean.TRUE.equals(updatedEvent.getIsTodo())) {
             LocalDateTime dueLocal = updatedEvent.getEndTime() != null ? updatedEvent.getEndTime() : LocalDateTime.now(endZone);
@@ -603,6 +629,7 @@ public class EventController {
             occurrence.setRepeatEndOn(toUtc(updatedEvent.getRepeatEndOn(), startZone));
             occurrence.setSeriesId(seriesId);
             occurrence.setJobId(updatedEvent.getJobId());
+            copyShiftPayrollFields(updatedEvent, occurrence);
             occurrence.setIsNotificationEnabled(Boolean.TRUE.equals(updatedEvent.getIsNotificationEnabled()));
             occurrence.setNotificationMinutesBefore(updatedEvent.getNotificationMinutesBefore());
 

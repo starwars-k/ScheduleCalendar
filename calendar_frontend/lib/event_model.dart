@@ -15,6 +15,10 @@ class DailyEvent {
   final DateTime? repeatEndOn;
   final String? seriesId;
   final int? jobId;
+  final int breakMinutes;
+  final double deductionAmount;
+  final String allowanceType;
+  final double allowanceAmount;
   final bool isTodo;
   final int? linkedTodoId;
   final bool isComplete;
@@ -38,6 +42,10 @@ class DailyEvent {
     this.endOn,
     this.seriesId,
     this.jobId,
+    this.breakMinutes = 0,
+    this.deductionAmount = 0,
+    this.allowanceType = 'NONE',
+    this.allowanceAmount = 0,
     this.isTodo = false,
     this.linkedTodoId,
     this.isComplete = false,
@@ -78,6 +86,16 @@ class DailyEvent {
       jobId: json['jobId'] is int
           ? json['jobId'] as int
           : int.tryParse(json['jobId']?.toString() ?? ''),
+      breakMinutes: json['breakMinutes'] is num
+          ? (json['breakMinutes'] as num).toInt()
+          : (int.tryParse(json['breakMinutes']?.toString() ?? '') ?? 0),
+      deductionAmount: json['deductionAmount'] is num
+          ? (json['deductionAmount'] as num).toDouble()
+          : (double.tryParse(json['deductionAmount']?.toString() ?? '') ?? 0),
+      allowanceType: json['allowanceType']?.toString() ?? 'NONE',
+      allowanceAmount: json['allowanceAmount'] is num
+          ? (json['allowanceAmount'] as num).toDouble()
+          : (double.tryParse(json['allowanceAmount']?.toString() ?? '') ?? 0),
       isTodo: isTodoFlag,
       linkedTodoId: json['linkedTodoId'] is int
           ? json['linkedTodoId']
@@ -201,6 +219,10 @@ class DailyEvent {
     'endOn': endOn,
     'seriesId': seriesId,
     'jobId': jobId,
+    'breakMinutes': breakMinutes,
+    'deductionAmount': deductionAmount,
+    'allowanceType': allowanceType,
+    'allowanceAmount': allowanceAmount,
     'isTodo': isTodo,
     'linkedTodoId': linkedTodoId,
     'isComplete': isComplete,

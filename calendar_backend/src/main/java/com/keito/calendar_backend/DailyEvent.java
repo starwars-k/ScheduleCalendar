@@ -40,6 +40,14 @@ public class DailyEvent {
     private String seriesId;
     @Column(name = "job_id")
     private Long jobId;
+    @Column(name = "break_minutes", columnDefinition = "integer default 0")
+    private Integer breakMinutes = 0;
+    @Column(name = "deduction_amount", columnDefinition = "double precision default 0")
+    private Double deductionAmount = 0.0;
+    @Column(name = "allowance_type", columnDefinition = "varchar(32) default 'NONE'")
+    private String allowanceType = "NONE";
+    @Column(name = "allowance_amount", columnDefinition = "double precision default 0")
+    private Double allowanceAmount = 0.0;
     @JsonProperty("isTodo")
     @Column(nullable = false, columnDefinition = "boolean default false")
     private boolean isTodo = false;
@@ -108,6 +116,18 @@ public class DailyEvent {
 
     public Long getJobId() { return jobId; }
     public void setJobId(Long jobId) { this.jobId = jobId; }
+
+    public Integer getBreakMinutes() { return breakMinutes != null ? breakMinutes : 0; }
+    public void setBreakMinutes(Integer breakMinutes) { this.breakMinutes = breakMinutes != null ? breakMinutes : 0; }
+
+    public Double getDeductionAmount() { return deductionAmount != null ? deductionAmount : 0.0; }
+    public void setDeductionAmount(Double deductionAmount) { this.deductionAmount = deductionAmount != null ? deductionAmount : 0.0; }
+
+    public String getAllowanceType() { return allowanceType != null ? allowanceType : "NONE"; }
+    public void setAllowanceType(String allowanceType) { this.allowanceType = allowanceType != null ? allowanceType : "NONE"; }
+
+    public Double getAllowanceAmount() { return allowanceAmount != null ? allowanceAmount : 0.0; }
+    public void setAllowanceAmount(Double allowanceAmount) { this.allowanceAmount = allowanceAmount != null ? allowanceAmount : 0.0; }
 
     public String getEventTimezone(){return eventTimezone;}
     public void setEventTimezone(String eventTimezone){this.eventTimezone = eventTimezone;}

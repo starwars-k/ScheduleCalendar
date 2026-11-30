@@ -6,6 +6,10 @@ DailyEvent _event({
   String eventType = 'Job',
   bool isAllDay = false,
   bool isTodo = false,
+  int breakMinutes = 0,
+  double deductionAmount = 0,
+  String allowanceType = 'NONE',
+  double allowanceAmount = 0,
   DateTime? startTime,
   DateTime? endTime,
 }) {
@@ -19,12 +23,18 @@ DailyEvent _event({
     isAllDay: isAllDay,
     isRepeating: false,
     isTodo: isTodo,
+    breakMinutes: breakMinutes,
+    deductionAmount: deductionAmount,
+    allowanceType: allowanceType,
+    allowanceAmount: allowanceAmount,
   );
 }
 
 void main() {
   test('calculates elapsed hours for a timed Job shift', () {
     expect(calculateWorkShiftHours(_event()), 8.5);
+    expect(calculateWorkShiftHours(_event(breakMinutes: 30)), 8);
+    expect(calculateWorkShiftHours(_event(breakMinutes: 600)), 0);
   });
 
   test('ignores all-day, todo, non-Job, and reversed shifts', () {
@@ -76,6 +86,22 @@ void main() {
         deductions: 100,
         taxRatePercent: 10,
         taxEnabled: true,
+      ),
+      0,
+    );
+  });
+
+  test('applies shift allowance types and deductions', () {
+    final shift = _event(
+      allowanceType: 'MEAL',
+      allowanceAmount: 8,
+      deductionAmount: 12.5,
+    );
+    expect(calculateShiftAllowance(shift), 8);
+    expect(calculateShiftDeduction(shift), 12.5);
+    expect(
+      calculateShiftAllowance(
+        _event(allowanceType: 'NONE', allowanceAmount: 20),
       ),
       0,
     );

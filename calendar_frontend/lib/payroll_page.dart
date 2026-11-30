@@ -39,10 +39,15 @@ double calculateWorkShiftHours(DailyEvent event) {
     end.second,
   );
   final duration = endUtc.difference(startUtc);
-  return duration.isNegative || duration == Duration.zero
-      ? 0
-      : duration.inMinutes / 60;
+  if (duration.isNegative || duration == Duration.zero) return 0;
+  final breakMinutes = event.breakMinutes.clamp(0, duration.inMinutes);
+  return (duration.inMinutes - breakMinutes) / 60;
 }
+
+double calculateShiftAllowance(DailyEvent event) =>
+    event.allowanceType == 'NONE' ? 0 : event.allowanceAmount;
+
+double calculateShiftDeduction(DailyEvent event) => event.deductionAmount;
 
 double calculatePayrollTaxAmount({
   required double grossPay,
@@ -504,6 +509,22 @@ class _PayrollPageState extends State<PayrollPage> {
         total + _jobTransportPay(job, _shiftsForPeriod(jobId: job.id)),
   );
 
+  double _allowancesForShifts(Iterable<DailyEvent> shifts) => shifts.fold(
+    0.0,
+    (total, event) => total + calculateShiftAllowance(event),
+  );
+
+  double _deductionsForShifts(Iterable<DailyEvent> shifts) => shifts.fold(
+    0.0,
+    (total, event) => total + calculateShiftDeduction(event),
+  );
+
+  double get _shiftAllowancesForPeriod =>
+      _allowancesForShifts(_allShiftsForPeriod());
+
+  double get _shiftDeductionsForPeriod =>
+      _deductionsForShifts(_allShiftsForPeriod());
+
   List<PayrollBonus> get _bonusesForPeriod => _bonuses.where((bonus) {
     return switch (_periodType) {
       'yearly' => bonus.bonusDate.year == _month.year,
@@ -537,7 +558,10 @@ class _PayrollPageState extends State<PayrollPage> {
   }
 
   double get _grossPayForPeriod =>
-      _basePayForPeriod + _transportPayForPeriod + _bonusPayForPeriod;
+      _basePayForPeriod +
+      _transportPayForPeriod +
+      _shiftAllowancesForPeriod +
+      _bonusPayForPeriod;
 
   double get _fixedDeductionForPeriod => switch (_periodType) {
     'yearly' => _fixedMonthlyDeduction * 12,
@@ -546,16 +570,19 @@ class _PayrollPageState extends State<PayrollPage> {
     _ => _fixedMonthlyDeduction,
   };
 
+  double get _deductionsForPeriod =>
+      _fixedDeductionForPeriod + _shiftDeductionsForPeriod;
+
   double get _taxForPeriod => calculatePayrollTaxAmount(
     grossPay: _grossPayForPeriod,
-    deductions: _fixedDeductionForPeriod,
+    deductions: _deductionsForPeriod,
     taxRatePercent: _taxRatePercent,
     taxEnabled: _taxEnabled,
   );
 
   double get _netPayForPeriod => calculatePayrollTakeHomePay(
     grossPay: _grossPayForPeriod,
-    deductions: _fixedDeductionForPeriod,
+    deductions: _deductionsForPeriod,
     taxRatePercent: _taxRatePercent,
     taxEnabled: _taxEnabled,
   );
@@ -599,6 +626,13 @@ class _PayrollPageState extends State<PayrollPage> {
     ).where((event) => !event.displayStartTime!.isAfter(now)).toList();
   }
 
+  List<DailyEvent> _pastAllShiftsForPeriod() {
+    final now = DateTime.now();
+    return _allShiftsForPeriod()
+        .where((event) => !event.displayStartTime!.isAfter(now))
+        .toList();
+  }
+
   double _earnedJobPay(PayrollJob job) {
     if (job.salaryType == 'MONTHLY' || job.salaryType == 'YEARLY') {
       return _jobPayForPeriod(job) * _earnedFractionForPeriod;
@@ -624,7 +658,10 @@ class _PayrollPageState extends State<PayrollPage> {
       0.0,
       (total, job) => total + _earnedJobPay(job) + _earnedTransportPay(job),
     );
-    final unlinkedPay = _hours(_pastShiftsForPeriod()) * _hourlyRate;
+    final unlinkedShifts = _pastShiftsForPeriod();
+    final unlinkedPay = _hours(unlinkedShifts) * _hourlyRate;
+    final earnedShifts = _pastAllShiftsForPeriod();
+    final allowancePay = _allowancesForShifts(earnedShifts);
     final bonusPay = _bonuses
         .where((bonus) {
           final date = DateTime(
@@ -645,11 +682,12 @@ class _PayrollPageState extends State<PayrollPage> {
               };
         })
         .fold(0.0, (total, bonus) => total + bonus.amount);
-    return jobPay + unlinkedPay + bonusPay;
+    return jobPay + unlinkedPay + allowancePay + bonusPay;
   }
 
   double get _earnedToDateDeduction =>
-      _fixedDeductionForPeriod * _earnedFractionForPeriod;
+      _fixedDeductionForPeriod * _earnedFractionForPeriod +
+      _deductionsForShifts(_pastAllShiftsForPeriod());
 
   double get _earnedToDatePay => _withTax
       ? calculatePayrollTakeHomePay(
@@ -1500,9 +1538,9 @@ class _PayrollPageState extends State<PayrollPage> {
     final rows = <(String, double)>[
       (_isJapanese ? '基本給' : 'Base Pay', _basePayForPeriod),
       (_isJapanese ? '交通費' : 'Transportation', _transportPayForPeriod),
-      (_isJapanese ? '手当' : 'Allowances', 0),
+      (_isJapanese ? '手当' : 'Allowances', _shiftAllowancesForPeriod),
       (_isJapanese ? 'ボーナス' : 'Bonus Pay', _bonusPayForPeriod),
-      (_isJapanese ? '控除' : 'Deductions', -_fixedDeductionForPeriod),
+      (_isJapanese ? '控除' : 'Deductions', -_deductionsForPeriod),
       (_isJapanese ? '税金' : 'Tax', -_taxForPeriod),
     ];
     await showCupertinoModalPopup<void>(
@@ -1635,6 +1673,8 @@ class _PayrollPageState extends State<PayrollPage> {
     String hoursLabel(double hours) =>
         '${hours.toStringAsFixed(1)}${_isJapanese ? '時間' : 'h'}';
 
+    final unlinkedShifts = _shiftsForPeriod();
+    final earnedUnlinkedShifts = _pastShiftsForPeriod();
     final rows = <Widget>[
       tableRow(
         _isJapanese ? '勤務先' : 'Job',
@@ -1652,6 +1692,8 @@ class _PayrollPageState extends State<PayrollPage> {
             _tablePay(
               _jobPayForPeriod(job) +
                   _jobTransportPay(job, _shiftsForPeriod(jobId: job.id)) +
+                  _allowancesForShifts(_shiftsForPeriod(jobId: job.id)) -
+                  _deductionsForShifts(_shiftsForPeriod(jobId: job.id)) +
                   _bonusPayForJob(job),
               earned: false,
             ),
@@ -1660,6 +1702,8 @@ class _PayrollPageState extends State<PayrollPage> {
             _tablePay(
               _earnedJobPay(job) +
                   _earnedTransportPay(job) +
+                  _allowancesForShifts(_pastShiftsForPeriod(jobId: job.id)) -
+                  _deductionsForShifts(_pastShiftsForPeriod(jobId: job.id)) +
                   _bonusPayForJob(job, earned: true),
               earned: true,
             ),
@@ -1667,14 +1711,23 @@ class _PayrollPageState extends State<PayrollPage> {
         ),
         const Divider(height: 1, color: _appleHairline),
       ],
-      if (_shiftsForPeriod().isNotEmpty) ...[
+      if (unlinkedShifts.isNotEmpty) ...[
         tableRow(
           _isJapanese ? '未連携シフト' : 'Unlinked shifts',
-          hoursLabel(_hours(_shiftsForPeriod())),
-          _formatMoney(_tablePay(_unlinkedPayForPeriod, earned: false)),
+          hoursLabel(_hours(unlinkedShifts)),
           _formatMoney(
             _tablePay(
-              _hours(_pastShiftsForPeriod()) * _hourlyRate,
+              _unlinkedPayForPeriod +
+                  _allowancesForShifts(unlinkedShifts) -
+                  _deductionsForShifts(unlinkedShifts),
+              earned: false,
+            ),
+          ),
+          _formatMoney(
+            _tablePay(
+              _hours(earnedUnlinkedShifts) * _hourlyRate +
+                  _allowancesForShifts(earnedUnlinkedShifts) -
+                  _deductionsForShifts(earnedUnlinkedShifts),
               earned: true,
             ),
           ),
@@ -2368,6 +2421,8 @@ class _PayrollPageState extends State<PayrollPage> {
     final periodPay =
         _jobPayForPeriod(job) +
         _jobTransportPay(job, shifts) +
+        _allowancesForShifts(shifts) -
+        _deductionsForShifts(shifts) +
         _bonusPayForJob(job);
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 14, 8, 14),
