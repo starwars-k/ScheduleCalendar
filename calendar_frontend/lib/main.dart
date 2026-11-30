@@ -223,6 +223,8 @@ class _CalendarPageState extends State<CalendarPage> {
   final bool _isSearching = false;
   DateTime _repeatEndDate = DateTime.now().add(const Duration(days: 1));
   CalendarFormat _calendarFormat = CalendarFormat.month;
+  bool _isYearView = false;
+  ScrollController? _yearScrollController;
   List<DailyEvent> _events = [];
   Set<int> _highPriorityTodoEventIds = {};
 
@@ -290,6 +292,7 @@ class _CalendarPageState extends State<CalendarPage> {
   @override
   void dispose() {
     _notificationTimer?.cancel();
+    _yearScrollController?.dispose();
     _titleController.dispose();
     _memoController.dispose();
     super.dispose();
@@ -2274,179 +2277,91 @@ class _CalendarPageState extends State<CalendarPage> {
                     ? Row(
                         crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
-                          // Year & Date Picker Button (< 2026)
-                          GestureDetector(
-                            behavior: HitTestBehavior.opaque,
-                            onTap: () async {
-                              final DateTime minDate = DateTime(1920, 1, 1);
-                              final DateTime maxDate = DateTime(2100, 12, 31);
-                              DateTime tempPicked = DateTime(
-                                _focusedDay.year,
-                                _focusedDay.month,
-                                _focusedDay.day,
-                              );
-                              if (tempPicked.isBefore(minDate)) tempPicked = minDate;
-                              if (tempPicked.isAfter(maxDate)) tempPicked = maxDate;
-
-                              final DateTime? picked = await showCupertinoModalPopup<DateTime>(
-                                context: context,
-                                builder: (ctx) => Container(
-                                  height: 300,
-                                  decoration: const BoxDecoration(
-                                    color: Color(0xFFF2F2F7),
-                                    borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-                                  ),
-                                  child: SafeArea(
-                                    top: false,
-                                    child: Column(
-                                      children: [
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                          decoration: const BoxDecoration(
-                                            color: Colors.white,
-                                            borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-                                            border: Border(
-                                              bottom: BorderSide(color: appleHairline, width: 0.5),
-                                            ),
-                                          ),
-                                          child: Row(
-                                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                            children: [
-                                              CupertinoButton(
-                                                padding: const EdgeInsets.symmetric(horizontal: 12),
-                                                onPressed: () => Navigator.of(ctx).pop(null),
-                                                child: Text(
-                                                  isJapanese ? 'キャンセル' : 'Cancel',
-                                                  style: const TextStyle(
-                                                    color: appleSecondaryLabel,
-                                                    fontSize: 16,
-                                                  ),
-                                                ),
-                                              ),
-                                              Text(
-                                                isJapanese ? '日付を選択' : 'Select Date',
-                                                style: const TextStyle(
-                                                  fontSize: 16,
-                                                  fontWeight: FontWeight.w600,
-                                                  color: Colors.black,
-                                                  decoration: TextDecoration.none,
-                                                ),
-                                              ),
-                                              CupertinoButton(
-                                                padding: const EdgeInsets.symmetric(horizontal: 12),
-                                                onPressed: () => Navigator.of(ctx).pop(tempPicked),
-                                                child: Text(
-                                                  isJapanese ? '完了' : 'Done',
-                                                  style: const TextStyle(
-                                                    color: appleRed,
-                                                    fontSize: 16,
-                                                    fontWeight: FontWeight.w600,
-                                                  ),
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                        Expanded(
-                                          child: CupertinoDatePicker(
-                                            mode: CupertinoDatePickerMode.date,
-                                            initialDateTime: tempPicked,
-                                            minimumDate: minDate,
-                                            maximumDate: maxDate,
-                                            onDateTimeChanged: (DateTime newDate) {
-                                              tempPicked = newDate;
-                                            },
-                                          ),
-                                        ),
-                                      ],
+                          if (_isYearView)
+                            const Spacer()
+                          else ...[
+                            // Switch to Apple iOS Year View (< 2026)
+                            GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onTap: () {
+                                _yearScrollController?.dispose();
+                                _yearScrollController = null;
+                                setState(() => _isYearView = true);
+                              },
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(
+                                      CupertinoIcons.chevron_left,
+                                      size: 15,
+                                      color: appleRed,
+                                    ),
+                                    const SizedBox(width: 2),
+                                    Text(
+                                      isJapanese ? '$yearText年' : yearText,
+                                      style: const TextStyle(
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.w600,
+                                        color: appleRed,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            SizedBox(width: isCompact ? 6 : 10),
+                            // Month Title + Prev/Next Month Arrows
+                            Expanded(
+                              child: Row(
+                                children: [
+                                  Flexible(
+                                    child: Text(
+                                      monthTitle,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: isCompact ? 22 : 28,
+                                        fontWeight: FontWeight.w700,
+                                        letterSpacing: -0.6,
+                                        color: Colors.black,
+                                      ),
                                     ),
                                   ),
-                                ),
-                              );
-                              if (picked != null) {
-                                final bool yearChanged = picked.year != _focusedDay.year;
-                                setState(() {
-                                  _focusedDay = picked;
-                                  _selectedDay = picked;
-                                });
-                                if (yearChanged) {
-                                  await fetchEventsFromJava(targetYear: picked.year);
-                                }
-                              }
-                            },
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  const Icon(
-                                    CupertinoIcons.chevron_left,
-                                    size: 15,
-                                    color: appleRed,
-                                  ),
                                   const SizedBox(width: 2),
-                                  Text(
-                                    isJapanese ? '$yearText年' : yearText,
-                                    style: const TextStyle(
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.w600,
-                                      color: appleRed,
+                                  CupertinoButton(
+                                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                                    minSize: 24,
+                                    onPressed: () {
+                                      final prev = DateTime(_focusedDay.year, _focusedDay.month - 1, 1);
+                                      setState(() => _focusedDay = prev);
+                                      fetchEventsFromJava(targetYear: prev.year, silent: true);
+                                    },
+                                    child: const Icon(
+                                      CupertinoIcons.chevron_left,
+                                      size: 15,
+                                      color: appleSecondaryLabel,
+                                    ),
+                                  ),
+                                  CupertinoButton(
+                                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                                    minSize: 24,
+                                    onPressed: () {
+                                      final next = DateTime(_focusedDay.year, _focusedDay.month + 1, 1);
+                                      setState(() => _focusedDay = next);
+                                      fetchEventsFromJava(targetYear: next.year, silent: true);
+                                    },
+                                    child: const Icon(
+                                      CupertinoIcons.chevron_right,
+                                      size: 15,
+                                      color: appleSecondaryLabel,
                                     ),
                                   ),
                                 ],
                               ),
                             ),
-                          ),
-                          SizedBox(width: isCompact ? 6 : 10),
-                          // Month Title + Prev/Next Month Arrows
-                          Expanded(
-                            child: Row(
-                              children: [
-                                Flexible(
-                                  child: Text(
-                                    monthTitle,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      fontSize: isCompact ? 22 : 28,
-                                      fontWeight: FontWeight.w700,
-                                      letterSpacing: -0.6,
-                                      color: Colors.black,
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 2),
-                                CupertinoButton(
-                                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                                  minSize: 24,
-                                  onPressed: () {
-                                    final prev = DateTime(_focusedDay.year, _focusedDay.month - 1, 1);
-                                    setState(() => _focusedDay = prev);
-                                    fetchEventsFromJava(targetYear: prev.year, silent: true);
-                                  },
-                                  child: const Icon(
-                                    CupertinoIcons.chevron_left,
-                                    size: 15,
-                                    color: appleSecondaryLabel,
-                                  ),
-                                ),
-                                CupertinoButton(
-                                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                                  minSize: 24,
-                                  onPressed: () {
-                                    final next = DateTime(_focusedDay.year, _focusedDay.month + 1, 1);
-                                    setState(() => _focusedDay = next);
-                                    fetchEventsFromJava(targetYear: next.year, silent: true);
-                                  },
-                                  child: const Icon(
-                                    CupertinoIcons.chevron_right,
-                                    size: 15,
-                                    color: appleSecondaryLabel,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
+                          ],
                           //Apple Red Action Icons (Serch, Add +)
                           Builder(
                             builder: (btnCtx) => CupertinoButton(
@@ -2627,6 +2542,159 @@ class _CalendarPageState extends State<CalendarPage> {
               );
             },
           ),
+        ),
+      );
+    }
+
+    Widget buildAppleYearGrid(double availableWidth) {
+      final DateTime now = DateTime.now();
+      final bool isCompact = availableWidth < 400;
+      final double horizontalPad = isCompact ? 14.0 : 20.0;
+      final double colGap = isCompact ? 12.0 : 18.0;
+      final double rowGap = isCompact ? 12.0 : 16.0;
+      final double monthColWidth = (availableWidth - (horizontalPad * 2) - (colGap * 2)) / 3.0;
+      final double dayCellSize = (monthColWidth / 7.0).clamp(11.0, 22.0);
+      final double monthHeaderHeight = isCompact ? 22.0 : 26.0;
+      final double monthCellHeight = monthHeaderHeight + (dayCellSize * 6.0);
+      final double yearHeaderHeight = isCompact ? 42.0 : 48.0;
+      final double yearBlockHeight =
+          yearHeaderHeight + 10.0 + (monthCellHeight * 4.0) + (rowGap * 3.0) + 28.0;
+
+      const int minYear = 1920;
+      const int maxYear = 2100;
+      final int initialIndex = (_focusedDay.year - minYear).clamp(0, maxYear - minYear);
+      _yearScrollController ??= ScrollController(
+        initialScrollOffset: initialIndex * yearBlockHeight,
+      );
+
+      Widget buildMiniMonth(int year, int month) {
+        final bool isCurrentMonth = (year == now.year && month == now.month);
+        final String monthLabel = isJapanese
+            ? '$month月'
+            : DateFormat('MMM').format(DateTime(year, month, 1));
+        final int firstWeekdayOffset = DateTime(year, month, 1).weekday % 7; // 0 = Sun
+        final int daysInMonth = DateTime(year, month + 1, 0).day;
+
+        return GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () async {
+            final DateTime targetDate = (year == now.year && month == now.month)
+                ? now
+                : DateTime(year, month, 1);
+            final bool yearChanged = year != _focusedDay.year;
+            setState(() {
+              _focusedDay = targetDate;
+              _selectedDay = targetDate;
+              _isYearView = false;
+            });
+            if (yearChanged) {
+              await fetchEventsFromJava(targetYear: year);
+            }
+          },
+          child: SizedBox(
+            width: monthColWidth,
+            height: monthCellHeight,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  height: monthHeaderHeight,
+                  child: Text(
+                    monthLabel,
+                    style: TextStyle(
+                      fontSize: isCompact ? 15 : 17,
+                      fontWeight: FontWeight.w700,
+                      color: isCurrentMonth ? appleRed : Colors.black,
+                    ),
+                  ),
+                ),
+                for (int week = 0; week < 6; week++)
+                  Row(
+                    children: [
+                      for (int dow = 0; dow < 7; dow++)
+                        Builder(
+                          builder: (_) {
+                            final int cellIndex = week * 7 + dow;
+                            final int dayNum = cellIndex - firstWeekdayOffset + 1;
+                            if (dayNum < 1 || dayNum > daysInMonth) {
+                              return SizedBox(width: dayCellSize, height: dayCellSize);
+                            }
+                            final bool isTodayCell =
+                                (year == now.year && month == now.month && dayNum == now.day);
+                            return Container(
+                              width: dayCellSize,
+                              height: dayCellSize,
+                              decoration: isTodayCell
+                                  ? const BoxDecoration(
+                                      color: appleRed,
+                                      shape: BoxShape.circle,
+                                    )
+                                  : null,
+                              alignment: Alignment.center,
+                              child: Text(
+                                '$dayNum',
+                                style: TextStyle(
+                                  fontSize: isCompact ? 8.5 : 10.0,
+                                  fontWeight: isTodayCell ? FontWeight.w700 : FontWeight.w500,
+                                  color: isTodayCell ? Colors.white : Colors.black87,
+                                  height: 1.0,
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                    ],
+                  ),
+              ],
+            ),
+          ),
+        );
+      }
+
+      return Container(
+        color: appleBg,
+        child: ListView.builder(
+          controller: _yearScrollController,
+          itemExtent: yearBlockHeight,
+          itemCount: maxYear - minYear + 1,
+          itemBuilder: (context, index) {
+            final int year = minYear + index;
+            final bool isCurrentYear = year == now.year;
+            return Padding(
+              padding: EdgeInsets.symmetric(horizontal: horizontalPad),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SizedBox(
+                    height: yearHeaderHeight,
+                    child: Align(
+                      alignment: Alignment.bottomLeft,
+                      child: Text(
+                        isJapanese ? '$year年' : '$year',
+                        style: TextStyle(
+                          fontSize: isCompact ? 30 : 34,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.8,
+                          color: isCurrentYear ? appleRed : Colors.black,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  for (int row = 0; row < 4; row++) ...[
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        for (int col = 0; col < 3; col++)
+                          buildMiniMonth(year, row * 3 + col + 1),
+                      ],
+                    ),
+                    if (row < 3) SizedBox(height: rowGap),
+                  ],
+                ],
+              ),
+            );
+          },
         ),
       );
     }
@@ -2938,6 +3006,7 @@ class _CalendarPageState extends State<CalendarPage> {
                                   final now = DateTime.now();
                                   final bool yearChanged = now.year != _focusedDay.year;
                                   setState(() {
+                                    _isYearView = false;
                                     _focusedDay = now;
                                     _selectedDay = now;
                                   });
@@ -3039,12 +3108,14 @@ class _CalendarPageState extends State<CalendarPage> {
                           )
                         : activeTab == 'payroll'
                             ? const Center(child: Text('Payroll Page'))
-                            : Column(
-                                children: [
-                                  buildAppleMonthGrid(constraints.maxWidth),
-                                  Expanded(child: buildSelectedDayAgenda()),
-                                ],
-                            ),
+                            : _isYearView
+                                ? buildAppleYearGrid(constraints.maxWidth)
+                                : Column(
+                                    children: [
+                                      buildAppleMonthGrid(constraints.maxWidth),
+                                      Expanded(child: buildSelectedDayAgenda()),
+                                    ],
+                                  ),
               ),
             ],
           ),
