@@ -29,7 +29,8 @@ class TodoListPage extends StatefulWidget {
 class _TodoListPageState extends State<TodoListPage> {
   List<TodoItem> _todos = [];
   bool _isLoading = false;
-  String _filter = 'All'; // 'All', 'Active', 'Favorites', 'Completed'
+  String _filter = 'Active';
+  String _sortBy = 'Due Date';
 
   final List<String> _categories = ['Task', 'Job', 'Class', 'Birthday', 'Personal'];
   final List<String> _priorities = ['HIGH', 'MEDIUM', 'LOW'];
@@ -62,11 +63,60 @@ class _TodoListPageState extends State<TodoListPage> {
         setState(() {
           _todos = data.map((item) => TodoItem.fromJson(item)).toList();
         });
+      } else if (response.statusCode != 200) {
+        _showMessage(
+          'Could not load To-Dos (${response.statusCode})',
+          'タスクを読み込めませんでした (${response.statusCode})',
+        );
       }
     } catch (e) {
       debugPrint('Error fetching todos: $e');
+      _showMessage('Network error loading To-Dos', '通信エラーでタスクを読み込めませんでした');
     } finally {
       if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  void _showMessage(String english, String japanese) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        behavior: SnackBarBehavior.floating,
+        margin: const EdgeInsets.fromLTRB(16, 0, 16, 100),
+        content: Text(widget.isJapanese ? japanese : english),
+      ),
+    );
+  }
+
+  String _categoryLabel(String category) {
+    if (!widget.isJapanese) return category;
+    switch (category) {
+      case 'Task':
+        return 'タスク';
+      case 'Job':
+        return '仕事';
+      case 'Class':
+        return '授業';
+      case 'Birthday':
+        return '誕生日';
+      case 'Personal':
+        return '個人';
+      default:
+        return category;
+    }
+  }
+
+  String _priorityLabel(String priority) {
+    if (!widget.isJapanese) return priority;
+    switch (priority) {
+      case 'HIGH':
+        return '高';
+      case 'MEDIUM':
+        return '中';
+      case 'LOW':
+        return '低';
+      default:
+        return priority;
     }
   }
 
@@ -132,12 +182,9 @@ class _TodoListPageState extends State<TodoListPage> {
       }else{
         await _fetchTodos();
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              behavior: SnackBarBehavior.floating,
-              margin: const EdgeInsets.fromLTRB(16, 0, 16, 100),
-              content: Text('Failed (${response.statusCode}): ${response.body}'),
-            ),
+          _showMessage(
+            'Could not update task (${response.statusCode})',
+            'タスクを更新できませんでした (${response.statusCode})',
           );
         }
       }
@@ -145,13 +192,7 @@ class _TodoListPageState extends State<TodoListPage> {
       debugPrint('Error toggling todo complete: $e');
       await _fetchTodos();
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            behavior: SnackBarBehavior.floating,
-              margin: const EdgeInsets.fromLTRB(16, 0, 16, 100),
-              content: Text('Network error updating task: $e'),
-          ),
-        );
+        _showMessage('Network error updating task', '通信エラーでタスクを更新できませんでした');
       }
     }
   }
@@ -165,37 +206,41 @@ class _TodoListPageState extends State<TodoListPage> {
       );
       if (response.statusCode == 200) {
         await _fetchTodos();
+      } else {
+        _showMessage(
+          'Could not update favorite (${response.statusCode})',
+          'お気に入りを更新できませんでした (${response.statusCode})',
+        );
       }
     } catch (e) {
       debugPrint('Error toggling todo favorite: $e');
+      _showMessage('Could not update favorite', 'お気に入りを更新できませんでした');
     }
   }
 
   Future<void> _deleteTodo(TodoItem todo) async {
     if (todo.id == null) return;
-    final bool? confirmed = await showCupertinoDialog<bool>(
+    final bool? confirmed = await showCupertinoModalPopup<bool>(
       context: context,
-      builder: (ctx) => CupertinoAlertDialog(
-        title: Text(widget.isJapanese ? 'To-Doを削除' : 'Delete To-Do'),
-        content: Padding(
-          padding: const EdgeInsets.only(top: 6),
-          child: Text(
-            widget.isJapanese
-                ? '「${todo.title}」を削除してもよろしいですか？\nこの操作は取り消せません。'
-                : 'Are you sure you want to delete "${todo.title}"?\nThis action cannot be undone.',
-          ),
+      builder: (ctx) => CupertinoActionSheet(
+        title: Text(widget.isJapanese ? 'タスクを削除' : 'Delete To-Do'),
+        message: Text(
+          widget.isJapanese
+              ? '「${todo.title}」を削除してもよろしいですか？'
+              : 'Are you sure you want to delete "${todo.title}"?',
         ),
         actions: [
-          CupertinoDialogAction(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text(widget.isJapanese ? 'キャンセル' : 'Cancel'),
-          ),
-          CupertinoDialogAction(
+          CupertinoActionSheetAction(
             isDestructiveAction: true,
             onPressed: () => Navigator.pop(ctx, true),
-            child: Text(widget.isJapanese ? '削除' : 'Delete'),
+            child: Text(widget.isJapanese ? 'タスクを削除' : 'Delete To-Do'),
           ),
         ],
+        cancelButton: CupertinoActionSheetAction(
+          isDefaultAction: true,
+          onPressed: () => Navigator.pop(ctx, false),
+          child: Text(widget.isJapanese ? 'キャンセル' : 'Cancel'),
+        ),
       ),
     );
     if (confirmed != true) return;
@@ -207,47 +252,40 @@ class _TodoListPageState extends State<TodoListPage> {
       if (response.statusCode == 200 || response.statusCode == 204) {
         await _fetchTodos();
         await widget.onTodoChanged();
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              behavior: SnackBarBehavior.floating,
-              margin: const EdgeInsets.fromLTRB(16, 0, 16, 100),
-              content: Text(
-                widget.isJapanese ? 'To-Doを削除しました' : 'To-Do deleted',
-              ),
-            ),
-          );
-        }
+        _showMessage('To-Do deleted', 'タスクを削除しました');
       } else if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            behavior: SnackBarBehavior.floating,
-            margin: const EdgeInsets.fromLTRB(16, 0, 16, 100),
-            content: Text(
-              widget.isJapanese
-                  ? '削除に失敗しました (${response.statusCode})'
-                  : 'Failed to delete (${response.statusCode})',
-            ),
-          ),
+        _showMessage(
+          'Failed to delete To-Do (${response.statusCode})',
+          'タスクを削除できませんでした (${response.statusCode})',
         );
       }
     } catch (e) {
       debugPrint('Error deleting todo: $e');
+      _showMessage('Network error deleting To-Do', '通信エラーでタスクを削除できませんでした');
     }
   }
 
   List<TodoItem> get _filteredTodos {
-    switch (_filter) {
-      case 'Active':
-        return _todos.where((t) => !t.isComplete).toList();
-      case 'Favorites':
-        return _todos.where((t) => t.isFavorite).toList();
-      case 'Completed':
-        return _todos.where((t) => t.isComplete).toList();
-      case 'All':
-      default:
-        return _todos;
-    }
+    final todos = switch (_filter) {
+      'Active' => _todos.where((t) => !t.isComplete).toList(),
+      'Favorites' => _todos.where((t) => t.isFavorite).toList(),
+      'Completed' => _todos.where((t) => t.isComplete).toList(),
+      _ => List<TodoItem>.of(_todos),
+    };
+    todos.sort((a, b) {
+      if (_sortBy == 'Title (A-Z)') {
+        final titleComparison =
+            a.title.toLowerCase().compareTo(b.title.toLowerCase());
+        if (titleComparison != 0) return titleComparison;
+      }
+      final dateComparison = a.dueDate.compareTo(b.dueDate);
+      if (dateComparison != 0) return dateComparison;
+      final timeComparison = (a.dueTime ?? '').compareTo(b.dueTime ?? '');
+      return timeComparison != 0
+          ? timeComparison
+          : a.title.toLowerCase().compareTo(b.title.toLowerCase());
+    });
+    return todos;
   }
 
   Color _priorityColor(String priority) {
@@ -606,9 +644,18 @@ class _TodoListPageState extends State<TodoListPage> {
                 if (ctx.mounted) Navigator.pop(ctx);
                 await _fetchTodos();
                 await widget.onTodoChanged();
+              } else {
+                _showMessage(
+                  'Could not save To-Do (${response.statusCode})',
+                  'To-Doを保存できませんでした (${response.statusCode})',
+                );
               }
             } catch (e) {
               debugPrint('Error saving todo: $e');
+              _showMessage(
+                'Network error saving To-Do',
+                '通信エラーでTo-Doを保存できませんでした',
+              );
             }
           }
 
@@ -650,8 +697,8 @@ class _TodoListPageState extends State<TodoListPage> {
                               ),
                               Text(
                                 isEditing
-                                    ? (widget.isJapanese ? 'To-Doを編集' : 'Edit To-Do')
-                                    : (widget.isJapanese ? '新規To-Do' : 'New To-Do'),
+                                    ? (widget.isJapanese ? 'タスクを編集' : 'Edit To-Do')
+                                    : (widget.isJapanese ? '新規タスク' : 'New To-Do'),
                                 style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
                               ),
                               Row(
@@ -751,7 +798,7 @@ class _TodoListPageState extends State<TodoListPage> {
                                                 ),
                                               ),
                                               const SizedBox(width: 8),
-                                              Text(c),
+                                              Text(_categoryLabel(c)),
                                               if (category == c) ...[
                                                 const SizedBox(width: 8),
                                                 const Icon(
@@ -797,7 +844,7 @@ class _TodoListPageState extends State<TodoListPage> {
                                           ),
                                           const SizedBox(width: 8),
                                           Text(
-                                            category,
+                                            _categoryLabel(category),
                                             style: const TextStyle(
                                               fontSize: 15,
                                               color: appleSecondaryLabel,
@@ -833,7 +880,7 @@ class _TodoListPageState extends State<TodoListPage> {
                                             mainAxisAlignment: MainAxisAlignment.center,
                                             children: [
                                               Text(
-                                                p,
+                                                _priorityLabel(p),
                                                 style: TextStyle(
                                                   fontWeight: FontWeight.w600,
                                                   color: _priorityColor(p),
@@ -875,7 +922,7 @@ class _TodoListPageState extends State<TodoListPage> {
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
                                           Text(
-                                            priority,
+                                            _priorityLabel(priority),
                                             style: TextStyle(
                                               fontSize: 14,
                                               fontWeight: FontWeight.w600,
@@ -1104,7 +1151,7 @@ class _TodoListPageState extends State<TodoListPage> {
                   child: CupertinoSlidingSegmentedControl<String>(
                     groupValue: _filter,
                     children: {
-                      for (final key in ['All', 'Active', 'Favorites', 'Completed'])
+                      for (final key in ['Active', 'All', 'Favorites', 'Completed'])
                         key: Padding(
                           padding: const EdgeInsets.symmetric(vertical: 6),
                           child: Text(
@@ -1126,6 +1173,89 @@ class _TodoListPageState extends State<TodoListPage> {
                   borderRadius: BorderRadius.circular(10),
                   onPressed: () => _showTodoEditor(),
                   child: const Icon(CupertinoIcons.plus, color: Colors.white, size: 18),
+                ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.only(left: 16, right: 12, bottom: 4),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                Text(
+                  widget.isJapanese ? '並べ替え' : 'Sort',
+                  style: const TextStyle(
+                    color: appleSecondaryLabel,
+                    fontSize: 13,
+                  ),
+                ),
+                CupertinoButton(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  minSize: 32,
+                  onPressed: () async {
+                    final selected = await showCupertinoModalPopup<String>(
+                      context: context,
+                      builder: (ctx) => CupertinoActionSheet(
+                        title: Text(widget.isJapanese ? '並べ替え' : 'Sort To-Dos'),
+                        actions: [
+                          for (final option in ['Due Date', 'Title (A-Z)'])
+                            CupertinoActionSheetAction(
+                              onPressed: () => Navigator.pop(ctx, option),
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Text(
+                                    option == 'Due Date'
+                                        ? (widget.isJapanese ? '期限日' : 'Due Date')
+                                        : (widget.isJapanese
+                                            ? 'タイトル (A–Z)'
+                                            : 'Title (A–Z)'),
+                                  ),
+                                  if (_sortBy == option) ...[
+                                    const SizedBox(width: 8),
+                                    const Icon(
+                                      CupertinoIcons.checkmark,
+                                      color: appleRed,
+                                      size: 17,
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
+                        ],
+                        cancelButton: CupertinoActionSheetAction(
+                          isDefaultAction: true,
+                          onPressed: () => Navigator.pop(ctx),
+                          child: Text(widget.isJapanese ? 'キャンセル' : 'Cancel'),
+                        ),
+                      ),
+                    );
+                    if (selected != null && mounted) {
+                      setState(() => _sortBy = selected);
+                    }
+                  },
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        _sortBy == 'Due Date'
+                            ? (widget.isJapanese ? '期限日' : 'Due Date')
+                            : (widget.isJapanese
+                                ? 'タイトル (A–Z)'
+                                : 'Title (A–Z)'),
+                        style: const TextStyle(
+                          color: appleRed,
+                          fontSize: 13,
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      const Icon(
+                        CupertinoIcons.chevron_down,
+                        color: appleRed,
+                        size: 13,
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
@@ -1172,9 +1302,14 @@ class _TodoListPageState extends State<TodoListPage> {
                                   Builder(
                                     builder: (context) {
                                       final todo = visibleTodos[index];
-                                      final dueLabel = todo.dueTimeOn && todo.dueTime != null
-                                          ? '${DateFormat('MMM d').format(todo.dueDate)} • ${todo.dueTime}'
-                                          : DateFormat('MMM d, yyyy').format(todo.dueDate);
+                                      final dueDateFormat = widget.isJapanese
+                                          ? 'yyyy/MM/dd'
+                                          : 'MMM d, yyyy';
+                                      final dueLabel = todo.dueTimeOn &&
+                                              todo.dueTime != null
+                                          ? '${DateFormat(dueDateFormat).format(todo.dueDate)} • ${todo.dueTime}'
+                                          : DateFormat(dueDateFormat)
+                                              .format(todo.dueDate);
 
                                       return InkWell(
                                         borderRadius: BorderRadius.circular(12),
@@ -1252,7 +1387,7 @@ class _TodoListPageState extends State<TodoListPage> {
                                                             borderRadius: BorderRadius.circular(6),
                                                           ),
                                                           child: Text(
-                                                            todo.priority,
+                                                            _priorityLabel(todo.priority),
                                                             style: TextStyle(
                                                               fontSize: 10,
                                                               fontWeight: FontWeight.w700,
@@ -1271,7 +1406,7 @@ class _TodoListPageState extends State<TodoListPage> {
                                                             borderRadius: BorderRadius.circular(6),
                                                           ),
                                                           child: Text(
-                                                            todo.category,
+                                                            _categoryLabel(todo.category),
                                                             style: TextStyle(
                                                               fontSize: 10,
                                                               fontWeight: FontWeight.w600,

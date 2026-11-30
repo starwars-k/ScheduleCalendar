@@ -321,6 +321,11 @@ public class EventController {
         };
     }
 
+    private String defaultEventTitle(User user, String title) {
+        if (title != null && !title.isBlank()) return title.trim();
+        return "ja".equalsIgnoreCase(user.getLanguage()) ? "新規予定" : "New Event";
+    }
+
     // 2. 新規イベント作成（isAllDayも含め、timezoneを保存し時刻をUTCに統一して保存）
     @PostMapping({"", "/"})
     public ResponseEntity<?> createEvent(
@@ -333,6 +338,7 @@ public class EventController {
         }
 
         User user = userOpt.get();
+        event.setTitle(defaultEventTitle(user, event.getTitle()));
         ZoneId userDefaultZone = resolveZoneId(user.getTimezone(), ZoneOffset.UTC);
         ZoneId baseZone = resolveZoneId(event.getEventTimezone(), userDefaultZone);
         ZoneId startZone = resolveZoneId(event.getStartTimezone(), baseZone);
@@ -459,10 +465,12 @@ public class EventController {
             && updatedEvent.getRepeatType() != null
             && !updatedEvent.getRepeatType().equals("None");
 
-        existing.setTitle(updatedEvent.getTitle());
+        existing.setTitle(defaultEventTitle(user, updatedEvent.getTitle()));
         existing.setDescription(updatedEvent.getDescription());
         existing.setEventType(updatedEvent.getEventType());
         existing.setIsAllDay(Boolean.TRUE.equals(updatedEvent.getIsAllDay()));
+        existing.setIsNotificationEnabled(Boolean.TRUE.equals(updatedEvent.getIsNotificationEnabled()));
+        existing.setNotificationMinutesBefore(updatedEvent.getNotificationMinutesBefore());
 
         if (Boolean.TRUE.equals(updatedEvent.getIsTodo())) {
             LocalDateTime dueLocal = updatedEvent.getEndTime() != null ? updatedEvent.getEndTime() : LocalDateTime.now(endZone);
@@ -553,7 +561,7 @@ public class EventController {
             ZonedDateTime currentEnd = advanceByRepeatType(baseEnd, updatedEvent.getRepeatType(), safetyCount);
             if (currentStart.isAfter(limitDate)) break;
 
-            String occurrenceTitle = updatedEvent.getTitle();
+            String occurrenceTitle = existing.getTitle();
             if ("Birthday".equalsIgnoreCase(updatedEvent.getEventType())
                 && "Yearly".equals(updatedEvent.getRepeatType())
                 && user.getBirthday() != null

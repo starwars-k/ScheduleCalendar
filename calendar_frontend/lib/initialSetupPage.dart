@@ -24,6 +24,7 @@ class UserAppSettings {
   final bool enableTodoList;
   final bool enablePayroll;
   final bool enableNotifications;
+  final bool showBirthdayAge;
   final bool setupComplete;
 
   const UserAppSettings({
@@ -32,9 +33,10 @@ class UserAppSettings {
     this.email = '',
     this.birthday = '',
     this.currency = 'USD',
-    this.enableTodoList = false,
-    this.enablePayroll = false,
+    this.enableTodoList = true,
+    this.enablePayroll = true,
     this.enableNotifications = true,
+    this.showBirthdayAge = true,
     this.setupComplete = false,
   });
 
@@ -48,8 +50,11 @@ class UserAppSettings {
       enableTodoList: json['enableTodoList'] is bool
           ? json['enableTodoList'] as bool
           : false,
-      enablePayroll: false,
+      enablePayroll: json['enablePayroll'] is bool
+          ? json['enablePayroll'] as bool
+          : false,
       enableNotifications: json['enableNotifications'] as bool? ?? true,
+      showBirthdayAge: json['showBirthdayAge'] as bool? ?? true,
       setupComplete: json['setupComplete'] is bool
         ? json['setupComplete'] as bool
         : false,
@@ -65,6 +70,7 @@ class UserAppSettings {
     'enableTodoList': enableTodoList,
     'enablePayroll': enablePayroll,
     'enableNotifications': enableNotifications,
+    'showBirthdayAge': showBirthdayAge,
     'setupComplete': setupComplete,
   };
   
@@ -77,6 +83,7 @@ class UserAppSettings {
     bool? enableTodoList,
     bool? enablePayroll,
     bool? enableNotifications,
+    bool? showBirthdayAge,
     bool? setupComplete,
   }) {
     return UserAppSettings(
@@ -88,6 +95,7 @@ class UserAppSettings {
       enableTodoList: enableTodoList ?? this.enableTodoList,
       enablePayroll: enablePayroll ?? this.enablePayroll,
       enableNotifications: enableNotifications ?? this.enableNotifications,
+      showBirthdayAge: showBirthdayAge ?? this.showBirthdayAge,
       setupComplete: setupComplete ?? this.setupComplete,
     );
   }
@@ -141,10 +149,59 @@ class _InitialSetupPageState extends State<InitialSetupPage> {
   late String _selectedLanguage;
   late bool _enableTodoList;
   late bool _enablePayroll;
+  late bool _enableNotifications;
   bool _isSaving = false;
   String? _errorMessage;
 
   bool get _isJapanese => _selectedLanguage == 'ja';
+
+  Future<void> _pickTimezone() async {
+    var selectedIndex = kSupportedTimezones.indexOf(_selectedTimezone);
+    if (selectedIndex < 0) selectedIndex = 0;
+    final picked = await showCupertinoModalPopup<String>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        top: false,
+        child: Container(
+          height: 280,
+          color: CupertinoColors.systemBackground.resolveFrom(ctx),
+          child: Column(
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  CupertinoButton(
+                    onPressed: () => Navigator.of(ctx).pop(),
+                    child: Text(_isJapanese ? 'キャンセル' : 'Cancel'),
+                  ),
+                  CupertinoButton(
+                    onPressed: () =>
+                        Navigator.of(ctx).pop(kSupportedTimezones[selectedIndex]),
+                    child: Text(_isJapanese ? '完了' : 'Done'),
+                  ),
+                ],
+              ),
+              Expanded(
+                child: CupertinoPicker(
+                  scrollController:
+                      FixedExtentScrollController(initialItem: selectedIndex),
+                  itemExtent: 38,
+                  onSelectedItemChanged: (index) => selectedIndex = index,
+                  children: [
+                    for (final timezone in kSupportedTimezones)
+                      Center(child: Text(timezone)),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (picked != null && mounted) {
+      setState(() => _selectedTimezone = picked);
+    }
+  }
 
   @override
   void initState() {
@@ -157,8 +214,11 @@ class _InitialSetupPageState extends State<InitialSetupPage> {
         _languageOptions.containsKey(widget.initialSettings.language)
             ? widget.initialSettings.language
             : 'en';
-    _enableTodoList = widget.initialSettings.enableTodoList;
-    _enablePayroll = widget.initialSettings.enablePayroll;
+    final isFirstSetup = !widget.initialSettings.setupComplete;
+    _enableTodoList = isFirstSetup ? true : widget.initialSettings.enableTodoList;
+    _enablePayroll = isFirstSetup ? true : widget.initialSettings.enablePayroll;
+    _enableNotifications =
+        isFirstSetup ? true : widget.initialSettings.enableNotifications;
   }
 
   Future<void> _saveAndContinue() async {
@@ -179,7 +239,9 @@ class _InitialSetupPageState extends State<InitialSetupPage> {
           'timezone': _selectedTimezone,
           'language': _selectedLanguage,
           'enableTodoList': _enableTodoList,
-          'enablePayroll': false,
+          'enablePayroll': _enablePayroll,
+          'enableNotifications': _enableNotifications,
+          'showBirthdayAge': widget.initialSettings.showBirthdayAge,
           'convertExistingEvents': true,
         }),
       );
@@ -211,24 +273,6 @@ class _InitialSetupPageState extends State<InitialSetupPage> {
         });
       }
     }
-  }
-
-  Widget _buildComingSoonBadge() {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-      decoration: BoxDecoration(
-        color: Colors.amber.shade100,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Text(
-        _isJapanese ? '順次追加予定' : 'Coming Soon',
-        style: TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w600,
-          color: Colors.amber.shade900,
-        ),
-      ),
-    );
   }
 
   @override
@@ -364,41 +408,7 @@ class _InitialSetupPageState extends State<InitialSetupPage> {
                           // Default Timezone Picker
                           GestureDetector(
                             behavior: HitTestBehavior.opaque,
-                            onTap: () async {
-                              final selected = await showCupertinoModalPopup<String>(
-                                context: context,
-                                builder: (ctx) => CupertinoActionSheet(
-                                  title: Text(_isJapanese ? 'タイムゾーンを選択' : 'Select Timezone'),
-                                  actions: kSupportedTimezones.map((String tzName) {
-                                    return CupertinoActionSheetAction(
-                                      onPressed: () => Navigator.of(ctx).pop(tzName),
-                                      child: Row(
-                                        mainAxisAlignment: MainAxisAlignment.center,
-                                        children: [
-                                          Text(tzName),
-                                          if (_selectedTimezone == tzName) ...[
-                                            const SizedBox(width: 8),
-                                            const Icon(
-                                              CupertinoIcons.checkmark,
-                                              size: 17,
-                                              color: appleRed,
-                                            ),
-                                          ],
-                                        ],
-                                      ),
-                                    );
-                                  }).toList(),
-                                  cancelButton: CupertinoActionSheetAction(
-                                    isDefaultAction: true,
-                                    onPressed: () => Navigator.of(ctx).pop(null),
-                                    child: Text(_isJapanese ? 'キャンセル' : 'Cancel'),
-                                  ),
-                                ),
-                              );
-                              if (selected != null) {
-                                setState(() => _selectedTimezone = selected);
-                              }
-                            },
+                            onTap: _pickTimezone,
                             child: Padding(
                               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
                               child: Row(
@@ -476,6 +486,47 @@ class _InitialSetupPageState extends State<InitialSetupPage> {
                             child: Row(
                               children: [
                                 const Icon(
+                                  CupertinoIcons.bell,
+                                  color: appleSecondaryLabel,
+                                  size: 22,
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        _isJapanese ? '通知' : 'Notifications',
+                                        style: const TextStyle(fontSize: 15, color: Colors.black),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        _isJapanese
+                                            ? '予定のリマインダーを受け取る'
+                                            : 'Receive event reminders',
+                                        style: const TextStyle(
+                                          fontSize: 12,
+                                          color: appleSecondaryLabel,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                CupertinoSwitch(
+                                  value: _enableNotifications,
+                                  activeTrackColor: appleRed,
+                                  onChanged: (val) =>
+                                      setState(() => _enableNotifications = val),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const Divider(height: 1, thickness: 0.5, indent: 50, color: appleHairline),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                            child: Row(
+                              children: [
+                                const Icon(
                                   CupertinoIcons.money_dollar_circle,
                                   color: appleSecondaryLabel,
                                   size: 22,
@@ -493,7 +544,6 @@ class _InitialSetupPageState extends State<InitialSetupPage> {
                                             _isJapanese ? '給与計算' : 'Payroll',
                                             style: const TextStyle(fontSize: 15, color: Colors.black),
                                           ),
-                                          _buildComingSoonBadge(),
                                         ],
                                       ),
                                       const SizedBox(height: 2),
@@ -506,7 +556,12 @@ class _InitialSetupPageState extends State<InitialSetupPage> {
                                     ],
                                   ),
                                 ),
-                                const CupertinoSwitch(value: false, onChanged: null),
+                                CupertinoSwitch(
+                                  value: _enablePayroll,
+                                  activeTrackColor: appleRed,
+                                  onChanged: (val) =>
+                                      setState(() => _enablePayroll = val),
+                                ),
                               ],
                             ),
                           ),

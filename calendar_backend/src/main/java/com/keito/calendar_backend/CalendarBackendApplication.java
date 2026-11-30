@@ -23,8 +23,9 @@ public class CalendarBackendApplication {
 
 			for(User user : userRepository.findAll()){
 				if(eventRepository.findByUserId(user.getId()).isEmpty()){
-					authService.seedDefaultEventsForUser(user.getId());
+					authService.seedDefaultEventsForUser(user);
 				}
+				authService.syncWelcomeEventTimezone(user);
 				authService.ensureBirthdayEventForUser(user);
 			}
 		};

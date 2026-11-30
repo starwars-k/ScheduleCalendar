@@ -100,21 +100,32 @@ public class AuthService {
             user.setLanguage("ja");
         }
         User savedUser = userRepository.save(user);
-        seedDefaultEventsForUser(savedUser.getId());
+        seedDefaultEventsForUser(savedUser);
         return savedUser;
     }
 
-    public void seedDefaultEventsForUser(Long userId) {
+    public void seedDefaultEventsForUser(User user) {
+        ZoneId userZone;
+        try {
+            userZone = ZoneId.of(user.getTimezone());
+        } catch (Exception e) {
+            userZone = ZoneOffset.UTC;
+        }
+        LocalDateTime welcomeStart = LocalDateTime.now(userZone).withMinute(0).withSecond(0).withNano(0);
+        LocalDateTime welcomeEnd = welcomeStart.plusHours(1);
         DailyEvent defaultEvent = new DailyEvent(
                 "Welcome to Your Calendar!",
                 "This is your first event. You can edit or delete it.",
-                LocalDateTime.now().withMinute(0).withSecond(0),
-                LocalDateTime.now().plusHours(1).withMinute(0).withSecond(0),
+                ZonedDateTime.of(welcomeStart, userZone).withZoneSameInstant(ZoneOffset.UTC).toLocalDateTime(),
+                ZonedDateTime.of(welcomeEnd, userZone).withZoneSameInstant(ZoneOffset.UTC).toLocalDateTime(),
                 "Personal",
                 true,
                 false
         );
-        defaultEvent.setUserId(userId);
+        defaultEvent.setUserId(user.getId());
+        defaultEvent.setEventTimezone(userZone.getId());
+        defaultEvent.setStartTimezone(userZone.getId());
+        defaultEvent.setEndTimezone(userZone.getId());
         defaultEvent.setRepeatType("None");
 
         DailyEvent projectStart = new DailyEvent(
@@ -126,7 +137,7 @@ public class AuthService {
                 true,
                 false
         );
-        projectStart.setUserId(userId);
+        projectStart.setUserId(user.getId());
         projectStart.setRepeatType("None");
 
         DailyEvent backendUpload = new DailyEvent(
@@ -138,7 +149,7 @@ public class AuthService {
                 true,
                 false
         );
-        backendUpload.setUserId(userId);
+        backendUpload.setUserId(user.getId());
         backendUpload.setRepeatType("None");
 
         eventRepository.saveAll(List.of(projectStart, defaultEvent, backendUpload));
@@ -160,17 +171,20 @@ public class AuthService {
         return resendApiKey != null && !resendApiKey.isBlank();
     }
 
-    public Optional<String> initiatePasswordReset(String email) {
+    public void initiatePasswordReset(String email) {
         if (email == null || email.isBlank()) {
-            return Optional.empty();
+            return;
         }
         String normalizedEmail = email.trim().toLowerCase();
         Optional<User> userOpt = userRepository.findByEmail(normalizedEmail);
         if (userOpt.isEmpty()) {
-            return Optional.empty();
+            return;
         }
 
         User user = userOpt.get();
+        if (!isEmailDeliveryConfigured() || user.getEmail() == null || user.getEmail().isBlank()) {
+            return;
+        }
         long expiresAt = System.currentTimeMillis() + (1000L * 60 * 15); // 15 min
         String payload = "reset:" + user.getId() + ":" + expiresAt;
         String signature = sign(payload);
@@ -179,10 +193,7 @@ public class AuthService {
                 .withoutPadding()
                 .encodeToString(rawToken.getBytes(StandardCharsets.UTF_8));
 
-        if (isEmailDeliveryConfigured() && user.getEmail() != null && !user.getEmail().isBlank()) {
-            sendResetEmailViaResend(user.getEmail(), resetToken);
-        }
-        return Optional.of(resetToken);
+        sendResetEmailViaResend(user.getEmail(), resetToken);
     }
 
     @Transactional
@@ -300,6 +311,7 @@ public class AuthService {
             Boolean enableTodoList,
             Boolean enablePayroll,
             Boolean enableNotifications,
+            Boolean showBirthdayAge,
             Boolean setupComplete
     ) {
         User user = userRepository.findById(userId)
@@ -360,12 +372,46 @@ public class AuthService {
         if (enableNotifications != null) {
             user.setEnableNotifications(enableNotifications);
         }
+        if (showBirthdayAge != null) {
+            user.setShowBirthdayAge(showBirthdayAge);
+        }
         if (setupComplete != null) {
             user.setSetupComplete(setupComplete);
         }
         User savedUser = userRepository.save(user);
+        syncWelcomeEventTimezone(savedUser);
         ensureBirthdayEventForUser(savedUser);
         return savedUser;
+    }
+
+    @Transactional
+    public void syncWelcomeEventTimezone(User user) {
+        if (user == null || user.getId() == null) return;
+        ZoneId userZone;
+        try {
+            userZone = ZoneId.of(user.getTimezone());
+        } catch (Exception e) {
+            userZone = ZoneOffset.UTC;
+        }
+
+        List<DailyEvent> welcomeEvents = eventRepository.findByUserId(user.getId()).stream()
+                .filter(event -> "Welcome to Your Calendar!".equals(event.getTitle()))
+                .toList();
+        boolean needsUpdate = false;
+        for (DailyEvent event : welcomeEvents) {
+            if (userZone.getId().equals(event.getEventTimezone())
+                    && userZone.getId().equals(event.getStartTimezone())
+                    && userZone.getId().equals(event.getEndTimezone())) {
+                continue;
+            }
+            event.setEventTimezone(userZone.getId());
+            event.setStartTimezone(userZone.getId());
+            event.setEndTimezone(userZone.getId());
+            needsUpdate = true;
+        }
+        if (needsUpdate) {
+            eventRepository.saveAll(welcomeEvents);
+        }
     }
 
     @Transactional
@@ -516,6 +562,11 @@ public class AuthService {
     public String buildBirthdayTitle(User user, LocalDate birthDate, int targetYear) {
         int age = targetYear - birthDate.getYear();
         boolean isJa = "ja".equalsIgnoreCase(user.getLanguage());
+        if (!user.isShowBirthdayAge()) {
+            return isJa
+                    ? user.getUsername() + "の誕生日"
+                    : user.getUsername() + "'s Birthday";
+        }
         if (isJa) {
             return age > 0
                     ? user.getUsername() + "の" + age + "歳の誕生日"

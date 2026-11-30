@@ -1,0 +1,44 @@
+import 'package:calendar_frontend/event_model.dart';
+import 'package:calendar_frontend/payroll_page.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+DailyEvent _event({
+  String eventType = 'Job',
+  bool isAllDay = false,
+  bool isTodo = false,
+  DateTime? startTime,
+  DateTime? endTime,
+}) {
+  return DailyEvent(
+    title: 'Shift',
+    description: '',
+    startTime: startTime ?? DateTime.utc(2026, 11, 29, 9),
+    endTime: endTime ?? DateTime.utc(2026, 11, 29, 17, 30),
+    eventType: eventType,
+    repeatType: 'None',
+    isAllDay: isAllDay,
+    isRepeating: false,
+    isTodo: isTodo,
+  );
+}
+
+void main() {
+  test('calculates elapsed hours for a timed Job shift', () {
+    expect(calculateWorkShiftHours(_event()), 8.5);
+  });
+
+  test('ignores all-day, todo, non-Job, and reversed shifts', () {
+    expect(calculateWorkShiftHours(_event(isAllDay: true)), 0);
+    expect(calculateWorkShiftHours(_event(isTodo: true)), 0);
+    expect(calculateWorkShiftHours(_event(eventType: 'Personal')), 0);
+    expect(
+      calculateWorkShiftHours(
+        _event(
+          startTime: DateTime.utc(2026, 11, 29, 18),
+          endTime: DateTime.utc(2026, 11, 29, 9),
+        ),
+      ),
+      0,
+    );
+  });
+}
