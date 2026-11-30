@@ -197,20 +197,20 @@ class _LoginPageState extends State<LoginPage> {
               if (res.statusCode == 200) {
                 setModalState(() {
                   stepTwo = true;
-                  modalInfo = body['emailSent'] == true
-                      ? (_isJapanese
-                          ? '登録メールアドレスにリセットコードを送信しました。'
-                          : 'A reset code has been sent to your email.')
-                      : (_isJapanese
-                          ? 'アカウントが確認できる場合、登録メールアドレスに案内を送信します。'
-                          : 'If the account is eligible, reset instructions will be sent to its registered email.');
+                  modalInfo = _isJapanese
+                      ? 'アカウントが存在する場合、リセットコードをメールで送信します。受信トレイと迷惑メールフォルダをご確認ください。'
+                      : 'If an account exists for this address, a reset code will be emailed. Check your inbox and Spam/Junk folder.';
                 });
               } else {
                 setModalState(() {
-                  modalError = body['error']?.toString() ??
-                      (_isJapanese
-                          ? 'このメールアドレスのアカウントが見つかりません。'
-                          : 'No account found with that email address.');
+                  modalError = res.statusCode >= 500
+                      ? (_isJapanese
+                          ? 'リセットメールを送信できませんでした。時間をおいて再度お試しください。'
+                          : 'The reset email could not be sent. Please try again later.')
+                      : body['error']?.toString() ??
+                          (_isJapanese
+                              ? '有効なメールアドレスを入力してください。'
+                              : 'Please enter a valid email address.');
                 });
               }
             } catch (_) {
