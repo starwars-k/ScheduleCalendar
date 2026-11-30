@@ -1,5 +1,7 @@
 package com.keito.calendar_backend;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -12,6 +14,8 @@ import java.util.Optional;
 @RestController
 @RequestMapping("/api/auth")
 public class AuthController {
+    private static final Logger logger = LoggerFactory.getLogger(AuthController.class);
+
     private final AuthService authService;
 
     public AuthController(AuthService authService) {
@@ -92,14 +96,19 @@ public class AuthController {
             return ResponseEntity.badRequest().body(Map.of("error", "Please enter a valid email address"));
         }
 
-        if (!authService.isEmailDeliveryConfigured()) {
-            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
-                    .body(Map.of("error", "Password reset is unavailable right now."));
+        try {
+            authService.initiatePasswordReset(email);
+        } catch (AuthService.PasswordResetDeliveryException e) {
+            logger.error("Could not send password reset email", e);
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(Map.of(
+                            "error",
+                            "Failed to send the password reset email. Please check the email provider configuration and try again."
+                    ));
         }
-        authService.initiatePasswordReset(email);
         return ResponseEntity.ok(Map.of(
-                "emailSent", true,
-                "message", "If an account exists for that address, a password reset code has been sent."
+                "message",
+                "If an account exists for that address, reset instructions will be sent to its registered email."
         ));
     }
 

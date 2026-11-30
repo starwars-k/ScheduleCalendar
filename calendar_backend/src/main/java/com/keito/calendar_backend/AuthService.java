@@ -2,13 +2,20 @@ package com.keito.calendar_backend;
 
 import org.springframework.stereotype.Service;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.mail.MailException;
+import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.keito.calendar_backend.DailyEvent;
 import com.keito.calendar_backend.EventRepository;
 import com.keito.calendar_backend.User;
 import com.keito.calendar_backend.UserRepository;
 
+import jakarta.mail.MessagingException;
+import jakarta.mail.internet.MimeMessage;
 import javax.crypto.Mac;
 import javax.crypto.SecretKeyFactory;
 import javax.crypto.spec.PBEKeySpec;
@@ -21,12 +28,15 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
+import java.time.Duration;
+import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.util.Base64;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 @Service
@@ -36,17 +46,29 @@ public class AuthService {
     private final String secretKey;
     private final String resendApiKey;
     private final String mailFrom;
+    private final String mailHost;
+    private final ObjectProvider<JavaMailSender> mailSenderProvider;
+    private final ObjectMapper objectMapper;
+    private final HttpClient httpClient = HttpClient.newBuilder()
+            .connectTimeout(Duration.ofSeconds(10))
+            .build();
 
     public AuthService(
         UserRepository userRepository,
         EventRepository eventRepository,
+        ObjectProvider<JavaMailSender> mailSenderProvider,
+        ObjectMapper objectMapper,
         @Value("${app.auth.secret:change-this-secret-key-in-render-env}") String secretKey,
+        @Value("${spring.mail.host:}") String mailHost,
         @Value("${app.mail.resend-api-key:}") String resendApiKey,
-        @Value("${app.mail.from:onboarding@resend.dev}") String mailFrom
+        @Value("${app.mail.from:}") String mailFrom
     ){
         this.userRepository = userRepository;
         this.eventRepository = eventRepository;
+        this.mailSenderProvider = mailSenderProvider;
+        this.objectMapper = objectMapper;
         this.secretKey = secretKey;
+        this.mailHost = mailHost;
         this.resendApiKey = resendApiKey;
         this.mailFrom = mailFrom;
     }
@@ -167,10 +189,6 @@ public class AuthService {
                 .filter(user -> verifyPassword(rawPassword, user.getPasswordHash()));
     }
 
-    public boolean isEmailDeliveryConfigured() {
-        return resendApiKey != null && !resendApiKey.isBlank();
-    }
-
     public void initiatePasswordReset(String email) {
         if (email == null || email.isBlank()) {
             return;
@@ -182,7 +200,7 @@ public class AuthService {
         }
 
         User user = userOpt.get();
-        if (!isEmailDeliveryConfigured() || user.getEmail() == null || user.getEmail().isBlank()) {
+        if (user.getEmail() == null || user.getEmail().isBlank()) {
             return;
         }
         long expiresAt = System.currentTimeMillis() + (1000L * 60 * 15); // 15 min
@@ -193,7 +211,7 @@ public class AuthService {
                 .withoutPadding()
                 .encodeToString(rawToken.getBytes(StandardCharsets.UTF_8));
 
-        sendResetEmailViaResend(user.getEmail(), resetToken);
+        sendPasswordResetEmail(user.getEmail(), resetToken);
     }
 
     @Transactional
@@ -229,25 +247,89 @@ public class AuthService {
         }
     }
 
+    private void sendPasswordResetEmail(String toEmail, String resetToken) {
+        if (resendApiKey != null && !resendApiKey.isBlank()) {
+            sendResetEmailViaResend(toEmail, resetToken);
+        } else {
+            sendResetEmailViaSmtp(toEmail, resetToken);
+        }
+    }
+
     private void sendResetEmailViaResend(String toEmail, String resetToken) {
+        if (mailFrom == null || mailFrom.isBlank()) {
+            throw new PasswordResetDeliveryException(
+                    "MAIL_FROM must be configured when Resend is enabled");
+        }
         try {
-            String jsonBody = """
-                    {
-                      "from": "%s",
-                      "to": ["%s"],
-                      "subject": "Schedule Calendar - Password Reset Code",
-                      "text": "Your password reset code (valid for 15 minutes):\\n\\n%s"
-                    }
-                    """.formatted(mailFrom, toEmail, resetToken);
+            String jsonBody = objectMapper.writeValueAsString(Map.of(
+                    "from", mailFrom,
+                    "to", List.of(toEmail),
+                    "subject", "Schedule Calendar - Password Reset Code",
+                    "text", "Your password reset code (valid for 15 minutes):\n\n" + resetToken
+            ));
             HttpRequest request = HttpRequest.newBuilder()
                     .uri(URI.create("https://api.resend.com/emails"))
+                    .timeout(Duration.ofSeconds(20))
                     .header("Authorization", "Bearer " + resendApiKey)
                     .header("Content-Type", "application/json")
+                    .header("Accept", "application/json")
                     .POST(HttpRequest.BodyPublishers.ofString(jsonBody))
                     .build();
-            HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.discarding());
-        } catch (Exception e) {
-            System.err.println("Failed to send reset email: " + e.getMessage());
+            HttpResponse<Void> response = httpClient.send(
+                    request,
+                    HttpResponse.BodyHandlers.discarding());
+            if (response.statusCode() < 200 || response.statusCode() >= 300) {
+                throw new PasswordResetDeliveryException(
+                        "Resend rejected the email with HTTP " + response.statusCode());
+            }
+        } catch (IOException e) {
+            throw new PasswordResetDeliveryException("Resend email request failed", e);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new PasswordResetDeliveryException("Resend email request was interrupted", e);
+        }
+    }
+
+    private void sendResetEmailViaSmtp(String toEmail, String resetToken) {
+        if (mailHost == null || mailHost.isBlank()) {
+            throw new PasswordResetDeliveryException(
+                    "MAIL_HOST must be configured when Resend is not enabled");
+        }
+        if (mailFrom == null || mailFrom.isBlank()) {
+            throw new PasswordResetDeliveryException(
+                    "MAIL_FROM must be configured when SMTP is enabled");
+        }
+
+        JavaMailSender mailSender = mailSenderProvider.getIfAvailable();
+        if (mailSender == null) {
+            throw new PasswordResetDeliveryException(
+                    "JavaMailSender is unavailable; verify the SMTP configuration");
+        }
+        try {
+            MimeMessage message = mailSender.createMimeMessage();
+            MimeMessageHelper helper = new MimeMessageHelper(
+                    message,
+                    false,
+                    StandardCharsets.UTF_8.name());
+            helper.setFrom(mailFrom);
+            helper.setTo(toEmail);
+            helper.setSubject("Schedule Calendar - Password Reset Code");
+            helper.setText(
+                    "Your password reset code (valid for 15 minutes):\n\n" + resetToken,
+                    false);
+            mailSender.send(message);
+        } catch (MessagingException | MailException e) {
+            throw new PasswordResetDeliveryException("SMTP email delivery failed", e);
+        }
+    }
+
+    public static final class PasswordResetDeliveryException extends RuntimeException {
+        public PasswordResetDeliveryException(String message) {
+            super(message);
+        }
+
+        public PasswordResetDeliveryException(String message, Throwable cause) {
+            super(message, cause);
         }
     }
 
