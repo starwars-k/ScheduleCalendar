@@ -1,6 +1,8 @@
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:calendar_frontend/event_model.dart';
+import 'package:calendar_frontend/initialSetupPage.dart';
 import 'package:calendar_frontend/job_setting_page.dart';
 import 'package:calendar_frontend/payroll_models.dart';
 import 'package:flutter/cupertino.dart';
@@ -42,6 +44,31 @@ double calculateWorkShiftHours(DailyEvent event) {
       : duration.inMinutes / 60;
 }
 
+double calculatePayrollTaxAmount({
+  required double grossPay,
+  required double deductions,
+  required double taxRatePercent,
+  required bool taxEnabled,
+}) {
+  if (!taxEnabled) return 0;
+  return math.max(0, grossPay - deductions) * taxRatePercent / 100;
+}
+
+double calculatePayrollTakeHomePay({
+  required double grossPay,
+  required double deductions,
+  required double taxRatePercent,
+  required bool taxEnabled,
+}) {
+  final tax = calculatePayrollTaxAmount(
+    grossPay: grossPay,
+    deductions: deductions,
+    taxRatePercent: taxRatePercent,
+    taxEnabled: taxEnabled,
+  );
+  return math.max(0, grossPay - deductions - tax);
+}
+
 class PayrollPage extends StatefulWidget {
   final List<DailyEvent> events;
   final String currency;
@@ -73,7 +100,14 @@ class _PayrollPageState extends State<PayrollPage> {
   static const Color _appleSecondaryLabel = Color(0xFF8E8E93);
 
   final TextEditingController _rateController = TextEditingController();
-  DateTime _month = DateTime(DateTime.now().year, DateTime.now().month);
+  final TextEditingController _targetController = TextEditingController();
+  DateTime _month = DateTime.now();
+  String _periodType = 'monthly';
+  bool _withTax = false;
+  bool _taxEnabled = true;
+  double _taxRatePercent = 0;
+  double _fixedMonthlyDeduction = 0;
+  double _payrollTargetAmount = 1000;
   double _hourlyRate = 0;
   bool _isRateLoaded = false;
   String? _rateKey;
@@ -101,20 +135,60 @@ class _PayrollPageState extends State<PayrollPage> {
       ),
     );
     if (!mounted) return;
-    await Future.wait([_loadJobs(), _loadBonuses()]);
+    await Future.wait([_loadJobs(), _loadBonuses(), _loadPayrollSettings()]);
+  }
+
+  Future<void> _loadPayrollSettings() async {
+    try {
+      final response = await http.get(
+        Uri.parse('${widget.backendBaseUrl}/api/user/settings'),
+        headers: {'Authorization': 'Bearer ${widget.authToken}'},
+      );
+      if (response.statusCode != 200) {
+        throw Exception('HTTP ${response.statusCode}: ${response.body}');
+      }
+      final settings = UserAppSettings.fromJson(
+        jsonDecode(response.body) as Map<String, dynamic>,
+      );
+      await settings.saveToCache();
+      if (!mounted) return;
+      setState(() {
+        _taxEnabled = settings.taxEnabled;
+        _taxRatePercent = settings.taxRatePercent;
+        _fixedMonthlyDeduction = settings.fixedMonthlyDeduction;
+        _payrollTargetAmount = settings.payrollTargetAmount;
+        _targetController.text = _formatRateInput(settings.payrollTargetAmount);
+      });
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            _isJapanese
+                ? '給与設定を読み込めませんでした: $error'
+                : 'Could not load payroll settings: $error',
+          ),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
   }
 
   @override
   void initState() {
     super.initState();
+    _payrollTargetAmount = _isYen ? 50000 : 1000;
+    _targetController.text = _formatRateInput(_payrollTargetAmount);
     _loadHourlyRate();
     _loadJobs();
     _loadBonuses();
+    _loadPayrollSettings();
   }
 
   @override
   void dispose() {
     _rateController.dispose();
+    _targetController.dispose();
     super.dispose();
   }
 
@@ -268,11 +342,39 @@ class _PayrollPageState extends State<PayrollPage> {
   }
 
   Future<void> _changeMonth(int offset) async {
-    final nextMonth = DateTime(_month.year, _month.month + offset);
+    final nextMonth = switch (_periodType) {
+      'yearly' => _dateInMonth(_month.year + offset, _month.month, _month.day),
+      'daily' => DateTime(_month.year, _month.month, _month.day + offset),
+      _ => _dateInMonth(_month.year, _month.month + offset, _month.day),
+    };
     final yearChanged = nextMonth.year != _month.year;
     setState(() => _month = nextMonth);
     if (yearChanged) await widget.onYearChanged(nextMonth.year);
   }
+
+  DateTime _dateInMonth(int year, int month, int day) {
+    final lastDay = DateTime(year, month + 1, 0).day;
+    return DateTime(year, month, math.min(day, lastDay));
+  }
+
+  Future<void> _goToToday() async {
+    final today = DateTime.now();
+    final yearChanged = today.year != _month.year;
+    setState(() => _month = today);
+    if (yearChanged) await widget.onYearChanged(today.year);
+  }
+
+  String get _periodTitle => switch (_periodType) {
+    'yearly' => _isJapanese ? '${_month.year}年' : '${_month.year}',
+    'daily' =>
+      _isJapanese
+          ? DateFormat('yyyy年M月d日', 'ja').format(_month)
+          : DateFormat('MMM d, yyyy').format(_month),
+    _ =>
+      _isJapanese
+          ? DateFormat('yyyy年M月', 'ja').format(_month)
+          : DateFormat('MMM yyyy').format(_month),
+  };
 
   List<DailyEvent> _shiftsForMonth({int? jobId}) {
     return widget.events.where((event) {
@@ -292,6 +394,43 @@ class _PayrollPageState extends State<PayrollPage> {
       final start = event.displayStartTime;
       return start != null && start.year == _month.year && event.jobId == jobId;
     }).toList();
+  }
+
+  List<DailyEvent> _shiftsForDay({int? jobId}) {
+    return widget.events.where((event) {
+        if (calculateWorkShiftHours(event) <= 0) return false;
+        final start = event.displayStartTime;
+        return start != null &&
+            start.year == _month.year &&
+            start.month == _month.month &&
+            start.day == _month.day &&
+            event.jobId == jobId;
+      }).toList()
+      ..sort((a, b) => a.displayStartTime!.compareTo(b.displayStartTime!));
+  }
+
+  List<DailyEvent> _shiftsForPeriod({int? jobId}) => switch (_periodType) {
+    'yearly' => _shiftsForYear(jobId: jobId),
+    'daily' => _shiftsForDay(jobId: jobId),
+    _ => _shiftsForMonth(jobId: jobId),
+  };
+
+  List<DailyEvent> _allShiftsForPeriod() {
+    final all = widget.events.where((event) {
+      if (calculateWorkShiftHours(event) <= 0) return false;
+      final start = event.displayStartTime;
+      if (start == null) return false;
+      return switch (_periodType) {
+        'yearly' => start.year == _month.year,
+        'daily' =>
+          start.year == _month.year &&
+              start.month == _month.month &&
+              start.day == _month.day,
+        _ => start.year == _month.year && start.month == _month.month,
+      };
+    }).toList();
+    all.sort((a, b) => a.displayStartTime!.compareTo(b.displayStartTime!));
+    return all;
   }
 
   int _workedDays(List<DailyEvent> shifts) => shifts
@@ -317,48 +456,209 @@ class _PayrollPageState extends State<PayrollPage> {
     };
   }
 
-  double _jobAnnualPay(PayrollJob job) {
-    final shifts = _shiftsForYear(jobId: job.id);
+  double _jobPayForPeriod(PayrollJob job) {
+    final shifts = _shiftsForPeriod(jobId: job.id);
+    return switch (_periodType) {
+      'yearly' => switch (job.salaryType) {
+        'YEARLY' => job.salaryAmount,
+        'MONTHLY' => job.salaryAmount * 12,
+        'DAILY' => job.salaryAmount * _workedDays(shifts),
+        _ => job.salaryAmount * _hours(shifts),
+      },
+      'daily' => switch (job.salaryType) {
+        'YEARLY' => job.salaryAmount / (_isLeapYear(_month.year) ? 366 : 365),
+        'MONTHLY' =>
+          job.salaryAmount / DateTime(_month.year, _month.month + 1, 0).day,
+        'DAILY' => job.salaryAmount * _workedDays(shifts),
+        _ => job.salaryAmount * _hours(shifts),
+      },
+      _ => _jobMonthlyPay(job),
+    };
+  }
+
+  bool _isLeapYear(int year) =>
+      year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
+
+  double _jobTransportPay(PayrollJob job, List<DailyEvent> shifts) {
+    return switch (job.transportType) {
+      'PER_SHIFT' => job.transportAmount * shifts.length,
+      'MONTHLY' => switch (_periodType) {
+        'yearly' => job.transportAmount * 12,
+        'daily' =>
+          job.transportAmount / DateTime(_month.year, _month.month + 1, 0).day,
+        _ => job.transportAmount,
+      },
+      _ => 0,
+    };
+  }
+
+  double get _unlinkedPayForPeriod => _hours(_shiftsForPeriod()) * _hourlyRate;
+
+  double get _basePayForPeriod =>
+      _jobs.fold(0.0, (total, job) => total + _jobPayForPeriod(job)) +
+      _unlinkedPayForPeriod;
+
+  double get _transportPayForPeriod => _jobs.fold(
+    0.0,
+    (total, job) =>
+        total + _jobTransportPay(job, _shiftsForPeriod(jobId: job.id)),
+  );
+
+  List<PayrollBonus> get _bonusesForPeriod => _bonuses.where((bonus) {
+    return switch (_periodType) {
+      'yearly' => bonus.bonusDate.year == _month.year,
+      'daily' =>
+        bonus.bonusDate.year == _month.year &&
+            bonus.bonusDate.month == _month.month &&
+            bonus.bonusDate.day == _month.day,
+      _ =>
+        bonus.bonusDate.year == _month.year &&
+            bonus.bonusDate.month == _month.month,
+    };
+  }).toList();
+
+  double get _bonusPayForPeriod =>
+      _bonusesForPeriod.fold(0.0, (total, bonus) => total + bonus.amount);
+
+  double _bonusPayForJob(PayrollJob job, {bool earned = false}) {
+    final now = DateTime.now();
+    return _bonusesForPeriod
+        .where(
+          (bonus) =>
+              bonus.jobId == job.id &&
+              (!earned ||
+                  !DateTime(
+                    bonus.bonusDate.year,
+                    bonus.bonusDate.month,
+                    bonus.bonusDate.day,
+                  ).isAfter(now)),
+        )
+        .fold(0.0, (total, bonus) => total + bonus.amount);
+  }
+
+  double get _grossPayForPeriod =>
+      _basePayForPeriod + _transportPayForPeriod + _bonusPayForPeriod;
+
+  double get _fixedDeductionForPeriod => switch (_periodType) {
+    'yearly' => _fixedMonthlyDeduction * 12,
+    'daily' =>
+      _fixedMonthlyDeduction / DateTime(_month.year, _month.month + 1, 0).day,
+    _ => _fixedMonthlyDeduction,
+  };
+
+  double get _taxForPeriod => calculatePayrollTaxAmount(
+    grossPay: _grossPayForPeriod,
+    deductions: _fixedDeductionForPeriod,
+    taxRatePercent: _taxRatePercent,
+    taxEnabled: _taxEnabled,
+  );
+
+  double get _netPayForPeriod => calculatePayrollTakeHomePay(
+    grossPay: _grossPayForPeriod,
+    deductions: _fixedDeductionForPeriod,
+    taxRatePercent: _taxRatePercent,
+    taxEnabled: _taxEnabled,
+  );
+
+  double get _displayPayForPeriod =>
+      _withTax ? _netPayForPeriod : _grossPayForPeriod;
+
+  double get _targetForPeriod => switch (_periodType) {
+    'yearly' => _payrollTargetAmount * 12,
+    'daily' =>
+      _payrollTargetAmount / DateTime(_month.year, _month.month + 1, 0).day,
+    _ => _payrollTargetAmount,
+  };
+
+  double get _earnedFractionForPeriod {
+    final now = DateTime.now();
+    final periodDate = DateTime(_month.year, _month.month, _month.day);
+    final today = DateTime(now.year, now.month, now.day);
+    if (_periodType == 'daily') return periodDate.isAfter(today) ? 0 : 1;
+    if (_periodType == 'monthly') {
+      if (_month.year < now.year ||
+          (_month.year == now.year && _month.month < now.month)) {
+        return 1;
+      }
+      if (_month.year > now.year ||
+          (_month.year == now.year && _month.month > now.month)) {
+        return 0;
+      }
+      return now.day / DateTime(_month.year, _month.month + 1, 0).day;
+    }
+    if (_month.year < now.year) return 1;
+    if (_month.year > now.year) return 0;
+    final dayOfYear = now.difference(DateTime(now.year)).inDays + 1;
+    return dayOfYear / (_isLeapYear(now.year) ? 366 : 365);
+  }
+
+  List<DailyEvent> _pastShiftsForPeriod({int? jobId}) {
+    final now = DateTime.now();
+    return _shiftsForPeriod(
+      jobId: jobId,
+    ).where((event) => !event.displayStartTime!.isAfter(now)).toList();
+  }
+
+  double _earnedJobPay(PayrollJob job) {
+    if (job.salaryType == 'MONTHLY' || job.salaryType == 'YEARLY') {
+      return _jobPayForPeriod(job) * _earnedFractionForPeriod;
+    }
+    final shifts = _pastShiftsForPeriod(jobId: job.id);
     return switch (job.salaryType) {
-      'YEARLY' => job.salaryAmount,
-      'MONTHLY' => job.salaryAmount * 12,
       'DAILY' => job.salaryAmount * _workedDays(shifts),
       _ => job.salaryAmount * _hours(shifts),
     };
   }
 
-  double get _unlinkedMonthlyPay => _hours(_shiftsForMonth()) * _hourlyRate;
+  double _earnedTransportPay(PayrollJob job) {
+    final shifts = _pastShiftsForPeriod(jobId: job.id);
+    if (job.transportType == 'MONTHLY') {
+      return _jobTransportPay(job, _shiftsForPeriod(jobId: job.id)) *
+          _earnedFractionForPeriod;
+    }
+    return _jobTransportPay(job, shifts);
+  }
 
-  double get _unlinkedAnnualPay => _hours(_shiftsForYear()) * _hourlyRate;
+  double get _earnedToDateGross {
+    final jobPay = _jobs.fold(
+      0.0,
+      (total, job) => total + _earnedJobPay(job) + _earnedTransportPay(job),
+    );
+    final unlinkedPay = _hours(_pastShiftsForPeriod()) * _hourlyRate;
+    final bonusPay = _bonuses
+        .where((bonus) {
+          final date = DateTime(
+            bonus.bonusDate.year,
+            bonus.bonusDate.month,
+            bonus.bonusDate.day,
+          );
+          return !date.isAfter(DateTime.now()) &&
+              switch (_periodType) {
+                'yearly' => bonus.bonusDate.year == _month.year,
+                'daily' =>
+                  bonus.bonusDate.year == _month.year &&
+                      bonus.bonusDate.month == _month.month &&
+                      bonus.bonusDate.day == _month.day,
+                _ =>
+                  bonus.bonusDate.year == _month.year &&
+                      bonus.bonusDate.month == _month.month,
+              };
+        })
+        .fold(0.0, (total, bonus) => total + bonus.amount);
+    return jobPay + unlinkedPay + bonusPay;
+  }
 
-  List<PayrollBonus> get _monthlyBonuses => _bonuses
-      .where(
-        (bonus) =>
-            bonus.bonusDate.year == _month.year &&
-            bonus.bonusDate.month == _month.month,
-      )
-      .toList();
+  double get _earnedToDateDeduction =>
+      _fixedDeductionForPeriod * _earnedFractionForPeriod;
 
-  List<PayrollBonus> get _annualBonuses =>
-      _bonuses.where((bonus) => bonus.bonusDate.year == _month.year).toList();
-
-  double get _monthlyBonusTotal =>
-      _monthlyBonuses.fold(0.0, (total, bonus) => total + bonus.amount);
-
-  double get _annualBonusTotal =>
-      _annualBonuses.fold(0.0, (total, bonus) => total + bonus.amount);
-
-  double get _baseMonthlyTotal =>
-      _jobs.fold(0.0, (total, job) => total + _jobMonthlyPay(job)) +
-      _unlinkedMonthlyPay;
-
-  double get _baseAnnualTotal =>
-      _jobs.fold(0.0, (total, job) => total + _jobAnnualPay(job)) +
-      _unlinkedAnnualPay;
-
-  double get _monthlyTotal => _baseMonthlyTotal + _monthlyBonusTotal;
-
-  double get _annualTotal => _baseAnnualTotal + _annualBonusTotal;
+  double get _earnedToDatePay => _withTax
+      ? calculatePayrollTakeHomePay(
+          grossPay: _earnedToDateGross,
+          deductions: _earnedToDateDeduction,
+          taxRatePercent: _taxRatePercent,
+          taxEnabled: _taxEnabled,
+        )
+      : _earnedToDateGross;
 
   PayrollJob? _findJob(int? id) {
     if (id == null) return null;
@@ -1128,12 +1428,486 @@ class _PayrollPageState extends State<PayrollPage> {
     }
   }
 
+  Future<void> _editPayrollTarget() async {
+    _targetController.text = _formatRateInput(_targetForPeriod);
+    final confirmed = await showCupertinoDialog<bool>(
+      context: context,
+      builder: (context) => CupertinoAlertDialog(
+        title: Text(_isJapanese ? '給与目標' : 'Payroll Target'),
+        content: Padding(
+          padding: const EdgeInsets.only(top: 14),
+          child: CupertinoTextField(
+            controller: _targetController,
+            autofocus: true,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            prefix: Padding(
+              padding: const EdgeInsets.only(left: 10),
+              child: Text(_currencySymbol),
+            ),
+          ),
+        ),
+        actions: [
+          CupertinoDialogAction(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(_isJapanese ? 'キャンセル' : 'Cancel'),
+          ),
+          CupertinoDialogAction(
+            isDefaultAction: true,
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(_isJapanese ? '保存' : 'Save'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    final enteredTarget = double.tryParse(_targetController.text.trim());
+    if (enteredTarget == null || !enteredTarget.isFinite || enteredTarget < 0) {
+      _showPayrollMessage(
+        _isJapanese ? '有効な目標額を入力してください。' : 'Enter a valid target amount.',
+      );
+      return;
+    }
+    final monthlyTarget = switch (_periodType) {
+      'yearly' => enteredTarget / 12,
+      'daily' => enteredTarget * DateTime(_month.year, _month.month + 1, 0).day,
+      _ => enteredTarget,
+    };
+    try {
+      final response = await http.put(
+        Uri.parse('${widget.backendBaseUrl}/api/user/settings'),
+        headers: _authHeaders,
+        body: jsonEncode({'payrollTargetAmount': monthlyTarget}),
+      );
+      if (response.statusCode != 200) {
+        throw Exception('HTTP ${response.statusCode}: ${response.body}');
+      }
+      final settings = UserAppSettings.fromJson(
+        jsonDecode(response.body) as Map<String, dynamic>,
+      );
+      await settings.saveToCache();
+      if (!mounted) return;
+      setState(() => _payrollTargetAmount = settings.payrollTargetAmount);
+    } catch (error) {
+      _showPayrollMessage(
+        _isJapanese
+            ? '目標額を保存できませんでした: $error'
+            : 'Could not save target: $error',
+      );
+    }
+  }
+
+  Future<void> _showPayrollBreakdown() async {
+    final rows = <(String, double)>[
+      (_isJapanese ? '基本給' : 'Base Pay', _basePayForPeriod),
+      (_isJapanese ? '交通費' : 'Transportation', _transportPayForPeriod),
+      (_isJapanese ? '手当' : 'Allowances', 0),
+      (_isJapanese ? 'ボーナス' : 'Bonus Pay', _bonusPayForPeriod),
+      (_isJapanese ? '控除' : 'Deductions', -_fixedDeductionForPeriod),
+      (_isJapanese ? '税金' : 'Tax', -_taxForPeriod),
+    ];
+    await showCupertinoModalPopup<void>(
+      context: context,
+      builder: (context) => SafeArea(
+        top: false,
+        child: Material(
+          color: Colors.white,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  _isJapanese ? '給与見込の内訳' : 'Payroll Breakdown',
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                for (final (label, amount) in rows)
+                  _buildBreakdownRow(label, amount),
+                const Divider(height: 20),
+                _buildBreakdownRow(
+                  _withTax
+                      ? (_isJapanese ? '手取り' : 'Take-Home')
+                      : (_isJapanese ? '総支給' : 'Gross Pay'),
+                  _displayPayForPeriod,
+                  isTotal: true,
+                ),
+                const SizedBox(height: 10),
+                CupertinoButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: Text(_isJapanese ? '閉じる' : 'Close'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildBreakdownRow(
+    String label,
+    double amount, {
+    bool isTotal = false,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 7),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              label,
+              style: TextStyle(
+                fontWeight: isTotal ? FontWeight.w700 : FontWeight.w400,
+              ),
+            ),
+          ),
+          Text(
+            _formatMoney(amount),
+            style: TextStyle(
+              fontWeight: isTotal ? FontWeight.w700 : FontWeight.w500,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showPayrollMessage(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
+    );
+  }
+
+  double _tablePay(double grossAmount, {required bool earned}) {
+    if (!_withTax) return grossAmount;
+    final grossTotal = earned ? _earnedToDateGross : _grossPayForPeriod;
+    final netTotal = earned ? _earnedToDatePay : _netPayForPeriod;
+    return grossTotal <= 0 ? 0 : grossAmount * netTotal / grossTotal;
+  }
+
+  Widget _buildPayrollTable() {
+    const jobWidth = 142.0;
+    const hoursWidth = 76.0;
+    const amountWidth = 112.0;
+    Widget tableRow(
+      String job,
+      String hours,
+      String estimated,
+      String earned, {
+      bool isHeader = false,
+      bool isTotal = false,
+    }) {
+      final style = TextStyle(
+        color: isHeader ? _appleSecondaryLabel : Colors.black,
+        fontSize: isHeader ? 11 : 12,
+        fontWeight: isHeader || isTotal ? FontWeight.w700 : FontWeight.w500,
+      );
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+        child: Row(
+          children: [
+            SizedBox(
+              width: jobWidth,
+              child: Text(job, style: style),
+            ),
+            SizedBox(
+              width: hoursWidth,
+              child: Text(hours, textAlign: TextAlign.right, style: style),
+            ),
+            SizedBox(
+              width: amountWidth,
+              child: Text(estimated, textAlign: TextAlign.right, style: style),
+            ),
+            SizedBox(
+              width: amountWidth,
+              child: Text(earned, textAlign: TextAlign.right, style: style),
+            ),
+          ],
+        ),
+      );
+    }
+
+    String hoursLabel(double hours) =>
+        '${hours.toStringAsFixed(1)}${_isJapanese ? '時間' : 'h'}';
+
+    final rows = <Widget>[
+      tableRow(
+        _isJapanese ? '勤務先' : 'Job',
+        _isJapanese ? '時間' : 'Hours',
+        _isJapanese ? '給料見込' : 'Estimated',
+        _isJapanese ? '給料実績' : 'Earned',
+        isHeader: true,
+      ),
+      const Divider(height: 1, color: _appleHairline),
+      for (final job in _jobs) ...[
+        tableRow(
+          job.title,
+          hoursLabel(_hours(_shiftsForPeriod(jobId: job.id))),
+          _formatMoney(
+            _tablePay(
+              _jobPayForPeriod(job) +
+                  _jobTransportPay(job, _shiftsForPeriod(jobId: job.id)) +
+                  _bonusPayForJob(job),
+              earned: false,
+            ),
+          ),
+          _formatMoney(
+            _tablePay(
+              _earnedJobPay(job) +
+                  _earnedTransportPay(job) +
+                  _bonusPayForJob(job, earned: true),
+              earned: true,
+            ),
+          ),
+        ),
+        const Divider(height: 1, color: _appleHairline),
+      ],
+      if (_shiftsForPeriod().isNotEmpty) ...[
+        tableRow(
+          _isJapanese ? '未連携シフト' : 'Unlinked shifts',
+          hoursLabel(_hours(_shiftsForPeriod())),
+          _formatMoney(_tablePay(_unlinkedPayForPeriod, earned: false)),
+          _formatMoney(
+            _tablePay(
+              _hours(_pastShiftsForPeriod()) * _hourlyRate,
+              earned: true,
+            ),
+          ),
+        ),
+        const Divider(height: 1, color: _appleHairline),
+      ],
+      tableRow(
+        _isJapanese ? '合計' : 'Total',
+        hoursLabel(_hours(_allShiftsForPeriod())),
+        _formatMoney(_displayPayForPeriod),
+        _formatMoney(_earnedToDatePay),
+        isTotal: true,
+      ),
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 18, 4, 8),
+          child: Text(
+            _isJapanese ? '勤務先別給与' : 'PAY BY JOB',
+            style: const TextStyle(
+              color: _appleSecondaryLabel,
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              letterSpacing: .5,
+            ),
+          ),
+        ),
+        Container(
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: rows,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildCircleSummary() {
+    final target = _targetForPeriod;
+    final progress = target <= 0
+        ? 0.0
+        : (_displayPayForPeriod / target).clamp(0.0, 1.0).toDouble();
+    return Container(
+      padding: const EdgeInsets.fromLTRB(18, 18, 18, 14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              CupertinoButton(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
+                ),
+                color: _appleGroupedBg,
+                borderRadius: BorderRadius.circular(16),
+                onPressed: _editPayrollTarget,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      '${_isJapanese ? '目標' : 'Target'} ${_formatMoney(target)}',
+                      style: const TextStyle(
+                        color: Colors.black,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    const Icon(
+                      CupertinoIcons.pencil,
+                      size: 12,
+                      color: _appleSecondaryLabel,
+                    ),
+                  ],
+                ),
+              ),
+              const Spacer(),
+              CupertinoButton(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 7,
+                ),
+                color: _withTax ? _appleRed : _appleGroupedBg,
+                borderRadius: BorderRadius.circular(17),
+                onPressed: () => setState(() => _withTax = !_withTax),
+                child: Text(
+                  _withTax
+                      ? (_isJapanese ? '手取り' : 'withTax')
+                      : (_isJapanese ? '総支給' : 'Gross'),
+                  style: TextStyle(
+                    color: _withTax ? Colors.white : Colors.black,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          SizedBox(
+            width: 220,
+            height: 220,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                SizedBox(
+                  width: 220,
+                  height: 220,
+                  child: CircularProgressIndicator(
+                    value: progress,
+                    strokeWidth: 13,
+                    backgroundColor: _appleGroupedBg,
+                    color: _appleRed,
+                    strokeCap: StrokeCap.round,
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.all(30),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        _isJapanese ? '今日までの給料' : 'Earned to Date',
+                        style: const TextStyle(
+                          color: _appleSecondaryLabel,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          _formatMoney(_earnedToDatePay),
+                          style: const TextStyle(
+                            fontSize: 27,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: -.5,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        _periodTitle,
+                        style: const TextStyle(
+                          color: _appleSecondaryLabel,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 18),
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  children: [
+                    Text(
+                      _isJapanese ? '勤務時間' : 'Worked Hours',
+                      style: const TextStyle(
+                        color: _appleSecondaryLabel,
+                        fontSize: 12,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '${_hours(_allShiftsForPeriod()).toStringAsFixed(1)}${_isJapanese ? '時間' : 'h'}',
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Container(width: 1, height: 34, color: _appleHairline),
+              Expanded(
+                child: Column(
+                  children: [
+                    Text(
+                      _isJapanese ? '給料見込' : 'Estimated Pay',
+                      style: const TextStyle(
+                        color: _appleSecondaryLabel,
+                        fontSize: 12,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      _formatMoney(_displayPayForPeriod),
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          CupertinoButton(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            onPressed: _showPayrollBreakdown,
+            child: Text(
+              _isJapanese ? '給料見込の対象期間・内訳を確認する' : 'View Breakdown',
+              style: const TextStyle(color: _appleRed, fontSize: 13),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final monthTitle = _isJapanese
-        ? DateFormat('yyyy年M月', 'ja').format(_month)
-        : DateFormat('MMMM yyyy').format(_month);
-    final unlinkedShifts = _shiftsForMonth();
+    final unlinkedShifts = _shiftsForPeriod();
 
     return Container(
       color: _appleGroupedBg,
@@ -1153,7 +1927,7 @@ class _PayrollPageState extends State<PayrollPage> {
               ),
               Expanded(
                 child: Text(
-                  monthTitle,
+                  _periodTitle,
                   textAlign: TextAlign.center,
                   style: const TextStyle(
                     fontSize: 20,
@@ -1174,66 +1948,60 @@ class _PayrollPageState extends State<PayrollPage> {
                 padding: const EdgeInsets.all(8),
                 minimumSize: const Size(36, 36),
                 onPressed: _openJobSettings,
-                child: const Icon(
-                  CupertinoIcons.gear,
-                  color: _appleRed,
-                ),
+                child: const Icon(CupertinoIcons.gear, color: _appleRed),
               ),
             ],
           ),
-          const SizedBox(height: 12),
-          Container(
-            padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  _isJapanese ? '合計収入の見込み' : 'TOTAL INCOME ESTIMATE',
-                  style: const TextStyle(
-                    color: _appleSecondaryLabel,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: 0.5,
-                  ),
+          Align(
+            alignment: Alignment.center,
+            child: CupertinoButton(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
+              onPressed: _goToToday,
+              child: Text(
+                _isJapanese ? '今月に戻る' : 'Today',
+                style: const TextStyle(
+                  color: _appleRed,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
                 ),
-                const SizedBox(height: 8),
-                Text(
-                  _formatMoney(_monthlyTotal),
-                  style: const TextStyle(
-                    fontSize: 32,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: -0.5,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  _isJapanese
-                      ? '月間: 基本・シフト ${_formatMoney(_baseMonthlyTotal)} + ボーナス ${_formatMoney(_monthlyBonusTotal)} = 合計 ${_formatMoney(_monthlyTotal)}'
-                      : 'Monthly: Base/Shift ${_formatMoney(_baseMonthlyTotal)} + Bonus ${_formatMoney(_monthlyBonusTotal)} = Total ${_formatMoney(_monthlyTotal)}',
-                  style: const TextStyle(
-                    color: _appleSecondaryLabel,
-                    fontSize: 12,
-                    height: 1.4,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  _isJapanese
-                      ? '年間: 基本・シフト ${_formatMoney(_baseAnnualTotal)} + ボーナス ${_formatMoney(_annualBonusTotal)} = 合計 ${_formatMoney(_annualTotal)}'
-                      : 'Annual: Base/Shift ${_formatMoney(_baseAnnualTotal)} + Bonus ${_formatMoney(_annualBonusTotal)} = Total ${_formatMoney(_annualTotal)}',
-                  style: const TextStyle(
-                    color: _appleSecondaryLabel,
-                    fontSize: 12,
-                    height: 1.4,
-                  ),
-                ),
-              ],
+              ),
             ),
           ),
+          const SizedBox(height: 12),
+          CupertinoSlidingSegmentedControl<String>(
+            groupValue: _periodType,
+            backgroundColor: Colors.white,
+            thumbColor: _appleGroupedBg,
+            children: {
+              'yearly': Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
+                child: Text(_isJapanese ? '年収' : 'Yearly'),
+              ),
+              'monthly': Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
+                child: Text(_isJapanese ? '月給' : 'Monthly'),
+              ),
+              'daily': Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
+                child: Text(_isJapanese ? '日給' : 'Daily'),
+              ),
+            },
+            onValueChanged: (value) {
+              if (value != null) setState(() => _periodType = value);
+            },
+          ),
+          const SizedBox(height: 12),
+          _buildCircleSummary(),
+          _buildPayrollTable(),
           const SizedBox(height: 20),
           Row(
             children: [
@@ -1368,7 +2136,7 @@ class _PayrollPageState extends State<PayrollPage> {
                 ],
               ),
             )
-          else if (_monthlyBonuses.isEmpty)
+          else if (_bonusesForPeriod.isEmpty)
             Container(
               padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
@@ -1377,15 +2145,16 @@ class _PayrollPageState extends State<PayrollPage> {
               ),
               child: Text(
                 _isJapanese
-                    ? 'この月のボーナス給与はありません。'
-                    : 'No bonus pay for this month.',
+                    ? 'この期間のボーナス給与はありません。'
+                    : 'No bonus pay for this period.',
                 style: const TextStyle(color: _appleSecondaryLabel),
               ),
             )
           else
-            for (var index = 0; index < _monthlyBonuses.length; index++) ...[
-              _buildBonusCard(_monthlyBonuses[index]),
-              if (index < _monthlyBonuses.length - 1) const SizedBox(height: 8),
+            for (var index = 0; index < _bonusesForPeriod.length; index++) ...[
+              _buildBonusCard(_bonusesForPeriod[index]),
+              if (index < _bonusesForPeriod.length - 1)
+                const SizedBox(height: 8),
             ],
           const SizedBox(height: 18),
           Container(
@@ -1470,7 +2239,7 @@ class _PayrollPageState extends State<PayrollPage> {
               child: Text(
                 _isJapanese
                     ? '勤務先に未連携のシフトはありません。'
-                    : 'No unlinked Job shifts this month.',
+                    : 'No unlinked Job shifts in this period.',
                 style: const TextStyle(color: _appleSecondaryLabel),
               ),
             )
@@ -1501,8 +2270,8 @@ class _PayrollPageState extends State<PayrollPage> {
           const SizedBox(height: 12),
           Text(
             _isJapanese
-                ? '勤務先に連携された予定は給与形態に応じて計算されます。税金や控除は含まれません。'
-                : 'Linked shifts use each job’s salary type. Estimates exclude taxes and deductions.',
+                ? 'シフトと勤務先の給与設定から見込額を計算します。'
+                : 'Estimates use saved shifts, job rates, transportation, bonuses, and payroll settings.',
             style: const TextStyle(
               color: _appleSecondaryLabel,
               fontSize: 12,
@@ -1570,7 +2339,7 @@ class _PayrollPageState extends State<PayrollPage> {
           ),
           const SizedBox(width: 6),
           Text(
-            _formatMoney(bonus.amount),
+            _formatMoney(_tablePay(bonus.amount, earned: false)),
             style: const TextStyle(fontWeight: FontWeight.w600),
           ),
           CupertinoButton(
@@ -1593,9 +2362,13 @@ class _PayrollPageState extends State<PayrollPage> {
   }
 
   Widget _buildJobCard(PayrollJob job) {
-    final monthShifts = _shiftsForMonth(jobId: job.id);
-    final hours = _hours(monthShifts);
-    final days = _workedDays(monthShifts);
+    final shifts = _shiftsForPeriod(jobId: job.id);
+    final hours = _hours(shifts);
+    final days = _workedDays(shifts);
+    final periodPay =
+        _jobPayForPeriod(job) +
+        _jobTransportPay(job, shifts) +
+        _bonusPayForJob(job);
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 14, 8, 14),
       decoration: BoxDecoration(
@@ -1673,18 +2446,9 @@ class _PayrollPageState extends State<PayrollPage> {
               Expanded(
                 child: Text(
                   _isJapanese
-                      ? '今月: ${_formatMoney(_jobMonthlyPay(job))} ($days日・${hours.toStringAsFixed(1)}時間)'
-                      : 'Month: ${_formatMoney(_jobMonthlyPay(job))} ($days days • ${hours.toStringAsFixed(1)} hr)',
+                      ? 'この期間: ${_formatMoney(_tablePay(periodPay, earned: false))} ($days日・${hours.toStringAsFixed(1)}時間)'
+                      : 'Selected period: ${_formatMoney(_tablePay(periodPay, earned: false))} ($days days • ${hours.toStringAsFixed(1)} hr)',
                   style: const TextStyle(fontWeight: FontWeight.w600),
-                ),
-              ),
-              Text(
-                _isJapanese
-                    ? '年: ${_formatMoney(_jobAnnualPay(job))}'
-                    : 'Year: ${_formatMoney(_jobAnnualPay(job))}',
-                style: const TextStyle(
-                  color: _appleSecondaryLabel,
-                  fontSize: 12,
                 ),
               ),
             ],
@@ -1734,7 +2498,7 @@ class _PayrollPageState extends State<PayrollPage> {
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Text(
-                _formatMoney(hours * _hourlyRate),
+                _formatMoney(_tablePay(hours * _hourlyRate, earned: false)),
                 style: const TextStyle(fontWeight: FontWeight.w600),
               ),
               Text(

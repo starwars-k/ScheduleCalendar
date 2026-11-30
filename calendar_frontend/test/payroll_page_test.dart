@@ -41,4 +41,43 @@ void main() {
       0,
     );
   });
+
+  test('calculates withholding tax and take-home after fixed deductions', () {
+    expect(
+      calculatePayrollTaxAmount(
+        grossPay: 1000,
+        deductions: 100,
+        taxRatePercent: 10,
+        taxEnabled: true,
+      ),
+      90,
+    );
+    expect(
+      calculatePayrollTakeHomePay(
+        grossPay: 1000,
+        deductions: 100,
+        taxRatePercent: 10,
+        taxEnabled: true,
+      ),
+      810,
+    );
+    expect(
+      calculatePayrollTakeHomePay(
+        grossPay: 1000,
+        deductions: 100,
+        taxRatePercent: 10,
+        taxEnabled: false,
+      ),
+      900,
+    );
+    expect(
+      calculatePayrollTakeHomePay(
+        grossPay: 50,
+        deductions: 100,
+        taxRatePercent: 10,
+        taxEnabled: true,
+      ),
+      0,
+    );
+  });
 }

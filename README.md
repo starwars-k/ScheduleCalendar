@@ -43,7 +43,8 @@ A full-stack schedule, task, and part-time income management application built w
 * **Job Settings:** Open the Payroll gear to manage jobs, transportation fees (`NONE`, `PER_SHIFT`, or `MONTHLY`), bonus pay, tax calculation, tax rate, fixed monthly deductions, and the payroll target. Japanese accounts default to a 10.21% tax rate and a ¥50,000 target; USD accounts default to 0% and $1,000.
 * **Shift-Based Earnings:** Link calendar `Job` events to a job profile to calculate hourly earnings from worked hours or daily earnings from distinct worked dates. Monthly and yearly salary profiles contribute their base rates to both totals.
 * **Bonus Pay:** Add, edit, and delete dated bonuses with an optional job link and notes from Payroll or Job Settings. Monthly and annual income breakdowns add bonus pay to base/shift pay.
-* **Monthly & Annual Totals:** Review per-job estimates and combined monthly/yearly income in USD or JPY. Existing unlinked shifts continue to use the locally saved default hourly rate.
+* **Payroll Dashboard:** Switch between yearly, monthly, and daily periods; review a circular target summary, worked hours, estimates, and per-job totals. The Gross/withTax control calculates take-home pay using saved tax settings and fixed deductions. Transportation and bonus pay are included in the breakdown.
+* **Monthly & Annual Totals:** Review per-job estimates and combined income in USD or JPY. Existing unlinked shifts continue to use the locally saved default hourly rate.
 
 ### Account, Profile & Localization
 * **Guided Initial Setup:** First-time onboarding flow to configure display language and timezone; To-Do List, Payroll, and notifications are enabled by default and can be changed later.
