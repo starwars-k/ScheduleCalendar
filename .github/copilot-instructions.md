@@ -25,6 +25,12 @@
   - Generate and sync yearly occurrences from the user's **birth year** (`birthDate.getYear()`) through `currentYear + 9`, all sharing `seriesId = "BIRTHDAY_<userId>"`.
   - Format titles with age ordinals per year (e.g., `"<Username>'s Birthday"` on birth year, `"<Username>'s 1st Birthday"`, `"<Username>'s 21st Birthday"`, or `"<Username>の21歳の誕生日"` in Japanese).
   - Do not add invalid package imports like `import main.java.com.keito...` in `com.keito.calendar_backend`.
+
+## Issue-First Task Tracking
+- For every new task that adds or edits code or documentation, create a GitHub Issue with a `- [ ]` checklist using `gh issue create` before creating a branch or editing files.
+- Update the issue body with `- [x]` for completed checklist items and keep incomplete or skipped items as `- [ ]` using `gh issue edit`.
+- Include `Closes #<issue-number>` in the pull request only when every checklist item is complete and verified. If any item is incomplete or skipped, omit the closing reference, leave the issue open, and comment on the issue with the remaining work.
+
 ## Git & Verification Workflow (Strict One-Branch & One-PR Per Task)
 - **Strictly One Branch & One Pull Request Per Task:** Never group multiple unrelated tasks or goals into a single branch or PR. Every individual task or goal must have its own dedicated branch created fresh from `main` (`feat/<task-name>` or `fix/<task-name>`) and be merged into `main` via its own GitHub Pull Request.
 - **Do Not Create Empty Task Branches:** If a requested task is already implemented and verified, report it as complete without creating a branch or PR. Create a branch only for missing or incomplete work.

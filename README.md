@@ -19,13 +19,14 @@ A full-stack schedule, task, and part-time income management application built w
 ## Key Features
 
 ### Multi-Timezone Calendar & Recurring Events
-* **Apple Calendar Views:** Browse a monthly calendar and a continuous year view covering 1920–2100. The year view shows twelve mini-months per year and returns to the selected month when a mini-month is tapped.
+* **Apple Calendar Views:** Browse a monthly calendar and a continuous year view covering 1920–2100. The year view shows twelve Sunday–Saturday mini-months in a 3 × 4 grid without weekday headers; the current month and today are highlighted in red. Tapping a mini-month returns to its month, and tapping the Calendar tab returns to today.
 * **Consistent Tab Headers:** Main tabs display the `Schedule Calendar` app header; To-Do List, Payroll, and Settings show their page title without a username above it.
+* **Calendar Header:** In Month View, the year control, month title and navigation arrows, Search, and Add controls share one row. Year View keeps only the app header.
 * **Timezone-Aware Scheduling:** Set independent start and end timezones per event; timestamps are normalized to UTC in PostgreSQL and rendered in the user's configured timezone.
 * **Recurring Series Management:** Supports `Daily`, `Weekly`, `Biweekly`, `Monthly`, and `Yearly` repeats with optional repeat end dates, single-occurrence edits, and bulk future deletion.
 * **Automatic Public Holidays:** Automatically populates localized public holidays (`US`, `JP`, `GB`, `KR`, `AU`) based on your timezone and language settings.
-* **Event Details:** Review the event title, type color, day/time log, recurrence, and notification settings. Blank event titles are saved as `New Event` or `新規予定`.
-* **Job Shifts from Calendar:** The Calendar add menu includes a quick Add Job Shift action. Choose a saved job (or create one inline) to prefill the event title and workplace notes and link the event to that job for Payroll calculations.
+* **Event Details:** Review and edit the event title, type color, day/time, recurrence, timezone, and notification settings. Blank event titles are saved as `New Event` or `新規予定`.
+* **Job Shifts from Calendar:** The Calendar add menu includes a quick Add Job Shift action. Choose a saved job (or create one inline) to prefill the event title and workplace notes and link the event to that job. Job shifts support breaks, deductions, meal/bonus/other allowances, and notifications for Payroll calculations.
 * **Browser & In-App Notifications:** Per-event reminders can be enabled and configured for `0`, `5`, `10`, `15`, `30`, `60`, or `1440` minutes before an event, with browser notification permissions and duplicate-alert prevention.
 
 ### Apple-Style Hybrid Time Picker & Smart Defaults
@@ -35,7 +36,7 @@ A full-stack schedule, task, and part-time income management application built w
 
 ### Integrated To-Do List
 * **Optional Module:** Enable or disable the To-Do List during initial setup or anytime in Settings.
-* **Filters & Sorting:** The list opens to Active tasks and supports Active, All, Favorites, and Completed filters, sorted by due date or title (A–Z).
+* **Tabs, Sorting & Editing:** The list opens to Active tasks and provides Active, All, Favorites, and Completed segments. Sort by due date or title (A–Z); create and edit tasks with Apple-style Cupertino sheets and pickers.
 * **Task & Calendar Sync:** Track tasks with categories, priorities (`LOW`, `MEDIUM`, `HIGH`), favorites, reminders, and optional due times, with two-way linking to calendar events (`isTodo`, `linkedEventId`).
 
 ### Payroll
@@ -49,7 +50,7 @@ A full-stack schedule, task, and part-time income management application built w
 ### Account, Profile & Localization
 * **Guided Initial Setup:** First-time onboarding flow to configure display language and timezone; To-Do List, Payroll, and notifications are enabled by default and can be changed later.
 * **Bilingual Support:** Full English (`en`) and Japanese (`ja`) support across both the UI and backend-generated events.
-* **Birthday Events:** Saving a birthday creates yearly all-day events from the birth year through `currentYear + 9`. The Settings toggle (on by default) controls whether event titles include age.
+* **Birthday Events:** Saving a birthday creates yearly all-day events from the birth year through `currentYear + 9`. The Settings toggle (`showBirthdayAge`, on by default) controls whether localized event titles include each year's age.
 * **Profile & Account Security:** Edit account details, change passwords, request an email-delivered password reset code, log out with confirmation, or permanently delete the account. Password reset uses SMTP or the Resend HTTPS API; the reset code is not returned by the API.
 * **Settings Inquiry Form:** A standard bilingual Contact & Feedback form collects a category, subject, and details. The backend silently creates a GitHub issue and applies content-based triage: sufficiently detailed UI changes and bug fixes qualify for Copilot; feature requests qualify only when they relate to Calendar, To-Do List, or Payroll; general inquiries, short requests, and personal account support wait for owner approval. Users receive only a generic confirmation and the API returns only the submission status.
 * **Credential Protection:** Passwords use PBKDF2-HMAC-SHA256 hashing and API access uses signed Bearer tokens.
@@ -82,34 +83,42 @@ A full-stack schedule, task, and part-time income management application built w
 ```text
 ScheduleCalendar/
 ├── calendar_frontend/          # Flutter (Dart) web & cross-platform client
-│   └── lib/
-│       ├── main.dart               # Calendar views, caching, navigation & app state
-│       ├── login_page.dart         # Login, registration & password reset
-│       ├── initialSetupPage.dart   # First-time onboarding & UserAppSettings model
-│       ├── settings_page.dart      # Profile, preferences, inquiries, security & account controls
-│       ├── EventDetailPage.dart    # Event details, editing & recurrence deletion
-│       ├── job_setting_page.dart   # Job, bonus, transportation & tax settings
-│       ├── payroll_models.dart     # Job and bonus API models
-│       ├── calendar_job_selector.dart # Shared Calendar job selector and inline creator
-│       ├── payroll_page.dart       # Payroll estimates, jobs and bonuses
-│       ├── event_model.dart        # DailyEvent model & timezone conversion helpers
-│       ├── todo_list_page.dart     # Task list, filters, hybrid time picker & event linking
-│       └── notification_service.dart
-└── calendar_backend/           # Spring Boot (Java 17) REST API
-    └── src/main/java/com/keito/calendar_backend/
-        ├── AuthController.java     # Auth, password management & profile settings endpoints
-        ├── AuthService.java        # Token signing, password hashing & birthday event helper
-        ├── EventController.java    # Event CRUD, recurrence expansion & holiday sync
-        ├── JobController.java      # Authenticated job-profile CRUD
-        ├── Job.java                # Job profile and salary fields
-        ├── BonusPayController.java # Authenticated bonus-pay CRUD
-        ├── BonusPay.java           # Bonus pay fields
-        ├── TodoController.java     # To-Do CRUD & linked event synchronization
-        ├── UserController.java     # Initial setup & user preferences endpoints
-        ├── InquiryController.java  # Authenticated Settings inquiry endpoint
-        ├── InquiryRequest.java     # Inquiry request payload
-        ├── InquiryService.java     # GitHub issue creation & Copilot classification
-        └── WebConfig.java          # CORS configuration
+│   ├── lib/
+│   │   ├── main.dart               # Calendar views, caching, navigation & app state
+│   │   ├── login_page.dart         # Login, registration & password reset
+│   │   ├── initialSetupPage.dart   # First-time onboarding & UserAppSettings model
+│   │   ├── settings_page.dart      # Profile, preferences, inquiries, security & account controls
+│   │   ├── EventDetailPage.dart    # Event details, editing & recurrence deletion
+│   │   ├── job_setting_page.dart   # Job, bonus, transportation & tax settings
+│   │   ├── payroll_models.dart     # Job and bonus API models
+│   │   ├── calendar_job_selector.dart # Shared Calendar job selector and inline creator
+│   │   ├── payroll_page.dart       # Payroll estimates, jobs and bonuses
+│   │   ├── event_model.dart        # DailyEvent model & timezone conversion helpers
+│   │   ├── todo_list_page.dart     # Task list, filters, hybrid time picker & event linking
+│   │   └── notification_service.dart
+│   └── test/                       # Flutter model, payroll, settings & widget tests
+├── calendar_backend/           # Spring Boot (Java 17) REST API
+│   ├── pom.xml
+│   ├── src/main/java/com/keito/calendar_backend/
+│   │   ├── AuthController.java     # Auth, password management & profile settings endpoints
+│   │   ├── AuthService.java        # Token signing, password hashing & birthday event helper
+│   │   ├── EventController.java    # Event CRUD, recurrence expansion & holiday sync
+│   │   ├── JobController.java      # Authenticated job-profile CRUD
+│   │   ├── Job.java                # Job profile and salary fields
+│   │   ├── BonusPayController.java # Authenticated bonus-pay CRUD
+│   │   ├── BonusPay.java           # Bonus pay fields
+│   │   ├── TodoController.java     # To-Do CRUD & linked event synchronization
+│   │   ├── UserController.java     # Initial setup & user preferences endpoints
+│   │   ├── InquiryController.java  # Authenticated Settings inquiry endpoint
+│   │   ├── InquiryRequest.java     # Inquiry request payload
+│   │   ├── InquiryService.java     # GitHub issue creation & Copilot classification
+│   │   └── WebConfig.java          # CORS configuration
+│   └── src/test/                  # Backend unit and integration tests
+├── .github/
+│   ├── copilot-instructions.md     # Contribution and task workflow rules
+│   └── workflows/                  # GitHub Pages deployment and inquiry triage
+├── README.md
+└── UI_FLOW.md
 ```
 
 ---
@@ -131,7 +140,7 @@ ScheduleCalendar/
 | **Jobs** | `PUT /api/jobs/{id}`, `DELETE /api/jobs/{id}` | Update or delete a job profile; deleting a job unlinks its calendar events and bonuses |
 | **Bonuses** | `GET /api/bonuses`, `POST /api/bonuses` | List or create bonus-pay records, optionally linked to an owned job |
 | **Bonuses** | `PUT /api/bonuses/{id}`, `DELETE /api/bonuses/{id}` | Update or delete an authenticated user's bonus-pay record |
-| **Inquiries** | `POST /api/inquiries` | Submit an authenticated Settings inquiry; creates a GitHub issue with content-based eligibility, rule category, reason, and approval/Copilot labels |
+| **Inquiries** | `POST /api/inquiries` | Submit an authenticated Settings inquiry; the client receives only `{"status":"submitted"}` while GitHub issue triage details remain internal |
 | **Health** | `GET /api/health` | Service health check and cold-start warm-up endpoint |
 
 ---
@@ -178,3 +187,20 @@ Run the analyzer and backend compile checks with:
 (cd calendar_frontend && flutter analyze)
 (cd calendar_backend && set -a && source .env && set +a && ./mvnw test-compile)
 ```
+
+### Build
+Build the backend package and local Flutter web bundle with:
+```bash
+(cd calendar_backend && set -a && source .env && set +a && ./mvnw clean package)
+(cd calendar_frontend && flutter build web --release --dart-define=BACKEND_BASE_URL=http://localhost:8080)
+```
+
+The GitHub Pages deployment workflow builds the web app with the `/ScheduleCalendar/` base path and deploys it from `main`. See [`.github/workflows/deploy_web.yml`](.github/workflows/deploy_web.yml) and [`.github/workflows/copilot-inquiry-trigger.yml`](.github/workflows/copilot-inquiry-trigger.yml).
+
+## Contribution Workflow
+
+Follow [`.github/copilot-instructions.md`](.github/copilot-instructions.md) for the canonical workflow:
+1. For each new task that adds or edits code or documentation, create a GitHub Issue with a `- [ ]` checklist before branching or editing files.
+2. Use a dedicated branch created from up-to-date `main` and one pull request per task. Verify the change and update the issue checklist as work is completed.
+3. Include `Closes #<issue-number>` in the pull request only when every checklist item is complete and verified. Otherwise, leave the issue open, omit the closing reference, and comment with the remaining work.
+4. Update this README in the same task branch whenever a feature, API, setting, environment variable, or setup/build instruction changes.
