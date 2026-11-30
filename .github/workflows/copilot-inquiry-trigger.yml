@@ -1,0 +1,20 @@
+name: Assign Copilot to inquiry issues
+
+on:
+  issues:
+    types: [opened, labeled]
+
+permissions:
+  issues: write
+
+jobs:
+  assign-copilot:
+    if: contains(github.event.issue.labels.*.name, 'copilot-auto-update')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Assign Copilot
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+        run: gh issue edit "$ISSUE_NUMBER" --add-assignee "@copilot"

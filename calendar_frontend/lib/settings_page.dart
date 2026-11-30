@@ -88,7 +88,10 @@ class _SettingsPageState extends State<SettingsPage> {
         final decoded = jsonDecode(response.body);
         if (decoded is Map<String, dynamic>) {
           final msg = decoded['message']?.toString();
-          if (msg != null && msg.isNotEmpty && msg != 'Not Found' && msg != 'No message available') {
+          if (msg != null &&
+              msg.isNotEmpty &&
+              msg != 'Not Found' &&
+              msg != 'No message available') {
             return msg;
           }
           final err = decoded['error']?.toString();
@@ -119,13 +122,16 @@ class _SettingsPageState extends State<SettingsPage> {
 
     if (nextUsername.length < 3) {
       _showSnack(
-        _isJa ? 'ユーザー名は3文字以上で入力してください。' : 'Username must be at least 3 characters.',
+        _isJa
+            ? 'ユーザー名は3文字以上で入力してください。'
+            : 'Username must be at least 3 characters.',
         isError: true,
       );
       return false;
     }
 
-    if (nextEmail.isNotEmpty && !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(nextEmail)) {
+    if (nextEmail.isNotEmpty &&
+        !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(nextEmail)) {
       _showSnack(
         _isJa ? '有効なメールアドレスを入力してください。' : 'Please enter a valid email address.',
         isError: true,
@@ -133,15 +139,16 @@ class _SettingsPageState extends State<SettingsPage> {
       return false;
     }
 
-    final effectiveBday = clearBirthday ? null : (birthdayOverride ?? _birthday);
+    final effectiveBday = clearBirthday
+        ? null
+        : (birthdayOverride ?? _birthday);
     final bdayStr = effectiveBday == null ? '' : _formatBirthday(effectiveBday);
     final nextCurrency = currencyOverride ?? _currency;
     final nextLanguage = languageOverride ?? _language;
     final nextTodo = enableTodoListOverride ?? _enableTodoList;
     final nextPayroll = enablePayrollOverride ?? _enablePayroll;
     final nextNotification = enableNotificationsOverride ?? _enableNotification;
-    final nextShowBirthdayAge =
-        showBirthdayAgeOverride ?? _showBirthdayAge;
+    final nextShowBirthdayAge = showBirthdayAgeOverride ?? _showBirthdayAge;
 
     try {
       final response = await http.put(
@@ -184,7 +191,9 @@ class _SettingsPageState extends State<SettingsPage> {
             _enablePayroll = updated.enablePayroll;
             _enableNotification = updated.enableNotifications;
             _showBirthdayAge = updated.showBirthdayAge;
-            _birthday = updated.birthday.isNotEmpty ? DateTime.tryParse(updated.birthday) : null;
+            _birthday = updated.birthday.isNotEmpty
+                ? DateTime.tryParse(updated.birthday)
+                : null;
           });
         }
         widget.onSettingsUpdated(updated);
@@ -248,7 +257,7 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   Future<void> _pickBirthday() async {
-    if(_birthday != null) return;
+    if (_birthday != null) return;
     final now = DateTime.now();
     final prev = _birthday;
     DateTime selectedDate = _birthday ?? DateTime(2000, 1, 1);
@@ -349,13 +358,18 @@ class _SettingsPageState extends State<SettingsPage> {
                   controller: currentCtrl,
                   obscureText: obscure1,
                   placeholder: _isJa ? '現在のパスワード' : 'Current Password',
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 8,
+                  ),
                   suffix: GestureDetector(
                     onTap: () => setDialogState(() => obscure1 = !obscure1),
                     child: Padding(
                       padding: const EdgeInsets.only(right: 8),
                       child: Icon(
-                        obscure1 ? CupertinoIcons.eye_slash : CupertinoIcons.eye,
+                        obscure1
+                            ? CupertinoIcons.eye_slash
+                            : CupertinoIcons.eye,
                         size: 18,
                         color: appleSecondaryLabel,
                       ),
@@ -367,13 +381,18 @@ class _SettingsPageState extends State<SettingsPage> {
                   controller: newCtrl,
                   obscureText: obscure2,
                   placeholder: _isJa ? '新しいパスワード' : 'New Password',
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 8,
+                  ),
                   suffix: GestureDetector(
                     onTap: () => setDialogState(() => obscure2 = !obscure2),
                     child: Padding(
                       padding: const EdgeInsets.only(right: 8),
                       child: Icon(
-                        obscure2 ? CupertinoIcons.eye_slash : CupertinoIcons.eye,
+                        obscure2
+                            ? CupertinoIcons.eye_slash
+                            : CupertinoIcons.eye,
                         size: 18,
                         color: appleSecondaryLabel,
                       ),
@@ -385,13 +404,18 @@ class _SettingsPageState extends State<SettingsPage> {
                   controller: confirmCtrl,
                   obscureText: obscure3,
                   placeholder: _isJa ? '新しいパスワード（確認）' : 'Confirm New Password',
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 8,
+                  ),
                   suffix: GestureDetector(
                     onTap: () => setDialogState(() => obscure3 = !obscure3),
                     child: Padding(
                       padding: const EdgeInsets.only(right: 8),
                       child: Icon(
-                        obscure3 ? CupertinoIcons.eye_slash : CupertinoIcons.eye,
+                        obscure3
+                            ? CupertinoIcons.eye_slash
+                            : CupertinoIcons.eye,
                         size: 18,
                         color: appleSecondaryLabel,
                       ),
@@ -400,7 +424,10 @@ class _SettingsPageState extends State<SettingsPage> {
                 ),
                 if (errText != null) ...[
                   const SizedBox(height: 8),
-                  Text(errText!, style: const TextStyle(color: appleRed, fontSize: 12)),
+                  Text(
+                    errText!,
+                    style: const TextStyle(color: appleRed, fontSize: 12),
+                  ),
                 ],
               ],
             ),
@@ -416,15 +443,19 @@ class _SettingsPageState extends State<SettingsPage> {
                   ? null
                   : () async {
                       if (newCtrl.text.length < 6) {
-                        setDialogState(() => errText = _isJa
-                            ? '6文字以上で入力してください。'
-                            : 'Minimum 6 characters required.');
+                        setDialogState(
+                          () => errText = _isJa
+                              ? '6文字以上で入力してください。'
+                              : 'Minimum 6 characters required.',
+                        );
                         return;
                       }
                       if (newCtrl.text != confirmCtrl.text) {
-                        setDialogState(() => errText = _isJa
-                            ? '新しいパスワードが一致しません。'
-                            : 'New passwords do not match.');
+                        setDialogState(
+                          () => errText = _isJa
+                              ? '新しいパスワードが一致しません。'
+                              : 'New passwords do not match.',
+                        );
                         return;
                       }
                       setDialogState(() {
@@ -433,7 +464,9 @@ class _SettingsPageState extends State<SettingsPage> {
                       });
                       try {
                         final res = await http.post(
-                          Uri.parse('${widget.backendBaseUrl}/api/auth/change-password'),
+                          Uri.parse(
+                            '${widget.backendBaseUrl}/api/auth/change-password',
+                          ),
                           headers: {
                             'Content-Type': 'application/json',
                             'Authorization': 'Bearer ${widget.authToken}',
@@ -451,7 +484,9 @@ class _SettingsPageState extends State<SettingsPage> {
                         setDialogState(() {
                           errText = _extractFriendlyError(
                             res,
-                            _isJa ? 'パスワードの変更に失敗しました。' : 'Failed to change password.',
+                            _isJa
+                                ? 'パスワードの変更に失敗しました。'
+                                : 'Failed to change password.',
                           );
                           submitting = false;
                         });
@@ -490,9 +525,7 @@ class _SettingsPageState extends State<SettingsPage> {
         content: Padding(
           padding: const EdgeInsets.only(top: 8),
           child: Text(
-            _isJa
-                ? '本当にログアウトしますか？'
-                : 'Are you sure you want to log out?',
+            _isJa ? '本当にログアウトしますか？' : 'Are you sure you want to log out?',
           ),
         ),
         actions: [
@@ -539,7 +572,10 @@ class _SettingsPageState extends State<SettingsPage> {
                   obscureText: obscure,
                   autofocus: true,
                   placeholder: _isJa ? 'パスワード' : 'Password',
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 8,
+                  ),
                   suffix: GestureDetector(
                     onTap: () => setDialogState(() => obscure = !obscure),
                     child: Padding(
@@ -655,7 +691,7 @@ class _SettingsPageState extends State<SettingsPage> {
     }
   }
 
-  void _showSnack(String msg, {bool isError = false}) {
+  void _showSnack(String msg, {bool isError = false, bool floating = false}) {
     if (!mounted) return;
     final messenger = ScaffoldMessenger.maybeOf(context);
     messenger?.clearSnackBars();
@@ -663,8 +699,306 @@ class _SettingsPageState extends State<SettingsPage> {
       SnackBar(
         content: Text(msg),
         backgroundColor: isError ? appleRed : const Color(0xFF34C759),
+        behavior: floating ? SnackBarBehavior.floating : null,
       ),
     );
+  }
+
+  String _inquiryCategoryLabel(String category) {
+    if (_isJa) {
+      return switch (category) {
+        'CALENDAR' => 'カレンダー・アプリ機能',
+        'BUG' => '不具合報告',
+        'FEATURE' => 'UI・デザイン改善',
+        _ => '一般的なお問い合わせ',
+      };
+    }
+    return switch (category) {
+      'CALENDAR' => 'Calendar / App Feature',
+      'BUG' => 'Bug Report',
+      'FEATURE' => 'UI / Design Improvement',
+      _ => 'General Inquiry',
+    };
+  }
+
+  Future<void> _showInquiryForm() async {
+    final subjectController = TextEditingController();
+    final detailsController = TextEditingController();
+    var category = 'CALENDAR';
+    var autoUpdateRequested = true;
+    var submitting = false;
+    String? errorText;
+
+    try {
+      await showCupertinoModalPopup<void>(
+        context: context,
+        builder: (sheetContext) => StatefulBuilder(
+          builder: (sheetContext, setSheetState) {
+            final maxHeight = MediaQuery.of(sheetContext).size.height * 0.92;
+
+            Future<void> chooseCategory() async {
+              final selected = await showCupertinoModalPopup<String>(
+                context: sheetContext,
+                builder: (actionContext) => CupertinoActionSheet(
+                  title: Text(_isJa ? 'お問い合わせの種類' : 'Inquiry Category'),
+                  actions: [
+                    for (final option in [
+                      'CALENDAR',
+                      'BUG',
+                      'FEATURE',
+                      'GENERAL',
+                    ])
+                      CupertinoActionSheetAction(
+                        onPressed: () =>
+                            Navigator.of(actionContext).pop(option),
+                        child: Text(_inquiryCategoryLabel(option)),
+                      ),
+                  ],
+                  cancelButton: CupertinoActionSheetAction(
+                    onPressed: () => Navigator.of(actionContext).pop(),
+                    child: Text(_isJa ? 'キャンセル' : 'Cancel'),
+                  ),
+                ),
+              );
+              if (selected != null && sheetContext.mounted) {
+                setSheetState(() {
+                  category = selected;
+                  autoUpdateRequested = selected != 'GENERAL';
+                  errorText = null;
+                });
+              }
+            }
+
+            Future<void> submitInquiry() async {
+              final title = subjectController.text.trim();
+              final description = detailsController.text.trim();
+              if (title.isEmpty || description.isEmpty) {
+                setSheetState(() {
+                  errorText = _isJa
+                      ? '件名とお問い合わせ内容を入力してください。'
+                      : 'Please enter both a subject and details.';
+                });
+                return;
+              }
+
+              setSheetState(() {
+                submitting = true;
+                errorText = null;
+              });
+              try {
+                final response = await http.post(
+                  Uri.parse('${widget.backendBaseUrl}/api/inquiries'),
+                  headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': 'Bearer ${widget.authToken}',
+                  },
+                  body: jsonEncode({
+                    'category': category,
+                    'title': title,
+                    'description': description,
+                    'autoUpdateRequested': autoUpdateRequested,
+                  }),
+                );
+                if (response.statusCode != 201) {
+                  throw Exception(
+                    _extractFriendlyError(
+                      response,
+                      _isJa
+                          ? 'お問い合わせを送信できませんでした。'
+                          : 'Could not submit the inquiry.',
+                    ),
+                  );
+                }
+                final decoded = jsonDecode(response.body);
+                if (decoded is! Map<String, dynamic> ||
+                    decoded['issueNumber'] == null) {
+                  throw const FormatException('Invalid inquiry response');
+                }
+                final issueNumber = decoded['issueNumber'].toString();
+                final copilotTriggered = decoded['copilotTriggered'] == true;
+                if (!sheetContext.mounted) return;
+                Navigator.of(sheetContext).pop();
+                _showSnack(
+                  _isJa
+                      ? 'Issue #$issueNumber を送信しました。Copilot自動改善: ${copilotTriggered ? 'リクエスト済み' : 'なし'}'
+                      : 'Submitted as Issue #$issueNumber. Copilot auto-update: ${copilotTriggered ? 'requested' : 'not requested'}.',
+                  floating: true,
+                );
+              } catch (e) {
+                if (sheetContext.mounted) {
+                  setSheetState(() {
+                    errorText = e.toString().replaceFirst('Exception: ', '');
+                  });
+                }
+              } finally {
+                if (sheetContext.mounted) {
+                  setSheetState(() => submitting = false);
+                }
+              }
+            }
+
+            return SafeArea(
+              top: false,
+              child: Material(
+                color: appleGroupedBg,
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(18),
+                ),
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(maxHeight: maxHeight),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(20, 16, 12, 8),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                _isJa
+                                    ? 'お問い合わせ・機能リクエスト'
+                                    : 'Contact & Feature Request',
+                                style: const TextStyle(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                            CupertinoButton(
+                              padding: EdgeInsets.zero,
+                              onPressed: submitting
+                                  ? null
+                                  : () => Navigator.of(sheetContext).pop(),
+                              child: Text(_isJa ? '閉じる' : 'Close'),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Flexible(
+                        child: ListView(
+                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+                          children: [
+                            Text(
+                              _isJa
+                                  ? '内容はGitHub Issueとして公開されます。パスワードなどの機密情報は入力しないでください。'
+                                  : 'Your details will be posted publicly as a GitHub issue. Do not include passwords or sensitive information.',
+                              style: const TextStyle(
+                                fontSize: 13,
+                                color: appleSecondaryLabel,
+                              ),
+                            ),
+                            const SizedBox(height: 16),
+                            Text(
+                              _isJa ? '種類' : 'Category',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w600,
+                                fontSize: 14,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            CupertinoButton(
+                              color: Colors.white,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 12,
+                              ),
+                              onPressed: chooseCategory,
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      _inquiryCategoryLabel(category),
+                                      style: const TextStyle(
+                                        color: Colors.black,
+                                      ),
+                                    ),
+                                  ),
+                                  const Icon(
+                                    CupertinoIcons.chevron_up_chevron_down,
+                                    size: 16,
+                                    color: appleSecondaryLabel,
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 14),
+                            CupertinoTextField(
+                              controller: subjectController,
+                              placeholder: _isJa ? '件名' : 'Subject',
+                              maxLength: 200,
+                              padding: const EdgeInsets.all(14),
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            CupertinoTextField(
+                              controller: detailsController,
+                              placeholder: _isJa ? 'お問い合わせ内容' : 'Details',
+                              maxLines: 5,
+                              minLines: 4,
+                              maxLength: 10000,
+                              padding: const EdgeInsets.all(14),
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    _isJa
+                                        ? 'Copilotによる自動改善をリクエスト'
+                                        : 'Request Auto-Update via Copilot',
+                                    style: const TextStyle(fontSize: 14),
+                                  ),
+                                ),
+                                CupertinoSwitch(
+                                  activeTrackColor: appleRed,
+                                  value: autoUpdateRequested,
+                                  onChanged: (value) => setSheetState(
+                                    () => autoUpdateRequested = value,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            if (errorText != null) ...[
+                              const SizedBox(height: 8),
+                              Text(
+                                errorText!,
+                                style: const TextStyle(
+                                  color: appleRed,
+                                  fontSize: 13,
+                                ),
+                              ),
+                            ],
+                            const SizedBox(height: 8),
+                            CupertinoButton.filled(
+                              onPressed: submitting ? null : submitInquiry,
+                              child: submitting
+                                  ? const CupertinoActivityIndicator(
+                                      color: Colors.white,
+                                    )
+                                  : Text(_isJa ? '送信する' : 'Submit'),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
+      );
+    } finally {
+      subjectController.dispose();
+      detailsController.dispose();
+    }
   }
 
   Widget _sectionHeader(String title) {
@@ -699,7 +1033,8 @@ class _SettingsPageState extends State<SettingsPage> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      (_isJa ? 'アカウント・プロフィール' : 'Account & Profile').toUpperCase(),
+                      (_isJa ? 'アカウント・プロフィール' : 'Account & Profile')
+                          .toUpperCase(),
                       style: const TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
@@ -709,12 +1044,19 @@ class _SettingsPageState extends State<SettingsPage> {
                     ),
                     TextButton.icon(
                       style: TextButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 2,
+                        ),
                         minimumSize: Size.zero,
                         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       ),
                       onPressed: _showEditAccountDialog,
-                      icon: const Icon(CupertinoIcons.pencil, size: 14, color: appleRed),
+                      icon: const Icon(
+                        CupertinoIcons.pencil,
+                        size: 14,
+                        color: appleRed,
+                      ),
                       label: Text(
                         _isJa ? '編集' : 'Edit',
                         style: const TextStyle(color: appleRed, fontSize: 13),
@@ -725,22 +1067,28 @@ class _SettingsPageState extends State<SettingsPage> {
               ),
               Container(
                 margin: const EdgeInsets.symmetric(horizontal: 16),
-                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(12),
+                ),
                 child: Column(
                   children: [
                     ListTile(
-                      leading: const Icon(CupertinoIcons.person_fill, color: appleRed),
+                      leading: const Icon(
+                        CupertinoIcons.person_fill,
+                        color: appleRed,
+                      ),
                       title: Row(
                         children: [
                           Text(_isJa ? 'ユーザー名' : 'Username'),
                           const SizedBox(width: 16),
                           Expanded(
                             child: Text(
-                              _savedUsername, 
+                              _savedUsername,
                               textAlign: TextAlign.end,
                               maxLines: 1,
                               style: const TextStyle(
-                                fontSize: 24, 
+                                fontSize: 24,
                                 color: Colors.black,
                               ),
                             ),
@@ -757,10 +1105,14 @@ class _SettingsPageState extends State<SettingsPage> {
                           const SizedBox(width: 16),
                           Expanded(
                             child: Text(
-                              _savedEmail.isEmpty ? (_isJa ? '未設定' : 'Not set') : _savedEmail,
+                              _savedEmail.isEmpty
+                                  ? (_isJa ? '未設定' : 'Not set')
+                                  : _savedEmail,
                               textAlign: TextAlign.end,
                               maxLines: 1,
-                              style: const TextStyle(color: appleSecondaryLabel),
+                              style: const TextStyle(
+                                color: appleSecondaryLabel,
+                              ),
                             ),
                           ),
                         ],
@@ -775,12 +1127,19 @@ class _SettingsPageState extends State<SettingsPage> {
                         children: [
                           Text(
                             _formatBirthday(_birthday),
-                            style: const TextStyle(color: appleSecondaryLabel, fontSize: 14),
+                            style: const TextStyle(
+                              color: appleSecondaryLabel,
+                              fontSize: 14,
+                            ),
                           ),
-                          if (_birthday == null)...[
+                          if (_birthday == null) ...[
                             const SizedBox(width: 4),
-                            const Icon(CupertinoIcons.chevron_forward, size: 16, color: appleSecondaryLabel),
-                          ]
+                            const Icon(
+                              CupertinoIcons.chevron_forward,
+                              size: 16,
+                              color: appleSecondaryLabel,
+                            ),
+                          ],
                         ],
                       ),
                       onTap: _birthday == null ? _pickBirthday : null,
@@ -793,19 +1152,28 @@ class _SettingsPageState extends State<SettingsPage> {
               _sectionHeader(_isJa ? '一般設定' : 'Preferences'),
               Container(
                 margin: const EdgeInsets.symmetric(horizontal: 16),
-                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(12),
+                ),
                 child: Column(
                   children: [
                     // 1. Language Settings
                     ListTile(
-                      leading: const Icon(CupertinoIcons.globe, color: appleRed),
+                      leading: const Icon(
+                        CupertinoIcons.globe,
+                        color: appleRed,
+                      ),
                       title: Text(_isJa ? '言語' : 'Language'),
                       trailing: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(
                             _language == 'ja' ? '日本語 (Japanese)' : 'English',
-                            style: const TextStyle(color: appleSecondaryLabel, fontSize: 15),
+                            style: const TextStyle(
+                              color: appleSecondaryLabel,
+                              fontSize: 15,
+                            ),
                           ),
                           const SizedBox(width: 6),
                           const Icon(
@@ -829,7 +1197,11 @@ class _SettingsPageState extends State<SettingsPage> {
                                     const Text('English'),
                                     if (_language == 'en') ...[
                                       const SizedBox(width: 8),
-                                      const Icon(CupertinoIcons.checkmark, size: 17, color: appleRed),
+                                      const Icon(
+                                        CupertinoIcons.checkmark,
+                                        size: 17,
+                                        color: appleRed,
+                                      ),
                                     ],
                                   ],
                                 ),
@@ -842,7 +1214,11 @@ class _SettingsPageState extends State<SettingsPage> {
                                     const Text('日本語 (Japanese)'),
                                     if (_language == 'ja') ...[
                                       const SizedBox(width: 8),
-                                      const Icon(CupertinoIcons.checkmark, size: 17, color: appleRed),
+                                      const Icon(
+                                        CupertinoIcons.checkmark,
+                                        size: 17,
+                                        color: appleRed,
+                                      ),
                                     ],
                                   ],
                                 ),
@@ -858,21 +1234,21 @@ class _SettingsPageState extends State<SettingsPage> {
                         if (selected != null && selected != _language) {
                           final prev = _language;
                           setState(() => _language = selected);
-                          final ok = await _autoSaveSettings(languageOverride: selected);
+                          final ok = await _autoSaveSettings(
+                            languageOverride: selected,
+                          );
                           if (!ok && mounted) {
                             setState(() => _language = prev);
                           }
                         }
                       },
                     ),
-                    
+
                     // Birthday event display
                     ListTile(
                       leading: const Icon(CupertinoIcons.gift, color: appleRed),
                       title: Text(
-                        _isJa
-                            ? '誕生日イベントの年齢表示'
-                            : 'Show Age on Birthday Events',
+                        _isJa ? '誕生日イベントの年齢表示' : 'Show Age on Birthday Events',
                       ),
                       trailing: CupertinoSwitch(
                         activeTrackColor: appleRed,
@@ -891,13 +1267,19 @@ class _SettingsPageState extends State<SettingsPage> {
                     ),
                     const Divider(height: 1, indent: 54, color: appleHairline),
                     ListTile(
-                      leading: const Icon(CupertinoIcons.checkmark_circle, color: appleRed),
+                      leading: const Icon(
+                        CupertinoIcons.checkmark_circle,
+                        color: appleRed,
+                      ),
                       title: Text(_isJa ? 'Todoリスト' : 'Todo List'),
                       subtitle: Text(
                         _isJa
                             ? 'タスクや締切を管理し、カレンダーと連携します'
                             : 'Manage tasks and deadlines synced with your calendar',
-                        style: const TextStyle(fontSize: 12, color: appleSecondaryLabel),
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: appleSecondaryLabel,
+                        ),
                       ),
                       trailing: CupertinoSwitch(
                         activeTrackColor: appleRed,
@@ -905,7 +1287,9 @@ class _SettingsPageState extends State<SettingsPage> {
                         onChanged: (v) async {
                           final prev = _enableTodoList;
                           setState(() => _enableTodoList = v);
-                          final ok = await _autoSaveSettings(enableTodoListOverride: v);
+                          final ok = await _autoSaveSettings(
+                            enableTodoListOverride: v,
+                          );
                           if (!ok && mounted) {
                             setState(() => _enableTodoList = prev);
                           }
@@ -916,13 +1300,19 @@ class _SettingsPageState extends State<SettingsPage> {
                     // 3. Payroll Page Setting
                     const Divider(height: 1, indent: 54, color: appleHairline),
                     ListTile(
-                      leading: const Icon(CupertinoIcons.money_dollar_circle, color: appleRed),
+                      leading: const Icon(
+                        CupertinoIcons.money_dollar_circle,
+                        color: appleRed,
+                      ),
                       title: Text(_isJa ? '給与計算' : 'Payroll'),
                       subtitle: Text(
                         _isJa
                             ? '勤務予定から見込み給与を計算します'
                             : 'Estimate earnings from scheduled Job shifts',
-                        style: const TextStyle(fontSize: 12, color: appleSecondaryLabel),
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: appleSecondaryLabel,
+                        ),
                       ),
                       trailing: CupertinoSwitch(
                         activeTrackColor: appleRed,
@@ -939,19 +1329,29 @@ class _SettingsPageState extends State<SettingsPage> {
                         },
                       ),
                     ),
-                    
+
                     // 4.Payroll Currency(通貨) Picker
-                    if(_enablePayroll) ...[
-                      const Divider(height: 1, indent: 54, color: appleHairline),
+                    if (_enablePayroll) ...[
+                      const Divider(
+                        height: 1,
+                        indent: 54,
+                        color: appleHairline,
+                      ),
                       ListTile(
-                        leading: const Icon(CupertinoIcons.money_dollar_circle, color: appleRed),
+                        leading: const Icon(
+                          CupertinoIcons.money_dollar_circle,
+                          color: appleRed,
+                        ),
                         title: Text(_isJa ? '通貨' : 'Currency'),
                         trailing: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Text(
                               _currency == 'JPY' ? '¥ (JPY)' : '\$ (USD)',
-                              style: const TextStyle(color: appleSecondaryLabel, fontSize: 15),
+                              style: const TextStyle(
+                                color: appleSecondaryLabel,
+                                fontSize: 15,
+                              ),
                             ),
                             const SizedBox(width: 6),
                             const Icon(
@@ -962,49 +1362,67 @@ class _SettingsPageState extends State<SettingsPage> {
                           ],
                         ),
                         onTap: () async {
-                          final selected = await showCupertinoModalPopup<String>(
-                            context: context,
-                            builder: (ctx) => CupertinoActionSheet(
-                              title: Text(_isJa ? '通貨を選択' : 'Select Currency'),
-                              actions: [
-                                CupertinoActionSheetAction(
-                                  onPressed: () => Navigator.of(ctx).pop('USD'),
-                                  child: Row(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      const Text('\$ (USD)'),
-                                      if (_currency == 'USD') ...[
-                                        const SizedBox(width: 8),
-                                        const Icon(CupertinoIcons.checkmark, size: 17, color: appleRed),
-                                      ],
-                                    ],
+                          final selected =
+                              await showCupertinoModalPopup<String>(
+                                context: context,
+                                builder: (ctx) => CupertinoActionSheet(
+                                  title: Text(
+                                    _isJa ? '通貨を選択' : 'Select Currency',
+                                  ),
+                                  actions: [
+                                    CupertinoActionSheetAction(
+                                      onPressed: () =>
+                                          Navigator.of(ctx).pop('USD'),
+                                      child: Row(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.center,
+                                        children: [
+                                          const Text('\$ (USD)'),
+                                          if (_currency == 'USD') ...[
+                                            const SizedBox(width: 8),
+                                            const Icon(
+                                              CupertinoIcons.checkmark,
+                                              size: 17,
+                                              color: appleRed,
+                                            ),
+                                          ],
+                                        ],
+                                      ),
+                                    ),
+                                    CupertinoActionSheetAction(
+                                      onPressed: () =>
+                                          Navigator.of(ctx).pop('JPY'),
+                                      child: Row(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.center,
+                                        children: [
+                                          const Text('¥ (JPY)'),
+                                          if (_currency == 'JPY') ...[
+                                            const SizedBox(width: 8),
+                                            const Icon(
+                                              CupertinoIcons.checkmark,
+                                              size: 17,
+                                              color: appleRed,
+                                            ),
+                                          ],
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                  cancelButton: CupertinoActionSheetAction(
+                                    isDefaultAction: true,
+                                    onPressed: () =>
+                                        Navigator.of(ctx).pop(null),
+                                    child: Text(_isJa ? 'キャンセル' : 'Cancel'),
                                   ),
                                 ),
-                                CupertinoActionSheetAction(
-                                  onPressed: () => Navigator.of(ctx).pop('JPY'),
-                                  child: Row(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      const Text('¥ (JPY)'),
-                                      if (_currency == 'JPY') ...[
-                                        const SizedBox(width: 8),
-                                        const Icon(CupertinoIcons.checkmark, size: 17, color: appleRed),
-                                      ],
-                                    ],
-                                  ),
-                                ),
-                              ],
-                              cancelButton: CupertinoActionSheetAction(
-                                isDefaultAction: true,
-                                onPressed: () => Navigator.of(ctx).pop(null),
-                                child: Text(_isJa ? 'キャンセル' : 'Cancel'),
-                              ),
-                            ),
-                          );
+                              );
                           if (selected != null && selected != _currency) {
                             final prev = _currency;
                             setState(() => _currency = selected);
-                            final ok = await _autoSaveSettings(currencyOverride: selected);
+                            final ok = await _autoSaveSettings(
+                              currencyOverride: selected,
+                            );
                             if (!ok && mounted) {
                               setState(() => _currency = prev);
                             }
@@ -1016,13 +1434,19 @@ class _SettingsPageState extends State<SettingsPage> {
                     // 5. Notification Setting
                     const Divider(height: 1, indent: 54, color: appleHairline),
                     ListTile(
-                      leading: const Icon(CupertinoIcons.bell_fill, color: appleRed),
+                      leading: const Icon(
+                        CupertinoIcons.bell_fill,
+                        color: appleRed,
+                      ),
                       title: Text(_isJa ? '通知' : 'Notifications'),
                       subtitle: Text(
                         _isJa
                             ? '通知が有効な予定を事前にお知らせします'
                             : 'Receive reminders for events with alerts enabled',
-                        style: const TextStyle(fontSize: 12, color: appleSecondaryLabel),
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: appleSecondaryLabel,
+                        ),
                       ),
                       trailing: CupertinoSwitch(
                         activeTrackColor: appleRed,
@@ -1033,7 +1457,9 @@ class _SettingsPageState extends State<SettingsPage> {
                           if (v) {
                             await requestBrowserNotificationPermission();
                           }
-                          final ok = await _autoSaveSettings(enableNotificationsOverride: v);
+                          final ok = await _autoSaveSettings(
+                            enableNotificationsOverride: v,
+                          );
                           if (!ok && mounted) {
                             setState(() => _enableNotification = prev);
                           }
@@ -1044,39 +1470,103 @@ class _SettingsPageState extends State<SettingsPage> {
                 ),
               ),
 
+              _sectionHeader(
+                _isJa ? 'お問い合わせ・機能リクエスト' : 'Contact & Feature Request',
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Material(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(12),
+                  child: ListTile(
+                    leading: const Icon(
+                      CupertinoIcons.chat_bubble_2_fill,
+                      color: appleRed,
+                    ),
+                    title: Text(
+                      _isJa ? 'お問い合わせ・機能リクエスト' : 'Contact & Feature Request',
+                    ),
+                    subtitle: Text(
+                      _isJa
+                          ? 'ご質問や改善のご提案をお送りください'
+                          : 'Send a question, bug report, or product suggestion',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: appleSecondaryLabel,
+                      ),
+                    ),
+                    trailing: const Icon(
+                      CupertinoIcons.chevron_forward,
+                      size: 16,
+                      color: appleSecondaryLabel,
+                    ),
+                    onTap: _showInquiryForm,
+                  ),
+                ),
+              ),
+
               // SECURITY & ACCOUNT MANAGEMENT
-              _sectionHeader(_isJa ? 'セキュリティ・アカウント管理' : 'Security & Account Manage'),
+              _sectionHeader(
+                _isJa ? 'セキュリティ・アカウント管理' : 'Security & Account Manage',
+              ),
               Container(
                 margin: const EdgeInsets.symmetric(horizontal: 16),
-                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(12),
+                ),
                 child: Column(
                   children: [
                     // Change Password
                     ListTile(
-                      leading: const Icon(CupertinoIcons.lock_rotation, color: appleRed),
+                      leading: const Icon(
+                        CupertinoIcons.lock_rotation,
+                        color: appleRed,
+                      ),
                       title: Text(_isJa ? 'パスワードを変更' : 'Change Password'),
-                      trailing: const Icon(CupertinoIcons.chevron_forward, size: 16, color: appleSecondaryLabel),
+                      trailing: const Icon(
+                        CupertinoIcons.chevron_forward,
+                        size: 16,
+                        color: appleSecondaryLabel,
+                      ),
                       onTap: _showChangePasswordDialog,
                     ),
-                    
+
                     //Log Out
                     const Divider(height: 1, indent: 54, color: appleHairline),
                     ListTile(
-                      leading: const Icon(CupertinoIcons.square_arrow_right, color: appleRed),
+                      leading: const Icon(
+                        CupertinoIcons.square_arrow_right,
+                        color: appleRed,
+                      ),
                       title: Text(_isJa ? 'ログアウト' : 'Log Out'),
-                      trailing: const Icon(CupertinoIcons.chevron_forward, size: 16, color: appleSecondaryLabel),
+                      trailing: const Icon(
+                        CupertinoIcons.chevron_forward,
+                        size: 16,
+                        color: appleSecondaryLabel,
+                      ),
                       onTap: _showLogoutConfirmDialog,
                     ),
 
                     //Delete Account
                     const Divider(height: 1, indent: 54, color: appleHairline),
                     ListTile(
-                      leading: const Icon(CupertinoIcons.trash, color: appleRed),
+                      leading: const Icon(
+                        CupertinoIcons.trash,
+                        color: appleRed,
+                      ),
                       title: Text(
                         _isJa ? 'アカウントを削除' : 'Delete Account',
-                        style: const TextStyle(color: appleRed, fontWeight: FontWeight.w600),
+                        style: const TextStyle(
+                          color: appleRed,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
-                      trailing: const Icon(CupertinoIcons.chevron_forward, size: 16, color: appleRed),
+                      trailing: const Icon(
+                        CupertinoIcons.chevron_forward,
+                        size: 16,
+                        color: appleRed,
+                      ),
                       onTap: _showDeleteAccountDialog,
                     ),
                   ],
@@ -1137,16 +1627,20 @@ class _EditAccountDialogState extends State<_EditAccountDialog> {
     final nextEmail = _emailCtrl.text.trim();
 
     if (nextUsername.length < 3) {
-      setState(() => _errText = widget.isJa
-          ? 'ユーザー名は3文字以上で入力してください。'
-          : 'Username must be at least 3 characters.');
+      setState(
+        () => _errText = widget.isJa
+            ? 'ユーザー名は3文字以上で入力してください。'
+            : 'Username must be at least 3 characters.',
+      );
       return;
     }
     if (nextEmail.isNotEmpty &&
         !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(nextEmail)) {
-      setState(() => _errText = widget.isJa
-          ? '有効なメールアドレスを入力してください。'
-          : 'Please enter a valid email address.');
+      setState(
+        () => _errText = widget.isJa
+            ? '有効なメールアドレスを入力してください。'
+            : 'Please enter a valid email address.',
+      );
       return;
     }
 
@@ -1188,10 +1682,9 @@ class _EditAccountDialogState extends State<_EditAccountDialog> {
         final updatedUser = data['username']?.toString() ?? nextUsername;
         await prefs.setString('auth_username', updatedUser);
         if (!mounted) return;
-        Navigator.of(context).pop({
-          'settings': updated,
-          'username': updatedUser,
-        });
+        Navigator.of(
+          context,
+        ).pop({'settings': updated, 'username': updatedUser});
         return;
       }
 
@@ -1246,7 +1739,10 @@ class _EditAccountDialogState extends State<_EditAccountDialog> {
           ),
           if (_errText != null) ...[
             const SizedBox(height: 10),
-            Text(_errText!, style: const TextStyle(color: Color(0xFFFF3B30), fontSize: 13)),
+            Text(
+              _errText!,
+              style: const TextStyle(color: Color(0xFFFF3B30), fontSize: 13),
+            ),
           ],
         ],
       ),
@@ -1256,7 +1752,9 @@ class _EditAccountDialogState extends State<_EditAccountDialog> {
           child: Text(widget.isJa ? 'キャンセル' : 'Cancel'),
         ),
         FilledButton(
-          style: FilledButton.styleFrom(backgroundColor: const Color(0xFFFF3B30)),
+          style: FilledButton.styleFrom(
+            backgroundColor: const Color(0xFFFF3B30),
+          ),
           onPressed: _submitting ? null : _submit,
           child: Text(widget.isJa ? '保存' : 'Save'),
         ),

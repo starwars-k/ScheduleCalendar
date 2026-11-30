@@ -4,6 +4,14 @@
 
 The authenticated app opens on the Calendar tab. The bottom navigation provides Calendar, optional To-Do List, optional Payroll, and Settings. Main tabs retain the Schedule Calendar app header.
 
+## Settings Inquiries
+
+1. Open **Settings** and choose **Contact & Feature Request**.
+2. Select **Calendar / App Feature**, **Bug Report**, **UI / Design Improvement**, or **General Inquiry**; enter a subject and details.
+3. The Copilot auto-update switch defaults on for the first three categories and off for General Inquiry. Users can change it before submitting.
+4. Submitting requires an authenticated session and creates a GitHub issue. The form clearly warns that its content is public and should not include passwords or sensitive information.
+5. Calendar/app keywords, app-related categories, or explicit opt-in add the `copilot-auto-update` label. GitHub Actions assigns those issues to Copilot; other inquiries receive only `user-inquiry`.
+
 ## Payroll
 
 1. Open **Payroll** and choose **Yearly**, **Monthly**, or **Daily** with the segmented control. Use the period arrows to navigate; **Today / 今月に戻る** returns to the current date.
