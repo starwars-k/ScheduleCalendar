@@ -19,6 +19,7 @@ class DailyEvent {
   final double deductionAmount;
   final String allowanceType;
   final double allowanceAmount;
+  final double? shiftSalary;
   final bool isTodo;
   final int? linkedTodoId;
   final bool isComplete;
@@ -46,6 +47,7 @@ class DailyEvent {
     this.deductionAmount = 0,
     this.allowanceType = 'NONE',
     this.allowanceAmount = 0,
+    this.shiftSalary,
     this.isTodo = false,
     this.linkedTodoId,
     this.isComplete = false,
@@ -96,6 +98,9 @@ class DailyEvent {
       allowanceAmount: json['allowanceAmount'] is num
           ? (json['allowanceAmount'] as num).toDouble()
           : (double.tryParse(json['allowanceAmount']?.toString() ?? '') ?? 0),
+      shiftSalary: json['shiftSalary'] is num
+          ? (json['shiftSalary'] as num).toDouble()
+          : double.tryParse(json['shiftSalary']?.toString() ?? ''),
       isTodo: isTodoFlag,
       linkedTodoId: json['linkedTodoId'] is int
           ? json['linkedTodoId']
@@ -223,6 +228,7 @@ class DailyEvent {
     'deductionAmount': deductionAmount,
     'allowanceType': allowanceType,
     'allowanceAmount': allowanceAmount,
+    'shiftSalary': shiftSalary,
     'isTodo': isTodo,
     'linkedTodoId': linkedTodoId,
     'isComplete': isComplete,

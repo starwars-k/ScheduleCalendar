@@ -19,7 +19,7 @@ The authenticated app opens on the Calendar tab. The bottom navigation provides 
 1. Tap the Calendar header's **+** button and choose **Add Job Shift**.
 2. The Apple-style **Select Job** sheet lists saved jobs and provides **+ New Job** to create a profile inline.
 3. Selecting a job opens an event with `eventType` set to `Job`, the selected `jobId`, the job title, and its workplace as notes. A linked-job row can change the selection later.
-4. A job shift can include a break (`0`, `15`, `30`, `45`, `60`, `90`, or custom minutes), a deduction, an allowance type (`None`, `Meal`, `Bonus`, or `Other`) and amount, plus the normal event notification settings.
+4. A job shift can include a break (`0`, `15`, `30`, `45`, `60`, `90`, or custom minutes), a deduction, an allowance type (`None`, `Meal`, `Bonus`, or `Other`) and amount, plus the normal event notification settings. When no saved job is linked, enter a custom Shift Salary for that event.
 5. Saving refreshes Calendar data. Payroll uses the linked job and shift details to calculate worked hours and earnings.
 
 ## To-Do List
@@ -31,14 +31,14 @@ The authenticated app opens on the Calendar tab. The bottom navigation provides 
 
 ## Payroll
 
-1. Open **Payroll** and choose **Yearly**, **Monthly**, or **Daily** with the segmented control. Use the period arrows to navigate; **Today / 今月に戻る** returns to the current date.
+1. Open **Payroll** and choose **Yearly** or **Monthly** with the segmented control. Use the period arrows to navigate; tapping the Payroll tab resets the selected date to today.
 2. The circular summary shows the selected period target, earned-to-date amount, worked hours, and estimated pay. Tap the target badge to edit the target.
 3. Use **Gross / withTax** to switch between gross amounts and take-home estimates after fixed and shift deductions plus the saved tax rate. **View Breakdown** itemizes base pay, transportation, shift allowances, bonus pay, deductions, and tax.
 4. The per-job table lists worked hours, estimated pay, and earned-to-date amounts, followed by a total row. Hourly shifts use hours after unpaid breaks, daily jobs count distinct worked dates, and salary profiles use their configured base rate.
 5. **Add New Job** and **Add Bonus Pay** remain available below the dashboard. Bonus records in the selected period appear in **Bonus Pay**.
 6. Tap the Payroll gear to open **Job Settings**. Manage job salary and transportation rates, all bonus records, tax enablement/rate, fixed monthly deductions, and the payroll target in localized Apple-style cards.
 7. The default tax rate and target follow currency (`10.21%` and `¥50,000` for JPY; `0%` and `$1,000` for USD). Custom settings are saved to the authenticated user profile.
-8. Existing Job events without a job profile remain in **Unlinked Work Shifts** and use the locally saved default hourly rate.
+8. Job events without a linked job remain in **Unlinked Work Shifts** and use their individual Shift Salary. A zero-salary shift remains visible but does not add its duration to worked hours.
 
 ## Settings & Account
 
