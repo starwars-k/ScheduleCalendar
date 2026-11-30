@@ -4,6 +4,7 @@ import 'package:calendar_frontend/initialSetupPage.dart';
 import 'package:calendar_frontend/event_model.dart';
 import 'package:calendar_frontend/todo_list_page.dart';
 import 'package:calendar_frontend/payroll_page.dart';
+import 'package:calendar_frontend/payroll_models.dart';
 import 'package:calendar_frontend/calendar_job_selector.dart';
 import 'package:calendar_frontend/settings_page.dart';
 import 'package:calendar_frontend/notification_service.dart';

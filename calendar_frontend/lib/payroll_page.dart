@@ -1,6 +1,8 @@
 import 'dart:convert';
 
 import 'package:calendar_frontend/event_model.dart';
+import 'package:calendar_frontend/job_setting_page.dart';
+import 'package:calendar_frontend/payroll_models.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -38,57 +40,6 @@ double calculateWorkShiftHours(DailyEvent event) {
   return duration.isNegative || duration == Duration.zero
       ? 0
       : duration.inMinutes / 60;
-}
-
-class PayrollJob {
-  final int id;
-  final String title;
-  final String place;
-  final String salaryType;
-  final double salaryAmount;
-
-  const PayrollJob({
-    required this.id,
-    required this.title,
-    required this.place,
-    required this.salaryType,
-    required this.salaryAmount,
-  });
-
-  factory PayrollJob.fromJson(Map<String, dynamic> json) => PayrollJob(
-    id: (json['id'] as num).toInt(),
-    title: json['title']?.toString() ?? '',
-    place: json['place']?.toString() ?? '',
-    salaryType: json['salaryType']?.toString() ?? 'HOURLY',
-    salaryAmount: (json['salaryAmount'] as num?)?.toDouble() ?? 0,
-  );
-}
-
-class PayrollBonus {
-  final int id;
-  final int? jobId;
-  final String title;
-  final double amount;
-  final DateTime bonusDate;
-  final String memo;
-
-  const PayrollBonus({
-    required this.id,
-    required this.jobId,
-    required this.title,
-    required this.amount,
-    required this.bonusDate,
-    required this.memo,
-  });
-
-  factory PayrollBonus.fromJson(Map<String, dynamic> json) => PayrollBonus(
-    id: (json['id'] as num).toInt(),
-    jobId: (json['jobId'] as num?)?.toInt(),
-    title: json['title']?.toString() ?? '',
-    amount: (json['amount'] as num?)?.toDouble() ?? 0,
-    bonusDate: DateTime.parse(json['bonusDate'].toString()),
-    memo: json['memo']?.toString() ?? '',
-  );
 }
 
 class PayrollPage extends StatefulWidget {
@@ -137,6 +88,21 @@ class _PayrollPageState extends State<PayrollPage> {
   bool get _isJapanese => widget.isJapanese;
   bool get _isYen => widget.currency == 'JPY';
   String get _currencySymbol => _isYen ? '¥' : '\$';
+
+  Future<void> _openJobSettings() async {
+    await Navigator.of(context).push(
+      CupertinoPageRoute<void>(
+        builder: (_) => JobSettingPage(
+          backendBaseUrl: widget.backendBaseUrl,
+          authToken: widget.authToken,
+          currency: widget.currency,
+          isJapanese: widget.isJapanese,
+        ),
+      ),
+    );
+    if (!mounted) return;
+    await Future.wait([_loadJobs(), _loadBonuses()]);
+  }
 
   @override
   void initState() {
@@ -498,6 +464,10 @@ class _PayrollPageState extends State<PayrollPage> {
                                           'place': placeController.text.trim(),
                                           'salaryType': salaryType,
                                           'salaryAmount': amount,
+                                          'transportType':
+                                              job?.transportType ?? 'NONE',
+                                          'transportAmount':
+                                              job?.transportAmount ?? 0,
                                         });
                                         final response = job == null
                                             ? await http.post(
@@ -1197,6 +1167,15 @@ class _PayrollPageState extends State<PayrollPage> {
                 onPressed: () => _changeMonth(1),
                 child: const Icon(
                   CupertinoIcons.chevron_right,
+                  color: _appleRed,
+                ),
+              ),
+              CupertinoButton(
+                padding: const EdgeInsets.all(8),
+                minimumSize: const Size(36, 36),
+                onPressed: _openJobSettings,
+                child: const Icon(
+                  CupertinoIcons.gear,
                   color: _appleRed,
                 ),
               ),

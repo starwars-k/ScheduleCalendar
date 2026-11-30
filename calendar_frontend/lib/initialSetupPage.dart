@@ -25,6 +25,10 @@ class UserAppSettings {
   final bool enablePayroll;
   final bool enableNotifications;
   final bool showBirthdayAge;
+  final bool taxEnabled;
+  final double taxRatePercent;
+  final double fixedMonthlyDeduction;
+  final double payrollTargetAmount;
   final bool setupComplete;
 
   const UserAppSettings({
@@ -37,16 +41,23 @@ class UserAppSettings {
     this.enablePayroll = true,
     this.enableNotifications = true,
     this.showBirthdayAge = true,
+    this.taxEnabled = true,
+    this.taxRatePercent = 0,
+    this.fixedMonthlyDeduction = 0,
+    this.payrollTargetAmount = 1000,
     this.setupComplete = false,
   });
 
   factory UserAppSettings.fromJson(Map<String, dynamic> json) {
+    final currency = (json['currency'] as String?)?.isNotEmpty == true
+        ? json['currency'] as String
+        : 'USD';
     return UserAppSettings(
       timezone: json['timezone']?.toString() ?? 'America/Chicago',
       language: json['language']?.toString() ?? 'en',
       email: (json['email'] as String?) ?? '',
       birthday: (json['birthday'] as String?) ?? '',
-      currency: (json['currency'] as String?)?.isNotEmpty == true ? json['currency'] as String : 'USD',
+      currency: currency,
       enableTodoList: json['enableTodoList'] is bool
           ? json['enableTodoList'] as bool
           : false,
@@ -55,6 +66,13 @@ class UserAppSettings {
           : false,
       enableNotifications: json['enableNotifications'] as bool? ?? true,
       showBirthdayAge: json['showBirthdayAge'] as bool? ?? true,
+      taxEnabled: json['taxEnabled'] as bool? ?? true,
+      taxRatePercent: (json['taxRatePercent'] as num?)?.toDouble() ??
+          (currency == 'JPY' ? 10.21 : 0),
+      fixedMonthlyDeduction:
+          (json['fixedMonthlyDeduction'] as num?)?.toDouble() ?? 0,
+      payrollTargetAmount: (json['payrollTargetAmount'] as num?)?.toDouble() ??
+          (currency == 'JPY' ? 50000 : 1000),
       setupComplete: json['setupComplete'] is bool
         ? json['setupComplete'] as bool
         : false,
@@ -71,6 +89,10 @@ class UserAppSettings {
     'enablePayroll': enablePayroll,
     'enableNotifications': enableNotifications,
     'showBirthdayAge': showBirthdayAge,
+    'taxEnabled': taxEnabled,
+    'taxRatePercent': taxRatePercent,
+    'fixedMonthlyDeduction': fixedMonthlyDeduction,
+    'payrollTargetAmount': payrollTargetAmount,
     'setupComplete': setupComplete,
   };
   
@@ -84,18 +106,39 @@ class UserAppSettings {
     bool? enablePayroll,
     bool? enableNotifications,
     bool? showBirthdayAge,
+    bool? taxEnabled,
+    double? taxRatePercent,
+    double? fixedMonthlyDeduction,
+    double? payrollTargetAmount,
     bool? setupComplete,
   }) {
+    final nextCurrency = currency ?? this.currency;
+    final currencyChanged = nextCurrency != this.currency;
+    final nextTaxRate = taxRatePercent ??
+        (currencyChanged &&
+                this.taxRatePercent == (this.currency == 'JPY' ? 10.21 : 0)
+            ? (nextCurrency == 'JPY' ? 10.21 : 0)
+            : this.taxRatePercent);
+    final nextTarget = payrollTargetAmount ??
+        (currencyChanged &&
+                this.payrollTargetAmount == (this.currency == 'JPY' ? 50000 : 1000)
+            ? (nextCurrency == 'JPY' ? 50000 : 1000)
+            : this.payrollTargetAmount);
     return UserAppSettings(
       timezone: timezone ?? this.timezone,
       language: language ?? this.language,
       email: email ?? this.email,
       birthday: birthday ?? this.birthday,
-      currency: currency ?? this.currency,
+      currency: nextCurrency,
       enableTodoList: enableTodoList ?? this.enableTodoList,
       enablePayroll: enablePayroll ?? this.enablePayroll,
       enableNotifications: enableNotifications ?? this.enableNotifications,
       showBirthdayAge: showBirthdayAge ?? this.showBirthdayAge,
+      taxEnabled: taxEnabled ?? this.taxEnabled,
+      taxRatePercent: nextTaxRate,
+      fixedMonthlyDeduction:
+          fixedMonthlyDeduction ?? this.fixedMonthlyDeduction,
+      payrollTargetAmount: nextTarget,
       setupComplete: setupComplete ?? this.setupComplete,
     );
   }
