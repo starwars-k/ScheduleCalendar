@@ -4,6 +4,7 @@ import 'package:calendar_frontend/initialSetupPage.dart';
 import 'package:calendar_frontend/event_model.dart';
 import 'package:calendar_frontend/todo_list_page.dart';
 import 'package:calendar_frontend/payroll_page.dart';
+import 'package:calendar_frontend/calendar_job_selector.dart';
 import 'package:calendar_frontend/settings_page.dart';
 import 'package:calendar_frontend/notification_service.dart';
 
@@ -202,6 +203,8 @@ class _CalendarPageState extends State<CalendarPage> {
   final TextEditingController _titleController = TextEditingController();
   final TextEditingController _memoController = TextEditingController();
   String _eventType = 'Task';
+  int? _jobId;
+  String? _selectedJobSummary;
   late String _startTimezone;
   late String _endTimezone;
   String _repeatType = 'Daily';
@@ -455,15 +458,80 @@ class _CalendarPageState extends State<CalendarPage> {
     } catch (_) {}
   }
 
+  Future<void> _showCalendarAddActions(
+    BuildContext context,
+    DateTime initialDate,
+  ) async {
+    final isJapanese = _activeSettings.language == 'ja';
+    final action = await showCupertinoModalPopup<String>(
+      context: context,
+      builder: (context) => CupertinoActionSheet(
+        actions: [
+          CupertinoActionSheetAction(
+            onPressed: () => Navigator.pop(context, 'event'),
+            child: Text(isJapanese ? '新規予定' : 'New Event'),
+          ),
+          CupertinoActionSheetAction(
+            onPressed: () => Navigator.pop(context, 'job'),
+            child: Text(isJapanese ? '勤務予定を追加' : 'Add Job Shift'),
+          ),
+        ],
+        cancelButton: CupertinoActionSheetAction(
+          onPressed: () => Navigator.pop(context),
+          child: Text(isJapanese ? 'キャンセル' : 'Cancel'),
+        ),
+      ),
+    );
+    if (!context.mounted || action == null) return;
+    if (action == 'event') {
+      await _showAddEventDialog(context, initialDate);
+      return;
+    }
+
+    try {
+      final job = await showCalendarJobSelector(
+        context: context,
+        backendBaseUrl: kBackendBaseUrl,
+        authToken: widget.authToken,
+        currency: _activeSettings.currency,
+        isJapanese: isJapanese,
+      );
+      if (job != null && context.mounted) {
+        await _showAddEventDialog(
+          context,
+          initialDate,
+          initialEventType: 'Job',
+          initialJob: job,
+        );
+      }
+    } catch (error) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          content: Text(
+            isJapanese
+                ? '勤務先を読み込めませんでした: $error'
+                : 'Could not load jobs: $error',
+          ),
+        ),
+      );
+    }
+  }
+
   Future<bool?> _showAddEventDialog(
     BuildContext context,
     DateTime initialDate, {
     DailyEvent? eventToEdit,
     String? initialEventType,
+    PayrollJob? initialJob,
   }) async {
     final bool isEditing = eventToEdit != null;
-    _titleController.text = isEditing ? eventToEdit.title : '';
-    _memoController.text = isEditing ? eventToEdit.description : '';
+    _titleController.text =
+        initialJob?.title ?? (isEditing ? eventToEdit.title : '');
+    _memoController.text =
+        initialJob?.place ?? (isEditing ? eventToEdit.description : '');
+    _jobId = initialJob?.id ?? (isEditing ? eventToEdit.jobId : null);
     _isTodo = _activeSettings.enableTodoList
         ? (isEditing ? eventToEdit.isTodo : false)
         : false;
@@ -495,6 +563,11 @@ class _CalendarPageState extends State<CalendarPage> {
     _endTime = previousEndTime ?? _startTime.add(const Duration(hours: 1));
     _eventType =
         initialEventType ?? (isEditing ? eventToEdit.eventType : 'Task');
+    _selectedJobSummary = initialJob == null
+        ? (_jobId == null
+              ? null
+              : (_activeSettings.language == 'ja' ? '勤務先に連携済み' : 'Linked job'))
+        : '${initialJob.title}${initialJob.place.isEmpty ? '' : ' • ${initialJob.place}'}';
     _startTimezone =
         (isEditing && kSupportedTimezones.contains(eventToEdit.startTimezone))
         ? eventToEdit.startTimezone
@@ -573,6 +646,41 @@ class _CalendarPageState extends State<CalendarPage> {
             setDialogState(() {
               activePicker = (activePicker == key) ? null : key;
             });
+          }
+
+          Future<void> chooseJobProfile() async {
+            try {
+              final job = await showCalendarJobSelector(
+                context: context,
+                backendBaseUrl: kBackendBaseUrl,
+                authToken: widget.authToken,
+                currency: _activeSettings.currency,
+                isJapanese: isJapanese,
+              );
+              if (job != null) {
+                setDialogState(() {
+                  _eventType = 'Job';
+                  _jobId = job.id;
+                  _selectedJobSummary =
+                      '${job.title}${job.place.isEmpty ? '' : ' • ${job.place}'}';
+                  _titleController.text = job.title;
+                  _memoController.text = job.place;
+                  activePicker = null;
+                });
+              }
+            } catch (error) {
+              if (!context.mounted) return;
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  behavior: SnackBarBehavior.floating,
+                  content: Text(
+                    isJapanese
+                        ? '勤務先を読み込めませんでした: $error'
+                        : 'Could not load jobs: $error',
+                  ),
+                ),
+              );
+            }
           }
 
           Future<void> handleSubmit() async {
@@ -1642,10 +1750,14 @@ class _CalendarPageState extends State<CalendarPage> {
                                                   ),
                                             ),
                                           );
-                                      if (selected != null) {
-                                        setDialogState(
-                                          () => _eventType = selected,
-                                        );
+                                      if (selected == 'Job') {
+                                        await chooseJobProfile();
+                                      } else if (selected != null) {
+                                        setDialogState(() {
+                                          _eventType = selected;
+                                          _jobId = null;
+                                          _selectedJobSummary = null;
+                                        });
                                       }
                                     },
                                     child: Padding(
@@ -1702,6 +1814,49 @@ class _CalendarPageState extends State<CalendarPage> {
                                     ),
                                   ),
                                 ]),
+                                if (_eventType == 'Job') ...[
+                                  const SizedBox(height: 8),
+                                  buildGroupedCard([
+                                    GestureDetector(
+                                      behavior: HitTestBehavior.opaque,
+                                      onTap: chooseJobProfile,
+                                      child: Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 16,
+                                          vertical: 13,
+                                        ),
+                                        child: Row(
+                                          children: [
+                                            const Icon(
+                                              CupertinoIcons.briefcase_fill,
+                                              color: Color(0xFFFF3B30),
+                                              size: 18,
+                                            ),
+                                            const SizedBox(width: 10),
+                                            Expanded(
+                                              child: Text(
+                                                _selectedJobSummary ??
+                                                    (isJapanese
+                                                        ? '勤務先を選択'
+                                                        : 'Select Job'),
+                                                style: const TextStyle(
+                                                  fontSize: 15,
+                                                  color: Colors.black87,
+                                                ),
+                                              ),
+                                            ),
+                                            const Icon(
+                                              CupertinoIcons
+                                                  .chevron_up_chevron_down,
+                                              size: 16,
+                                              color: Colors.grey,
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ]),
+                                ],
                                 const SizedBox(height: 16),
 
                                 // Card 6: Per-Event Notification Setting
@@ -2065,6 +2220,7 @@ class _CalendarPageState extends State<CalendarPage> {
       'startTime': _isTodo ? null : _formatToBackendIso(startTime),
       'endTime': _formatToBackendIso(endTime),
       'eventType': _eventType,
+      'jobId': _eventType == 'Job' ? _jobId : null,
       'timezone': _isTodo ? _endTimezone : _startTimezone,
       'startTimezone': _startTimezone,
       'endTimezone': _endTimezone,
@@ -2987,7 +3143,10 @@ class _CalendarPageState extends State<CalendarPage> {
                         minSize: 44,
                         onPressed: globalLoading.value
                             ? null
-                            : () => _showAddEventDialog(context, _selectedDay),
+                            : () => _showCalendarAddActions(
+                                context,
+                                _selectedDay,
+                              ),
                         child: const Icon(
                           CupertinoIcons.plus,
                           color: appleRed,
@@ -3413,7 +3572,7 @@ class _CalendarPageState extends State<CalendarPage> {
                             ),
                             onPressed: globalLoading.value
                                 ? null
-                                : () => _showAddEventDialog(
+                                : () => _showCalendarAddActions(
                                     context,
                                     _selectedDay,
                                   ),
@@ -3477,6 +3636,7 @@ class _CalendarPageState extends State<CalendarPage> {
                                     event: event,
                                     authToken: widget.authToken,
                                     isJapanese: isJapanese,
+                                    currency: _activeSettings.currency,
                                     onDelete: (id) => _deleteEvent(id),
                                     onUpdate: () => fetchEventsFromJava(),
                                     onEdit: (currentEventType) async {

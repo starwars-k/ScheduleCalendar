@@ -2,8 +2,10 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import 'package:calendar_frontend/event_model.dart';
+import 'package:calendar_frontend/calendar_job_selector.dart';
 import 'package:calendar_frontend/main.dart';
 import 'package:calendar_frontend/notification_service.dart';
+import 'package:calendar_frontend/payroll_page.dart';
 
 import 'package:intl/intl.dart';
 import 'package:http/http.dart' as http;
@@ -19,6 +21,7 @@ class EventDetailPage extends StatefulWidget {
   final List<String> allEventTypes;
   final Function(String) onEventTypeChanged;
   final bool isJapanese;
+  final String currency;
 
   const EventDetailPage({
     super.key,
@@ -30,6 +33,7 @@ class EventDetailPage extends StatefulWidget {
     required this.allEventTypes,
     required this.onEventTypeChanged,
     this.isJapanese = false,
+    this.currency = 'USD',
   });
 
   @override
@@ -38,6 +42,9 @@ class EventDetailPage extends StatefulWidget {
 
 class _EventDetailPageState extends State<EventDetailPage> {
   late String _eventType;
+  late String _eventTitle;
+  late String _eventDescription;
+  late int? _jobId;
   late bool _isNotificationEnabled;
   late int _notificationMinutesBefore;
   static const String _baseUrl = kBackendBaseUrl;
@@ -98,6 +105,9 @@ class _EventDetailPageState extends State<EventDetailPage> {
   void initState() {
     super.initState();
     _eventType = widget.event.eventType;
+    _eventTitle = widget.event.title;
+    _eventDescription = widget.event.description;
+    _jobId = widget.event.jobId;
     _isNotificationEnabled = widget.event.isNotificationEnabled;
     _notificationMinutesBefore = widget.event.notificationMinutesBefore;
   }
@@ -145,9 +155,7 @@ class _EventDetailPageState extends State<EventDetailPage> {
         builder: (BuildContext sheetContext) => CupertinoActionSheet(
           title: Text(widget.isJapanese ? '予定を削除' : 'Delete Event'),
           message: Text(
-            widget.isJapanese
-                ? 'これは繰り返しの予定です。'
-                : 'This is a repeating event.',
+            widget.isJapanese ? 'これは繰り返しの予定です。' : 'This is a repeating event.',
           ),
           actions: [
             CupertinoActionSheetAction(
@@ -167,7 +175,9 @@ class _EventDetailPageState extends State<EventDetailPage> {
                 _deleteFutureEvents();
               },
               child: Text(
-                widget.isJapanese ? 'これ以降の予定をすべて削除' : 'Delete All Future Events',
+                widget.isJapanese
+                    ? 'これ以降の予定をすべて削除'
+                    : 'Delete All Future Events',
               ),
             ),
           ],
@@ -207,13 +217,14 @@ class _EventDetailPageState extends State<EventDetailPage> {
     var succeeded = false;
     await showLoadingIfNeeded(() async {
       try {
-        final title = widget.event.title.trim();
+        final title = _eventTitle.trim();
         final Map<String, dynamic> eventData = {
           'title': title.isEmpty
               ? (widget.isJapanese ? '新規予定' : 'New Event')
               : title,
-          'description': widget.event.description,
+          'description': _eventDescription,
           'eventType': _eventType,
+          'jobId': _eventType == 'Job' ? _jobId : null,
           'startTime': widget.event.isTodo
               ? null
               : widget.event.displayStartTime?.toIso8601String(),
@@ -275,6 +286,47 @@ class _EventDetailPageState extends State<EventDetailPage> {
     return succeeded;
   }
 
+  Future<void> _selectLinkedJob() async {
+    try {
+      final job = await showCalendarJobSelector(
+        context: context,
+        backendBaseUrl: _baseUrl,
+        authToken: widget.authToken,
+        currency: widget.currency,
+        isJapanese: widget.isJapanese,
+      );
+      if (job == null || !mounted) return;
+
+      final previousJobId = _jobId;
+      final previousTitle = _eventTitle;
+      final previousDescription = _eventDescription;
+      setState(() {
+        _jobId = job.id;
+        _eventTitle = job.title;
+        _eventDescription = job.place;
+      });
+      if (!await _updateEventOnServer() && mounted) {
+        setState(() {
+          _jobId = previousJobId;
+          _eventTitle = previousTitle;
+          _eventDescription = previousDescription;
+        });
+      }
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          content: Text(
+            widget.isJapanese
+                ? '勤務先を読み込めませんでした: $error'
+                : 'Could not load jobs: $error',
+          ),
+        ),
+      );
+    }
+  }
+
   Future<T> showLoadingIfNeeded<T>(Future<T> Function() task) async {
     bool isShown = false;
     Timer timer = Timer(const Duration(milliseconds: 100), () {
@@ -298,21 +350,25 @@ class _EventDetailPageState extends State<EventDetailPage> {
 
   List<String> _buildAppleTimeLines() {
     final end = widget.event.displayEndTime;
-    final String dateFmt = widget.isJapanese ? 'yyyy年M月d日 (E)' : 'EEEE, MMM d, yyyy';
+    final String dateFmt = widget.isJapanese
+        ? 'yyyy年M月d日 (E)'
+        : 'EEEE, MMM d, yyyy';
     if (widget.event.isTodo) {
       final String dueText = widget.event.isAllDay
           ? (widget.isJapanese
-              ? '期限: ${DateFormat(dateFmt).format(end)} (終日)'
-              : 'Due: ${DateFormat(dateFmt).format(end)} (All-day)')
+                ? '期限: ${DateFormat(dateFmt).format(end)} (終日)'
+                : 'Due: ${DateFormat(dateFmt).format(end)} (All-day)')
           : (widget.isJapanese
-              ? '期限: ${DateFormat(dateFmt).format(end)} ${DateFormat('HH:mm').format(end)} (${widget.event.timezone.split('/').last})'
-              : 'Due: ${DateFormat(dateFmt).format(end)} at ${DateFormat('HH:mm').format(end)} (${widget.event.timezone.split('/').last})');
+                ? '期限: ${DateFormat(dateFmt).format(end)} ${DateFormat('HH:mm').format(end)} (${widget.event.timezone.split('/').last})'
+                : 'Due: ${DateFormat(dateFmt).format(end)} at ${DateFormat('HH:mm').format(end)} (${widget.event.timezone.split('/').last})');
       return [dueText];
     }
 
     final start = widget.event.displayStartTime ?? end;
     final bool isSameDay =
-        start.year == end.year && start.month == end.month && start.day == end.day;
+        start.year == end.year &&
+        start.month == end.month &&
+        start.day == end.day;
 
     if (widget.event.isAllDay && isSameDay) {
       return [
@@ -341,7 +397,8 @@ class _EventDetailPageState extends State<EventDetailPage> {
   Widget build(BuildContext context) {
     final Color eventColor = _getEventColor(_eventType);
     final List<String> timeLines = _buildAppleTimeLines();
-    final bool hasRepeat = widget.event.isRepeating == true &&
+    final bool hasRepeat =
+        widget.event.isRepeating == true &&
         widget.event.repeatType != null &&
         widget.event.repeatType != 'None';
 
@@ -360,7 +417,9 @@ class _EventDetailPageState extends State<EventDetailPage> {
             Container(
               decoration: const BoxDecoration(
                 color: Color(0xFFF9F9FB),
-                border: Border(bottom: BorderSide(color: _appleHairline, width: 0.5)),
+                border: Border(
+                  bottom: BorderSide(color: _appleHairline, width: 0.5),
+                ),
               ),
               child: SafeArea(
                 bottom: false,
@@ -452,7 +511,10 @@ class _EventDetailPageState extends State<EventDetailPage> {
                                 Container(
                                   width: 4,
                                   height: 24,
-                                  margin: const EdgeInsets.only(top: 2, right: 10),
+                                  margin: const EdgeInsets.only(
+                                    top: 2,
+                                    right: 10,
+                                  ),
                                   decoration: BoxDecoration(
                                     color: eventColor,
                                     borderRadius: BorderRadius.circular(2),
@@ -460,7 +522,7 @@ class _EventDetailPageState extends State<EventDetailPage> {
                                 ),
                                 Expanded(
                                   child: Text(
-                                    widget.event.title,
+                                    _eventTitle,
                                     style: const TextStyle(
                                       fontSize: 21,
                                       fontWeight: FontWeight.w700,
@@ -477,10 +539,13 @@ class _EventDetailPageState extends State<EventDetailPage> {
                                 timeLines[i],
                                 style: TextStyle(
                                   fontSize: 15,
-                                  color: i == 0 ? Colors.black87 : _appleSecondaryLabel,
+                                  color: i == 0
+                                      ? Colors.black87
+                                      : _appleSecondaryLabel,
                                 ),
                               ),
-                              if (i < timeLines.length - 1) const SizedBox(height: 3),
+                              if (i < timeLines.length - 1)
+                                const SizedBox(height: 3),
                             ],
                             if (hasRepeat) ...[
                               const SizedBox(height: 8),
@@ -517,10 +582,12 @@ class _EventDetailPageState extends State<EventDetailPage> {
                                   const SizedBox(width: 6),
                                   Text(
                                     _notificationMinutesBefore == 0
-                                        ? (widget.isJapanese ? '予定の時刻に通知' : 'Alert at time of event')
+                                        ? (widget.isJapanese
+                                              ? '予定の時刻に通知'
+                                              : 'Alert at time of event')
                                         : (widget.isJapanese
-                                            ? '$_notificationMinutesBefore分前に通知'
-                                            : 'Alert $_notificationMinutesBefore min before'),
+                                              ? '$_notificationMinutesBefore分前に通知'
+                                              : 'Alert $_notificationMinutesBefore min before'),
                                     style: const TextStyle(
                                       fontSize: 14,
                                       fontWeight: FontWeight.w500,
@@ -547,65 +614,129 @@ class _EventDetailPageState extends State<EventDetailPage> {
                             final currentType = _eventType.isNotEmpty
                                 ? _eventType
                                 : widget.allEventTypes.first;
-                            final selected = await showCupertinoModalPopup<String>(
-                              context: context,
-                              builder: (ctx) => CupertinoActionSheet(
-                                title: Text(
-                                  widget.isJapanese ? 'カレンダーを選択' : 'Select Calendar',
-                                ),
-                                actions: widget.allEventTypes.map((String type) {
-                                  return CupertinoActionSheetAction(
-                                    onPressed: () => Navigator.of(ctx).pop(type),
-                                    child: Row(
-                                      mainAxisAlignment: MainAxisAlignment.center,
-                                      children: [
-                                        Container(
-                                          width: 10,
-                                          height: 10,
-                                          decoration: BoxDecoration(
-                                            color: _getEventColor(type),
-                                            shape: BoxShape.circle,
-                                          ),
-                                        ),
-                                        const SizedBox(width: 8),
-                                        Text(_eventTypeLabel(type)),
-                                        if (currentType == type) ...[
-                                          const SizedBox(width: 8),
-                                          const Icon(
-                                            CupertinoIcons.checkmark,
-                                            size: 17,
-                                            color: _appleRed,
-                                          ),
-                                        ],
-                                      ],
+                            final selected =
+                                await showCupertinoModalPopup<String>(
+                                  context: context,
+                                  builder: (ctx) => CupertinoActionSheet(
+                                    title: Text(
+                                      widget.isJapanese
+                                          ? 'カレンダーを選択'
+                                          : 'Select Calendar',
                                     ),
+                                    actions: widget.allEventTypes.map((
+                                      String type,
+                                    ) {
+                                      return CupertinoActionSheetAction(
+                                        onPressed: () =>
+                                            Navigator.of(ctx).pop(type),
+                                        child: Row(
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.center,
+                                          children: [
+                                            Container(
+                                              width: 10,
+                                              height: 10,
+                                              decoration: BoxDecoration(
+                                                color: _getEventColor(type),
+                                                shape: BoxShape.circle,
+                                              ),
+                                            ),
+                                            const SizedBox(width: 8),
+                                            Text(_eventTypeLabel(type)),
+                                            if (currentType == type) ...[
+                                              const SizedBox(width: 8),
+                                              const Icon(
+                                                CupertinoIcons.checkmark,
+                                                size: 17,
+                                                color: _appleRed,
+                                              ),
+                                            ],
+                                          ],
+                                        ),
+                                      );
+                                    }).toList(),
+                                    cancelButton: CupertinoActionSheetAction(
+                                      isDefaultAction: true,
+                                      onPressed: () =>
+                                          Navigator.of(ctx).pop(null),
+                                      child: Text(
+                                        widget.isJapanese ? 'キャンセル' : 'Cancel',
+                                      ),
+                                    ),
+                                  ),
+                                );
+                            if (selected != null &&
+                                (selected != _eventType || selected == 'Job')) {
+                              if (!context.mounted) return;
+                              final previousType = _eventType;
+                              final previousJobId = _jobId;
+                              final previousTitle = _eventTitle;
+                              final previousDescription = _eventDescription;
+                              PayrollJob? selectedJob;
+                              if (selected == 'Job') {
+                                try {
+                                  selectedJob = await showCalendarJobSelector(
+                                    context: context,
+                                    backendBaseUrl: _baseUrl,
+                                    authToken: widget.authToken,
+                                    currency: widget.currency,
+                                    isJapanese: widget.isJapanese,
                                   );
-                                }).toList(),
-                                cancelButton: CupertinoActionSheetAction(
-                                  isDefaultAction: true,
-                                  onPressed: () => Navigator.of(ctx).pop(null),
-                                  child: Text(widget.isJapanese ? 'キャンセル' : 'Cancel'),
-                                ),
-                              ),
-                            );
-                            if (selected != null && selected != _eventType) {
-                              final previous = _eventType;
-                              setState(() => _eventType = selected);
+                                } catch (error) {
+                                  if (context.mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        behavior: SnackBarBehavior.floating,
+                                        content: Text(
+                                          widget.isJapanese
+                                              ? '勤務先を読み込めませんでした: $error'
+                                              : 'Could not load jobs: $error',
+                                        ),
+                                      ),
+                                    );
+                                  }
+                                  return;
+                                }
+                                if (selectedJob == null || !context.mounted) {
+                                  return;
+                                }
+                              }
+                              setState(() {
+                                _eventType = selected;
+                                if (selected == 'Job') {
+                                  _jobId = selectedJob!.id;
+                                  _eventTitle = selectedJob.title;
+                                  _eventDescription = selectedJob.place;
+                                } else {
+                                  _jobId = null;
+                                }
+                              });
                               if (await _updateEventOnServer()) {
                                 widget.onEventTypeChanged(selected);
                               } else if (mounted) {
-                                setState(() => _eventType = previous);
+                                setState(() {
+                                  _eventType = previousType;
+                                  _jobId = previousJobId;
+                                  _eventTitle = previousTitle;
+                                  _eventDescription = previousDescription;
+                                });
                               }
                             }
                           },
                           child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 13,
+                            ),
                             child: Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
                                 Text(
                                   widget.isJapanese ? 'カレンダー' : 'Calendar',
-                                  style: const TextStyle(fontSize: 15, color: Colors.black),
+                                  style: const TextStyle(
+                                    fontSize: 15,
+                                    color: Colors.black,
+                                  ),
                                 ),
                                 Row(
                                   mainAxisSize: MainAxisSize.min,
@@ -614,11 +745,7 @@ class _EventDetailPageState extends State<EventDetailPage> {
                                       width: 10,
                                       height: 10,
                                       decoration: BoxDecoration(
-                                        color: _getEventColor(
-                                          _eventType.isNotEmpty
-                                              ? _eventTypeLabel(_eventType)
-                                              : widget.allEventTypes.first,
-                                        ),
+                                        color: _getEventColor(_eventType),
                                         shape: BoxShape.circle,
                                       ),
                                     ),
@@ -646,6 +773,55 @@ class _EventDetailPageState extends State<EventDetailPage> {
                         ),
                       ),
 
+                      if (_eventType == 'Job') ...[
+                        const SizedBox(height: 8),
+                        Container(
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(12),
+                            onTap: _selectLinkedJob,
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 13,
+                              ),
+                              child: Row(
+                                children: [
+                                  const Icon(
+                                    CupertinoIcons.briefcase_fill,
+                                    size: 18,
+                                    color: _appleRed,
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Text(
+                                      _jobId == null
+                                          ? (widget.isJapanese
+                                                ? '勤務先を選択'
+                                                : 'Select Job')
+                                          : (_eventDescription.isEmpty
+                                                ? _eventTitle
+                                                : '$_eventTitle • $_eventDescription'),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(fontSize: 15),
+                                    ),
+                                  ),
+                                  const Icon(
+                                    CupertinoIcons.chevron_up_chevron_down,
+                                    size: 16,
+                                    color: _appleSecondaryLabel,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+
                       const SizedBox(height: 16),
                       Container(
                         decoration: BoxDecoration(
@@ -672,13 +848,18 @@ class _EventDetailPageState extends State<EventDetailPage> {
                                     activeTrackColor: _appleRed,
                                     onChanged: (enabled) async {
                                       final previous = _isNotificationEnabled;
-                                      setState(() => _isNotificationEnabled = enabled);
+                                      setState(
+                                        () => _isNotificationEnabled = enabled,
+                                      );
                                       if (enabled) {
                                         await requestBrowserNotificationPermission();
                                       }
-                                      if (!await _updateEventOnServer() && mounted) {
-                                        setState(() =>
-                                            _isNotificationEnabled = previous);
+                                      if (!await _updateEventOnServer() &&
+                                          mounted) {
+                                        setState(
+                                          () =>
+                                              _isNotificationEnabled = previous,
+                                        );
                                       }
                                     },
                                   ),
@@ -698,32 +879,30 @@ class _EventDetailPageState extends State<EventDetailPage> {
                                 ),
                                 onPressed: () async {
                                   final previous = _notificationMinutesBefore;
-                                  final selected =
-                                      await showCupertinoModalPopup<int>(
+                                  final selected = await showCupertinoModalPopup<int>(
                                     context: context,
                                     builder: (ctx) => CupertinoActionSheet(
                                       title: Text(
-                                        widget.isJapanese
-                                            ? '通知タイミング'
-                                            : 'Alert',
+                                        widget.isJapanese ? '通知タイミング' : 'Alert',
                                       ),
-                                      actions: [0, 5, 10, 15, 30, 60, 1440]
-                                          .map((minutes) {
+                                      actions: [0, 5, 10, 15, 30, 60, 1440].map((
+                                        minutes,
+                                      ) {
                                         final label = minutes == 0
                                             ? (widget.isJapanese
-                                                ? '予定の時刻'
-                                                : 'At time of event')
+                                                  ? '予定の時刻'
+                                                  : 'At time of event')
                                             : minutes < 60
-                                                ? (widget.isJapanese
-                                                    ? '$minutes分前'
-                                                    : '$minutes min before')
-                                                : minutes == 60
-                                                    ? (widget.isJapanese
-                                                        ? '1時間前'
-                                                        : '1 hour before')
-                                                    : (widget.isJapanese
-                                                        ? '1日前'
-                                                        : '1 day before');
+                                            ? (widget.isJapanese
+                                                  ? '$minutes分前'
+                                                  : '$minutes min before')
+                                            : minutes == 60
+                                            ? (widget.isJapanese
+                                                  ? '1時間前'
+                                                  : '1 hour before')
+                                            : (widget.isJapanese
+                                                  ? '1日前'
+                                                  : '1 day before');
                                         return CupertinoActionSheetAction(
                                           onPressed: () =>
                                               Navigator.of(ctx).pop(minutes),
@@ -758,11 +937,15 @@ class _EventDetailPageState extends State<EventDetailPage> {
                                     ),
                                   );
                                   if (selected == null || !mounted) return;
-                                  setState(() =>
-                                      _notificationMinutesBefore = selected);
-                                  if (!await _updateEventOnServer() && mounted) {
-                                    setState(() =>
-                                        _notificationMinutesBefore = previous);
+                                  setState(
+                                    () => _notificationMinutesBefore = selected,
+                                  );
+                                  if (!await _updateEventOnServer() &&
+                                      mounted) {
+                                    setState(
+                                      () =>
+                                          _notificationMinutesBefore = previous,
+                                    );
                                   }
                                 },
                                 child: Row(
@@ -770,9 +953,7 @@ class _EventDetailPageState extends State<EventDetailPage> {
                                       MainAxisAlignment.spaceBetween,
                                   children: [
                                     Text(
-                                      widget.isJapanese
-                                          ? '通知タイミング'
-                                          : 'Alert',
+                                      widget.isJapanese ? '通知タイミング' : 'Alert',
                                       style: const TextStyle(
                                         color: Colors.black,
                                         fontSize: 15,
@@ -783,27 +964,27 @@ class _EventDetailPageState extends State<EventDetailPage> {
                                         Text(
                                           _notificationMinutesBefore == 0
                                               ? (widget.isJapanese
-                                                  ? '予定の時刻'
-                                                  : 'At time of event')
+                                                    ? '予定の時刻'
+                                                    : 'At time of event')
                                               : _notificationMinutesBefore < 60
-                                                  ? (widget.isJapanese
-                                                      ? '$_notificationMinutesBefore分前'
-                                                      : '$_notificationMinutesBefore min before')
-                                                  : _notificationMinutesBefore ==
-                                                          60
-                                                      ? (widget.isJapanese
-                                                          ? '1時間前'
-                                                          : '1 hour before')
-                                                      : (widget.isJapanese
-                                                          ? '1日前'
-                                                          : '1 day before'),
+                                              ? (widget.isJapanese
+                                                    ? '$_notificationMinutesBefore分前'
+                                                    : '$_notificationMinutesBefore min before')
+                                              : _notificationMinutesBefore == 60
+                                              ? (widget.isJapanese
+                                                    ? '1時間前'
+                                                    : '1 hour before')
+                                              : (widget.isJapanese
+                                                    ? '1日前'
+                                                    : '1 day before'),
                                           style: const TextStyle(
                                             color: _appleSecondaryLabel,
                                           ),
                                         ),
                                         const SizedBox(width: 6),
                                         const Icon(
-                                          CupertinoIcons.chevron_up_chevron_down,
+                                          CupertinoIcons
+                                              .chevron_up_chevron_down,
                                           color: _appleSecondaryLabel,
                                           size: 16,
                                         ),
@@ -818,7 +999,7 @@ class _EventDetailPageState extends State<EventDetailPage> {
                       ),
 
                       // Card 3: Notes / Memo
-                      if (widget.event.description.isNotEmpty) ...[
+                      if (_eventDescription.isNotEmpty) ...[
                         const SizedBox(height: 16),
                         Container(
                           width: double.infinity,
@@ -840,7 +1021,7 @@ class _EventDetailPageState extends State<EventDetailPage> {
                               ),
                               const SizedBox(height: 6),
                               Text(
-                                widget.event.description,
+                                _eventDescription,
                                 style: const TextStyle(
                                   fontSize: 15,
                                   color: Colors.black87,

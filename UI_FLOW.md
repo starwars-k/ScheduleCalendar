@@ -17,4 +17,8 @@ The authenticated app opens on the Calendar tab. The bottom navigation provides 
 
 ## Calendar Job Associations
 
-Calendar events may carry an optional `jobId`. The Payroll page uses that association to attribute shift time to the matching job profile. Job-profile API requests require the signed-in user's Bearer token and only expose that user's profiles.
+1. Tap the Calendar header’s **+** button to choose **New Event** or **Add Job Shift**.
+2. **Add Job Shift** opens an Apple-style **Select Job** sheet listing each saved job’s title, place, and salary summary. Use **+ New Job** to create a profile without leaving Calendar.
+3. Selecting a job opens the event sheet with `eventType` set to `Job`, `jobId` set to the selected profile, the title filled from the job title, and Notes filled from its place.
+4. When creating or editing an event, choosing the `Job` calendar type opens the same job selector. The linked-job row can be used to change the selection. Event details also allow selecting or changing the linked job.
+5. Saving the event refreshes calendar data; Payroll attributes its hours or workdays to the linked job. Job-profile API requests require the signed-in user's Bearer token and only expose that user's profiles.
