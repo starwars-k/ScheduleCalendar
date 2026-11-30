@@ -1,0 +1,147 @@
+package com.keito.calendar_backend;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.*;
+
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+
+@RestController
+@RequestMapping("/api/jobs")
+public class JobController {
+    private static final Set<String> SALARY_TYPES = Set.of("YEARLY", "MONTHLY", "DAILY", "HOURLY");
+
+    private final JobRepository jobRepository;
+    private final EventRepository eventRepository;
+    private final UserRepository userRepository;
+    private final AuthService authService;
+
+    public JobController(
+            JobRepository jobRepository,
+            EventRepository eventRepository,
+            UserRepository userRepository,
+            AuthService authService
+    ) {
+        this.jobRepository = jobRepository;
+        this.eventRepository = eventRepository;
+        this.userRepository = userRepository;
+        this.authService = authService;
+    }
+
+    private Optional<User> getAuthenticatedUser(String authHeader) {
+        if (authHeader == null || !authHeader.startsWith("Bearer ")) {
+            return Optional.empty();
+        }
+        return authService.parseUserIdFromToken(authHeader.substring(7))
+                .flatMap(userRepository::findById);
+    }
+
+    private String validate(Job request) {
+        if (request.getTitle() == null || request.getTitle().isBlank()) {
+            return "Title is required";
+        }
+        if (request.getSalaryType() == null
+                || !SALARY_TYPES.contains(request.getSalaryType().trim().toUpperCase())) {
+            return "Salary type must be YEARLY, MONTHLY, DAILY, or HOURLY";
+        }
+        BigDecimal amount = request.getSalaryAmount();
+        if (amount == null || amount.signum() < 0) {
+            return "Salary amount must be zero or greater";
+        }
+        return null;
+    }
+
+    @GetMapping
+    @Transactional(readOnly = true)
+    public ResponseEntity<?> getJobs(
+            @RequestHeader(value = "Authorization", required = false) String authHeader
+    ) {
+        Optional<User> user = getAuthenticatedUser(authHeader);
+        if (user.isEmpty()) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "Unauthorized"));
+        }
+        List<Job> jobs = jobRepository.findByUserIdOrderByCreatedAtDesc(user.get().getId());
+        return ResponseEntity.ok(jobs);
+    }
+
+    @PostMapping
+    @Transactional
+    public ResponseEntity<?> createJob(
+            @RequestHeader(value = "Authorization", required = false) String authHeader,
+            @RequestBody Job request
+    ) {
+        Optional<User> user = getAuthenticatedUser(authHeader);
+        if (user.isEmpty()) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "Unauthorized"));
+        }
+        String validationError = validate(request);
+        if (validationError != null) {
+            return ResponseEntity.badRequest().body(Map.of("error", validationError));
+        }
+
+        Job job = new Job();
+        job.setUserId(user.get().getId());
+        copyEditableFields(request, job);
+        return ResponseEntity.status(HttpStatus.CREATED).body(jobRepository.save(job));
+    }
+
+    @PutMapping("/{id}")
+    @Transactional
+    public ResponseEntity<?> updateJob(
+            @RequestHeader(value = "Authorization", required = false) String authHeader,
+            @PathVariable Long id,
+            @RequestBody Job request
+    ) {
+        Optional<User> user = getAuthenticatedUser(authHeader);
+        if (user.isEmpty()) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "Unauthorized"));
+        }
+        Optional<Job> existing = jobRepository.findByIdAndUserId(id, user.get().getId());
+        if (existing.isEmpty()) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Job not found"));
+        }
+        String validationError = validate(request);
+        if (validationError != null) {
+            return ResponseEntity.badRequest().body(Map.of("error", validationError));
+        }
+
+        Job job = existing.get();
+        copyEditableFields(request, job);
+        return ResponseEntity.ok(jobRepository.save(job));
+    }
+
+    @DeleteMapping("/{id}")
+    @Transactional
+    public ResponseEntity<?> deleteJob(
+            @RequestHeader(value = "Authorization", required = false) String authHeader,
+            @PathVariable Long id
+    ) {
+        Optional<User> user = getAuthenticatedUser(authHeader);
+        if (user.isEmpty()) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "Unauthorized"));
+        }
+        Optional<Job> existing = jobRepository.findByIdAndUserId(id, user.get().getId());
+        if (existing.isEmpty()) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Job not found"));
+        }
+
+        eventRepository.findByJobIdAndUserId(id, user.get().getId()).forEach(event -> {
+            event.setJobId(null);
+            eventRepository.save(event);
+        });
+        jobRepository.delete(existing.get());
+        return ResponseEntity.noContent().build();
+    }
+
+    private void copyEditableFields(Job source, Job target) {
+        target.setTitle(source.getTitle().trim());
+        target.setPlace(source.getPlace() == null ? "" : source.getPlace().trim());
+        target.setSalaryType(source.getSalaryType().trim().toUpperCase());
+        target.setSalaryAmount(source.getSalaryAmount());
+    }
+}

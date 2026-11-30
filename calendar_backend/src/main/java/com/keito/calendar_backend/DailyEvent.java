@@ -38,6 +38,8 @@ public class DailyEvent {
     private String description;
     private String eventType;
     private String seriesId;
+    @Column(name = "job_id")
+    private Long jobId;
     @JsonProperty("isTodo")
     @Column(nullable = false, columnDefinition = "boolean default false")
     private boolean isTodo = false;
@@ -103,6 +105,9 @@ public class DailyEvent {
 
     public String getSeriesId(){return seriesId;}
     public void setSeriesId(String seriesId){this.seriesId = seriesId;}
+
+    public Long getJobId() { return jobId; }
+    public void setJobId(Long jobId) { this.jobId = jobId; }
 
     public String getEventTimezone(){return eventTimezone;}
     public void setEventTimezone(String eventTimezone){this.eventTimezone = eventTimezone;}
