@@ -4,13 +4,8 @@ Last updated: 2026-11-30
 
 ## In Progress / Open Branches & Issues
 
-- **Current task:** `feat/workspace-reorg-and-owner-app` (Issue #25 reconciliation; Issue #25 is fully implemented via PR #21).
-- **Open Pull Requests:** [PR #44](https://github.com/starwars-k/ScheduleCalendar/pull/44), closing Issue #43 on merge.
-- - **Open issues with unchecked checklists, although implementation has merged:**
-  - [Issue #22](https://github.com/starwars-k/ScheduleCalendar/issues/22) — Issue-First rules; implemented in [PR #34](https://github.com/starwars-k/ScheduleCalendar/pull/34) and closed.
-  - [Issue #23](https://github.com/starwars-k/ScheduleCalendar/issues/23) — Job Settings; implemented in [PR #19](https://github.com/starwars-k/ScheduleCalendar/pull/19).
-  - [Issue #24](https://github.com/starwars-k/ScheduleCalendar/issues/24) — Payroll circle dashboard; implemented in [PR #20](https://github.com/starwars-k/ScheduleCalendar/pull/20).
-  - [Issue #25](https://github.com/starwars-k/ScheduleCalendar/issues/25) — Calendar shift payroll details; implemented in [PR #21](https://github.com/starwars-k/ScheduleCalendar/pull/21).
+- **Current task:** `feat/workspace-reorg-and-owner-app` (Issue #47 / Owner app and workspace reorganization).
+- **Open Pull Requests:** [PR #47](https://github.com/starwars-k/ScheduleCalendar/pull/47) (Reorganize workspace under Project/ScheduleCalendar and add Owner app).
 
 ## Recently Completed Features & PRs
 
@@ -26,6 +21,7 @@ Last updated: 2026-11-30
 | 2026-11-30 | [PR #40](https://github.com/starwars-k/ScheduleCalendar/pull/40) | Added per-shift salary for unlinked jobs and simplified Payroll period controls and worked-hour totals. | Backend `./mvnw test-compile` and focused Flutter tests passed. Strict Flutter analysis reported baseline info-level diagnostics; `--no-fatal-infos` passed. |
 | 2026-11-30 | [PR #42](https://github.com/starwars-k/ScheduleCalendar/pull/42) | Added custom weekday recurrence and the 24-hour Calendar Day timeline. | Focused Flutter model tests and backend recurrence tests passed; `flutter analyze --no-fatal-infos` and `./mvnw test-compile` passed. |
 | 2026-11-30 | Issue #45 | Hardened user data isolation and ownership checks for all user endpoints and entity endpoints. | `./mvnw test -Dtest=UserDataIsolationTest...` passed. `flutter analyze --no-fatal-infos` passed. |
+| 2026-11-30 | [PR #47](https://github.com/starwars-k/ScheduleCalendar/pull/47) | Reorganized repository workspace under `Project/ScheduleCalendar/` and added the Owner app (`Project/Owner/`) with inquiry triage controls and historical version selector. | `./mvnw test -Dtest=InquiryControllerTest,AuthServicePasswordResetTest` and `flutter analyze --no-fatal-infos` passed successfully. |
 
 
 ## Workspace Structure & Owner App
@@ -37,6 +33,7 @@ Last updated: 2026-11-30
 
 ## Next Planned Tasks
 
-1. Merge user data isolation hardening PR for [Issue #45](https://github.com/starwars-k/ScheduleCalendar/issues/45).
-2. Reconcile open issues [#22](https://github.com/starwars-k/ScheduleCalendar/issues/22)–[#25](https://github.com/starwars-k/ScheduleCalendar/issues/25) and review the stale remote branch refs listed above.
+1. Review and merge PR #47.
+2. Address any remaining open issues or branch housekeeping.
+
 
