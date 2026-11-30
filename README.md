@@ -51,7 +51,7 @@ A full-stack schedule, task, and part-time income management application built w
 * **Bilingual Support:** Full English (`en`) and Japanese (`ja`) support across both the UI and backend-generated events.
 * **Birthday Events:** Saving a birthday creates yearly all-day events from the birth year through `currentYear + 9`. The Settings toggle (on by default) controls whether event titles include age.
 * **Profile & Account Security:** Edit account details, change passwords, request an email-delivered password reset code, log out with confirmation, or permanently delete the account. Password reset uses SMTP or the Resend HTTPS API; the reset code is not returned by the API.
-* **Settings Inquiry Form:** Contact support or request a feature from Settings in English or Japanese. Submissions create a GitHub issue; calendar/app-related requests or explicit Copilot opt-ins receive the `copilot-auto-update` label and are assigned to Copilot by GitHub Actions. The form warns users that issue content is public.
+* **Settings Inquiry Form:** Contact support or request a feature from Settings in English or Japanese. Every authenticated user's request is evaluated by content, not account identity. Copilot auto-update requires explicit opt-in, a subject of at least four characters, details of at least ten characters, and a request that is not personal account support. UI changes and bug fixes qualify; new features must match Calendar, To-Do List, or Payroll keywords. Eligible issues receive `copilot-auto-update`; other submissions receive `needs-owner-approval`. The form explains the rules and shows the live eligibility reason.
 * **Credential Protection:** Passwords use PBKDF2-HMAC-SHA256 hashing and API access uses signed Bearer tokens.
 
 ---
@@ -131,7 +131,7 @@ ScheduleCalendar/
 | **Jobs** | `PUT /api/jobs/{id}`, `DELETE /api/jobs/{id}` | Update or delete a job profile; deleting a job unlinks its calendar events and bonuses |
 | **Bonuses** | `GET /api/bonuses`, `POST /api/bonuses` | List or create bonus-pay records, optionally linked to an owned job |
 | **Bonuses** | `PUT /api/bonuses/{id}`, `DELETE /api/bonuses/{id}` | Update or delete an authenticated user's bonus-pay record |
-| **Inquiries** | `POST /api/inquiries` | Submit an authenticated Settings inquiry; creates a GitHub issue and marks app-related or opted-in requests for Copilot |
+| **Inquiries** | `POST /api/inquiries` | Submit an authenticated Settings inquiry; creates a GitHub issue with content-based eligibility, rule category, reason, and approval/Copilot labels |
 | **Health** | `GET /api/health` | Service health check and cold-start warm-up endpoint |
 
 ---
@@ -147,7 +147,7 @@ ScheduleCalendar/
    AUTH_SECRET=<a-long-random-secret>
    GITHUB_TOKEN=<GitHub-token-with-issues-write-access>
    ```
-   `GITHUB_TOKEN` is required for the Settings inquiry form to create repository issues. The repository must have the `user-inquiry` and `copilot-auto-update` labels; the workflow grants Copilot assignment only to issues carrying the latter label.
+   `GITHUB_TOKEN` is required for the Settings inquiry form to create repository issues. The repository must have the `user-inquiry`, `copilot-auto-update`, and `needs-owner-approval` labels; the workflow grants Copilot assignment only to issues carrying `copilot-auto-update`.
 2. Configure email delivery if you want to use password reset:
    ```env
    MAIL_HOST=<smtp-host>
