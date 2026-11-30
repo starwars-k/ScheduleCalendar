@@ -28,6 +28,22 @@ public class EventController {
     private record HolidayEntry(LocalDate date, String localName, String englishName) {}
     private record CachedHolidays(Instant fetchedAt, List<HolidayEntry> entries) {}
     private final Map<String, CachedHolidays> holidayCache = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final List<DayOfWeek> CUSTOM_REPEAT_DAY_ORDER = List.of(
+            DayOfWeek.SUNDAY,
+            DayOfWeek.MONDAY,
+            DayOfWeek.TUESDAY,
+            DayOfWeek.WEDNESDAY,
+            DayOfWeek.THURSDAY,
+            DayOfWeek.FRIDAY,
+            DayOfWeek.SATURDAY);
+    private static final Map<String, DayOfWeek> CUSTOM_REPEAT_DAY_BY_TOKEN = Map.of(
+            "SUN", DayOfWeek.SUNDAY,
+            "MON", DayOfWeek.MONDAY,
+            "TUE", DayOfWeek.TUESDAY,
+            "WED", DayOfWeek.WEDNESDAY,
+            "THU", DayOfWeek.THURSDAY,
+            "FRI", DayOfWeek.FRIDAY,
+            "SAT", DayOfWeek.SATURDAY);
 
     private final AuthService authService;
     private final TodoRepository todoRepository;
@@ -179,6 +195,7 @@ public class EventController {
                 occurrence.setStartTimezone(startZone.getId());
                 occurrence.setEndTimezone(endZone.getId());
                 occurrence.setRepeatType("Yearly");
+                occurrence.setRepeatDays(latest.getRepeatDays());
                 occurrence.setEndOn(latest.getEndOn());
                 occurrence.setRepeatEndOn(latest.getRepeatEndOn());
                 occurrence.setSeriesId(entry.getKey());
@@ -326,6 +343,57 @@ public class EventController {
         };
     }
 
+    private boolean isCustomRepeat(DailyEvent event) {
+        return "CUSTOM".equalsIgnoreCase(event.getRepeatType());
+    }
+
+    private boolean hasValidRepeatDays(DailyEvent event) {
+        if (!Boolean.TRUE.equals(event.getIsRepeating()) || !isCustomRepeat(event)) {
+            return true;
+        }
+        if (event.getRepeatDays() == null || event.getRepeatDays().isBlank()) {
+            return false;
+        }
+        Set<String> selected = new HashSet<>();
+        for (String token : event.getRepeatDays().split(",")) {
+            String normalized = token.trim().toUpperCase(Locale.ROOT);
+            if (!CUSTOM_REPEAT_DAY_BY_TOKEN.containsKey(normalized) || !selected.add(normalized)) {
+                return false;
+            }
+        }
+        return !selected.isEmpty();
+    }
+
+    private Set<DayOfWeek> customRepeatDays(DailyEvent event) {
+        Set<DayOfWeek> days = new HashSet<>();
+        if (event.getRepeatDays() == null) return days;
+        for (String token : event.getRepeatDays().split(",")) {
+            DayOfWeek day = CUSTOM_REPEAT_DAY_BY_TOKEN.get(token.trim().toUpperCase(Locale.ROOT));
+            if (day != null) days.add(day);
+        }
+        return days;
+    }
+
+    private String normalizedRepeatDays(DailyEvent event) {
+        if (!isCustomRepeat(event)) return null;
+        Set<DayOfWeek> selected = customRepeatDays(event);
+        return CUSTOM_REPEAT_DAY_ORDER.stream()
+                .filter(selected::contains)
+                .map(day -> CUSTOM_REPEAT_DAY_BY_TOKEN.entrySet().stream()
+                        .filter(entry -> entry.getValue() == day)
+                        .map(Map.Entry::getKey)
+                        .findFirst()
+                        .orElseThrow())
+                .collect(java.util.stream.Collectors.joining(","));
+    }
+
+    private int daysUntilCustomRepeatDay(ZonedDateTime start, Set<DayOfWeek> days) {
+        for (int offset = 1; offset <= 7; offset++) {
+            if (days.contains(start.plusDays(offset).getDayOfWeek())) return offset;
+        }
+        return 0;
+    }
+
     private String defaultEventTitle(User user, String title) {
         if (title != null && !title.isBlank()) return title.trim();
         return "ja".equalsIgnoreCase(user.getLanguage()) ? "新規予定" : "New Event";
@@ -371,9 +439,10 @@ public class EventController {
         }
 
         User user = userOpt.get();
-        if (!hasValidShiftPayrollFields(event)) {
+        if (!hasValidShiftPayrollFields(event) || !hasValidRepeatDays(event)) {
             return ResponseEntity.badRequest().body(Map.of("error", "Invalid shift payroll fields"));
         }
+        event.setRepeatDays(normalizedRepeatDays(event));
         normalizeShiftSalary(event);
         if (event.getJobId() != null
                 && jobRepository.findByIdAndUserId(event.getJobId(), user.getId()).isEmpty()) {
@@ -445,11 +514,21 @@ public class EventController {
                 ? ZonedDateTime.of(event.getRepeatEndOn(), startZone)
                 : defaultRepeatLimit(baseStart, event.getRepeatType());
 
+        boolean customRepeat = isCustomRepeat(event);
+        Set<DayOfWeek> customDays = customRepeat ? customRepeatDays(event) : Set.of();
         int safetyCount = 0;
-        while(safetyCount < 366){
-            ZonedDateTime currentStart = advanceByRepeatType(baseStart, event.getRepeatType(), safetyCount);
-            ZonedDateTime currentEnd = advanceByRepeatType(baseEnd, event.getRepeatType(), safetyCount);
+        int dayOffset = 0;
+        int occurrenceLimit = customRepeat ? 10000 : 366;
+        while (safetyCount < occurrenceLimit) {
+            ZonedDateTime currentStart = customRepeat
+                    ? baseStart.plusDays(dayOffset)
+                    : advanceByRepeatType(baseStart, event.getRepeatType(), safetyCount);
+            ZonedDateTime currentEnd = customRepeat
+                    ? baseEnd.plusDays(dayOffset)
+                    : advanceByRepeatType(baseEnd, event.getRepeatType(), safetyCount);
+            if (customRepeat) dayOffset++;
             if(currentStart.isAfter(limitDate)) break;
+            if (customRepeat && !customDays.contains(currentStart.getDayOfWeek())) continue;
 
             DailyEvent occurrence = new DailyEvent(
                     event.getTitle(),
@@ -465,6 +544,7 @@ public class EventController {
             occurrence.setStartTimezone(startZone.getId());
             occurrence.setEndTimezone(endZone.getId());
             occurrence.setRepeatType(event.getRepeatType());
+            occurrence.setRepeatDays(event.getRepeatDays());
             occurrence.setEndOn(Boolean.TRUE.equals(event.getEndOn()));
             occurrence.setRepeatEndOn(toUtc(event.getRepeatEndOn(), startZone));
             occurrence.setSeriesId(seriesId);
@@ -494,9 +574,10 @@ public class EventController {
         }
 
         User user = userOpt.get();
-        if (!hasValidShiftPayrollFields(updatedEvent)) {
+        if (!hasValidShiftPayrollFields(updatedEvent) || !hasValidRepeatDays(updatedEvent)) {
             return ResponseEntity.badRequest().body(Map.of("error", "Invalid shift payroll fields"));
         }
+        updatedEvent.setRepeatDays(normalizedRepeatDays(updatedEvent));
         normalizeShiftSalary(updatedEvent);
         if (updatedEvent.getJobId() != null
                 && jobRepository.findByIdAndUserId(updatedEvent.getJobId(), user.getId()).isEmpty()) {
@@ -512,6 +593,20 @@ public class EventController {
         ZoneId baseZone = resolveZoneId(updatedEvent.getEventTimezone(), userDefaultZone);
         ZoneId startZone = resolveZoneId(updatedEvent.getStartTimezone(), baseZone);
         ZoneId endZone = resolveZoneId(updatedEvent.getEndTimezone(), startZone);
+        if (Boolean.TRUE.equals(updatedEvent.getIsRepeating()) && isCustomRepeat(updatedEvent)) {
+            Set<DayOfWeek> customDays = customRepeatDays(updatedEvent);
+            ZonedDateTime requestedStart = ZonedDateTime.of(updatedEvent.getStartTime(), startZone);
+            int daysToNextSelectedDay = customDays.contains(requestedStart.getDayOfWeek())
+                    ? 0
+                    : daysUntilCustomRepeatDay(requestedStart, customDays);
+            if (daysToNextSelectedDay > 0) {
+                updatedEvent.setStartTime(requestedStart.plusDays(daysToNextSelectedDay).toLocalDateTime());
+                updatedEvent.setEndTime(
+                        ZonedDateTime.of(updatedEvent.getEndTime(), endZone)
+                                .plusDays(daysToNextSelectedDay)
+                                .toLocalDateTime());
+            }
+        }
         boolean shouldRepeat = Boolean.TRUE.equals(updatedEvent.getIsRepeating())
             && updatedEvent.getRepeatType() != null
             && !updatedEvent.getRepeatType().equals("None");
@@ -522,6 +617,7 @@ public class EventController {
         existing.setIsAllDay(Boolean.TRUE.equals(updatedEvent.getIsAllDay()));
         existing.setIsNotificationEnabled(Boolean.TRUE.equals(updatedEvent.getIsNotificationEnabled()));
         existing.setNotificationMinutesBefore(updatedEvent.getNotificationMinutesBefore());
+        existing.setRepeatDays(updatedEvent.getRepeatDays());
         existing.setJobId(updatedEvent.getJobId());
         copyShiftPayrollFields(updatedEvent, existing);
 
@@ -608,11 +704,21 @@ public class EventController {
                 ? ZonedDateTime.of(updatedEvent.getRepeatEndOn(), startZone)
                 : defaultRepeatLimit(baseStart, updatedEvent.getRepeatType());
 
+        boolean customRepeat = isCustomRepeat(updatedEvent);
+        Set<DayOfWeek> customDays = customRepeat ? customRepeatDays(updatedEvent) : Set.of();
         int safetyCount = 1;
-        while (safetyCount < 366) {
-            ZonedDateTime currentStart = advanceByRepeatType(baseStart, updatedEvent.getRepeatType(), safetyCount);
-            ZonedDateTime currentEnd = advanceByRepeatType(baseEnd, updatedEvent.getRepeatType(), safetyCount);
+        int dayOffset = 1;
+        int occurrenceLimit = customRepeat ? 10000 : 366;
+        while (safetyCount < occurrenceLimit) {
+            ZonedDateTime currentStart = customRepeat
+                    ? baseStart.plusDays(dayOffset)
+                    : advanceByRepeatType(baseStart, updatedEvent.getRepeatType(), safetyCount);
+            ZonedDateTime currentEnd = customRepeat
+                    ? baseEnd.plusDays(dayOffset)
+                    : advanceByRepeatType(baseEnd, updatedEvent.getRepeatType(), safetyCount);
+            if (customRepeat) dayOffset++;
             if (currentStart.isAfter(limitDate)) break;
+            if (customRepeat && !customDays.contains(currentStart.getDayOfWeek())) continue;
 
             String occurrenceTitle = existing.getTitle();
             if ("Birthday".equalsIgnoreCase(updatedEvent.getEventType())
@@ -638,6 +744,7 @@ public class EventController {
             occurrence.setStartTimezone(startZone.getId());
             occurrence.setEndTimezone(endZone.getId());
             occurrence.setRepeatType(updatedEvent.getRepeatType());
+            occurrence.setRepeatDays(updatedEvent.getRepeatDays());
             occurrence.setEndOn(Boolean.TRUE.equals(updatedEvent.getEndOn()));
             occurrence.setRepeatEndOn(toUtc(updatedEvent.getRepeatEndOn(), startZone));
             occurrence.setSeriesId(seriesId);

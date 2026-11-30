@@ -2,6 +2,22 @@ import 'package:calendar_frontend/event_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('round-trips custom weekly repeat weekdays', () {
+    final event = DailyEvent.fromJson({
+      'title': 'Recurring event',
+      'startTime': '2026-03-02T09:00:00Z',
+      'endTime': '2026-03-02T10:00:00Z',
+      'eventType': 'Personal',
+      'isRepeating': true,
+      'repeatType': 'CUSTOM',
+      'repeatDays': 'SUN,MON,WED',
+    });
+
+    expect(event.repeatType, 'CUSTOM');
+    expect(event.repeatDays, 'SUN,MON,WED');
+    expect(event.toJson(), containsPair('repeatDays', 'SUN,MON,WED'));
+  });
+
   test('round-trips job shift payroll fields with safe defaults', () {
     final event = DailyEvent.fromJson({
       'title': 'Shift',

@@ -32,6 +32,7 @@ public class DailyEvent {
     @JsonProperty("isRepeating")
     private boolean isRepeating;
     private String repeatType;
+    private String repeatDays;
     private boolean endOn;
     @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd'T'HH:mm:ss.SSS")
     private LocalDateTime repeatEndOn;
@@ -103,6 +104,9 @@ public class DailyEvent {
 
     public String getRepeatType(){return repeatType;}
     public void setRepeatType(String repeatType){this.repeatType = repeatType;}
+
+    public String getRepeatDays() { return repeatDays; }
+    public void setRepeatDays(String repeatDays) { this.repeatDays = repeatDays; }
 
     public boolean getEndOn(){return endOn;}
     public void setEndOn(boolean endOn){this.endOn = endOn;}

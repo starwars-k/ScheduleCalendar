@@ -11,6 +11,7 @@ class DailyEvent {
   final bool isAllDay;
   final bool isRepeating;
   final String? repeatType;
+  final String? repeatDays;
   final bool? endOn;
   final DateTime? repeatEndOn;
   final String? seriesId;
@@ -37,6 +38,7 @@ class DailyEvent {
     this.startTimezone = 'UTC',
     this.endTimezone = 'UTC',
     required this.repeatType,
+    this.repeatDays,
     required this.isAllDay,
     required this.isRepeating,
     this.repeatEndOn,
@@ -80,6 +82,7 @@ class DailyEvent {
       isAllDay: json['isAllDay'] ?? false,
       isRepeating: json['isRepeating'] ?? false,
       repeatType: json['repeatType']?.toString(),
+      repeatDays: json['repeatDays']?.toString(),
       repeatEndOn: json['repeatEndOn'] != null
           ? DateTime.parse(json['repeatEndOn'].toString())
           : null,
@@ -220,6 +223,7 @@ class DailyEvent {
     'isAllDay': isAllDay,
     'isRepeating': isRepeating,
     'repeatType': repeatType,
+    'repeatDays': repeatDays,
     'repeatEndOn': repeatEndOn?.toIso8601String(),
     'endOn': endOn,
     'seriesId': seriesId,

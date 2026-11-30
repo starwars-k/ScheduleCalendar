@@ -19,6 +19,7 @@ import 'package:flutter/services.dart';
 
 import 'dart:convert';
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:ui';
 
 const String kBackendBaseUrl = String.fromEnvironment(
@@ -182,6 +183,20 @@ class _AuthGatePageState extends State<AuthGatePage> {
   }
 }
 
+class _CalendarTimelineBlock {
+  final DailyEvent event;
+  final int startMinute;
+  final int endMinute;
+  final int lane;
+
+  const _CalendarTimelineBlock({
+    required this.event,
+    required this.startMinute,
+    required this.endMinute,
+    required this.lane,
+  });
+}
+
 class CalendarPage extends StatefulWidget {
   final String authToken;
   final String username;
@@ -222,6 +237,7 @@ class _CalendarPageState extends State<CalendarPage> {
   DateTime _endTime = DateTime.now().add(const Duration(hours: 1));
   bool _isAllDay = false;
   bool _isRepeating = false;
+  Set<String> _repeatDays = {};
   bool _endOn = false;
   bool _isTodo = false;
   bool _setDueTime = false;
@@ -235,7 +251,9 @@ class _CalendarPageState extends State<CalendarPage> {
   DateTime _repeatEndDate = DateTime.now().add(const Duration(days: 1));
   CalendarFormat _calendarFormat = CalendarFormat.month;
   bool _isYearView = false;
+  bool _isDayView = false;
   ScrollController? _yearScrollController;
+  Timer? _dayTimelineTimer;
   List<DailyEvent> _events = [];
   Set<int> _highPriorityTodoEventIds = {};
 
@@ -293,7 +311,37 @@ class _CalendarPageState extends State<CalendarPage> {
     'Biweekly',
     'Monthly',
     'Yearly',
+    'CUSTOM',
   ];
+  static const List<String> _repeatDayTokens = [
+    'SUN',
+    'MON',
+    'TUE',
+    'WED',
+    'THU',
+    'FRI',
+    'SAT',
+  ];
+  static const List<String> _repeatDayLabelsEn = [
+    'Sun',
+    'Mon',
+    'Tue',
+    'Wed',
+    'Thu',
+    'Fri',
+    'Sat',
+  ];
+  static const List<String> _repeatDayLabelsJa = [
+    '日',
+    '月',
+    '火',
+    '水',
+    '木',
+    '金',
+    '土',
+  ];
+
+  String _repeatDayToken(DateTime date) => _repeatDayTokens[date.weekday % 7];
 
   Color _getEventColor(String type) {
     switch (type) {
@@ -348,11 +396,15 @@ class _CalendarPageState extends State<CalendarPage> {
     _endTimezone = _defaultUserTimezone();
     _initLoadEvents();
     _startNotificationChecker();
+    _dayTimelineTimer = Timer.periodic(const Duration(minutes: 1), (_) {
+      if (mounted && _isDayView) setState(() {});
+    });
   }
 
   @override
   void dispose() {
     _notificationTimer?.cancel();
+    _dayTimelineTimer?.cancel();
     _yearScrollController?.dispose();
     _titleController.dispose();
     _memoController.dispose();
@@ -530,12 +582,61 @@ class _CalendarPageState extends State<CalendarPage> {
     }
   }
 
+  Future<void> _navigateCalendarPeriod(int offset) async {
+    final currentDate = _isDayView ? _selectedDay : _focusedDay;
+    final targetDate = _isDayView
+        ? DateTime(
+            currentDate.year,
+            currentDate.month,
+            currentDate.day + offset,
+          )
+        : DateTime(currentDate.year, currentDate.month + offset, 1);
+    setState(() {
+      _focusedDay = targetDate;
+      if (_isDayView) _selectedDay = targetDate;
+    });
+    await fetchEventsFromJava(targetYear: targetDate.year, silent: true);
+  }
+
+  Future<void> _openEventDetails(BuildContext context, DailyEvent event) async {
+    final isJapanese = _activeSettings.language == 'ja';
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute<void>(
+        builder: (detailContext) => EventDetailPage(
+          event: event,
+          authToken: widget.authToken,
+          isJapanese: isJapanese,
+          currency: _activeSettings.currency,
+          onDelete: (id) => _deleteEvent(id),
+          onUpdate: () => fetchEventsFromJava(),
+          onEdit: (currentEventType) async {
+            final bool? isUpdated = await _showAddEventDialog(
+              detailContext,
+              event.displayEffectiveTime,
+              eventToEdit: event,
+              initialEventType: currentEventType,
+            );
+            if (isUpdated == true && detailContext.mounted) {
+              Navigator.pop(detailContext);
+            }
+          },
+          allEventTypes: _eventTypes,
+          onEventTypeChanged: (newType) {
+            setState(() => _eventType = newType);
+          },
+        ),
+      ),
+    );
+  }
+
   Future<bool?> _showAddEventDialog(
     BuildContext context,
     DateTime initialDate, {
     DailyEvent? eventToEdit,
     String? initialEventType,
     PayrollJob? initialJob,
+    DateTime? initialStartTime,
   }) async {
     final bool isEditing = eventToEdit != null;
     _titleController.text =
@@ -562,8 +663,7 @@ class _CalendarPageState extends State<CalendarPage> {
     _allowanceController.text = isEditing
         ? _formatPayrollAmount(eventToEdit.allowanceAmount)
         : '0';
-    _shiftSalaryController.text =
-        isEditing && eventToEdit.shiftSalary != null
+    _shiftSalaryController.text = isEditing && eventToEdit.shiftSalary != null
         ? _formatPayrollAmount(eventToEdit.shiftSalary!)
         : '';
     final DateTime now = DateTime.now();
@@ -576,6 +676,7 @@ class _CalendarPageState extends State<CalendarPage> {
         : null;
     _startTime =
         previousStartTime ??
+        initialStartTime ??
         DateTime(
           initialDate.year,
           initialDate.month,
@@ -608,6 +709,16 @@ class _CalendarPageState extends State<CalendarPage> {
             _repeatOptions.contains(eventToEdit.repeatType))
         ? eventToEdit.repeatType!
         : (_isRepeating ? 'Daily' : 'None');
+    _repeatDays = isEditing && eventToEdit.repeatDays != null
+        ? eventToEdit.repeatDays!
+              .split(',')
+              .map((day) => day.trim().toUpperCase())
+              .where(_repeatDayTokens.contains)
+              .toSet()
+        : {};
+    if (_repeatType == 'CUSTOM' && _repeatDays.isEmpty) {
+      _repeatDays.add(_repeatDayToken(_startTime));
+    }
     _endOn = isEditing
         ? (eventToEdit.endOn ?? (eventToEdit.repeatEndOn != null))
         : false;
@@ -636,6 +747,8 @@ class _CalendarPageState extends State<CalendarPage> {
             return '毎月';
           case 'Yearly':
             return '毎年';
+          case 'CUSTOM':
+            return '曜日指定（日〜土）';
           case 'None':
           default:
             return 'しない';
@@ -652,6 +765,8 @@ class _CalendarPageState extends State<CalendarPage> {
           return 'Every Month';
         case 'Yearly':
           return 'Every Year';
+        case 'CUSTOM':
+          return 'Custom (Sun - Sat)';
         case 'None':
         default:
           return 'Never';
@@ -850,6 +965,22 @@ class _CalendarPageState extends State<CalendarPage> {
                 );
                 return;
               }
+            }
+            if (!_isTodo &&
+                _isRepeating &&
+                _repeatType == 'CUSTOM' &&
+                _repeatDays.isEmpty) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  behavior: SnackBarBehavior.floating,
+                  content: Text(
+                    isJapanese
+                        ? '繰り返す曜日を1つ以上選択してください'
+                        : 'Select at least one weekday for this repeat.',
+                  ),
+                ),
+              );
+              return;
             }
             if (isEditing && eventToEdit.id != null) {
               globalLoading.value = true;
@@ -1702,6 +1833,12 @@ class _CalendarPageState extends State<CalendarPage> {
                                           } else {
                                             _isRepeating = true;
                                             _repeatType = selected;
+                                            if (selected == 'CUSTOM' &&
+                                                _repeatDays.isEmpty) {
+                                              _repeatDays.add(
+                                                _repeatDayToken(_startTime),
+                                              );
+                                            }
                                             final minYearlyEnd = DateTime(
                                               _startTime.year + 1,
                                               _startTime.month,
@@ -1759,6 +1896,88 @@ class _CalendarPageState extends State<CalendarPage> {
                                         ),
                                       ),
                                     ),
+                                    if (_isRepeating &&
+                                        _repeatType == 'CUSTOM') ...[
+                                      Padding(
+                                        padding: const EdgeInsets.fromLTRB(
+                                          12,
+                                          8,
+                                          12,
+                                          10,
+                                        ),
+                                        child: Row(
+                                          children: List.generate(
+                                            _repeatDayTokens.length,
+                                            (index) {
+                                              final token =
+                                                  _repeatDayTokens[index];
+                                              final isSelected = _repeatDays
+                                                  .contains(token);
+                                              final label = isJapanese
+                                                  ? _repeatDayLabelsJa[index]
+                                                  : _repeatDayLabelsEn[index];
+                                              return Expanded(
+                                                child: Padding(
+                                                  padding:
+                                                      const EdgeInsets.symmetric(
+                                                        horizontal: 2,
+                                                      ),
+                                                  child: GestureDetector(
+                                                    behavior:
+                                                        HitTestBehavior.opaque,
+                                                    onTap: () {
+                                                      setDialogState(() {
+                                                        if (isSelected) {
+                                                          _repeatDays.remove(
+                                                            token,
+                                                          );
+                                                        } else {
+                                                          _repeatDays.add(
+                                                            token,
+                                                          );
+                                                        }
+                                                      });
+                                                    },
+                                                    child: AnimatedContainer(
+                                                      duration: const Duration(
+                                                        milliseconds: 150,
+                                                      ),
+                                                      height: 34,
+                                                      decoration: BoxDecoration(
+                                                        color: isSelected
+                                                            ? const Color(
+                                                                0xFFFF3B30,
+                                                              )
+                                                            : const Color(
+                                                                0xFFF2F2F7,
+                                                              ),
+                                                        borderRadius:
+                                                            BorderRadius.circular(
+                                                              18,
+                                                            ),
+                                                      ),
+                                                      alignment:
+                                                          Alignment.center,
+                                                      child: Text(
+                                                        label,
+                                                        style: TextStyle(
+                                                          color: isSelected
+                                                              ? Colors.white
+                                                              : Colors.black87,
+                                                          fontSize: 12,
+                                                          fontWeight:
+                                                              FontWeight.w600,
+                                                        ),
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ),
+                                              );
+                                            },
+                                          ),
+                                        ),
+                                      ),
+                                    ],
                                     if (_isRepeating) ...[
                                       Padding(
                                         padding: const EdgeInsets.symmetric(
@@ -2674,6 +2893,9 @@ class _CalendarPageState extends State<CalendarPage> {
       'isAllDay': _isTodo ? !_setDueTime : _isAllDay,
       'isRepeating': _isTodo ? false : _isRepeating,
       'repeatType': (_isTodo || !_isRepeating) ? 'None' : _repeatType,
+      'repeatDays': !_isTodo && _isRepeating && _repeatType == 'CUSTOM'
+          ? _repeatDayTokens.where(_repeatDays.contains).join(',')
+          : null,
       'endOn': (!_isTodo && _isRepeating) ? _endOn : false,
       'repeatEndOn': (!_isTodo && _isRepeating && _endOn)
           ? _formatToBackendIso(
@@ -3408,8 +3630,12 @@ class _CalendarPageState extends State<CalendarPage> {
       final bool isCompact = screenWidth < 400;
       final String yearText = '${_focusedDay.year}';
       final String monthTitle = isJapanese
-          ? DateFormat('M月').format(_focusedDay)
-          : DateFormat('MMMM').format(_focusedDay);
+          ? (_isDayView
+                ? DateFormat('M月d日').format(_selectedDay)
+                : DateFormat('M月').format(_focusedDay))
+          : (_isDayView
+                ? DateFormat('EEE, MMM d').format(_selectedDay)
+                : DateFormat('MMMM').format(_focusedDay));
 
       String nonCalendarTitle = isJapanese ? 'To-Do リスト' : 'To-Do List';
       if (activeTab == 'payroll')
@@ -3466,7 +3692,10 @@ class _CalendarPageState extends State<CalendarPage> {
                         onTap: () {
                           _yearScrollController?.dispose();
                           _yearScrollController = null;
-                          setState(() => _isYearView = true);
+                          setState(() {
+                            _isYearView = true;
+                            _isDayView = false;
+                          });
                         },
                         child: Padding(
                           padding: const EdgeInsets.symmetric(
@@ -3495,7 +3724,7 @@ class _CalendarPageState extends State<CalendarPage> {
                         ),
                       ),
                       SizedBox(width: isCompact ? 6 : 10),
-                      // Month Title + Prev/Next Month Arrows
+                      // Month or Day Title + Previous / Next Navigation
                       Expanded(
                         child: Row(
                           children: [
@@ -3505,7 +3734,9 @@ class _CalendarPageState extends State<CalendarPage> {
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
-                                  fontSize: isCompact ? 22 : 28,
+                                  fontSize: _isDayView
+                                      ? (isCompact ? 15 : 17)
+                                      : (isCompact ? 22 : 28),
                                   fontWeight: FontWeight.w700,
                                   letterSpacing: -0.6,
                                   color: Colors.black,
@@ -3519,18 +3750,7 @@ class _CalendarPageState extends State<CalendarPage> {
                                 vertical: 2,
                               ),
                               minSize: 24,
-                              onPressed: () {
-                                final prev = DateTime(
-                                  _focusedDay.year,
-                                  _focusedDay.month - 1,
-                                  1,
-                                );
-                                setState(() => _focusedDay = prev);
-                                fetchEventsFromJava(
-                                  targetYear: prev.year,
-                                  silent: true,
-                                );
-                              },
+                              onPressed: () => _navigateCalendarPeriod(-1),
                               child: const Icon(
                                 CupertinoIcons.chevron_left,
                                 size: 15,
@@ -3543,22 +3763,33 @@ class _CalendarPageState extends State<CalendarPage> {
                                 vertical: 2,
                               ),
                               minSize: 24,
-                              onPressed: () {
-                                final next = DateTime(
-                                  _focusedDay.year,
-                                  _focusedDay.month + 1,
-                                  1,
-                                );
-                                setState(() => _focusedDay = next);
-                                fetchEventsFromJava(
-                                  targetYear: next.year,
-                                  silent: true,
-                                );
-                              },
+                              onPressed: () => _navigateCalendarPeriod(1),
                               child: const Icon(
                                 CupertinoIcons.chevron_right,
                                 size: 15,
                                 color: appleSecondaryLabel,
+                              ),
+                            ),
+                            CupertinoButton(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 5,
+                                vertical: 2,
+                              ),
+                              minSize: 30,
+                              onPressed: () => setState(() {
+                                _isDayView = !_isDayView;
+                                _isYearView = false;
+                                _focusedDay = _selectedDay;
+                              }),
+                              child: Text(
+                                _isDayView
+                                    ? (isJapanese ? '月' : 'Month')
+                                    : (isJapanese ? '日' : 'Day'),
+                                style: const TextStyle(
+                                  color: appleRed,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                ),
                               ),
                             ),
                           ],
@@ -3704,10 +3935,15 @@ class _CalendarPageState extends State<CalendarPage> {
             }).toList();
           },
           onDaySelected: (selectedDay, focusedDay) {
+            final yearChanged = selectedDay.year != _focusedDay.year;
             setState(() {
               _selectedDay = selectedDay;
               _focusedDay = focusedDay;
+              _isDayView = true;
             });
+            if (yearChanged) {
+              unawaited(fetchEventsFromJava(targetYear: selectedDay.year));
+            }
           },
           onFormatChanged: (format) => setState(() => _calendarFormat = format),
           onPageChanged: (focusedDay) {
@@ -3829,6 +4065,7 @@ class _CalendarPageState extends State<CalendarPage> {
               _focusedDay = targetDate;
               _selectedDay = targetDate;
               _isYearView = false;
+              _isDayView = false;
             });
             if (yearChanged) {
               await fetchEventsFromJava(targetYear: year);
@@ -4075,38 +4312,9 @@ class _CalendarPageState extends State<CalendarPage> {
                           borderRadius: BorderRadius.circular(12),
                           child: InkWell(
                             borderRadius: BorderRadius.circular(12),
-                            onTap: () {
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (context) => EventDetailPage(
-                                    event: event,
-                                    authToken: widget.authToken,
-                                    isJapanese: isJapanese,
-                                    currency: _activeSettings.currency,
-                                    onDelete: (id) => _deleteEvent(id),
-                                    onUpdate: () => fetchEventsFromJava(),
-                                    onEdit: (currentEventType) async {
-                                      final bool? isUpdated =
-                                          await _showAddEventDialog(
-                                            context,
-                                            event.displayEffectiveTime,
-                                            eventToEdit: event,
-                                            initialEventType: currentEventType,
-                                          );
-                                      if (isUpdated == true &&
-                                          context.mounted) {
-                                        Navigator.pop(context);
-                                      }
-                                    },
-                                    allEventTypes: _eventTypes,
-                                    onEventTypeChanged: (newType) {
-                                      setState(() => _eventType = newType);
-                                    },
-                                  ),
-                                ),
-                              );
-                            },
+                            onTap: () => unawaited(
+                              _openEventDetails(context, event),
+                            ),
                             child: Padding(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 12,
@@ -4241,6 +4449,301 @@ class _CalendarPageState extends State<CalendarPage> {
       );
     }
 
+    Widget buildDayTimeline(double availableWidth) {
+      const double hourHeight = 72;
+      const double timeColumnWidth = 52;
+      String timelineTimeLabel(DailyEvent event) {
+        if (event.isTodo) {
+          final label = isJapanese ? '期限' : 'Due';
+          return '$label ${DateFormat('HH:mm').format(event.displayEndTime)}';
+        }
+        final start = event.displayStartTime ?? event.displayEndTime;
+        return '${DateFormat('HH:mm').format(start)} – ${DateFormat('HH:mm').format(event.displayEndTime)}';
+      }
+
+      final dayStart = DateTime(
+        _selectedDay.year,
+        _selectedDay.month,
+        _selectedDay.day,
+      );
+      final dayEnd = dayStart.add(const Duration(days: 1));
+      final allDayEvents = _selectedEvents
+          .where((event) => event.isAllDay)
+          .toList();
+      final timedEvents =
+          _selectedEvents.where((event) => !event.isAllDay).toList()..sort(
+            (first, second) => first.displayEffectiveTime.compareTo(
+              second.displayEffectiveTime,
+            ),
+          );
+      final laneEndMinutes = <int>[];
+      final blocks = <_CalendarTimelineBlock>[];
+
+      for (final event in timedEvents) {
+        final start = event.isTodo
+            ? event.displayEndTime
+            : (event.displayStartTime ?? event.displayEndTime);
+        final end = event.isTodo
+            ? start.add(const Duration(minutes: 30))
+            : event.displayEndTime;
+        final startMinute = start.isBefore(dayStart)
+            ? 0
+            : start.hour * 60 + start.minute;
+        final endMinute = !end.isBefore(dayEnd)
+            ? 24 * 60
+            : end.hour * 60 + end.minute;
+        if (endMinute <= startMinute) continue;
+
+        var lane = laneEndMinutes.indexWhere(
+          (laneEnd) => laneEnd <= startMinute,
+        );
+        if (lane == -1) {
+          lane = laneEndMinutes.length;
+          laneEndMinutes.add(endMinute);
+        } else {
+          laneEndMinutes[lane] = endMinute;
+        }
+        blocks.add(
+          _CalendarTimelineBlock(
+            event: event,
+            startMinute: startMinute,
+            endMinute: endMinute,
+            lane: lane,
+          ),
+        );
+      }
+
+      final timelineHeight = 24 * hourHeight;
+      final laneCount = math.max(1, laneEndMinutes.length);
+      final laneWidth =
+          math.max(0, availableWidth - timeColumnWidth - 8) / laneCount;
+      final now = DateTime.now();
+      final showCurrentTime = isSameDay(_selectedDay, now);
+      final allDayLabel = isJapanese ? '終日' : 'All-day';
+
+      return Container(
+        color: appleBg,
+        child: Column(
+          children: [
+            if (allDayEvents.isNotEmpty)
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+                decoration: const BoxDecoration(
+                  color: Colors.white,
+                  border: Border(
+                    bottom: BorderSide(color: appleHairline, width: 0.5),
+                  ),
+                ),
+                child: Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      allDayLabel,
+                      style: const TextStyle(
+                        color: appleSecondaryLabel,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    for (final event in allDayEvents)
+                      GestureDetector(
+                        onTap: () =>
+                            unawaited(_openEventDetails(context, event)),
+                        child: Container(
+                          constraints: const BoxConstraints(maxWidth: 240),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: _getEventColor(
+                              event.eventType,
+                            ).withOpacity(0.14),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Text(
+                            event.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: _getEventColor(event.eventType),
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            Expanded(
+              child: SingleChildScrollView(
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTapUp: (details) {
+                    final tappedMinute =
+                        (details.localPosition.dy / hourHeight * 60).floor();
+                    final hour = (tappedMinute ~/ 60).clamp(0, 23);
+                    final startTime = dayStart.add(Duration(hours: hour));
+                    unawaited(
+                      _showAddEventDialog(
+                        context,
+                        dayStart,
+                        initialStartTime: startTime,
+                      ),
+                    );
+                  },
+                  child: SizedBox(
+                    height: timelineHeight,
+                    child: Stack(
+                      children: [
+                        Positioned.fill(child: Container(color: Colors.white)),
+                        for (int hour = 0; hour < 24; hour++)
+                          Positioned(
+                            top: hour * hourHeight,
+                            left: 0,
+                            right: 0,
+                            height: hourHeight,
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                SizedBox(
+                                  width: timeColumnWidth,
+                                  child: Padding(
+                                    padding: const EdgeInsets.only(
+                                      top: 2,
+                                      right: 8,
+                                    ),
+                                    child: Text(
+                                      '${hour.toString().padLeft(2, '0')}:00',
+                                      textAlign: TextAlign.right,
+                                      style: const TextStyle(
+                                        color: appleSecondaryLabel,
+                                        fontSize: 11,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                Expanded(
+                                  child: Container(
+                                    height: 0.5,
+                                    color: appleHairline,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        for (final block in blocks)
+                          Positioned(
+                            top: block.startMinute / 60 * hourHeight + 1,
+                            left: timeColumnWidth + block.lane * laneWidth + 2,
+                            width: math.max(30, laneWidth - 4).toDouble(),
+                            height: math
+                                .max(
+                                  30,
+                                  (block.endMinute - block.startMinute) /
+                                      60 *
+                                      hourHeight,
+                                )
+                                .toDouble(),
+                            child: GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onTap: () => unawaited(
+                                _openEventDetails(context, block.event),
+                              ),
+                              child: Container(
+                                padding: const EdgeInsets.all(5),
+                                decoration: BoxDecoration(
+                                  color: _getEventColor(
+                                    block.event.eventType,
+                                  ).withOpacity(0.16),
+                                  border: Border(
+                                    left: BorderSide(
+                                      color: _getEventColor(
+                                        block.event.eventType,
+                                      ),
+                                      width: 3,
+                                    ),
+                                  ),
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: ClipRect(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        block.event.title,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w700,
+                                          color: Colors.black87,
+                                        ),
+                                      ),
+                                      Text(
+                                        timelineTimeLabel(block.event),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontSize: 10,
+                                          color: appleSecondaryLabel,
+                                        ),
+                                      ),
+                                      Text(
+                                        _eventTypeLabel(
+                                          block.event.eventType,
+                                          isJapanese,
+                                        ),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontSize: 10,
+                                          color: appleSecondaryLabel,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        if (showCurrentTime)
+                          Positioned(
+                            top: (now.hour * 60 + now.minute) / 60 * hourHeight,
+                            left: timeColumnWidth - 2,
+                            right: 0,
+                            child: Row(
+                              children: [
+                                Container(
+                                  width: 6,
+                                  height: 6,
+                                  decoration: const BoxDecoration(
+                                    color: appleRed,
+                                    shape: BoxShape.circle,
+                                  ),
+                                ),
+                                Expanded(
+                                  child: Container(height: 2, color: appleRed),
+                                ),
+                              ],
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
     Widget buildAppleBottomBar(double screenWidth) {
       final bool isPhone = screenWidth < 600;
       return ClipRect(
@@ -4299,19 +4802,20 @@ class _CalendarPageState extends State<CalendarPage> {
                             }
                             return GestureDetector(
                               behavior: HitTestBehavior.opaque,
-                              // Calendar tab jumps to Today when already on Calendar; otherwise switches tab
+                              // Re-selecting Calendar always returns to today's month.
                               onTap: () async {
-                                if (key == 'calendar' &&
-                                    activeTab == 'calendar') {
+                                if (key == 'calendar') {
                                   final now = DateTime.now();
                                   final bool yearChanged =
                                       now.year != _focusedDay.year;
                                   setState(() {
+                                    _currentTabIndex = index;
                                     _isYearView = false;
+                                    _isDayView = false;
                                     _focusedDay = now;
                                     _selectedDay = now;
                                   });
-                                  if (yearChanged) {
+                                  if (activeTab != 'calendar' || yearChanged) {
                                     await fetchEventsFromJava(
                                       targetYear: now.year,
                                     );
@@ -4451,6 +4955,8 @@ class _CalendarPageState extends State<CalendarPage> {
                       )
                     : _isYearView
                     ? buildAppleYearGrid(constraints.maxWidth)
+                    : _isDayView
+                    ? buildDayTimeline(constraints.maxWidth)
                     : Column(
                         children: [
                           buildAppleMonthGrid(constraints.maxWidth),
