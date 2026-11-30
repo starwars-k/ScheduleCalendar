@@ -38,7 +38,8 @@ public class InquiryController {
         }
 
         try {
-            return ResponseEntity.status(HttpStatus.CREATED).body(inquiryService.submit(request));
+            inquiryService.submit(request);
+            return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("status", "submitted"));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
         } catch (InquiryService.InquiryServiceException e) {

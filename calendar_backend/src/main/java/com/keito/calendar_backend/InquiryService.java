@@ -1,6 +1,5 @@
 package com.keito.calendar_backend;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.net.URI;
@@ -55,7 +54,7 @@ public class InquiryService {
         this.httpClient = httpClient;
     }
 
-    public SubmissionResult submit(InquiryRequest request) {
+    public void submit(InquiryRequest request) {
         if (request == null) {
             throw new IllegalArgumentException("Inquiry request is required");
         }
@@ -76,13 +75,13 @@ public class InquiryService {
             throw new InquiryServiceException(HttpStatus.SERVICE_UNAVAILABLE, "GitHub issue submission is not configured");
         }
 
-        AutoUpdateEligibility eligibility = evaluateAutoUpdateEligibility(
-                new InquiryRequest(category, title, description, request.autoUpdateRequested()));
+        AutoUpdateEligibility eligibility =
+                evaluateAutoUpdateEligibility(new InquiryRequest(category, title, description));
         List<String> labels = eligibility.eligible()
                 ? List.of("user-inquiry", "copilot-auto-update")
                 : List.of("user-inquiry", "needs-owner-approval");
         String issueTitle = "[User Inquiry][" + category + "] " + title;
-        String issueBody = formatIssueBody(category, title, description, request.autoUpdateRequested(), eligibility);
+        String issueBody = formatIssueBody(category, title, description, eligibility);
 
         try {
             String payload = objectMapper.writeValueAsString(Map.of(
@@ -105,21 +104,6 @@ public class InquiryService {
                         HttpStatus.BAD_GATEWAY,
                         "GitHub issue creation failed (HTTP " + response.statusCode() + ")");
             }
-
-            JsonNode issue = objectMapper.readTree(response.body());
-            JsonNode issueNumber = issue == null ? null : issue.get("number");
-            JsonNode issueUrl = issue == null ? null : issue.get("html_url");
-            if (issueNumber == null || !issueNumber.canConvertToInt()
-                    || issueUrl == null || !issueUrl.isTextual() || issueUrl.asText().isBlank()) {
-                throw new InquiryServiceException(HttpStatus.BAD_GATEWAY, "GitHub returned an invalid issue response");
-            }
-            return new SubmissionResult(
-                    "submitted",
-                    issueNumber.asInt(),
-                    issueUrl.asText(),
-                    eligibility.eligible(),
-                    eligibility.ruleCategory(),
-                    eligibility.reason());
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new InquiryServiceException(HttpStatus.BAD_GATEWAY, "GitHub issue submission was interrupted", e);
@@ -137,9 +121,6 @@ public class InquiryService {
                 : request.category().trim().toUpperCase(Locale.ROOT);
         String title = request.title() == null ? "" : request.title().trim();
         String description = request.description() == null ? "" : request.description().trim();
-        if (!request.autoUpdateRequested()) {
-            return needsApproval("Copilot auto-update was not requested.");
-        }
         if (title.length() < 4 || description.length() < 10) {
             return needsApproval("The subject must be at least 4 characters and details at least 10 characters.");
         }
@@ -180,15 +161,13 @@ public class InquiryService {
             String category,
             String title,
             String description,
-            boolean autoUpdateRequested,
             AutoUpdateEligibility eligibility
     ) {
         return """
                 ## User inquiry
 
                 **Category:** %s
-                **Copilot auto-update requested:** %s
-                **Eligibility:** %s
+                **Triage:** %s
                 **Rule category:** %s
                 **Reason:** %s
 
@@ -205,8 +184,7 @@ public class InquiryService {
                 Review `.github/copilot-instructions.md` before proposing or implementing any change. Follow the repository's Issue-First and one-branch/one-PR workflow.
                 """.formatted(
                 category,
-                autoUpdateRequested ? "Yes" : "No",
-                eligibility.eligible() ? "Eligible" : "Needs owner approval",
+                eligibility.eligible() ? "Eligible for Copilot auto-update" : "Needs owner approval",
                 eligibility.ruleCategory(),
                 eligibility.reason(),
                 title,
@@ -216,15 +194,6 @@ public class InquiryService {
     private record DomainKeywords(String name, List<String> keywords) {}
 
     public record AutoUpdateEligibility(boolean eligible, String ruleCategory, String reason) {}
-
-    public record SubmissionResult(
-            String status,
-            int issueNumber,
-            String issueUrl,
-            boolean copilotTriggered,
-            String ruleCategory,
-            String reason
-    ) {}
 
     public static class InquiryServiceException extends RuntimeException {
         private final HttpStatus status;
