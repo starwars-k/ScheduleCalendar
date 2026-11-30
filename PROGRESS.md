@@ -4,16 +4,13 @@ Last updated: 2026-11-30
 
 ## In Progress / Open Branches & Issues
 
-- **Current task:** `feat/theme-and-initial-defaults` for [Issue #43](https://github.com/starwars-k/ScheduleCalendar/issues/43); implementation and verification are complete.
+- **Current task:** `security/user-data-isolation-and-builder-guard` for [Issue #45](https://github.com/starwars-k/ScheduleCalendar/issues/45); implementation and unit testing complete.
 - **Open Pull Requests:** [PR #44](https://github.com/starwars-k/ScheduleCalendar/pull/44), closing Issue #43 on merge.
-- The example branch `feat/settings-inquiry-copilot-trigger` is already merged as [PR #28](https://github.com/starwars-k/ScheduleCalendar/pull/28), not open work.
-- **Remote branch refs without open PRs:** `origin/docs/auto-update-progress`, `origin/feat/apple-year-date-picker`, `origin/fix/birthday-event-type-timezone`, and `origin/refactor/plain-inquiry-content-triage` remain on the remote and need review before cleanup.
-- **Open issues with unchecked checklists, although implementation has merged:**
+- - **Open issues with unchecked checklists, although implementation has merged:**
   - [Issue #22](https://github.com/starwars-k/ScheduleCalendar/issues/22) — Issue-First rules; implemented in [PR #34](https://github.com/starwars-k/ScheduleCalendar/pull/34).
   - [Issue #23](https://github.com/starwars-k/ScheduleCalendar/issues/23) — Job Settings; implemented in [PR #19](https://github.com/starwars-k/ScheduleCalendar/pull/19).
   - [Issue #24](https://github.com/starwars-k/ScheduleCalendar/issues/24) — Payroll circle dashboard; implemented in [PR #20](https://github.com/starwars-k/ScheduleCalendar/pull/20).
   - [Issue #25](https://github.com/starwars-k/ScheduleCalendar/issues/25) — Calendar shift payroll details; implemented in [PR #21](https://github.com/starwars-k/ScheduleCalendar/pull/21).
-- [Issue #43](https://github.com/starwars-k/ScheduleCalendar/issues/43) tracks app theme selection and initial feature defaults.
 
 ## Recently Completed Features & PRs
 
@@ -28,9 +25,10 @@ Last updated: 2026-11-30
 | 2026-11-30 | [PR #38](https://github.com/starwars-k/ScheduleCalendar/pull/38) | Corrected the progress snapshot after verifying the inquiry implementation already merged. | Backend compile and focused inquiry tests passed; strict Flutter analysis reported existing info-level diagnostics, and `--no-fatal-infos` passed. |
 | 2026-11-30 | [PR #40](https://github.com/starwars-k/ScheduleCalendar/pull/40) | Added per-shift salary for unlinked jobs and simplified Payroll period controls and worked-hour totals. | Backend `./mvnw test-compile` and focused Flutter tests passed. Strict Flutter analysis reported baseline info-level diagnostics; `--no-fatal-infos` passed. |
 | 2026-11-30 | [PR #42](https://github.com/starwars-k/ScheduleCalendar/pull/42) | Added custom weekday recurrence and the 24-hour Calendar Day timeline. | Focused Flutter model tests and backend recurrence tests passed; `flutter analyze --no-fatal-infos` and `./mvnw test-compile` passed. |
+| 2026-11-30 | Issue #45 | Hardened user data isolation and ownership checks for all user endpoints and entity endpoints. | `./mvnw test -Dtest=UserDataIsolationTest...` passed. `flutter analyze --no-fatal-infos` passed. |
 
 ## Next Planned Tasks
 
-1. Merge theme selection and initial feature defaults for [Issue #43](https://github.com/starwars-k/ScheduleCalendar/issues/43).
-2. Then create a separate task branch for user-data isolation hardening.
-3. Reconcile open issues [#22](https://github.com/starwars-k/ScheduleCalendar/issues/22)–[#25](https://github.com/starwars-k/ScheduleCalendar/issues/25) and review the stale remote branch refs listed above.
+1. Merge user data isolation hardening PR for [Issue #45](https://github.com/starwars-k/ScheduleCalendar/issues/45).
+2. Reconcile open issues [#22](https://github.com/starwars-k/ScheduleCalendar/issues/22)–[#25](https://github.com/starwars-k/ScheduleCalendar/issues/25) and review the stale remote branch refs listed above.
+
