@@ -19,8 +19,8 @@ class InquiryServiceTest {
 
     @Test
     void uiAndBugRequestsQualifyAfterPassingMinimumChecks() {
-        var ui = evaluate("UI", "Improve layout", "Move the header controls.", true);
-        var bug = evaluate("BUG", "Fix button", "Clicking this closes the dialog.", true);
+        var ui = evaluate("UI", "Improve layout", "Move the header controls.");
+        var bug = evaluate("BUG", "Fix button", "Clicking this closes the dialog.");
 
         assertTrue(ui.eligible());
         assertEquals("EXISTING_UI_OR_FIX", ui.ruleCategory());
@@ -30,10 +30,10 @@ class InquiryServiceTest {
 
     @Test
     void coreDomainFeaturesQualifyForCalendarTodoAndPayroll() {
-        var calendar = evaluate("CALENDAR", "Add MONTH view", "Show it in the calendar.", true);
-        var todo = evaluate("FEATURE", "Add task priority", "Tasks need a priority selector.", true);
-        var payroll = evaluate("FEATURE", "Add hourly wage", "Show hourly wages in payroll.", true);
-        var japanese = evaluate("FEATURE", "給与の表示", "月給の見込みを表示したいです。", true);
+        var calendar = evaluate("CALENDAR", "Add MONTH view", "Show it in the calendar.");
+        var todo = evaluate("FEATURE", "Add task priority", "Tasks need a priority selector.");
+        var payroll = evaluate("FEATURE", "Add hourly wage", "Show hourly wages in payroll.");
+        var japanese = evaluate("FEATURE", "給与の表示", "月給の見込みを表示したいです。");
 
         assertTrue(calendar.eligible());
         assertTrue(todo.eligible());
@@ -44,8 +44,8 @@ class InquiryServiceTest {
 
     @Test
     void otherAndGeneralFeatureRequestsNeedOwnerApproval() {
-        var unrelatedFeature = evaluate("FEATURE", "Add a theme", "Support a new color theme.", true);
-        var generalCalendarQuestion = evaluate("GENERAL", "Calendar help", "How do I add an event?", true);
+        var unrelatedFeature = evaluate("FEATURE", "Add a theme", "Support a new color theme.");
+        var generalCalendarQuestion = evaluate("GENERAL", "Calendar help", "How do I add an event?");
 
         assertFalse(unrelatedFeature.eligible());
         assertEquals("NEEDS_APPROVAL", unrelatedFeature.ruleCategory());
@@ -53,16 +53,13 @@ class InquiryServiceTest {
     }
 
     @Test
-    void optInSpecificityAndPersonalSupportAreRequired() {
-        var notRequested = evaluate("BUG", "Fix reminder", "The event notification does not appear.", false);
-        var shortTitle = evaluate("BUG", "Fix", "The event notification does not appear.", true);
-        var shortDescription = evaluate("UI", "Improve layout", "Looks bad", true);
-        var minimumSpecificity = evaluate("UI", "Test", "1234567890", true);
-        var passwordRequest = evaluate("UI", "Improve login", "I forgot password and cannot log in.", true);
-        var japaneseAccountRequest = evaluate("BUG", "アカウント削除", "退会したいので対応してください。", true);
+    void minimumSpecificityAndPersonalSupportAreRequired() {
+        var shortTitle = evaluate("BUG", "Fix", "The event notification does not appear.");
+        var shortDescription = evaluate("UI", "Improve layout", "Looks bad");
+        var minimumSpecificity = evaluate("UI", "Test", "1234567890");
+        var passwordRequest = evaluate("UI", "Improve login", "I forgot password and cannot log in.");
+        var japaneseAccountRequest = evaluate("BUG", "アカウント削除", "退会したいので対応してください。");
 
-        assertFalse(notRequested.eligible());
-        assertEquals("Copilot auto-update was not requested.", notRequested.reason());
         assertFalse(shortTitle.eligible());
         assertFalse(shortDescription.eligible());
         assertTrue(minimumSpecificity.eligible());
@@ -74,10 +71,9 @@ class InquiryServiceTest {
     private InquiryService.AutoUpdateEligibility evaluate(
             String category,
             String title,
-            String description,
-            boolean autoUpdateRequested
+            String description
     ) {
         return inquiryService.evaluateAutoUpdateEligibility(
-                new InquiryRequest(category, title, description, autoUpdateRequested));
+                new InquiryRequest(category, title, description));
     }
 }

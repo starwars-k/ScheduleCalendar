@@ -44,86 +44,6 @@ class _SettingsPageState extends State<SettingsPage> {
   static const Color appleGroupedBg = Color(0xFFF2F2F7);
   static const Color appleHairline = Color(0xFFE5E5EA);
   static const Color appleSecondaryLabel = Color(0xFF8E8E93);
-  static const List<String> _personalAccountInquiryKeywords = [
-    'password',
-    'forgot password',
-    'login issue',
-    'delete my account',
-    'パスワード',
-    'ログインできない',
-    'アカウント削除',
-    '退会',
-  ];
-  static const Map<String, List<String>> _inquiryDomainKeywords = {
-    'Calendar': [
-      'calendar',
-      'event',
-      'schedule',
-      'recurring',
-      'repeat',
-      'holiday',
-      'timezone',
-      'notification',
-      'reminder',
-      'year view',
-      'month view',
-      'カレンダー',
-      '予定',
-      'スケジュール',
-      '繰り返し',
-      '祝日',
-      'タイムゾーン',
-      '通知',
-      '年表示',
-      '月表示',
-    ],
-    'To-Do List': [
-      'todo',
-      'to-do',
-      'task',
-      'checklist',
-      'priority',
-      'due date',
-      'タスク',
-      'やること',
-      '期限',
-      '優先度',
-    ],
-    'Payroll': [
-      'payroll',
-      'job',
-      'shift',
-      'salary',
-      'wage',
-      'hourly',
-      'daily',
-      'monthly',
-      'yearly',
-      'bonus',
-      'tax',
-      'withholding',
-      'transport',
-      'allowance',
-      'break',
-      'deduction',
-      '給料',
-      '給与',
-      'シフト',
-      '時給',
-      '日給',
-      '月給',
-      '年収',
-      'ボーナス',
-      '税金',
-      '源泉徴収',
-      '手取り',
-      '交通費',
-      '手当',
-      '賄い',
-      '休憩',
-      '天引き',
-    ],
-  };
 
   bool get _isJa => _language == 'ja';
 
@@ -787,114 +707,24 @@ class _SettingsPageState extends State<SettingsPage> {
   String _inquiryCategoryLabel(String category) {
     if (_isJa) {
       return switch (category) {
-        'CALENDAR' => 'カレンダー・アプリ機能',
-        'BUG' => '不具合報告',
         'UI' => 'UI・デザイン改善',
-        'FEATURE' => '新機能',
-        _ => '一般的なお問い合わせ',
+        'BUG' => '不具合報告',
+        'FEATURE' => '機能リクエスト',
+        _ => 'その他のお問い合わせ',
       };
     }
     return switch (category) {
-      'CALENDAR' => 'Calendar / App Feature',
-      'BUG' => 'Bug Report',
       'UI' => 'UI / Design Improvement',
-      'FEATURE' => 'New Feature',
+      'BUG' => 'Bug Report',
+      'FEATURE' => 'Feature Request',
       _ => 'General Inquiry',
     };
-  }
-
-  ({bool eligible, String ruleCategory, String reason})
-  _evaluateInquiryEligibility({
-    required String category,
-    required String title,
-    required String description,
-    required bool autoUpdateRequested,
-  }) {
-    ({bool eligible, String ruleCategory, String reason}) result(
-      bool eligible,
-      String ruleCategory,
-      String en,
-      String ja,
-    ) => (
-      eligible: eligible,
-      ruleCategory: ruleCategory,
-      reason: _isJa ? ja : en,
-    );
-
-    final trimmedTitle = title.trim();
-    final trimmedDescription = description.trim();
-    if (!autoUpdateRequested) {
-      return result(
-        false,
-        'NEEDS_APPROVAL',
-        'Copilot auto-update was not requested.',
-        'Copilotによる自動改善がリクエストされていません。',
-      );
-    }
-    if (trimmedTitle.length < 4 || trimmedDescription.length < 10) {
-      return result(
-        false,
-        'NEEDS_APPROVAL',
-        'The subject must be at least 4 characters and details at least 10 characters.',
-        '件名は4文字以上、お問い合わせ内容は10文字以上で入力してください。',
-      );
-    }
-
-    final content = '$trimmedTitle $trimmedDescription'.toLowerCase();
-    if (_personalAccountInquiryKeywords.any(content.contains)) {
-      return result(
-        false,
-        'NEEDS_APPROVAL',
-        'Personal account support requests require owner approval.',
-        '個人アカウントのサポート依頼はオーナーの承認が必要です。',
-      );
-    }
-    if (category == 'UI' || category == 'BUG') {
-      return result(
-        true,
-        'EXISTING_UI_OR_FIX',
-        'Existing UI changes and bug fixes are eligible for Copilot auto-update.',
-        '既存UIの変更・不具合修正は自動編集対象です。',
-      );
-    }
-    if (category == 'CALENDAR' || category == 'FEATURE') {
-      for (final domain in _inquiryDomainKeywords.entries) {
-        if (domain.value.any(content.contains)) {
-          final domainName = _isJa
-              ? switch (domain.key) {
-                  'Calendar' => 'カレンダー',
-                  'To-Do List' => 'To-Do List',
-                  _ => 'Payroll',
-                }
-              : domain.key;
-          return result(
-            true,
-            'CORE_DOMAIN_NEW_FEATURE',
-            'The request matches the $domainName domain.',
-            'リクエストが$domainName関連に該当します。',
-          );
-        }
-      }
-      return result(
-        false,
-        'NEEDS_APPROVAL',
-        'New features must relate to Calendar, To-Do List, or Payroll.',
-        '新機能はCalendar / To-Do List / Payrollに関するもののみ自動編集対象です。',
-      );
-    }
-    return result(
-      false,
-      'NEEDS_APPROVAL',
-      'General inquiries require owner approval.',
-      '一般的なお問い合わせはオーナーの承認が必要です。',
-    );
   }
 
   Future<void> _showInquiryForm() async {
     final subjectController = TextEditingController();
     final detailsController = TextEditingController();
-    var category = 'CALENDAR';
-    var autoUpdateRequested = true;
+    var category = 'GENERAL';
     var submitting = false;
     String? errorText;
 
@@ -904,12 +734,6 @@ class _SettingsPageState extends State<SettingsPage> {
         builder: (sheetContext) => StatefulBuilder(
           builder: (sheetContext, setSheetState) {
             final maxHeight = MediaQuery.of(sheetContext).size.height * 0.92;
-            final eligibility = _evaluateInquiryEligibility(
-              category: category,
-              title: subjectController.text,
-              description: detailsController.text,
-              autoUpdateRequested: autoUpdateRequested,
-            );
 
             Future<void> chooseCategory() async {
               final selected = await showCupertinoModalPopup<String>(
@@ -917,13 +741,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 builder: (actionContext) => CupertinoActionSheet(
                   title: Text(_isJa ? 'お問い合わせの種類' : 'Inquiry Category'),
                   actions: [
-                    for (final option in [
-                      'CALENDAR',
-                      'BUG',
-                      'UI',
-                      'FEATURE',
-                      'GENERAL',
-                    ])
+                    for (final option in ['UI', 'BUG', 'FEATURE', 'GENERAL'])
                       CupertinoActionSheetAction(
                         onPressed: () =>
                             Navigator.of(actionContext).pop(option),
@@ -939,7 +757,6 @@ class _SettingsPageState extends State<SettingsPage> {
               if (selected != null && sheetContext.mounted) {
                 setSheetState(() {
                   category = selected;
-                  autoUpdateRequested = selected != 'GENERAL';
                   errorText = null;
                 });
               }
@@ -972,7 +789,6 @@ class _SettingsPageState extends State<SettingsPage> {
                     'category': category,
                     'title': title,
                     'description': description,
-                    'autoUpdateRequested': autoUpdateRequested,
                   }),
                 );
                 if (response.statusCode != 201) {
@@ -987,17 +803,15 @@ class _SettingsPageState extends State<SettingsPage> {
                 }
                 final decoded = jsonDecode(response.body);
                 if (decoded is! Map<String, dynamic> ||
-                    decoded['issueNumber'] == null) {
+                    decoded['status'] != 'submitted') {
                   throw const FormatException('Invalid inquiry response');
                 }
-                final issueNumber = decoded['issueNumber'].toString();
-                final copilotTriggered = decoded['copilotTriggered'] == true;
                 if (!sheetContext.mounted) return;
                 Navigator.of(sheetContext).pop();
                 _showSnack(
                   _isJa
-                      ? 'Issue #$issueNumber を送信しました。Copilot自動改善: ${copilotTriggered ? 'リクエスト済み' : 'なし'}'
-                      : 'Submitted as Issue #$issueNumber. Copilot auto-update: ${copilotTriggered ? 'requested' : 'not requested'}.',
+                      ? 'お問い合わせを受け付けました。ご協力ありがとうございます。'
+                      : 'Thank you! Your inquiry has been received.',
                   floating: true,
                 );
               } catch (e) {
@@ -1031,9 +845,7 @@ class _SettingsPageState extends State<SettingsPage> {
                           children: [
                             Expanded(
                               child: Text(
-                                _isJa
-                                    ? 'お問い合わせ・機能リクエスト'
-                                    : 'Contact & Feature Request',
+                                _isJa ? 'お問い合わせ・ご要望' : 'Contact & Feedback',
                                 style: const TextStyle(
                                   fontSize: 18,
                                   fontWeight: FontWeight.w600,
@@ -1054,58 +866,6 @@ class _SettingsPageState extends State<SettingsPage> {
                         child: ListView(
                           padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
                           children: [
-                            Text(
-                              _isJa
-                                  ? '内容はGitHub Issueとして公開されます。パスワードなどの機密情報は入力しないでください。'
-                                  : 'Your details will be posted publicly as a GitHub issue. Do not include passwords or sensitive information.',
-                              style: const TextStyle(
-                                fontSize: 13,
-                                color: appleSecondaryLabel,
-                              ),
-                            ),
-                            const SizedBox(height: 12),
-                            Container(
-                              padding: const EdgeInsets.all(12),
-                              decoration: BoxDecoration(
-                                color: Colors.white,
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    _isJa
-                                        ? '自動編集の判定ルール'
-                                        : 'Auto-edit eligibility rules',
-                                    style: const TextStyle(
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 6),
-                                  Text(
-                                    _isJa
-                                        ? '1. 既存UIの変更・不具合修正 → すべて自動編集対象\n2. 新機能 → Calendar / To-Do List / Payrollに関するもののみ自動編集対象\n3. それ以外 → オーナー承認待ち'
-                                        : '1. Existing UI changes and bug fixes → all are eligible for Copilot auto-update\n2. New features → only Calendar, To-Do List, or Payroll\n3. Everything else → waits for owner approval',
-                                    style: const TextStyle(
-                                      fontSize: 13,
-                                      color: appleSecondaryLabel,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 6),
-                                  Text(
-                                    _isJa
-                                        ? '自動編集にはリクエストのオン、件名4文字以上、内容10文字以上が必要です。個人アカウントのサポート依頼は対象外です。'
-                                        : 'Auto-update requires the switch to be on, a subject of at least 4 characters, and details of at least 10 characters. Personal account support requests are excluded.',
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                      color: appleSecondaryLabel,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(height: 16),
                             Text(
                               _isJa ? '種類' : 'Category',
                               style: const TextStyle(
@@ -1143,9 +903,9 @@ class _SettingsPageState extends State<SettingsPage> {
                             CupertinoTextField(
                               controller: subjectController,
                               placeholder: _isJa ? '件名' : 'Subject',
+                              maxLines: 1,
                               maxLength: 200,
                               padding: const EdgeInsets.all(14),
-                              onChanged: (_) => setSheetState(() {}),
                               decoration: BoxDecoration(
                                 color: Colors.white,
                                 borderRadius: BorderRadius.circular(10),
@@ -1159,86 +919,9 @@ class _SettingsPageState extends State<SettingsPage> {
                               minLines: 4,
                               maxLength: 10000,
                               padding: const EdgeInsets.all(14),
-                              onChanged: (_) => setSheetState(() {}),
                               decoration: BoxDecoration(
                                 color: Colors.white,
                                 borderRadius: BorderRadius.circular(10),
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    _isJa
-                                        ? 'Copilotによる自動改善をリクエスト'
-                                        : 'Request Auto-Update via Copilot',
-                                    style: const TextStyle(fontSize: 14),
-                                  ),
-                                ),
-                                CupertinoSwitch(
-                                  activeTrackColor: appleRed,
-                                  value: autoUpdateRequested,
-                                  onChanged: (value) => setSheetState(
-                                    () => autoUpdateRequested = value,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 8),
-                            Container(
-                              width: double.infinity,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 10,
-                              ),
-                              decoration: BoxDecoration(
-                                color: eligibility.eligible
-                                    ? const Color(0xFFE8F8EE)
-                                    : const Color(0xFFFFF3E8),
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              child: Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Icon(
-                                    eligibility.eligible
-                                        ? CupertinoIcons
-                                              .check_mark_circled_solid
-                                        : CupertinoIcons.clock_solid,
-                                    size: 18,
-                                    color: eligibility.eligible
-                                        ? const Color(0xFF248A3D)
-                                        : const Color(0xFFB05A00),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          eligibility.eligible
-                                              ? (_isJa
-                                                    ? '自動編集対象'
-                                                    : 'Copilot auto-update eligible')
-                                              : (_isJa
-                                                    ? '承認待ちとして送信'
-                                                    : 'Will be sent for owner approval'),
-                                          style: const TextStyle(
-                                            fontSize: 13,
-                                            fontWeight: FontWeight.w600,
-                                          ),
-                                        ),
-                                        const SizedBox(height: 2),
-                                        Text(
-                                          eligibility.reason,
-                                          style: const TextStyle(fontSize: 12),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ],
                               ),
                             ),
                             if (errorText != null) ...[
@@ -1746,9 +1429,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 ),
               ),
 
-              _sectionHeader(
-                _isJa ? 'お問い合わせ・機能リクエスト' : 'Contact & Feature Request',
-              ),
+              _sectionHeader(_isJa ? 'お問い合わせ・ご要望' : 'Contact & Feedback'),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: Material(
@@ -1759,13 +1440,11 @@ class _SettingsPageState extends State<SettingsPage> {
                       CupertinoIcons.chat_bubble_2_fill,
                       color: appleRed,
                     ),
-                    title: Text(
-                      _isJa ? 'お問い合わせ・機能リクエスト' : 'Contact & Feature Request',
-                    ),
+                    title: Text(_isJa ? 'お問い合わせ・ご要望' : 'Contact & Feedback'),
                     subtitle: Text(
                       _isJa
                           ? 'ご質問や改善のご提案をお送りください'
-                          : 'Send a question, bug report, or product suggestion',
+                          : 'Send a question, bug report, or feature request',
                       style: const TextStyle(
                         fontSize: 12,
                         color: appleSecondaryLabel,

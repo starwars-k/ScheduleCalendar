@@ -6,12 +6,11 @@ The authenticated app opens on the Calendar tab. The bottom navigation provides 
 
 ## Settings Inquiries
 
-1. Open **Settings** and choose **Contact & Feature Request**.
-2. Select **Calendar / App Feature**, **Bug Report**, **UI / Design Improvement**, **New Feature**, or **General Inquiry**; enter a subject and details.
-3. The guide explains three content rules: UI changes and bug fixes qualify; new features must relate to Calendar, To-Do List, or Payroll; everything else waits for owner approval.
-4. Copilot eligibility also requires the switch to be on, a subject of at least four characters, details of at least ten characters, and a request that is not personal account support. A live status pill updates with the current decision and reason as the category and text change.
-5. Submitting requires an authenticated session and creates a GitHub issue. The form clearly warns that its content is public and should not include passwords or sensitive personal information.
-6. Eligible issues receive `user-inquiry` and `copilot-auto-update`; the GitHub Actions workflow assigns them to Copilot. Other submissions receive `user-inquiry` and `needs-owner-approval` and remain open for owner review.
+1. Open **Settings** and choose **Contact & Feedback**.
+2. Select **UI / Design Improvement**, **Bug Report**, **Feature Request**, or **General Inquiry**, then enter a subject and details.
+3. Submit the form to receive a standard confirmation. The form and API response do not expose GitHub issue identifiers or Copilot triage details.
+4. The authenticated backend creates the repository issue and silently evaluates its content. UI changes and bug fixes qualify when the subject has at least four characters, details have at least ten characters, and the request is not personal account support. Feature requests qualify only when they match Calendar, To-Do List, or Payroll; all other requests wait for owner approval.
+5. Eligible issues receive `user-inquiry` and `copilot-auto-update`; the GitHub Actions workflow assigns them to Copilot. Other submissions receive `user-inquiry` and `needs-owner-approval` and remain open for owner review. The issue body retains the internal rule category and reason.
 
 ## Payroll
 
