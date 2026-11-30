@@ -336,16 +336,27 @@ public class EventController {
         target.setDeductionAmount(source.getDeductionAmount());
         target.setAllowanceType(source.getAllowanceType());
         target.setAllowanceAmount(source.getAllowanceAmount());
+        target.setShiftSalary(source.getShiftSalary());
     }
 
     private boolean hasValidShiftPayrollFields(DailyEvent event) {
+        Double shiftSalary = event.getShiftSalary();
         return event.getBreakMinutes() >= 0
                 && event.getBreakMinutes() <= 1440
                 && Double.isFinite(event.getDeductionAmount())
                 && event.getDeductionAmount() >= 0
                 && Set.of("NONE", "MEAL", "BONUS", "OTHER").contains(event.getAllowanceType())
                 && Double.isFinite(event.getAllowanceAmount())
-                && event.getAllowanceAmount() >= 0;
+                && event.getAllowanceAmount() >= 0
+                && (shiftSalary == null || (Double.isFinite(shiftSalary) && shiftSalary >= 0));
+    }
+
+    private void normalizeShiftSalary(DailyEvent event) {
+        if (!"Job".equals(event.getEventType())
+                || event.getJobId() != null
+                || event.getIsTodo()) {
+            event.setShiftSalary(null);
+        }
     }
 
     // 2. 新規イベント作成（isAllDayも含め、timezoneを保存し時刻をUTCに統一して保存）
@@ -363,6 +374,7 @@ public class EventController {
         if (!hasValidShiftPayrollFields(event)) {
             return ResponseEntity.badRequest().body(Map.of("error", "Invalid shift payroll fields"));
         }
+        normalizeShiftSalary(event);
         if (event.getJobId() != null
                 && jobRepository.findByIdAndUserId(event.getJobId(), user.getId()).isEmpty()) {
             return ResponseEntity.badRequest().body(Map.of("error", "Job not found"));
@@ -485,6 +497,7 @@ public class EventController {
         if (!hasValidShiftPayrollFields(updatedEvent)) {
             return ResponseEntity.badRequest().body(Map.of("error", "Invalid shift payroll fields"));
         }
+        normalizeShiftSalary(updatedEvent);
         if (updatedEvent.getJobId() != null
                 && jobRepository.findByIdAndUserId(updatedEvent.getJobId(), user.getId()).isEmpty()) {
             return ResponseEntity.badRequest().body(Map.of("error", "Job not found"));

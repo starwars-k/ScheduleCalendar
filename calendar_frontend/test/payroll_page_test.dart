@@ -10,6 +10,8 @@ DailyEvent _event({
   double deductionAmount = 0,
   String allowanceType = 'NONE',
   double allowanceAmount = 0,
+  int? jobId,
+  double? shiftSalary,
   DateTime? startTime,
   DateTime? endTime,
 }) {
@@ -27,6 +29,8 @@ DailyEvent _event({
     deductionAmount: deductionAmount,
     allowanceType: allowanceType,
     allowanceAmount: allowanceAmount,
+    jobId: jobId,
+    shiftSalary: shiftSalary,
   );
 }
 
@@ -49,6 +53,20 @@ void main() {
         ),
       ),
       0,
+    );
+  });
+
+  test('counts worked hours only for shifts with positive calculated pay', () {
+    expect(calculatePaidWorkShiftHours(_event()), 0);
+    expect(calculatePaidWorkShiftHours(_event(shiftSalary: 0)), 0);
+    expect(calculatePaidWorkShiftHours(_event(shiftSalary: 120)), 8.5);
+    expect(
+      calculatePaidWorkShiftHours(_event(jobId: 7), linkedJobSalaryAmount: 0),
+      0,
+    );
+    expect(
+      calculatePaidWorkShiftHours(_event(jobId: 7), linkedJobSalaryAmount: 20),
+      8.5,
     );
   });
 

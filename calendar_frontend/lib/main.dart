@@ -205,6 +205,9 @@ class _CalendarPageState extends State<CalendarPage> {
   final TextEditingController _memoController = TextEditingController();
   final TextEditingController _deductionController = TextEditingController();
   final TextEditingController _allowanceController = TextEditingController();
+  final TextEditingController _shiftSalaryController = TextEditingController();
+  final GlobalKey<PayrollPageState> _payrollPageKey =
+      GlobalKey<PayrollPageState>();
   String _eventType = 'Task';
   int? _jobId;
   String? _selectedJobSummary;
@@ -355,6 +358,7 @@ class _CalendarPageState extends State<CalendarPage> {
     _memoController.dispose();
     _deductionController.dispose();
     _allowanceController.dispose();
+    _shiftSalaryController.dispose();
     super.dispose();
   }
 
@@ -558,6 +562,10 @@ class _CalendarPageState extends State<CalendarPage> {
     _allowanceController.text = isEditing
         ? _formatPayrollAmount(eventToEdit.allowanceAmount)
         : '0';
+    _shiftSalaryController.text =
+        isEditing && eventToEdit.shiftSalary != null
+        ? _formatPayrollAmount(eventToEdit.shiftSalary!)
+        : '';
     final DateTime now = DateTime.now();
     final DateTime? previousStartTime = (isEditing && !eventToEdit.isAllDay)
         ? (eventToEdit.displayStartTime ??
@@ -815,19 +823,28 @@ class _CalendarPageState extends State<CalendarPage> {
               final allowance = double.tryParse(
                 _allowanceController.text.trim(),
               );
+              final shiftSalaryText = _shiftSalaryController.text.trim();
+              final shiftSalary = shiftSalaryText.isEmpty
+                  ? null
+                  : double.tryParse(shiftSalaryText);
               if (deduction == null ||
                   allowance == null ||
                   !deduction.isFinite ||
                   !allowance.isFinite ||
                   deduction < 0 ||
-                  allowance < 0) {
+                  allowance < 0 ||
+                  (_jobId == null &&
+                      shiftSalaryText.isNotEmpty &&
+                      (shiftSalary == null ||
+                          !shiftSalary.isFinite ||
+                          shiftSalary < 0))) {
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
                     behavior: SnackBarBehavior.floating,
                     content: Text(
                       isJapanese
-                          ? '控除額と手当金額は0以上の数値を入力してください'
-                          : 'Enter valid non-negative deduction and allowance amounts.',
+                          ? '給与額、控除額、手当金額は0以上の数値を入力してください'
+                          : 'Enter valid non-negative salary, deduction, and allowance amounts.',
                     ),
                   ),
                 );
@@ -1901,6 +1918,14 @@ class _CalendarPageState extends State<CalendarPage> {
                                             ),
                                           );
                                       if (selected == 'Job') {
+                                        if (_eventType != 'Job') {
+                                          setDialogState(() {
+                                            _eventType = 'Job';
+                                            _jobId = null;
+                                            _selectedJobSummary = null;
+                                            _shiftSalaryController.clear();
+                                          });
+                                        }
                                         await chooseJobProfile();
                                       } else if (selected != null) {
                                         setDialogState(() {
@@ -1911,6 +1936,7 @@ class _CalendarPageState extends State<CalendarPage> {
                                           _deductionController.text = '0';
                                           _allowanceType = 'NONE';
                                           _allowanceController.text = '0';
+                                          _shiftSalaryController.clear();
                                         });
                                       }
                                     },
@@ -2010,6 +2036,56 @@ class _CalendarPageState extends State<CalendarPage> {
                                       ),
                                     ),
                                   ]),
+                                  if (!_isTodo && _jobId == null) ...[
+                                    const SizedBox(height: 8),
+                                    buildGroupedCard([
+                                      Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 16,
+                                          vertical: 8,
+                                        ),
+                                        child: Row(
+                                          children: [
+                                            Expanded(
+                                              child: Text(
+                                                isJapanese
+                                                    ? 'このシフトの給与額'
+                                                    : 'Shift Salary',
+                                                style: const TextStyle(
+                                                  fontSize: 15,
+                                                  color: Colors.black,
+                                                ),
+                                              ),
+                                            ),
+                                            Text(
+                                              _activeSettings.currency == 'JPY'
+                                                  ? '¥'
+                                                  : '\$',
+                                              style: const TextStyle(
+                                                color: Colors.black54,
+                                              ),
+                                            ),
+                                            const SizedBox(width: 6),
+                                            SizedBox(
+                                              width: 124,
+                                              child: CupertinoTextField(
+                                                controller:
+                                                    _shiftSalaryController,
+                                                textAlign: TextAlign.right,
+                                                keyboardType:
+                                                    const TextInputType.numberWithOptions(
+                                                      decimal: true,
+                                                    ),
+                                                placeholder: '0',
+                                                decoration:
+                                                    const BoxDecoration(),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ]),
+                                  ],
                                   if (!_isTodo) ...[
                                     const SizedBox(height: 8),
                                     buildGroupedCard([
@@ -2579,6 +2655,9 @@ class _CalendarPageState extends State<CalendarPage> {
       'endTime': _formatToBackendIso(endTime),
       'eventType': _eventType,
       'jobId': _eventType == 'Job' ? _jobId : null,
+      'shiftSalary': _eventType == 'Job' && !_isTodo && _jobId == null
+          ? double.tryParse(_shiftSalaryController.text.trim())
+          : null,
       'breakMinutes': _eventType == 'Job' && !_isTodo ? _breakMinutes : 0,
       'deductionAmount': _eventType == 'Job' && !_isTodo
           ? double.parse(_deductionController.text.trim())
@@ -4237,6 +4316,10 @@ class _CalendarPageState extends State<CalendarPage> {
                                       targetYear: now.year,
                                     );
                                   }
+                                } else if (key == 'payroll' &&
+                                    activeTab == 'payroll') {
+                                  await _payrollPageKey.currentState
+                                      ?.resetToToday();
                                 } else {
                                   setState(() => _currentTabIndex = index);
                                   if (key == 'calendar') {
@@ -4357,10 +4440,10 @@ class _CalendarPageState extends State<CalendarPage> {
                       )
                     : activeTab == 'payroll'
                     ? PayrollPage(
+                        key: _payrollPageKey,
                         events: _events,
                         currency: _activeSettings.currency,
                         isJapanese: isJapanese,
-                        username: widget.username,
                         backendBaseUrl: kBackendBaseUrl,
                         authToken: widget.authToken,
                         onYearChanged: (year) =>

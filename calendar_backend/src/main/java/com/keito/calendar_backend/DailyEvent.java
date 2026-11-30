@@ -48,6 +48,8 @@ public class DailyEvent {
     private String allowanceType = "NONE";
     @Column(name = "allowance_amount", columnDefinition = "double precision default 0")
     private Double allowanceAmount = 0.0;
+    @Column(name = "shift_salary")
+    private Double shiftSalary;
     @JsonProperty("isTodo")
     @Column(nullable = false, columnDefinition = "boolean default false")
     private boolean isTodo = false;
@@ -128,6 +130,9 @@ public class DailyEvent {
 
     public Double getAllowanceAmount() { return allowanceAmount != null ? allowanceAmount : 0.0; }
     public void setAllowanceAmount(Double allowanceAmount) { this.allowanceAmount = allowanceAmount != null ? allowanceAmount : 0.0; }
+
+    public Double getShiftSalary() { return shiftSalary; }
+    public void setShiftSalary(Double shiftSalary) { this.shiftSalary = shiftSalary; }
 
     public String getEventTimezone(){return eventTimezone;}
     public void setEventTimezone(String eventTimezone){this.eventTimezone = eventTimezone;}

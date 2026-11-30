@@ -13,16 +13,19 @@ void main() {
       'deductionAmount': 12.5,
       'allowanceType': 'MEAL',
       'allowanceAmount': 8.0,
+      'shiftSalary': 420.5,
     });
 
     expect(event.breakMinutes, 30);
     expect(event.deductionAmount, 12.5);
     expect(event.allowanceType, 'MEAL');
     expect(event.allowanceAmount, 8.0);
+    expect(event.shiftSalary, 420.5);
     expect(event.toJson(), containsPair('breakMinutes', 30));
     expect(event.toJson(), containsPair('deductionAmount', 12.5));
     expect(event.toJson(), containsPair('allowanceType', 'MEAL'));
     expect(event.toJson(), containsPair('allowanceAmount', 8.0));
+    expect(event.toJson(), containsPair('shiftSalary', 420.5));
 
     final legacyEvent = DailyEvent.fromJson({
       'title': 'Legacy shift',
@@ -33,6 +36,7 @@ void main() {
     expect(legacyEvent.deductionAmount, 0);
     expect(legacyEvent.allowanceType, 'NONE');
     expect(legacyEvent.allowanceAmount, 0);
+    expect(legacyEvent.shiftSalary, isNull);
   });
 
   group('DailyEvent.convertUtcToTimezone daylight saving transitions', () {

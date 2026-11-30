@@ -10,7 +10,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 double calculateWorkShiftHours(DailyEvent event) {
   if (event.eventType != 'Job' ||
@@ -42,6 +41,17 @@ double calculateWorkShiftHours(DailyEvent event) {
   if (duration.isNegative || duration == Duration.zero) return 0;
   final breakMinutes = event.breakMinutes.clamp(0, duration.inMinutes);
   return (duration.inMinutes - breakMinutes) / 60;
+}
+
+double calculatePaidWorkShiftHours(
+  DailyEvent event, {
+  double? linkedJobSalaryAmount,
+}) {
+  final salaryAmount = event.jobId == null
+      ? event.shiftSalary ?? 0
+      : linkedJobSalaryAmount ?? 0;
+  if (!salaryAmount.isFinite || salaryAmount <= 0) return 0;
+  return calculateWorkShiftHours(event);
 }
 
 double calculateShiftAllowance(DailyEvent event) =>
@@ -78,7 +88,6 @@ class PayrollPage extends StatefulWidget {
   final List<DailyEvent> events;
   final String currency;
   final bool isJapanese;
-  final String username;
   final String backendBaseUrl;
   final String authToken;
   final Future<void> Function(int year) onYearChanged;
@@ -88,23 +97,21 @@ class PayrollPage extends StatefulWidget {
     required this.events,
     required this.currency,
     required this.isJapanese,
-    required this.username,
     required this.backendBaseUrl,
     required this.authToken,
     required this.onYearChanged,
   });
 
   @override
-  State<PayrollPage> createState() => _PayrollPageState();
+  State<PayrollPage> createState() => PayrollPageState();
 }
 
-class _PayrollPageState extends State<PayrollPage> {
+class PayrollPageState extends State<PayrollPage> {
   static const Color _appleRed = Color(0xFFFF3B30);
   static const Color _appleGroupedBg = Color(0xFFF2F2F7);
   static const Color _appleHairline = Color(0xFFE5E5EA);
   static const Color _appleSecondaryLabel = Color(0xFF8E8E93);
 
-  final TextEditingController _rateController = TextEditingController();
   final TextEditingController _targetController = TextEditingController();
   DateTime _month = DateTime.now();
   String _periodType = 'monthly';
@@ -113,10 +120,6 @@ class _PayrollPageState extends State<PayrollPage> {
   double _taxRatePercent = 0;
   double _fixedMonthlyDeduction = 0;
   double _payrollTargetAmount = 1000;
-  double _hourlyRate = 0;
-  bool _isRateLoaded = false;
-  String? _rateKey;
-  String? _rateError;
   List<PayrollJob> _jobs = [];
   bool _isLoadingJobs = true;
   String? _jobsError;
@@ -184,7 +187,6 @@ class _PayrollPageState extends State<PayrollPage> {
     super.initState();
     _payrollTargetAmount = _isYen ? 50000 : 1000;
     _targetController.text = _formatRateInput(_payrollTargetAmount);
-    _loadHourlyRate();
     _loadJobs();
     _loadBonuses();
     _loadPayrollSettings();
@@ -192,7 +194,6 @@ class _PayrollPageState extends State<PayrollPage> {
 
   @override
   void dispose() {
-    _rateController.dispose();
     _targetController.dispose();
     super.dispose();
   }
@@ -201,23 +202,6 @@ class _PayrollPageState extends State<PayrollPage> {
     'Authorization': 'Bearer ${widget.authToken}',
     'Content-Type': 'application/json',
   };
-
-  Future<void> _loadHourlyRate() async {
-    final prefs = await SharedPreferences.getInstance();
-    final userId = prefs.getString('auth_userId');
-    final userKey = (userId == null || userId.isEmpty)
-        ? widget.username.trim().toLowerCase()
-        : userId;
-    final key = 'payroll_hourly_rate_$userKey';
-    final savedRate = prefs.getDouble(key) ?? 0;
-    if (!mounted) return;
-    setState(() {
-      _rateKey = key;
-      _hourlyRate = savedRate;
-      _rateController.text = savedRate == 0 ? '' : _formatRateInput(savedRate);
-      _isRateLoaded = true;
-    });
-  }
 
   String _formatRateInput(double rate) => rate.toStringAsFixed(_isYen ? 0 : 2);
 
@@ -291,29 +275,6 @@ class _PayrollPageState extends State<PayrollPage> {
     }
   }
 
-  Future<void> _saveHourlyRate() async {
-    final parsed = double.tryParse(_rateController.text.trim());
-    if (parsed == null || !parsed.isFinite || parsed < 0) {
-      setState(() {
-        _rateError = _isJapanese
-            ? '有効な時給を入力してください'
-            : 'Enter a valid hourly rate';
-      });
-      return;
-    }
-
-    final key = _rateKey;
-    if (key == null) return;
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setDouble(key, parsed);
-    if (!mounted) return;
-    setState(() {
-      _hourlyRate = parsed;
-      _rateError = null;
-      _rateController.text = _formatRateInput(parsed);
-    });
-  }
-
   String _formatMoney(double amount) {
     return NumberFormat.currency(
       locale: _isJapanese ? 'ja_JP' : 'en_US',
@@ -362,7 +323,7 @@ class _PayrollPageState extends State<PayrollPage> {
     return DateTime(year, month, math.min(day, lastDay));
   }
 
-  Future<void> _goToToday() async {
+  Future<void> resetToToday() async {
     final today = DateTime.now();
     final yearChanged = today.year != _month.year;
     setState(() => _month = today);
@@ -446,9 +407,22 @@ class _PayrollPageState extends State<PayrollPage> {
       .toSet()
       .length;
 
+  double? _linkedJobSalaryAmount(int? jobId) {
+    if (jobId == null) return null;
+    for (final job in _jobs) {
+      if (job.id == jobId) return job.salaryAmount;
+    }
+    return null;
+  }
+
   double _hours(List<DailyEvent> shifts) => shifts.fold(
     0.0,
-    (total, event) => total + calculateWorkShiftHours(event),
+    (total, event) =>
+        total +
+        calculatePaidWorkShiftHours(
+          event,
+          linkedJobSalaryAmount: _linkedJobSalaryAmount(event.jobId),
+        ),
   );
 
   double _jobMonthlyPay(PayrollJob job) {
@@ -497,7 +471,10 @@ class _PayrollPageState extends State<PayrollPage> {
     };
   }
 
-  double get _unlinkedPayForPeriod => _hours(_shiftsForPeriod()) * _hourlyRate;
+  double get _unlinkedPayForPeriod => _shiftsForPeriod().fold(
+    0.0,
+    (total, event) => total + (event.shiftSalary ?? 0),
+  );
 
   double get _basePayForPeriod =>
       _jobs.fold(0.0, (total, job) => total + _jobPayForPeriod(job)) +
@@ -659,7 +636,10 @@ class _PayrollPageState extends State<PayrollPage> {
       (total, job) => total + _earnedJobPay(job) + _earnedTransportPay(job),
     );
     final unlinkedShifts = _pastShiftsForPeriod();
-    final unlinkedPay = _hours(unlinkedShifts) * _hourlyRate;
+    final unlinkedPay = unlinkedShifts.fold(
+      0.0,
+      (total, event) => total + (event.shiftSalary ?? 0),
+    );
     final earnedShifts = _pastAllShiftsForPeriod();
     final allowancePay = _allowancesForShifts(earnedShifts);
     final bonusPay = _bonuses
@@ -1725,7 +1705,10 @@ class _PayrollPageState extends State<PayrollPage> {
           ),
           _formatMoney(
             _tablePay(
-              _hours(earnedUnlinkedShifts) * _hourlyRate +
+              earnedUnlinkedShifts.fold(
+                    0.0,
+                    (total, event) => total + (event.shiftSalary ?? 0),
+                  ) +
                   _allowancesForShifts(earnedUnlinkedShifts) -
                   _deductionsForShifts(earnedUnlinkedShifts),
               earned: true,
@@ -2005,21 +1988,6 @@ class _PayrollPageState extends State<PayrollPage> {
               ),
             ],
           ),
-          Align(
-            alignment: Alignment.center,
-            child: CupertinoButton(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
-              onPressed: _goToToday,
-              child: Text(
-                _isJapanese ? '今月に戻る' : 'Today',
-                style: const TextStyle(
-                  color: _appleRed,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-          ),
           const SizedBox(height: 12),
           CupertinoSlidingSegmentedControl<String>(
             groupValue: _periodType,
@@ -2039,13 +2007,6 @@ class _PayrollPageState extends State<PayrollPage> {
                   vertical: 8,
                 ),
                 child: Text(_isJapanese ? '月給' : 'Monthly'),
-              ),
-              'daily': Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 8,
-                ),
-                child: Text(_isJapanese ? '日給' : 'Daily'),
               ),
             },
             onValueChanged: (value) {
@@ -2210,67 +2171,6 @@ class _PayrollPageState extends State<PayrollPage> {
                 const SizedBox(height: 8),
             ],
           const SizedBox(height: 18),
-          Container(
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  _isJapanese
-                      ? '未連携シフトの標準時給'
-                      : 'DEFAULT RATE FOR UNLINKED SHIFTS',
-                  style: const TextStyle(
-                    color: _appleSecondaryLabel,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: 0.5,
-                  ),
-                ),
-                Row(
-                  children: [
-                    Text(_currencySymbol, style: const TextStyle(fontSize: 20)),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: TextField(
-                        controller: _rateController,
-                        enabled: _isRateLoaded,
-                        keyboardType: const TextInputType.numberWithOptions(
-                          decimal: true,
-                        ),
-                        textInputAction: TextInputAction.done,
-                        decoration: InputDecoration(
-                          hintText: _isYen ? '0' : '0.00',
-                          border: InputBorder.none,
-                          errorText: _rateError,
-                        ),
-                        onChanged: (_) {
-                          if (_rateError != null) {
-                            setState(() => _rateError = null);
-                          }
-                        },
-                        onSubmitted: (_) => _saveHourlyRate(),
-                      ),
-                    ),
-                    CupertinoButton(
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                      onPressed: _isRateLoaded ? _saveHourlyRate : null,
-                      child: Text(
-                        _isJapanese ? '保存' : 'Save',
-                        style: const TextStyle(
-                          color: _appleRed,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
           const SizedBox(height: 20),
           Text(
             _isJapanese ? '未連携の勤務シフト' : 'UNLINKED WORK SHIFTS',
@@ -2516,7 +2416,7 @@ class _PayrollPageState extends State<PayrollPage> {
   Widget _buildUnlinkedShiftRow(DailyEvent event) {
     final start = event.displayStartTime!;
     final end = event.displayEndTime;
-    final hours = calculateWorkShiftHours(event);
+    final hours = _hours([event]);
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -2553,7 +2453,9 @@ class _PayrollPageState extends State<PayrollPage> {
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Text(
-                _formatMoney(_tablePay(hours * _hourlyRate, earned: false)),
+                _formatMoney(
+                  _tablePay(event.shiftSalary ?? 0, earned: false),
+                ),
                 style: const TextStyle(fontWeight: FontWeight.w600),
               ),
               Text(

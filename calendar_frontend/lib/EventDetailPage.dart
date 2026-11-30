@@ -53,6 +53,7 @@ class _EventDetailPageState extends State<EventDetailPage> {
   late int _notificationMinutesBefore;
   late final TextEditingController _deductionController;
   late final TextEditingController _allowanceController;
+  late final TextEditingController _shiftSalaryController;
   static const String _baseUrl = kBackendBaseUrl;
 
   static const Color _appleRed = Color(0xFFFF3B30);
@@ -124,6 +125,11 @@ class _EventDetailPageState extends State<EventDetailPage> {
     _allowanceController = TextEditingController(
       text: _formatPayrollAmount(_allowanceAmount),
     );
+    _shiftSalaryController = TextEditingController(
+      text: widget.event.shiftSalary == null
+          ? ''
+          : _formatPayrollAmount(widget.event.shiftSalary!),
+    );
     _isNotificationEnabled = widget.event.isNotificationEnabled;
     _notificationMinutesBefore = widget.event.notificationMinutesBefore;
   }
@@ -132,6 +138,7 @@ class _EventDetailPageState extends State<EventDetailPage> {
   void dispose() {
     _deductionController.dispose();
     _allowanceController.dispose();
+    _shiftSalaryController.dispose();
     super.dispose();
   }
 
@@ -240,6 +247,23 @@ class _EventDetailPageState extends State<EventDetailPage> {
   }
 
   Future<bool> _updateEventOnServer() async {
+    final shiftSalaryText = _shiftSalaryController.text.trim();
+    final shiftSalary = shiftSalaryText.isEmpty
+        ? null
+        : double.tryParse(shiftSalaryText);
+    if (_eventType == 'Job' &&
+        !widget.event.isTodo &&
+        _jobId == null &&
+        shiftSalaryText.isNotEmpty &&
+        (shiftSalary == null || !shiftSalary.isFinite || shiftSalary < 0)) {
+      _showShiftPayrollMessage(
+        widget.isJapanese
+            ? 'シフト給与額は0以上の数値を入力してください'
+            : 'Enter a valid non-negative shift salary.',
+      );
+      return false;
+    }
+
     var succeeded = false;
     await showLoadingIfNeeded(() async {
       try {
@@ -251,6 +275,10 @@ class _EventDetailPageState extends State<EventDetailPage> {
           'description': _eventDescription,
           'eventType': _eventType,
           'jobId': _eventType == 'Job' ? _jobId : null,
+          'shiftSalary':
+              _eventType == 'Job' && !widget.event.isTodo && _jobId == null
+              ? shiftSalary
+              : null,
           'breakMinutes': _eventType == 'Job' && !widget.event.isTodo
               ? _breakMinutes
               : 0,
@@ -469,16 +497,25 @@ class _EventDetailPageState extends State<EventDetailPage> {
   }) async {
     final deduction = double.tryParse(_deductionController.text.trim());
     final allowance = double.tryParse(_allowanceController.text.trim());
+    final shiftSalaryText = _shiftSalaryController.text.trim();
+    final shiftSalary = shiftSalaryText.isEmpty
+        ? null
+        : double.tryParse(shiftSalaryText);
     if (deduction == null ||
         allowance == null ||
         !deduction.isFinite ||
         !allowance.isFinite ||
         deduction < 0 ||
-        allowance < 0) {
+        allowance < 0 ||
+        (_jobId == null &&
+            shiftSalaryText.isNotEmpty &&
+            (shiftSalary == null ||
+                !shiftSalary.isFinite ||
+                shiftSalary < 0))) {
       _showShiftPayrollMessage(
         widget.isJapanese
-            ? '控除額と手当金額は0以上の数値を入力してください'
-            : 'Enter valid non-negative deduction and allowance amounts.',
+            ? '給与額、控除額、手当金額は0以上の数値を入力してください'
+            : 'Enter valid non-negative salary, deduction, and allowance amounts.',
       );
       return;
     }
@@ -487,6 +524,7 @@ class _EventDetailPageState extends State<EventDetailPage> {
     final previousDeductionAmount = _deductionAmount;
     final previousAllowanceType = _allowanceType;
     final previousAllowanceAmount = _allowanceAmount;
+    final previousShiftSalary = _shiftSalaryController.text;
     final nextAllowanceType = allowanceType ?? _allowanceType;
     final nextAllowanceAmount = nextAllowanceType == 'NONE' ? 0.0 : allowance;
     setState(() {
@@ -494,6 +532,9 @@ class _EventDetailPageState extends State<EventDetailPage> {
       _deductionAmount = deduction;
       _allowanceType = nextAllowanceType;
       _allowanceAmount = nextAllowanceAmount;
+      _shiftSalaryController.text = shiftSalary == null
+          ? ''
+          : _formatPayrollAmount(shiftSalary);
       _deductionController.text = _formatPayrollAmount(_deductionAmount);
       _allowanceController.text = _formatPayrollAmount(_allowanceAmount);
     });
@@ -503,6 +544,7 @@ class _EventDetailPageState extends State<EventDetailPage> {
         _deductionAmount = previousDeductionAmount;
         _allowanceType = previousAllowanceType;
         _allowanceAmount = previousAllowanceAmount;
+        _shiftSalaryController.text = previousShiftSalary;
         _deductionController.text = _formatPayrollAmount(
           previousDeductionAmount,
         );
@@ -575,6 +617,13 @@ class _EventDetailPageState extends State<EventDetailPage> {
               ),
             ),
           ),
+          if (_jobId == null) ...[
+            amountField(
+              widget.isJapanese ? 'このシフトの給与額' : 'Shift Salary',
+              _shiftSalaryController,
+            ),
+            const Divider(height: 1, indent: 16, color: _appleHairline),
+          ],
           CupertinoButton(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
             onPressed: _selectBreakMinutes,
@@ -992,6 +1041,8 @@ class _EventDetailPageState extends State<EventDetailPage> {
                               final previousDeductionAmount = _deductionAmount;
                               final previousAllowanceType = _allowanceType;
                               final previousAllowanceAmount = _allowanceAmount;
+                              final previousShiftSalary =
+                                  _shiftSalaryController.text;
                               PayrollJob? selectedJob;
                               if (selected == 'Job') {
                                 try {
@@ -1033,6 +1084,7 @@ class _EventDetailPageState extends State<EventDetailPage> {
                                   _deductionAmount = 0;
                                   _allowanceType = 'NONE';
                                   _allowanceAmount = 0;
+                                  _shiftSalaryController.clear();
                                   _deductionController.text = '0';
                                   _allowanceController.text = '0';
                                 }
@@ -1049,6 +1101,8 @@ class _EventDetailPageState extends State<EventDetailPage> {
                                   _deductionAmount = previousDeductionAmount;
                                   _allowanceType = previousAllowanceType;
                                   _allowanceAmount = previousAllowanceAmount;
+                                  _shiftSalaryController.text =
+                                      previousShiftSalary;
                                   _deductionController.text =
                                       _formatPayrollAmount(
                                         previousDeductionAmount,
