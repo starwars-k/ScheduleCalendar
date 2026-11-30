@@ -1,6 +1,6 @@
-# ScheduleCalendar
+# Schedule Calendar
 
-A full-stack schedule, task, and part-time income management application built with **Flutter (Dart)** and **Spring Boot (Java)**. Designed to unify personal events, academic schedules, linked to-do lists, and upcoming shift-based payroll tracking across timezones.
+A full-stack schedule, task, and part-time income management application built with **Flutter (Dart)** and **Spring Boot (Java)**. The app uses Schedule Calendar branding and a custom red-and-white calendar icon across iOS, Android, macOS, and Web.
 
 🔗 **Live Web App:** [https://starwars-k.github.io/ScheduleCalendar/](https://starwars-k.github.io/ScheduleCalendar/)  
 *(Note: The backend runs on Render's free tier, so the first request after inactivity may take 30–50 seconds to wake up.)*
@@ -19,28 +19,33 @@ A full-stack schedule, task, and part-time income management application built w
 ## Key Features
 
 ### Multi-Timezone Calendar & Recurring Events
+* **Apple Calendar Views:** Browse a monthly calendar and a continuous year view covering 1920–2100. The year view shows twelve mini-months per year and returns to the selected month when a mini-month is tapped.
 * **Timezone-Aware Scheduling:** Set independent start and end timezones per event; timestamps are normalized to UTC in PostgreSQL and rendered in the user's configured timezone.
 * **Recurring Series Management:** Supports `Daily`, `Weekly`, `Biweekly`, `Monthly`, and `Yearly` repeats with optional repeat end dates, single-occurrence edits, and bulk future deletion.
 * **Automatic Public Holidays:** Automatically populates localized public holidays (`US`, `JP`, `GB`, `KR`, `AU`) based on your timezone and language settings.
-* **Browser & In-App Notifications:** Configurable pre-event reminder alerts (`0`, `5`, `10`, `15`, `30`, `60`, `1440` minutes before) with browser notification permissions and duplicate-alert prevention.
+* **Event Details:** Review the event title, type color, day/time log, recurrence, and notification settings. Blank event titles are saved as `New Event` or `新規予定`.
+* **Browser & In-App Notifications:** Per-event reminders can be enabled and configured for `0`, `5`, `10`, `15`, `30`, `60`, or `1440` minutes before an event, with browser notification permissions and duplicate-alert prevention.
 
 ### Apple-Style Hybrid Time Picker & Smart Defaults
-* **Hybrid Time Selection:** Custom time picker modal supporting direct 24-hour keyboard entry alongside quick minute presets (`:00`, `:15`, `:30`, `:45`).
+* **Hybrid Time Selection:** Event and To-Do time fields use a custom picker supporting direct 24-hour keypad entry and quick minute presets (`:00`, `:15`, `:30`, `:45`). Date selection uses Apple-style Cupertino pickers.
 * **Smart Default Times:** Defaults to the current hour at `:00` when creating a new event, `now + 1 hour` at `:00` when creating a new To-Do, and the previously saved time when editing existing items.
 * **Duration Preservation:** Automatically shifts an event's end time to preserve its previous duration whenever the start time is updated.
 
 ### Integrated To-Do List
 * **Optional Module:** Enable or disable the To-Do List during initial setup or anytime in Settings.
+* **Filters & Sorting:** The list opens to Active tasks and supports Active, All, Favorites, and Completed filters, sorted by due date or title (A–Z).
 * **Task & Calendar Sync:** Track tasks with categories, priorities (`LOW`, `MEDIUM`, `HIGH`), favorites, reminders, and optional due times, with two-way linking to calendar events (`isTodo`, `linkedEventId`).
 
-### Account, Profile & Localization
-* **Guided Initial Setup:** First-time onboarding flow to configure display language, timezone, and optional modules.
-* **Bilingual Support:** Full English (`en`) and Japanese (`ja`) support across both the UI and backend-generated events.
-* **Profile & Automatic Birthday Events:** Read-only profile view with a dedicated **Edit Account** modal (username and email updates without requiring a password). Saving a birthday automatically creates a non-duplicating, yearly all-day birthday event on your calendar.
-* **Account Security:** PBKDF2-HMAC-SHA256 password hashing, HMAC-SHA256 signed Bearer tokens, password change/reset flows, confirmation-guarded logout, and permanent account deletion.
+### Payroll
+* **Monthly Shift Totals:** Calculates hours and estimated pay from timed calendar events categorized as `Job`.
+* **Hourly Rate & Currency:** Set an hourly rate saved locally on the device; display totals in USD or JPY.
 
-### Payroll Tracking *(Coming Soon)*
-* Modular preferences and currency settings (`USD` / `JPY`) are built into the backend and user profile, ready for upcoming shift-based wage calculation.
+### Account, Profile & Localization
+* **Guided Initial Setup:** First-time onboarding flow to configure display language and timezone; To-Do List, Payroll, and notifications are enabled by default and can be changed later.
+* **Bilingual Support:** Full English (`en`) and Japanese (`ja`) support across both the UI and backend-generated events.
+* **Birthday Events:** Saving a birthday creates yearly all-day events from the birth year through `currentYear + 9`. The Settings toggle (on by default) controls whether event titles include age.
+* **Profile & Account Security:** Edit account details, change passwords, request an email-delivered password reset code, log out with confirmation, or permanently delete the account. Password reset uses SMTP or the Resend HTTPS API; the reset code is not returned by the API.
+* **Credential Protection:** Passwords use PBKDF2-HMAC-SHA256 hashing and API access uses signed Bearer tokens.
 
 ---
 
@@ -48,8 +53,8 @@ A full-stack schedule, task, and part-time income management application built w
 
 * **Cloud Persistence:** Migrated from local H2/MySQL setups to a managed serverless **PostgreSQL** instance on **Neon** (`sslmode=require`), configured via `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, and `SPRING_DATASOURCE_PASSWORD`.
 * **Stored Data Models:**
-  * **Users & Preferences:** Account credentials, profile details, birthday metadata, and `UserAppSettings` (`timezone`, `language`, `enableTodoList`, `enablePayroll`, `enableNotifications`, `setupComplete`).
-  * **Calendar Events:** Event titles, notes, categories (`eventType`), UTC-normalized timestamps with independent `startTimezone` / `endTimezone`, all-day flags, recurrence rules (`isRepeating`, `repeatType`, `endOn`, `repeatEndOn`), and alert offsets.
+  * **Users & Preferences:** Account credentials, profile details, birthday metadata, and settings such as `timezone`, `language`, `enableTodoList`, `enablePayroll`, `enableNotifications`, `showBirthdayAge`, `currency`, and `setupComplete`.
+  * **Calendar Events:** Event titles, notes, categories (`eventType`), UTC-normalized timestamps with independent `startTimezone` / `endTimezone`, all-day flags, recurrence rules (`isRepeating`, `repeatType`, `endOn`, `repeatEndOn`), and per-event notification settings (`isNotificationEnabled`, `notificationMinutesBefore`).
   * **To-Do Items:** Task titles, descriptions, categories, priorities, completion states, due dates/times, reminder timestamps, and `linkedEventId` references for calendar synchronization.
 
 ---
@@ -94,12 +99,14 @@ ScheduleCalendar/
 | Domain | Method & Endpoint | Description |
 | :--- | :--- | :--- |
 | **Auth** | `POST /api/auth/register`, `POST /api/auth/login` | Create an account or authenticate with username/email |
-| **Auth** | `POST /api/auth/change-password`, `POST /api/auth/reset-password` | Update or reset account password |
+| **Auth** | `POST /api/auth/forgot-password`, `POST /api/auth/reset-password` | Email a reset code to the registered address, then set a new password |
+| **Auth** | `POST /api/auth/change-password` | Change the authenticated user's password |
 | **Account** | `PUT /api/auth/settings`, `DELETE /api/auth/account` | Update profile/preferences or permanently delete account |
 | **User** | `GET /api/user/settings`, `PUT /api/user/settings` | Retrieve or save onboarding & general settings |
-| **Events** | `GET /api/events`, `POST /api/events` | Fetch user events (with yearly/holiday/birthday sync) or create events |
+| **Events** | `GET /api/events?targetYear={year}`, `POST /api/events` | Fetch user events (with yearly/holiday/birthday sync) or create events |
 | **Events** | `PUT /api/events/{id}`, `DELETE /api/events/{id}`, `DELETE /api/events/future/{id}` | Update an event, delete a single event, or delete future occurrences |
 | **Todos** | `GET /api/todos`, `POST /api/todos`, `PUT /api/todos/{id}`, `DELETE /api/todos/{id}` | Manage to-do items and synced calendar tasks |
+| **Todos** | `PATCH`, `PUT`, or `POST /api/todos/{id}/toggle` and `/favorite` | Toggle completion and favorite state |
 | **Health** | `GET /api/health` | Service health check and cold-start warm-up endpoint |
 
 ---
@@ -107,15 +114,23 @@ ScheduleCalendar/
 ## Local Development Setup
 
 ### 1. Backend (`calendar_backend`)
-1. Configure a `.env` file in `calendar_backend/` with your PostgreSQL and app secrets:
+1. Configure a `.env` file in `calendar_backend/` with your PostgreSQL connection and app secret:
    ```env
    SPRING_DATASOURCE_URL=jdbc:postgresql://<your-neon-host>/neondb?sslmode=require
    SPRING_DATASOURCE_USERNAME=<your-db-user>
    SPRING_DATASOURCE_PASSWORD=<your-db-password>
-   APP_AUTH_SECRET=<your-hmac-secret>
-   APP_MAIL_RESEND_API_KEY=<optional-resend-api-key>
+   AUTH_SECRET=<a-long-random-secret>
    ```
-2. Start the Spring Boot server on `http://localhost:8080`:
+2. Configure email delivery if you want to use password reset:
+   ```env
+   MAIL_HOST=<smtp-host>
+   MAIL_PORT=587
+   MAIL_USERNAME=<smtp-username>
+   MAIL_PASSWORD=<smtp-password>
+   MAIL_FROM=<verified-sender-address>
+   ```
+   SMTP uses authentication and STARTTLS by default; override these with `MAIL_SMTP_AUTH` and `MAIL_SMTP_STARTTLS_ENABLE` if needed. Alternatively, set `RESEND_API_KEY` to send reset emails over Resend's HTTPS API instead of SMTP; `MAIL_FROM` is required for either provider.
+3. Start the Spring Boot server on `http://localhost:8080`:
    ```bash
    cd calendar_backend
    set -a && source .env && set +a
@@ -128,4 +143,11 @@ Run the Flutter web client pointed at your local backend:
 cd calendar_frontend
 flutter pub get
 flutter run -d chrome --dart-define=BACKEND_BASE_URL=http://localhost:8080
+```
+`BACKEND_BASE_URL` is a Flutter compile-time define; if omitted, the app uses the deployed backend URL.
+
+Run the analyzer and backend compile checks with:
+```bash
+(cd calendar_frontend && flutter analyze)
+(cd calendar_backend && set -a && source .env && set +a && ./mvnw test-compile)
 ```
