@@ -2,6 +2,39 @@ import 'package:calendar_frontend/event_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('round-trips job shift payroll fields with safe defaults', () {
+    final event = DailyEvent.fromJson({
+      'title': 'Shift',
+      'description': 'Cafe',
+      'startTime': '2026-10-29T09:00:00Z',
+      'endTime': '2026-10-29T17:00:00Z',
+      'eventType': 'Job',
+      'breakMinutes': 30,
+      'deductionAmount': 12.5,
+      'allowanceType': 'MEAL',
+      'allowanceAmount': 8.0,
+    });
+
+    expect(event.breakMinutes, 30);
+    expect(event.deductionAmount, 12.5);
+    expect(event.allowanceType, 'MEAL');
+    expect(event.allowanceAmount, 8.0);
+    expect(event.toJson(), containsPair('breakMinutes', 30));
+    expect(event.toJson(), containsPair('deductionAmount', 12.5));
+    expect(event.toJson(), containsPair('allowanceType', 'MEAL'));
+    expect(event.toJson(), containsPair('allowanceAmount', 8.0));
+
+    final legacyEvent = DailyEvent.fromJson({
+      'title': 'Legacy shift',
+      'endTime': '2026-10-29T17:00:00Z',
+      'eventType': 'Job',
+    });
+    expect(legacyEvent.breakMinutes, 0);
+    expect(legacyEvent.deductionAmount, 0);
+    expect(legacyEvent.allowanceType, 'NONE');
+    expect(legacyEvent.allowanceAmount, 0);
+  });
+
   group('DailyEvent.convertUtcToTimezone daylight saving transitions', () {
     test('applies US spring-forward and fall-back transitions', () {
       final beforeSpringForward = DailyEvent.convertUtcToTimezone(

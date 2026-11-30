@@ -203,9 +203,13 @@ class CalendarPage extends StatefulWidget {
 class _CalendarPageState extends State<CalendarPage> {
   final TextEditingController _titleController = TextEditingController();
   final TextEditingController _memoController = TextEditingController();
+  final TextEditingController _deductionController = TextEditingController();
+  final TextEditingController _allowanceController = TextEditingController();
   String _eventType = 'Task';
   int? _jobId;
   String? _selectedJobSummary;
+  int _breakMinutes = 0;
+  String _allowanceType = 'NONE';
   late String _startTimezone;
   late String _endTimezone;
   String _repeatType = 'Daily';
@@ -349,6 +353,8 @@ class _CalendarPageState extends State<CalendarPage> {
     _yearScrollController?.dispose();
     _titleController.dispose();
     _memoController.dispose();
+    _deductionController.dispose();
+    _allowanceController.dispose();
     super.dispose();
   }
 
@@ -544,6 +550,14 @@ class _CalendarPageState extends State<CalendarPage> {
     _notificationMinutesBefore = isEditing
         ? eventToEdit.notificationMinutesBefore
         : 15;
+    _breakMinutes = isEditing ? eventToEdit.breakMinutes : 0;
+    _deductionController.text = isEditing
+        ? _formatPayrollAmount(eventToEdit.deductionAmount)
+        : '0';
+    _allowanceType = isEditing ? eventToEdit.allowanceType : 'NONE';
+    _allowanceController.text = isEditing
+        ? _formatPayrollAmount(eventToEdit.allowanceAmount)
+        : '0';
     final DateTime now = DateTime.now();
     final DateTime? previousStartTime = (isEditing && !eventToEdit.isAllDay)
         ? (eventToEdit.displayStartTime ??
@@ -684,7 +698,142 @@ class _CalendarPageState extends State<CalendarPage> {
             }
           }
 
+          Future<void> chooseBreakMinutes() async {
+            final selected = await showCupertinoModalPopup<String>(
+              context: context,
+              builder: (sheetContext) => CupertinoActionSheet(
+                title: Text(isJapanese ? '休憩時間' : 'Break Time'),
+                actions: [
+                  for (final minutes in [0, 15, 30, 45, 60, 90])
+                    CupertinoActionSheetAction(
+                      onPressed: () =>
+                          Navigator.pop(sheetContext, minutes.toString()),
+                      child: Text(isJapanese ? '$minutes分' : '$minutes min'),
+                    ),
+                  CupertinoActionSheetAction(
+                    onPressed: () => Navigator.pop(sheetContext, 'custom'),
+                    child: Text(isJapanese ? 'カスタム...' : 'Custom...'),
+                  ),
+                ],
+                cancelButton: CupertinoActionSheetAction(
+                  isDefaultAction: true,
+                  onPressed: () => Navigator.pop(sheetContext),
+                  child: Text(isJapanese ? 'キャンセル' : 'Cancel'),
+                ),
+              ),
+            );
+            if (selected == null || !context.mounted) return;
+            if (selected != 'custom') {
+              setDialogState(() => _breakMinutes = int.parse(selected));
+              return;
+            }
+
+            final controller = TextEditingController(
+              text: _breakMinutes.toString(),
+            );
+            final entered = await showCupertinoDialog<String>(
+              context: context,
+              builder: (dialogContext) => CupertinoAlertDialog(
+                title: Text(isJapanese ? '休憩時間を入力' : 'Custom Break Time'),
+                content: Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: CupertinoTextField(
+                    controller: controller,
+                    autofocus: true,
+                    keyboardType: TextInputType.number,
+                    placeholder: isJapanese ? '分' : 'Minutes',
+                  ),
+                ),
+                actions: [
+                  CupertinoDialogAction(
+                    onPressed: () => Navigator.pop(dialogContext),
+                    child: Text(isJapanese ? 'キャンセル' : 'Cancel'),
+                  ),
+                  CupertinoDialogAction(
+                    onPressed: () =>
+                        Navigator.pop(dialogContext, controller.text),
+                    child: Text(isJapanese ? '完了' : 'Done'),
+                  ),
+                ],
+              ),
+            );
+            controller.dispose();
+            if (entered == null || !context.mounted) return;
+            final minutes = int.tryParse(entered.trim());
+            if (minutes == null || minutes < 0 || minutes > 1440) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  behavior: SnackBarBehavior.floating,
+                  content: Text(
+                    isJapanese
+                        ? '0〜1440分の休憩時間を入力してください'
+                        : 'Enter a break between 0 and 1440 minutes.',
+                  ),
+                ),
+              );
+              return;
+            }
+            setDialogState(() => _breakMinutes = minutes);
+          }
+
+          Future<void> chooseAllowanceType() async {
+            final selected = await showCupertinoModalPopup<String>(
+              context: context,
+              builder: (sheetContext) => CupertinoActionSheet(
+                title: Text(isJapanese ? '手当種類' : 'Allowance Type'),
+                actions: [
+                  for (final type in ['NONE', 'MEAL', 'BONUS', 'OTHER'])
+                    CupertinoActionSheetAction(
+                      onPressed: () => Navigator.pop(sheetContext, type),
+                      child: Text(switch (type) {
+                        'MEAL' => isJapanese ? '賄い' : 'Meal',
+                        'BONUS' => isJapanese ? 'ボーナス' : 'Bonus',
+                        'OTHER' => isJapanese ? 'その他' : 'Other',
+                        _ => isJapanese ? 'なし' : 'None',
+                      }),
+                    ),
+                ],
+                cancelButton: CupertinoActionSheetAction(
+                  isDefaultAction: true,
+                  onPressed: () => Navigator.pop(sheetContext),
+                  child: Text(isJapanese ? 'キャンセル' : 'Cancel'),
+                ),
+              ),
+            );
+            if (selected == null || !context.mounted) return;
+            setDialogState(() {
+              _allowanceType = selected;
+              if (selected == 'NONE') _allowanceController.text = '0';
+            });
+          }
+
           Future<void> handleSubmit() async {
+            if (!_isTodo && _eventType == 'Job') {
+              final deduction = double.tryParse(
+                _deductionController.text.trim(),
+              );
+              final allowance = double.tryParse(
+                _allowanceController.text.trim(),
+              );
+              if (deduction == null ||
+                  allowance == null ||
+                  !deduction.isFinite ||
+                  !allowance.isFinite ||
+                  deduction < 0 ||
+                  allowance < 0) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    behavior: SnackBarBehavior.floating,
+                    content: Text(
+                      isJapanese
+                          ? '控除額と手当金額は0以上の数値を入力してください'
+                          : 'Enter valid non-negative deduction and allowance amounts.',
+                    ),
+                  ),
+                );
+                return;
+              }
+            }
             if (isEditing && eventToEdit.id != null) {
               globalLoading.value = true;
               final bool success = await _updateEvent(
@@ -1758,6 +1907,10 @@ class _CalendarPageState extends State<CalendarPage> {
                                           _eventType = selected;
                                           _jobId = null;
                                           _selectedJobSummary = null;
+                                          _breakMinutes = 0;
+                                          _deductionController.text = '0';
+                                          _allowanceType = 'NONE';
+                                          _allowanceController.text = '0';
                                         });
                                       }
                                     },
@@ -1857,6 +2010,206 @@ class _CalendarPageState extends State<CalendarPage> {
                                       ),
                                     ),
                                   ]),
+                                  if (!_isTodo) ...[
+                                    const SizedBox(height: 8),
+                                    buildGroupedCard([
+                                      GestureDetector(
+                                        behavior: HitTestBehavior.opaque,
+                                        onTap: chooseBreakMinutes,
+                                        child: Padding(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 16,
+                                            vertical: 13,
+                                          ),
+                                          child: Row(
+                                            mainAxisAlignment:
+                                                MainAxisAlignment.spaceBetween,
+                                            children: [
+                                              Text(
+                                                isJapanese
+                                                    ? '休憩時間'
+                                                    : 'Break Time',
+                                                style: const TextStyle(
+                                                  fontSize: 15,
+                                                  color: Colors.black,
+                                                ),
+                                              ),
+                                              Row(
+                                                children: [
+                                                  Text(
+                                                    isJapanese
+                                                        ? '$_breakMinutes分'
+                                                        : '$_breakMinutes min',
+                                                    style: const TextStyle(
+                                                      fontSize: 15,
+                                                      color: Colors.black54,
+                                                    ),
+                                                  ),
+                                                  const SizedBox(width: 6),
+                                                  const Icon(
+                                                    CupertinoIcons
+                                                        .chevron_up_chevron_down,
+                                                    size: 16,
+                                                    color: Colors.grey,
+                                                  ),
+                                                ],
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                      Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 16,
+                                          vertical: 8,
+                                        ),
+                                        child: Row(
+                                          children: [
+                                            Expanded(
+                                              child: Text(
+                                                isJapanese
+                                                    ? '天引き'
+                                                    : 'Deduction',
+                                                style: const TextStyle(
+                                                  fontSize: 15,
+                                                  color: Colors.black,
+                                                ),
+                                              ),
+                                            ),
+                                            Text(
+                                              _activeSettings.currency == 'JPY'
+                                                  ? '¥'
+                                                  : '\$',
+                                              style: const TextStyle(
+                                                color: Colors.black54,
+                                              ),
+                                            ),
+                                            const SizedBox(width: 6),
+                                            SizedBox(
+                                              width: 124,
+                                              child: CupertinoTextField(
+                                                controller:
+                                                    _deductionController,
+                                                textAlign: TextAlign.right,
+                                                keyboardType:
+                                                    const TextInputType.numberWithOptions(
+                                                      decimal: true,
+                                                    ),
+                                                placeholder: '0',
+                                                decoration:
+                                                    const BoxDecoration(),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      GestureDetector(
+                                        behavior: HitTestBehavior.opaque,
+                                        onTap: chooseAllowanceType,
+                                        child: Padding(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 16,
+                                            vertical: 13,
+                                          ),
+                                          child: Row(
+                                            mainAxisAlignment:
+                                                MainAxisAlignment.spaceBetween,
+                                            children: [
+                                              Text(
+                                                isJapanese
+                                                    ? '手当設定'
+                                                    : 'Allowance',
+                                                style: const TextStyle(
+                                                  fontSize: 15,
+                                                  color: Colors.black,
+                                                ),
+                                              ),
+                                              Row(
+                                                children: [
+                                                  Text(
+                                                    switch (_allowanceType) {
+                                                      'MEAL' =>
+                                                        isJapanese
+                                                            ? '賄い'
+                                                            : 'Meal',
+                                                      'BONUS' =>
+                                                        isJapanese
+                                                            ? 'ボーナス'
+                                                            : 'Bonus',
+                                                      'OTHER' =>
+                                                        isJapanese
+                                                            ? 'その他'
+                                                            : 'Other',
+                                                      _ =>
+                                                        isJapanese
+                                                            ? 'なし'
+                                                            : 'None',
+                                                    },
+                                                    style: const TextStyle(
+                                                      fontSize: 15,
+                                                      color: Colors.black54,
+                                                    ),
+                                                  ),
+                                                  const SizedBox(width: 6),
+                                                  const Icon(
+                                                    CupertinoIcons
+                                                        .chevron_up_chevron_down,
+                                                    size: 16,
+                                                    color: Colors.grey,
+                                                  ),
+                                                ],
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                      Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 16,
+                                          vertical: 8,
+                                        ),
+                                        child: Row(
+                                          children: [
+                                            Expanded(
+                                              child: Text(
+                                                isJapanese
+                                                    ? '手当金額'
+                                                    : 'Allowance Amount',
+                                                style: const TextStyle(
+                                                  fontSize: 15,
+                                                  color: Colors.black,
+                                                ),
+                                              ),
+                                            ),
+                                            Text(
+                                              _activeSettings.currency == 'JPY'
+                                                  ? '¥'
+                                                  : '\$',
+                                              style: const TextStyle(
+                                                color: Colors.black54,
+                                              ),
+                                            ),
+                                            const SizedBox(width: 6),
+                                            SizedBox(
+                                              width: 124,
+                                              child: CupertinoTextField(
+                                                controller:
+                                                    _allowanceController,
+                                                textAlign: TextAlign.right,
+                                                keyboardType:
+                                                    const TextInputType.numberWithOptions(
+                                                      decimal: true,
+                                                    ),
+                                                placeholder: '0',
+                                                decoration:
+                                                    const BoxDecoration(),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ]),
+                                  ],
                                 ],
                                 const SizedBox(height: 16),
 
@@ -2208,6 +2561,10 @@ class _CalendarPageState extends State<CalendarPage> {
     return '$base.$ms';
   }
 
+  String _formatPayrollAmount(double amount) {
+    return amount.toStringAsFixed(_activeSettings.currency == 'JPY' ? 0 : 2);
+  }
+
   Map<String, dynamic> _buildEventPayload(
     DateTime startTime,
     DateTime endTime,
@@ -2222,6 +2579,16 @@ class _CalendarPageState extends State<CalendarPage> {
       'endTime': _formatToBackendIso(endTime),
       'eventType': _eventType,
       'jobId': _eventType == 'Job' ? _jobId : null,
+      'breakMinutes': _eventType == 'Job' && !_isTodo ? _breakMinutes : 0,
+      'deductionAmount': _eventType == 'Job' && !_isTodo
+          ? double.parse(_deductionController.text.trim())
+          : 0,
+      'allowanceType': _eventType == 'Job' && !_isTodo
+          ? _allowanceType
+          : 'NONE',
+      'allowanceAmount': _eventType == 'Job' && !_isTodo
+          ? double.parse(_allowanceController.text.trim())
+          : 0,
       'timezone': _isTodo ? _endTimezone : _startTimezone,
       'startTimezone': _startTimezone,
       'endTimezone': _endTimezone,
