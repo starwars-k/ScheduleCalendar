@@ -43,10 +43,12 @@ The authenticated app opens on the Calendar tab. The bottom navigation provides 
 
 ## Settings & Account
 
-1. Settings provides profile and account controls, language (`en`/`ja`), timezone, optional To-Do/Payroll/notification preferences, and the `showBirthdayAge` preference.
-2. Account actions include changing the password, requesting an email-delivered password reset code, logging out with confirmation, and permanently deleting the account.
-3. Contact the app team through the bilingual **Contact & Feedback / お問い合わせ・ご要望** form. Choose UI / Design Improvement, Bug Report, Feature Request, or General Inquiry, then provide a subject and details.
-4. Submission shows a standard confirmation. GitHub issue creation and content-based Copilot/owner triage happen silently on the authenticated backend; the form and API response do not expose issue identifiers or internal triage details.
+1. Initial setup enables To-Do List, Payroll, notifications, and Birthday Age Display by default; each preference can later be changed in Settings.
+2. Settings provides profile and account controls, language (`en`/`ja`), timezone, optional To-Do/Payroll/notification preferences, and the `showBirthdayAge` preference.
+3. Choose System, Light, or Dark in Theme settings. The selected theme is saved locally and applied across the app.
+4. Account actions include changing the password, requesting an email-delivered password reset code, logging out with confirmation, and permanently deleting the account.
+5. Contact the app team through the bilingual **Contact & Feedback / お問い合わせ・ご要望** form. Choose UI / Design Improvement, Bug Report, Feature Request, or General Inquiry, then provide a subject and details.
+6. Submission shows a standard confirmation. GitHub issue creation and content-based Copilot/owner triage happen silently on the authenticated backend; the form and API response do not expose issue identifiers or internal triage details.
 
 ## Inquiry Triage (Internal)
 

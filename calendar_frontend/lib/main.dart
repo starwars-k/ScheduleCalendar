@@ -36,35 +36,147 @@ void main() {
         .timeout(const Duration(seconds: 90))
         .catchError((_) => http.Response('', 503)),
   );
-  runApp(
-    MaterialApp(
-      title: 'Schedule Calendar',
-      home: const AuthGatePage(),
-      builder: (context, child) {
-        return Stack(
-          children: [
-            child!,
-            ValueListenableBuilder<bool>(
-              valueListenable: globalLoading,
-              builder: (context, isLoading, child) {
-                if (!isLoading) return const SizedBox.shrink();
-                return Container(
-                  color: Colors.black.withOpacity(0.3),
-                  child: const Center(
-                    child: CircularProgressIndicator(color: Colors.black),
-                  ),
-                );
-              },
-            ),
-          ],
-        );
-      },
+  runApp(const ScheduleCalendarApp());
+}
+
+class ScheduleCalendarApp extends StatefulWidget {
+  const ScheduleCalendarApp({super.key});
+
+  @override
+  State<ScheduleCalendarApp> createState() => _ScheduleCalendarAppState();
+}
+
+class _ScheduleCalendarAppState extends State<ScheduleCalendarApp> {
+  static const _themePreferenceKey = 'app_theme_mode';
+  static const _lightAppleRed = Color(0xFFFF3B30);
+  static const _darkAppleRed = Color(0xFFFF453A);
+
+  ThemeMode _themeMode = ThemeMode.system;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadThemeMode();
+  }
+
+  Future<void> _loadThemeMode() async {
+    final preferences = await SharedPreferences.getInstance();
+    final storedMode = preferences.getString(_themePreferenceKey);
+    if (!mounted) return;
+    setState(() {
+      _themeMode = switch (storedMode) {
+        'light' => ThemeMode.light,
+        'dark' => ThemeMode.dark,
+        _ => ThemeMode.system,
+      };
+    });
+  }
+
+  Future<void> _saveThemeMode(ThemeMode mode) async {
+    final storedMode = switch (mode) {
+      ThemeMode.light => 'light',
+      ThemeMode.dark => 'dark',
+      ThemeMode.system => 'system',
+    };
+    final preferences = await SharedPreferences.getInstance();
+    final saved = await preferences.setString(_themePreferenceKey, storedMode);
+    if (!saved) {
+      throw StateError('Could not persist the selected theme mode.');
+    }
+    if (!mounted) return;
+    setState(() => _themeMode = mode);
+  }
+
+  ThemeData _buildLightTheme() => ThemeData(
+    useMaterial3: true,
+    colorScheme:
+        ColorScheme.fromSeed(
+          seedColor: _lightAppleRed,
+          brightness: Brightness.light,
+        ).copyWith(
+          primary: _lightAppleRed,
+          onPrimary: Colors.white,
+          surface: Colors.white,
+          onSurface: const Color(0xFF1C1C1E),
+        ),
+    scaffoldBackgroundColor: const Color(0xFFF2F2F7),
+    appBarTheme: const AppBarTheme(
+      backgroundColor: Colors.white,
+      foregroundColor: Color(0xFF1C1C1E),
+    ),
+    cupertinoOverrideTheme: const CupertinoThemeData(
+      brightness: Brightness.light,
+      primaryColor: _lightAppleRed,
+      scaffoldBackgroundColor: Colors.white,
+      barBackgroundColor: Colors.white,
+    ),
+  );
+
+  ThemeData _buildDarkTheme() => ThemeData(
+    useMaterial3: true,
+    colorScheme:
+        ColorScheme.fromSeed(
+          seedColor: _darkAppleRed,
+          brightness: Brightness.dark,
+        ).copyWith(
+          primary: _darkAppleRed,
+          onPrimary: Colors.white,
+          secondary: const Color(0xFF64D2FF),
+          surface: const Color(0xFF1C1C1E),
+          onSurface: Colors.white,
+        ),
+    scaffoldBackgroundColor: const Color(0xFF000000),
+    appBarTheme: const AppBarTheme(
+      backgroundColor: Color(0xFF1C1C1E),
+      foregroundColor: Colors.white,
+    ),
+    cupertinoOverrideTheme: const CupertinoThemeData(
+      brightness: Brightness.dark,
+      primaryColor: _darkAppleRed,
+      scaffoldBackgroundColor: Color(0xFF000000),
+      barBackgroundColor: Color(0xFF1C1C1E),
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+    title: 'Schedule Calendar',
+    theme: _buildLightTheme(),
+    darkTheme: _buildDarkTheme(),
+    themeMode: _themeMode,
+    home: AuthGatePage(
+      themeMode: _themeMode,
+      onThemeModeChanged: _saveThemeMode,
+    ),
+    builder: (context, child) => Stack(
+      children: [
+        child!,
+        ValueListenableBuilder<bool>(
+          valueListenable: globalLoading,
+          builder: (context, isLoading, child) {
+            if (!isLoading) return const SizedBox.shrink();
+            return Container(
+              color: Colors.black.withOpacity(0.3),
+              child: const Center(
+                child: CircularProgressIndicator(color: Colors.black),
+              ),
+            );
+          },
+        ),
+      ],
     ),
   );
 }
 
 class AuthGatePage extends StatefulWidget {
-  const AuthGatePage({super.key});
+  final ThemeMode themeMode;
+  final Future<void> Function(ThemeMode mode)? onThemeModeChanged;
+
+  const AuthGatePage({
+    super.key,
+    this.themeMode = ThemeMode.system,
+    this.onThemeModeChanged,
+  });
 
   @override
   State<AuthGatePage> createState() => _AuthGatePageState();
@@ -179,6 +291,8 @@ class _AuthGatePageState extends State<AuthGatePage> {
       username: _username ?? '',
       appSettings: _appSettings,
       onLogout: _logout,
+      themeMode: widget.themeMode,
+      onThemeModeChanged: widget.onThemeModeChanged,
     );
   }
 }
@@ -202,6 +316,8 @@ class CalendarPage extends StatefulWidget {
   final String username;
   final UserAppSettings appSettings;
   final Future<void> Function() onLogout;
+  final ThemeMode themeMode;
+  final Future<void> Function(ThemeMode mode)? onThemeModeChanged;
 
   const CalendarPage({
     super.key,
@@ -209,6 +325,8 @@ class CalendarPage extends StatefulWidget {
     required this.username,
     required this.appSettings,
     required this.onLogout,
+    this.themeMode = ThemeMode.system,
+    this.onThemeModeChanged,
   });
 
   @override
@@ -4312,9 +4430,8 @@ class _CalendarPageState extends State<CalendarPage> {
                           borderRadius: BorderRadius.circular(12),
                           child: InkWell(
                             borderRadius: BorderRadius.circular(12),
-                            onTap: () => unawaited(
-                              _openEventDetails(context, event),
-                            ),
+                            onTap: () =>
+                                unawaited(_openEventDetails(context, event)),
                             child: Padding(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 12,
@@ -4890,6 +5007,8 @@ class _CalendarPageState extends State<CalendarPage> {
                         authToken: widget.authToken,
                         username: widget.username,
                         initialSettings: _activeSettings,
+                        initialThemeMode: widget.themeMode,
+                        onThemeModeChanged: widget.onThemeModeChanged,
                         onSettingsUpdated: (updated) {
                           final birthdayAgeChanged =
                               updated.showBirthdayAge !=

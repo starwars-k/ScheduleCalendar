@@ -49,33 +49,22 @@ class UserAppSettings {
   });
 
   factory UserAppSettings.fromJson(Map<String, dynamic> json) {
-    final currency = (json['currency'] as String?)?.isNotEmpty == true
-        ? json['currency'] as String
-        : 'USD';
+    final currency = (json['currency'] as String?)?.isNotEmpty == true ? json['currency'] as String : 'USD';
     return UserAppSettings(
       timezone: json['timezone']?.toString() ?? 'America/Chicago',
       language: json['language']?.toString() ?? 'en',
       email: (json['email'] as String?) ?? '',
       birthday: (json['birthday'] as String?) ?? '',
       currency: currency,
-      enableTodoList: json['enableTodoList'] is bool
-          ? json['enableTodoList'] as bool
-          : false,
-      enablePayroll: json['enablePayroll'] is bool
-          ? json['enablePayroll'] as bool
-          : false,
+      enableTodoList: json['enableTodoList'] is bool ? json['enableTodoList'] as bool : true,
+      enablePayroll: json['enablePayroll'] is bool ? json['enablePayroll'] as bool : true,
       enableNotifications: json['enableNotifications'] as bool? ?? true,
       showBirthdayAge: json['showBirthdayAge'] as bool? ?? true,
       taxEnabled: json['taxEnabled'] as bool? ?? true,
-      taxRatePercent: (json['taxRatePercent'] as num?)?.toDouble() ??
-          (currency == 'JPY' ? 10.21 : 0),
-      fixedMonthlyDeduction:
-          (json['fixedMonthlyDeduction'] as num?)?.toDouble() ?? 0,
-      payrollTargetAmount: (json['payrollTargetAmount'] as num?)?.toDouble() ??
-          (currency == 'JPY' ? 50000 : 1000),
-      setupComplete: json['setupComplete'] is bool
-        ? json['setupComplete'] as bool
-        : false,
+      taxRatePercent: (json['taxRatePercent'] as num?)?.toDouble() ?? (currency == 'JPY' ? 10.21 : 0),
+      fixedMonthlyDeduction: (json['fixedMonthlyDeduction'] as num?)?.toDouble() ?? 0,
+      payrollTargetAmount: (json['payrollTargetAmount'] as num?)?.toDouble() ?? (currency == 'JPY' ? 50000 : 1000),
+      setupComplete: json['setupComplete'] is bool ? json['setupComplete'] as bool : false,
     );
   }
 
@@ -95,7 +84,7 @@ class UserAppSettings {
     'payrollTargetAmount': payrollTargetAmount,
     'setupComplete': setupComplete,
   };
-  
+
   UserAppSettings copyWith({
     String? timezone,
     String? language,
@@ -114,14 +103,14 @@ class UserAppSettings {
   }) {
     final nextCurrency = currency ?? this.currency;
     final currencyChanged = nextCurrency != this.currency;
-    final nextTaxRate = taxRatePercent ??
-        (currencyChanged &&
-                this.taxRatePercent == (this.currency == 'JPY' ? 10.21 : 0)
+    final nextTaxRate =
+        taxRatePercent ??
+        (currencyChanged && this.taxRatePercent == (this.currency == 'JPY' ? 10.21 : 0)
             ? (nextCurrency == 'JPY' ? 10.21 : 0)
             : this.taxRatePercent);
-    final nextTarget = payrollTargetAmount ??
-        (currencyChanged &&
-                this.payrollTargetAmount == (this.currency == 'JPY' ? 50000 : 1000)
+    final nextTarget =
+        payrollTargetAmount ??
+        (currencyChanged && this.payrollTargetAmount == (this.currency == 'JPY' ? 50000 : 1000)
             ? (nextCurrency == 'JPY' ? 50000 : 1000)
             : this.payrollTargetAmount);
     return UserAppSettings(
@@ -136,8 +125,7 @@ class UserAppSettings {
       showBirthdayAge: showBirthdayAge ?? this.showBirthdayAge,
       taxEnabled: taxEnabled ?? this.taxEnabled,
       taxRatePercent: nextTaxRate,
-      fixedMonthlyDeduction:
-          fixedMonthlyDeduction ?? this.fixedMonthlyDeduction,
+      fixedMonthlyDeduction: fixedMonthlyDeduction ?? this.fixedMonthlyDeduction,
       payrollTargetAmount: nextTarget,
       setupComplete: setupComplete ?? this.setupComplete,
     );
@@ -183,16 +171,14 @@ class InitialSetupPage extends StatefulWidget {
 }
 
 class _InitialSetupPageState extends State<InitialSetupPage> {
-  static const Map<String, String> _languageOptions = {
-    'en': 'English',
-    'ja': '日本語 (Japanese)',
-  };
+  static const Map<String, String> _languageOptions = {'en': 'English', 'ja': '日本語 (Japanese)'};
 
   late String _selectedTimezone;
   late String _selectedLanguage;
   late bool _enableTodoList;
   late bool _enablePayroll;
   late bool _enableNotifications;
+  late bool _showBirthdayAge;
   bool _isSaving = false;
   String? _errorMessage;
 
@@ -218,22 +204,17 @@ class _InitialSetupPageState extends State<InitialSetupPage> {
                     child: Text(_isJapanese ? 'キャンセル' : 'Cancel'),
                   ),
                   CupertinoButton(
-                    onPressed: () =>
-                        Navigator.of(ctx).pop(kSupportedTimezones[selectedIndex]),
+                    onPressed: () => Navigator.of(ctx).pop(kSupportedTimezones[selectedIndex]),
                     child: Text(_isJapanese ? '完了' : 'Done'),
                   ),
                 ],
               ),
               Expanded(
                 child: CupertinoPicker(
-                  scrollController:
-                      FixedExtentScrollController(initialItem: selectedIndex),
+                  scrollController: FixedExtentScrollController(initialItem: selectedIndex),
                   itemExtent: 38,
                   onSelectedItemChanged: (index) => selectedIndex = index,
-                  children: [
-                    for (final timezone in kSupportedTimezones)
-                      Center(child: Text(timezone)),
-                  ],
+                  children: [for (final timezone in kSupportedTimezones) Center(child: Text(timezone))],
                 ),
               ),
             ],
@@ -249,19 +230,17 @@ class _InitialSetupPageState extends State<InitialSetupPage> {
   @override
   void initState() {
     super.initState();
-    _selectedTimezone =
-        kSupportedTimezones.contains(widget.initialSettings.timezone)
-            ? widget.initialSettings.timezone
-            : 'America/Chicago';
-    _selectedLanguage =
-        _languageOptions.containsKey(widget.initialSettings.language)
-            ? widget.initialSettings.language
-            : 'en';
+    _selectedTimezone = kSupportedTimezones.contains(widget.initialSettings.timezone)
+        ? widget.initialSettings.timezone
+        : 'America/Chicago';
+    _selectedLanguage = _languageOptions.containsKey(widget.initialSettings.language)
+        ? widget.initialSettings.language
+        : 'en';
     final isFirstSetup = !widget.initialSettings.setupComplete;
     _enableTodoList = isFirstSetup ? true : widget.initialSettings.enableTodoList;
     _enablePayroll = isFirstSetup ? true : widget.initialSettings.enablePayroll;
-    _enableNotifications =
-        isFirstSetup ? true : widget.initialSettings.enableNotifications;
+    _enableNotifications = isFirstSetup ? true : widget.initialSettings.enableNotifications;
+    _showBirthdayAge = isFirstSetup ? true : widget.initialSettings.showBirthdayAge;
   }
 
   Future<void> _saveAndContinue() async {
@@ -274,17 +253,14 @@ class _InitialSetupPageState extends State<InitialSetupPage> {
     try {
       final response = await http.put(
         Uri.parse('${widget.backendBaseUrl}/api/user/settings'),
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': 'Bearer ${widget.authToken}',
-        },
+        headers: {'Content-Type': 'application/json', 'Authorization': 'Bearer ${widget.authToken}'},
         body: jsonEncode({
           'timezone': _selectedTimezone,
           'language': _selectedLanguage,
           'enableTodoList': _enableTodoList,
           'enablePayroll': _enablePayroll,
           'enableNotifications': _enableNotifications,
-          'showBirthdayAge': widget.initialSettings.showBirthdayAge,
+          'showBirthdayAge': _showBirthdayAge,
           'convertExistingEvents': true,
         }),
       );
@@ -301,8 +277,7 @@ class _InitialSetupPageState extends State<InitialSetupPage> {
         widget.onSetupComplete(updatedSettings);
       } else {
         setState(() {
-          _errorMessage = data['error']?.toString() ??
-              'Failed to save settings (${response.statusCode})';
+          _errorMessage = data['error']?.toString() ?? 'Failed to save settings (${response.statusCode})';
         });
       }
     } catch (e) {
@@ -354,9 +329,7 @@ class _InitialSetupPageState extends State<InitialSetupPage> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Text(
-                      _isJapanese
-                          ? 'ようこそ、${widget.username} さん'
-                          : 'Welcome, ${widget.username}',
+                      _isJapanese ? 'ようこそ、${widget.username} さん' : 'Welcome, ${widget.username}',
                       style: const TextStyle(
                         fontSize: 26,
                         fontWeight: FontWeight.w700,
@@ -377,10 +350,7 @@ class _InitialSetupPageState extends State<InitialSetupPage> {
 
                     buildSectionHeader(_isJapanese ? '一般設定' : 'PREFERENCES'),
                     Container(
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
+                      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
                       child: Column(
                         children: [
                           // Display Language Picker
@@ -400,11 +370,7 @@ class _InitialSetupPageState extends State<InitialSetupPage> {
                                           Text(entry.value),
                                           if (_selectedLanguage == entry.key) ...[
                                             const SizedBox(width: 8),
-                                            const Icon(
-                                              CupertinoIcons.checkmark,
-                                              size: 17,
-                                              color: appleRed,
-                                            ),
+                                            const Icon(CupertinoIcons.checkmark, size: 17, color: appleRed),
                                           ],
                                         ],
                                       ),
@@ -485,10 +451,7 @@ class _InitialSetupPageState extends State<InitialSetupPage> {
 
                     buildSectionHeader(_isJapanese ? 'モジュール' : 'OPTIONAL MODULES'),
                     Container(
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
+                      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
                       child: Column(
                         children: [
                           Padding(
@@ -507,9 +470,7 @@ class _InitialSetupPageState extends State<InitialSetupPage> {
                                       ),
                                       const SizedBox(height: 2),
                                       Text(
-                                        _isJapanese
-                                            ? 'タスクやチェックリストの管理機能'
-                                            : 'Manage daily tasks and checklists',
+                                        _isJapanese ? 'タスクやチェックリストの管理機能' : 'Manage daily tasks and checklists',
                                         style: const TextStyle(fontSize: 12, color: appleSecondaryLabel),
                                       ),
                                     ],
@@ -528,11 +489,7 @@ class _InitialSetupPageState extends State<InitialSetupPage> {
                             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                             child: Row(
                               children: [
-                                const Icon(
-                                  CupertinoIcons.bell,
-                                  color: appleSecondaryLabel,
-                                  size: 22,
-                                ),
+                                const Icon(CupertinoIcons.bell, color: appleSecondaryLabel, size: 22),
                                 const SizedBox(width: 12),
                                 Expanded(
                                   child: Column(
@@ -544,13 +501,8 @@ class _InitialSetupPageState extends State<InitialSetupPage> {
                                       ),
                                       const SizedBox(height: 2),
                                       Text(
-                                        _isJapanese
-                                            ? '予定のリマインダーを受け取る'
-                                            : 'Receive event reminders',
-                                        style: const TextStyle(
-                                          fontSize: 12,
-                                          color: appleSecondaryLabel,
-                                        ),
+                                        _isJapanese ? '予定のリマインダーを受け取る' : 'Receive event reminders',
+                                        style: const TextStyle(fontSize: 12, color: appleSecondaryLabel),
                                       ),
                                     ],
                                   ),
@@ -558,8 +510,7 @@ class _InitialSetupPageState extends State<InitialSetupPage> {
                                 CupertinoSwitch(
                                   value: _enableNotifications,
                                   activeTrackColor: appleRed,
-                                  onChanged: (val) =>
-                                      setState(() => _enableNotifications = val),
+                                  onChanged: (val) => setState(() => _enableNotifications = val),
                                 ),
                               ],
                             ),
@@ -569,11 +520,7 @@ class _InitialSetupPageState extends State<InitialSetupPage> {
                             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                             child: Row(
                               children: [
-                                const Icon(
-                                  CupertinoIcons.money_dollar_circle,
-                                  color: appleSecondaryLabel,
-                                  size: 22,
-                                ),
+                                const Icon(CupertinoIcons.money_dollar_circle, color: appleSecondaryLabel, size: 22),
                                 const SizedBox(width: 12),
                                 Expanded(
                                   child: Column(
@@ -602,8 +549,40 @@ class _InitialSetupPageState extends State<InitialSetupPage> {
                                 CupertinoSwitch(
                                   value: _enablePayroll,
                                   activeTrackColor: appleRed,
-                                  onChanged: (val) =>
-                                      setState(() => _enablePayroll = val),
+                                  onChanged: (val) => setState(() => _enablePayroll = val),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const Divider(height: 1, thickness: 0.5, indent: 50, color: appleHairline),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                            child: Row(
+                              children: [
+                                const Icon(CupertinoIcons.gift, color: appleSecondaryLabel, size: 22),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        _isJapanese ? '誕生日イベントで年齢を表示' : 'Show Age on Birthday Events',
+                                        style: const TextStyle(fontSize: 15, color: Colors.black),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        _isJapanese
+                                            ? '誕生日イベントのタイトルに年齢を表示します'
+                                            : 'Include your age in birthday event titles',
+                                        style: const TextStyle(fontSize: 12, color: appleSecondaryLabel),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                CupertinoSwitch(
+                                  value: _showBirthdayAge,
+                                  activeTrackColor: appleRed,
+                                  onChanged: (value) => setState(() => _showBirthdayAge = value),
                                 ),
                               ],
                             ),
@@ -629,11 +608,7 @@ class _InitialSetupPageState extends State<InitialSetupPage> {
                           ? const CupertinoActivityIndicator(color: Colors.white)
                           : Text(
                               _isJapanese ? '保存してカレンダーへ進む' : 'Save & Continue',
-                              style: const TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w600,
-                                color: Colors.white,
-                              ),
+                              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Colors.white),
                             ),
                     ),
                   ],

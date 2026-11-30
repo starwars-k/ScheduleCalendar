@@ -24,19 +24,19 @@ public class User {
 
     private String language = "en";
 
-    @Column(nullable = false, columnDefinition = "boolean default false")
-    private Boolean enableTodoList = false;
+    @Column(nullable = false, columnDefinition = "boolean default true")
+    private Boolean enableTodoList = true;
 
-    @Column(nullable = false, columnDefinition = "boolean default false")
-    private Boolean enableNotification = false;
+    @Column(nullable = false, columnDefinition = "boolean default true")
+    private Boolean enableNotification = true;
 
-    @Column(nullable = false, columnDefinition = "boolean default false")
-    private Boolean enablePayroll = false;
+    @Column(nullable = false, columnDefinition = "boolean default true")
+    private Boolean enablePayroll = true;
 
     @Column(nullable = false, columnDefinition = "boolean default true")
     private boolean showBirthdayAge = true;
 
-    @Column(nullable = false, columnDefinition = "boolean default false")
+    @Column(nullable = false, columnDefinition = "boolean default true")
     private boolean enableNotifications = true;
 
     @Column(length = 10)
