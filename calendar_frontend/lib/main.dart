@@ -34,6 +34,7 @@ void main() {
   );
   runApp(
       MaterialApp(
+        title: 'Schedule Calendar',
         home: const AuthGatePage(),
         builder: (context, child) {
           return Stack(
@@ -2243,159 +2244,174 @@ class _CalendarPageState extends State<CalendarPage> {
               isCompact ? 8 : 12,
               8,
             ),
-            child: activeTab == 'calendar'
-                ? Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Padding(
+                  padding: EdgeInsets.only(bottom: 6),
+                  child: Row(
                     children: [
-                      // Apple Calendar Year + Bold Month Title (Tap to jump date)
-                      Expanded(
-                        child: GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          onTap: () async {
-                            final DateTime? picked = await showDatePicker(
-                              context: context,
-                              initialDate: _focusedDay,
-                              firstDate: DateTime(2000, 1, 1),
-                              lastDate: DateTime(2100, 12, 31),
-                            );
-                            if (picked != null) {
-                              setState(() {
-                                _focusedDay = picked;
-                                _selectedDay = picked;
-                              });
-                              await fetchEventsFromJava(targetYear: picked.year);
-                            }
-                          },
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  const Icon(
-                                    CupertinoIcons.chevron_left,
-                                    size: 13,
-                                    color: appleRed,
-                                  ),
-                                  const SizedBox(width: 2),
-                                  Text(
-                                    isJapanese ? '$yearText年' : yearText,
-                                    style: const TextStyle(
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w500,
-                                      color: appleRed,
-                                    ),
-                                  ),
-                                  if (widget.username.isNotEmpty) ...[
-                                    const SizedBox(width: 8),
-                                    Flexible(
-                                      child: Text(
-                                        '• ${widget.username}',
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
-                                          fontSize: 12,
-                                          color: appleSecondaryLabel,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ],
-                              ),
-                              Row(
-                                children: [
-                                  Flexible(
-                                    child: Text(
-                                      monthTitle,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        fontSize: isCompact ? 22 : 28,
-                                        fontWeight: FontWeight.w700,
-                                        letterSpacing: -0.6,
-                                        color: Colors.black,
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 2),
-                                  CupertinoButton(
-                                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                                    minSize: 24,
-                                    onPressed: () {
-                                      final prev = DateTime(_focusedDay.year, _focusedDay.month - 1, 1);
-                                      setState(() => _focusedDay = prev);
-                                      fetchEventsFromJava(targetYear: prev.year, silent: true);
-                                    },
-                                    child: const Icon(
-                                      CupertinoIcons.chevron_left,
-                                      size: 15,
-                                      color: appleSecondaryLabel,
-                                    ),
-                                  ),
-                                  CupertinoButton(
-                                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                                    minSize: 24,
-                                    onPressed: () {
-                                      final next = DateTime(_focusedDay.year, _focusedDay.month + 1, 1);
-                                      setState(() => _focusedDay = next);
-                                      fetchEventsFromJava(targetYear: next.year, silent: true);
-                                    },
-                                    child: const Icon(
-                                      CupertinoIcons.chevron_right,
-                                      size: 15,
-                                      color: appleSecondaryLabel,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
+                      Icon(
+                        CupertinoIcons.calendar,
+                        size: 16,
+                        color: appleRed,
+                      ),
+                      SizedBox(width: 6),
+                      Text(
+                        'Schedule Calendar',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.2,
+                          color: Colors.black,
                         ),
-                      ),
-                      //Apple Red Action Icons (Serch, Add +)
-                      Builder(
-                        builder: (btnCtx) => CupertinoButton(
-                          padding: const EdgeInsets.symmetric(horizontal: 4),
-                          minSize: 32,
-                          onPressed: () => openAppleSearchMenu(btnCtx, screenWidth),
-                          child: const Icon(CupertinoIcons.search, color: appleRed, size: 21),
-                        ),
-                      ),
-                      CupertinoButton(
-                        padding: const EdgeInsets.symmetric(horizontal: 4),
-                        minSize: 32,
-                        onPressed: globalLoading.value
-                            ? null
-                            : () => _showAddEventDialog(context, _selectedDay),
-                        child: const Icon(CupertinoIcons.plus, color: appleRed, size: 23),
-                      ),
-                    ],
-                  )
-                : Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          if (widget.username.isNotEmpty)
-                            Text(
-                              widget.username,
-                              style: const TextStyle(fontSize: 12, color: appleSecondaryLabel),
-                            ),
-                          Text(
-                            nonCalendarTitle,
-                            style: TextStyle(
-                              fontSize: isCompact ? 24 : 28,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: -0.6,
-                              color: Colors.black,
-                            ),
-                          ),
-                        ],
                       ),
                     ],
                   ),
+                ),
+                activeTab == 'calendar'
+                    ? Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          // Apple Calendar Year + Bold Month Title (Tap to jump date)
+                          Expanded(
+                            child: GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onTap: () async {
+                                final DateTime? picked = await showDatePicker(
+                                  context: context,
+                                  initialDate: _focusedDay,
+                                  firstDate: DateTime(2000, 1, 1),
+                                  lastDate: DateTime(2100, 12, 31),
+                                );
+                                if (picked != null) {
+                                  setState(() {
+                                    _focusedDay = picked;
+                                    _selectedDay = picked;
+                                  });
+                                  await fetchEventsFromJava(targetYear: picked.year);
+                                }
+                              },
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      const Icon(
+                                        CupertinoIcons.chevron_left,
+                                        size: 13,
+                                        color: appleRed,
+                                      ),
+                                      const SizedBox(width: 2),
+                                      Text(
+                                        isJapanese ? '$yearText年' : yearText,
+                                        style: const TextStyle(
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.w500,
+                                          color: appleRed,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  Row(
+                                    children: [
+                                      Flexible(
+                                        child: Text(
+                                          monthTitle,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontSize: isCompact ? 22 : 28,
+                                            fontWeight: FontWeight.w700,
+                                            letterSpacing: -0.6,
+                                            color: Colors.black,
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 2),
+                                      CupertinoButton(
+                                        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                                        minSize: 24,
+                                        onPressed: () {
+                                          final prev = DateTime(_focusedDay.year, _focusedDay.month - 1, 1);
+                                          setState(() => _focusedDay = prev);
+                                          fetchEventsFromJava(targetYear: prev.year, silent: true);
+                                        },
+                                        child: const Icon(
+                                          CupertinoIcons.chevron_left,
+                                          size: 15,
+                                          color: appleSecondaryLabel,
+                                        ),
+                                      ),
+                                      CupertinoButton(
+                                        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                                        minSize: 24,
+                                        onPressed: () {
+                                          final next = DateTime(_focusedDay.year, _focusedDay.month + 1, 1);
+                                          setState(() => _focusedDay = next);
+                                          fetchEventsFromJava(targetYear: next.year, silent: true);
+                                        },
+                                        child: const Icon(
+                                          CupertinoIcons.chevron_right,
+                                          size: 15,
+                                          color: appleSecondaryLabel,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          //Apple Red Action Icons (Serch, Add +)
+                          Builder(
+                            builder: (btnCtx) => CupertinoButton(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                              minSize: 44,
+                              onPressed: () => openAppleSearchMenu(btnCtx, screenWidth),
+                              child: const Icon(CupertinoIcons.search, color: appleRed, size: 27),
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          CupertinoButton(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                            minSize: 44,
+                            onPressed: globalLoading.value
+                                ? null
+                                : () => _showAddEventDialog(context, _selectedDay),
+                            child: const Icon(CupertinoIcons.plus, color: appleRed, size: 30),
+                          ),
+                        ],
+                      )
+                    : Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              if (widget.username.isNotEmpty)
+                                Text(
+                                  widget.username,
+                                  style: const TextStyle(fontSize: 12, color: appleSecondaryLabel),
+                                ),
+                              Text(
+                                nonCalendarTitle,
+                                style: TextStyle(
+                                  fontSize: isCompact ? 24 : 28,
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: -0.6,
+                                  color: Colors.black,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+              ],
+            ),
           ),
         ),
       );
