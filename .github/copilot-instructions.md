@@ -52,3 +52,10 @@
   - Architecture, tech stack, and project directory structure (`calendar_frontend/`, `calendar_backend/`).
   - API endpoints, required environment variables, and local run/build commands.
 - Keep `README.md` concise, accurate, and aligned with the actual codebase (never leave outdated or unimplemented features listed as complete).
+
+## Progress Log Maintenance (`PROGRESS.md`)
+- Before merging every task or Pull Request into `main`, update the repository-root `PROGRESS.md` in the same branch and PR.
+- Keep the log concise and scannable, and synchronized with `README.md` and `UI_FLOW.md`.
+- **In Progress / Open Branches & Issues:** List active feature branches, open Pull Requests, and open issues or incomplete checklist items (`- [ ]`). If there are none, say so.
+- **Recently Completed Features & PRs:** Record merged PRs or commits with the date, a short change summary, and verification status for `flutter analyze` and `./mvnw test-compile`. Mark a check as not applicable for documentation-only changes; report informational diagnostics or unrun checks accurately rather than implying a clean pass.
+- **Next Planned Tasks:** Maintain a short, prioritized queue of upcoming tasks based on known open work; state when no feature is currently prioritized.
