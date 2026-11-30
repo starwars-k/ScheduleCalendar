@@ -7,10 +7,11 @@ The authenticated app opens on the Calendar tab. The bottom navigation provides 
 ## Settings Inquiries
 
 1. Open **Settings** and choose **Contact & Feature Request**.
-2. Select **Calendar / App Feature**, **Bug Report**, **UI / Design Improvement**, or **General Inquiry**; enter a subject and details.
-3. The Copilot auto-update switch defaults on for the first three categories and off for General Inquiry. Users can change it before submitting.
-4. Submitting requires an authenticated session and creates a GitHub issue. The form clearly warns that its content is public and should not include passwords or sensitive information.
-5. Calendar/app keywords, app-related categories, or explicit opt-in add the `copilot-auto-update` label. GitHub Actions assigns those issues to Copilot; other inquiries receive only `user-inquiry`.
+2. Select **Calendar / App Feature**, **Bug Report**, **UI / Design Improvement**, **New Feature**, or **General Inquiry**; enter a subject and details.
+3. The guide explains three content rules: UI changes and bug fixes qualify; new features must relate to Calendar, To-Do List, or Payroll; everything else waits for owner approval.
+4. Copilot eligibility also requires the switch to be on, a subject of at least four characters, details of at least ten characters, and a request that is not personal account support. A live status pill updates with the current decision and reason as the category and text change.
+5. Submitting requires an authenticated session and creates a GitHub issue. The form clearly warns that its content is public and should not include passwords or sensitive personal information.
+6. Eligible issues receive `user-inquiry` and `copilot-auto-update`; the GitHub Actions workflow assigns them to Copilot. Other submissions receive `user-inquiry` and `needs-owner-approval` and remain open for owner review.
 
 ## Payroll
 
