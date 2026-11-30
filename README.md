@@ -25,6 +25,7 @@ A full-stack schedule, task, and part-time income management application built w
 * **Recurring Series Management:** Supports `Daily`, `Weekly`, `Biweekly`, `Monthly`, and `Yearly` repeats with optional repeat end dates, single-occurrence edits, and bulk future deletion.
 * **Automatic Public Holidays:** Automatically populates localized public holidays (`US`, `JP`, `GB`, `KR`, `AU`) based on your timezone and language settings.
 * **Event Details:** Review the event title, type color, day/time log, recurrence, and notification settings. Blank event titles are saved as `New Event` or `新規予定`.
+* **Job Shifts from Calendar:** The Calendar add menu includes a quick Add Job Shift action. Choose a saved job (or create one inline) to prefill the event title and workplace notes and link the event to that job for Payroll calculations.
 * **Browser & In-App Notifications:** Per-event reminders can be enabled and configured for `0`, `5`, `10`, `15`, `30`, `60`, or `1440` minutes before an event, with browser notification permissions and duplicate-alert prevention.
 
 ### Apple-Style Hybrid Time Picker & Smart Defaults
@@ -84,6 +85,7 @@ ScheduleCalendar/
 │       ├── initialSetupPage.dart   # First-time onboarding & UserAppSettings model
 │       ├── settings_page.dart      # Profile, preferences, security & account controls
 │       ├── EventDetailPage.dart    # Event details, editing & recurrence deletion
+├── calendar_job_selector.dart # Shared Calendar job selector and inline creator
 │       ├── event_model.dart        # DailyEvent model & timezone conversion helpers
 │       ├── todo_list_page.dart     # Task list, filters, hybrid time picker & event linking
 │       └── notification_service.dart
