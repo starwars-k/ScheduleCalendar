@@ -5,6 +5,8 @@ A full-stack schedule, task, and part-time income management application built w
 🔗 **Live Web App:** [https://starwars-k.github.io/ScheduleCalendar/](https://starwars-k.github.io/ScheduleCalendar/)  
 *(Note: The backend runs on Render's free tier, so the first request after inactivity may take 30–50 seconds to wake up.)*
 
+📋 **Project Progress:** [PROGRESS.md](PROGRESS.md)
+
 ---
 
 ## Tech Stack
