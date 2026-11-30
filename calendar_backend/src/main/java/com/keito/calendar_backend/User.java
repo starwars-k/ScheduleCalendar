@@ -45,6 +45,18 @@ public class User {
     @Column(nullable = false, length = 8, columnDefinition = "varchar(8) default 'USD'")
     private String currency = "USD";
 
+    @Column(name = "tax_enabled", nullable = false, columnDefinition = "boolean default true")
+    private boolean taxEnabled = true;
+
+    @Column(name = "tax_rate_percent")
+    private Double taxRatePercent = 0.0;
+
+    @Column(name = "fixed_monthly_deduction")
+    private Double fixedMonthlyDeduction = 0.0;
+
+    @Column(name = "payroll_target_amount")
+    private Double payrollTargetAmount = 1000.0;
+
     @Column(nullable = false, columnDefinition = "boolean default false")
     private Boolean setupComplete = false;
 
@@ -105,6 +117,32 @@ public class User {
 
     public String getCurrency() {return currency;}
     public void setCurrency(String currency) {this.currency = currency;}
+
+    public boolean isTaxEnabled() { return taxEnabled; }
+    public void setTaxEnabled(boolean taxEnabled) { this.taxEnabled = taxEnabled; }
+
+    public double getTaxRatePercent() {
+        return taxRatePercent != null
+                ? taxRatePercent
+                : "JPY".equals(getCurrency()) ? 10.21 : 0.0;
+    }
+    public void setTaxRatePercent(double taxRatePercent) { this.taxRatePercent = taxRatePercent; }
+
+    public double getFixedMonthlyDeduction() {
+        return fixedMonthlyDeduction == null ? 0.0 : fixedMonthlyDeduction;
+    }
+    public void setFixedMonthlyDeduction(double fixedMonthlyDeduction) {
+        this.fixedMonthlyDeduction = fixedMonthlyDeduction;
+    }
+
+    public double getPayrollTargetAmount() {
+        return payrollTargetAmount != null
+                ? payrollTargetAmount
+                : "JPY".equals(getCurrency()) ? 50000.0 : 1000.0;
+    }
+    public void setPayrollTargetAmount(double payrollTargetAmount) {
+        this.payrollTargetAmount = payrollTargetAmount;
+    }
 
     public boolean isSetupComplete() {return Boolean.TRUE.equals(setupComplete);}
     public Boolean getSetupComplete() {return setupComplete;}

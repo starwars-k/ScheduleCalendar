@@ -15,6 +15,7 @@ import java.util.Set;
 @RequestMapping("/api/jobs")
 public class JobController {
     private static final Set<String> SALARY_TYPES = Set.of("YEARLY", "MONTHLY", "DAILY", "HOURLY");
+    private static final Set<String> TRANSPORT_TYPES = Set.of("NONE", "PER_SHIFT", "MONTHLY");
 
     private final JobRepository jobRepository;
     private final EventRepository eventRepository;
@@ -55,6 +56,15 @@ public class JobController {
         BigDecimal amount = request.getSalaryAmount();
         if (amount == null || amount.signum() < 0) {
             return "Salary amount must be zero or greater";
+        }
+        String transportType = request.getTransportType();
+        if (transportType != null
+                && !TRANSPORT_TYPES.contains(transportType.trim().toUpperCase())) {
+            return "Transport type must be NONE, PER_SHIFT, or MONTHLY";
+        }
+        BigDecimal transportAmount = request.getTransportAmount();
+        if (transportAmount != null && transportAmount.signum() < 0) {
+            return "Transport amount must be zero or greater";
         }
         return null;
     }
@@ -150,5 +160,9 @@ public class JobController {
         target.setPlace(source.getPlace() == null ? "" : source.getPlace().trim());
         target.setSalaryType(source.getSalaryType().trim().toUpperCase());
         target.setSalaryAmount(source.getSalaryAmount());
+        target.setTransportType(source.getTransportType() == null
+                ? "NONE"
+                : source.getTransportType().trim().toUpperCase());
+        target.setTransportAmount(source.getTransportAmount());
     }
 }

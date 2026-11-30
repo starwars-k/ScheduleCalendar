@@ -40,8 +40,9 @@ A full-stack schedule, task, and part-time income management application built w
 
 ### Payroll
 * **Job Profiles:** Add, edit, and delete jobs with a title, place, salary type (`YEARLY`, `MONTHLY`, `DAILY`, or `HOURLY`), and salary amount. Job profiles are stored per account.
+* **Job Settings:** Open the Payroll gear to manage jobs, transportation fees (`NONE`, `PER_SHIFT`, or `MONTHLY`), bonus pay, tax calculation, tax rate, fixed monthly deductions, and the payroll target. Japanese accounts default to a 10.21% tax rate and a ¥50,000 target; USD accounts default to 0% and $1,000.
 * **Shift-Based Earnings:** Link calendar `Job` events to a job profile to calculate hourly earnings from worked hours or daily earnings from distinct worked dates. Monthly and yearly salary profiles contribute their base rates to both totals.
-* **Bonus Pay:** Add, edit, and delete dated bonuses with an optional job link and notes. Monthly and annual income breakdowns add bonus pay to base/shift pay.
+* **Bonus Pay:** Add, edit, and delete dated bonuses with an optional job link and notes from Payroll or Job Settings. Monthly and annual income breakdowns add bonus pay to base/shift pay.
 * **Monthly & Annual Totals:** Review per-job estimates and combined monthly/yearly income in USD or JPY. Existing unlinked shifts continue to use the locally saved default hourly rate.
 
 ### Account, Profile & Localization
@@ -57,10 +58,10 @@ A full-stack schedule, task, and part-time income management application built w
 
 * **Cloud Persistence:** Migrated from local H2/MySQL setups to a managed serverless **PostgreSQL** instance on **Neon** (`sslmode=require`), configured via `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, and `SPRING_DATASOURCE_PASSWORD`.
 * **Stored Data Models:**
-  * **Users & Preferences:** Account credentials, profile details, birthday metadata, and settings such as `timezone`, `language`, `enableTodoList`, `enablePayroll`, `enableNotifications`, `showBirthdayAge`, `currency`, and `setupComplete`.
+  * **Users & Preferences:** Account credentials, profile details, birthday metadata, and settings such as `timezone`, `language`, `enableTodoList`, `enablePayroll`, `enableNotifications`, `showBirthdayAge`, `currency`, `taxEnabled`, `taxRatePercent`, `fixedMonthlyDeduction`, `payrollTargetAmount`, and `setupComplete`.
   * **Calendar Events:** Event titles, notes, categories (`eventType`), UTC-normalized timestamps with independent `startTimezone` / `endTimezone`, all-day flags, recurrence rules (`isRepeating`, `repeatType`, `endOn`, `repeatEndOn`), and per-event notification settings (`isNotificationEnabled`, `notificationMinutesBefore`).
   * **To-Do Items:** Task titles, descriptions, categories, priorities, completion states, due dates/times, reminder timestamps, and `linkedEventId` references for calendar synchronization.
-  * **Job Profiles:** Job title, place, salary type, salary amount, and creation time, scoped to the owning user. Calendar events may store an optional `jobId` association.
+  * **Job Profiles:** Job title, place, salary type, salary amount, transportation type/amount, and creation time, scoped to the owning user. Calendar events may store an optional `jobId` association.
   * **Bonus Pay:** Bonus title, amount, date, optional job association, and memo, scoped to the owning user.
 
 ---
@@ -85,7 +86,10 @@ ScheduleCalendar/
 │       ├── initialSetupPage.dart   # First-time onboarding & UserAppSettings model
 │       ├── settings_page.dart      # Profile, preferences, security & account controls
 │       ├── EventDetailPage.dart    # Event details, editing & recurrence deletion
-├── calendar_job_selector.dart # Shared Calendar job selector and inline creator
+│       ├── job_setting_page.dart   # Job, bonus, transportation & tax settings
+│       ├── payroll_models.dart     # Job and bonus API models
+│       ├── calendar_job_selector.dart # Shared Calendar job selector and inline creator
+│       ├── payroll_page.dart       # Payroll estimates, jobs and bonuses
 │       ├── event_model.dart        # DailyEvent model & timezone conversion helpers
 │       ├── todo_list_page.dart     # Task list, filters, hybrid time picker & event linking
 │       └── notification_service.dart
@@ -113,12 +117,12 @@ ScheduleCalendar/
 | **Auth** | `POST /api/auth/forgot-password`, `POST /api/auth/reset-password` | Email a reset code to the registered address, then set a new password |
 | **Auth** | `POST /api/auth/change-password` | Change the authenticated user's password |
 | **Account** | `PUT /api/auth/settings`, `DELETE /api/auth/account` | Update profile/preferences or permanently delete account |
-| **User** | `GET /api/user/settings`, `PUT /api/user/settings` | Retrieve or save onboarding & general settings |
 | **Events** | `GET /api/events?targetYear={year}`, `POST /api/events` | Fetch user events (with yearly/holiday/birthday sync) or create events |
 | **Events** | `PUT /api/events/{id}`, `DELETE /api/events/{id}`, `DELETE /api/events/future/{id}` | Update an event, delete a single event, or delete future occurrences |
 | **Todos** | `GET /api/todos`, `POST /api/todos`, `PUT /api/todos/{id}`, `DELETE /api/todos/{id}` | Manage to-do items and synced calendar tasks |
 | **Todos** | `PATCH`, `PUT`, or `POST /api/todos/{id}/toggle` and `/favorite` | Toggle completion and favorite state |
-| **Jobs** | `GET /api/jobs`, `POST /api/jobs` | List the authenticated user's jobs or create a job profile |
+| **User** | `GET /api/user/settings`, `PUT /api/user/settings` | Retrieve or save preferences, tax settings, deductions, and payroll target |
+| **Jobs** | `GET /api/jobs`, `POST /api/jobs` | List the authenticated user's jobs or create a job profile, including transportation settings |
 | **Jobs** | `PUT /api/jobs/{id}`, `DELETE /api/jobs/{id}` | Update or delete a job profile; deleting a job unlinks its calendar events and bonuses |
 | **Bonuses** | `GET /api/bonuses`, `POST /api/bonuses` | List or create bonus-pay records, optionally linked to an owned job |
 | **Bonuses** | `PUT /api/bonuses/{id}`, `DELETE /api/bonuses/{id}` | Update or delete an authenticated user's bonus-pay record |

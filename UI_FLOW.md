@@ -14,6 +14,8 @@ The authenticated app opens on the Calendar tab. The bottom navigation provides 
 6. Existing Job events without a job profile remain in **Unlinked Work Shifts** and use the locally saved default hourly rate.
 7. Use **Add Bonus Pay** to record a bonus title, amount, date, optional job, and notes. The date uses an Apple-style calendar picker; job linking uses an Apple-style selector.
 8. Bonus records for the selected month appear in **Bonus Pay**. Edit or delete a record from its card. The income summary shows monthly and annual calculations as Base/Shift Pay + Bonus Pay = Total Pay.
+9. Tap the Payroll gear to open **Job Settings**. Manage job salary and transportation rates, all bonus records, tax enablement/rate, fixed monthly deductions, and the payroll target in localized Apple-style cards.
+10. The default tax rate and target follow currency (`10.21%` and `¥50,000` for JPY; `0%` and `$1,000` for USD). Custom settings are saved to the authenticated user profile.
 
 ## Calendar Job Associations
 

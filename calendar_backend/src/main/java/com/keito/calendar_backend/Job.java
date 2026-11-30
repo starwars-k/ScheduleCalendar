@@ -32,6 +32,13 @@ public class Job {
     @Column(nullable = false, precision = 19, scale = 4)
     private BigDecimal salaryAmount;
 
+    @Column(nullable = false, length = 10, columnDefinition = "varchar(10) default 'NONE'")
+    private String transportType = "NONE";
+
+    @Column(name = "transport_amount", nullable = false, precision = 19, scale = 4,
+            columnDefinition = "numeric(19,4) default 0")
+    private BigDecimal transportAmount = BigDecimal.ZERO;
+
     @Column(nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
@@ -54,6 +61,12 @@ public class Job {
     public void setSalaryType(String salaryType) { this.salaryType = salaryType; }
     public BigDecimal getSalaryAmount() { return salaryAmount; }
     public void setSalaryAmount(BigDecimal salaryAmount) { this.salaryAmount = salaryAmount; }
+    public String getTransportType() { return transportType == null ? "NONE" : transportType; }
+    public void setTransportType(String transportType) { this.transportType = transportType; }
+    public BigDecimal getTransportAmount() {
+        return transportAmount == null ? BigDecimal.ZERO : transportAmount;
+    }
+    public void setTransportAmount(BigDecimal transportAmount) { this.transportAmount = transportAmount; }
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
 }

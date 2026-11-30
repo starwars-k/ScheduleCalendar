@@ -36,6 +36,10 @@ public class AuthController {
         res.put("enablePayroll", user.isEnablePayroll());
         res.put("enableNotifications", user.isEnableNotifications());
         res.put("showBirthdayAge", user.isShowBirthdayAge());
+        res.put("taxEnabled", user.isTaxEnabled());
+        res.put("taxRatePercent", user.getTaxRatePercent());
+        res.put("fixedMonthlyDeduction", user.getFixedMonthlyDeduction());
+        res.put("payrollTargetAmount", user.getPayrollTargetAmount());
         res.put("setupComplete", user.isSetupComplete());
         return res;
     }

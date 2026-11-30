@@ -5,7 +5,7 @@ import 'package:calendar_frontend/event_model.dart';
 import 'package:calendar_frontend/calendar_job_selector.dart';
 import 'package:calendar_frontend/main.dart';
 import 'package:calendar_frontend/notification_service.dart';
-import 'package:calendar_frontend/payroll_page.dart';
+import 'package:calendar_frontend/payroll_models.dart';
 
 import 'package:intl/intl.dart';
 import 'package:http/http.dart' as http;

@@ -433,6 +433,15 @@ public class AuthService {
             if (!normalizedCurrency.equals("USD") && !normalizedCurrency.equals("JPY")) {
                 throw new IllegalArgumentException("Unsupported currency: " + currency);
             }
+            String previousCurrency = user.getCurrency() == null ? "USD" : user.getCurrency();
+            if (!previousCurrency.equals(normalizedCurrency)) {
+                if (Double.compare(user.getTaxRatePercent(), defaultTaxRate(previousCurrency)) == 0) {
+                    user.setTaxRatePercent(defaultTaxRate(normalizedCurrency));
+                }
+                if (Double.compare(user.getPayrollTargetAmount(), defaultPayrollTarget(previousCurrency)) == 0) {
+                    user.setPayrollTargetAmount(defaultPayrollTarget(normalizedCurrency));
+                }
+            }
             user.setCurrency(normalizedCurrency);
         }
         if (timezone != null && !timezone.isBlank()) {
@@ -464,6 +473,14 @@ public class AuthService {
         syncWelcomeEventTimezone(savedUser);
         ensureBirthdayEventForUser(savedUser);
         return savedUser;
+    }
+
+    private double defaultTaxRate(String currency) {
+        return "JPY".equals(currency) ? 10.21 : 0.0;
+    }
+
+    private double defaultPayrollTarget(String currency) {
+        return "JPY".equals(currency) ? 50000.0 : 1000.0;
     }
 
     @Transactional

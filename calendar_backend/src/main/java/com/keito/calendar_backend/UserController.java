@@ -54,6 +54,10 @@ public class UserController {
         res.put("enablePayroll", user.isEnablePayroll());
         res.put("enableNotifications", user.isEnableNotifications());
         res.put("showBirthdayAge", user.isShowBirthdayAge());
+        res.put("taxEnabled", user.isTaxEnabled());
+        res.put("taxRatePercent", user.getTaxRatePercent());
+        res.put("fixedMonthlyDeduction", user.getFixedMonthlyDeduction());
+        res.put("payrollTargetAmount", user.getPayrollTargetAmount());
         res.put("setupComplete", user.isSetupComplete());
         return res;
     }
@@ -115,6 +119,36 @@ public class UserController {
         if (request.get("showBirthdayAge") instanceof Boolean showBirthdayAge) {
             user.setShowBirthdayAge(showBirthdayAge);
         }
+        if (request.containsKey("taxEnabled")) {
+            if (!(request.get("taxEnabled") instanceof Boolean taxEnabled)) {
+                return ResponseEntity.badRequest().body(Map.of("error", "taxEnabled must be a boolean"));
+            }
+            user.setTaxEnabled(taxEnabled);
+        }
+        Double taxRatePercent = readNonNegativeNumber(request, "taxRatePercent");
+        if (request.containsKey("taxRatePercent") && taxRatePercent == null) {
+            return ResponseEntity.badRequest().body(Map.of("error", "taxRatePercent must be a number from 0 to 100"));
+        }
+        if (taxRatePercent != null && taxRatePercent > 100) {
+            return ResponseEntity.badRequest().body(Map.of("error", "taxRatePercent must be a number from 0 to 100"));
+        }
+        if (taxRatePercent != null) {
+            user.setTaxRatePercent(taxRatePercent);
+        }
+        Double fixedMonthlyDeduction = readNonNegativeNumber(request, "fixedMonthlyDeduction");
+        if (request.containsKey("fixedMonthlyDeduction") && fixedMonthlyDeduction == null) {
+            return ResponseEntity.badRequest().body(Map.of("error", "fixedMonthlyDeduction must be zero or greater"));
+        }
+        if (fixedMonthlyDeduction != null) {
+            user.setFixedMonthlyDeduction(fixedMonthlyDeduction);
+        }
+        Double payrollTargetAmount = readNonNegativeNumber(request, "payrollTargetAmount");
+        if (request.containsKey("payrollTargetAmount") && payrollTargetAmount == null) {
+            return ResponseEntity.badRequest().body(Map.of("error", "payrollTargetAmount must be zero or greater"));
+        }
+        if (payrollTargetAmount != null) {
+            user.setPayrollTargetAmount(payrollTargetAmount);
+        }
 
         user.setSetupComplete(true);
         userRepository.save(user);
@@ -122,5 +156,13 @@ public class UserController {
         authService.ensureBirthdayEventForUser(user);
 
         return ResponseEntity.ok(buildSettingsResponse(user));
+    }
+
+    private Double readNonNegativeNumber(Map<String, Object> request, String key) {
+        if (!(request.get(key) instanceof Number number)) {
+            return null;
+        }
+        double value = number.doubleValue();
+        return Double.isFinite(value) && value >= 0 ? value : null;
     }
 }
