@@ -4,8 +4,8 @@ Last updated: 2026-11-30
 
 ## In Progress / Open Branches & Issues
 
-- **Current task:** `feat/calendar-daily-timeline-and-custom-weekdays` for [Issue #41](https://github.com/starwars-k/ScheduleCalendar/issues/41); implementation and focused verification are complete, and the PR is being prepared.
-- **Open Pull Requests:** none for the current task yet.
+- **Current task:** `feat/calendar-daily-timeline-and-custom-weekdays` for [Issue #41](https://github.com/starwars-k/ScheduleCalendar/issues/41); implementation and focused verification are complete.
+- **Open Pull Requests:** [PR #42](https://github.com/starwars-k/ScheduleCalendar/pull/42), closing Issue #41 on merge.
 - The example branch `feat/settings-inquiry-copilot-trigger` is already merged as [PR #28](https://github.com/starwars-k/ScheduleCalendar/pull/28), not open work.
 - **Remote branch refs without open PRs:** `origin/docs/auto-update-progress`, `origin/feat/apple-year-date-picker`, `origin/fix/birthday-event-type-timezone`, and `origin/refactor/plain-inquiry-content-triage` remain on the remote and need review before cleanup.
 - **Open issues with unchecked checklists, although implementation has merged:**
