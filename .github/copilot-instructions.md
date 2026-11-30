@@ -38,3 +38,11 @@
   7. Open a GitHub Pull Request targeting `main` with a clear title and summary (`gh pr create --base main --head <branch-name> --title "<PR Title>" --body "<Summary of changes>"`), then merge it into `main` and delete the remote branch (`gh pr merge <branch-name> --merge --delete-branch`). *(If `gh` CLI is unavailable/unauthenticated, merge locally into `main`, push `main`, and run `git push origin --delete <branch-name>`.)*
   8. Switch back to `main`, pull the merged changes, and delete the local branch (`git checkout main && git pull origin main && git branch -d <branch-name>`).
   9. Only after the PR is merged and the branch is deleted, start the next task from a fresh `main`.
+
+## Documentation & README Maintenance
+- **Keep `README.md` Always Up to Date:** Whenever a task adds, changes, or removes any feature, UI flow, setting, API endpoint, database field, environment variable, or build/setup instruction, update `README.md` in the same branch and PR before merging into `main`.
+- **What to Sync in `README.md`:**
+  - Feature list (Calendar Month/Year View, To-Do List, Payroll, Settings, Notifications, Localization `en`/`ja`).
+  - Architecture, tech stack, and project directory structure (`calendar_frontend/`, `calendar_backend/`).
+  - API endpoints, required environment variables, and local run/build commands.
+- Keep `README.md` concise, accurate, and aligned with the actual codebase (never leave outdated or unimplemented features listed as complete).
