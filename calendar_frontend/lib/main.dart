@@ -2251,9 +2251,11 @@ class _CalendarPageState extends State<CalendarPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Padding(
-                  padding: EdgeInsets.only(bottom: 6),
-                  child: Row(
+                Padding(
+                  padding: EdgeInsets.only(
+                    bottom: (activeTab == 'calendar' && _isYearView) ? 0 : 6,
+                  ),
+                  child: const Row(
                     children: [
                       Icon(
                         CupertinoIcons.calendar,
@@ -2273,15 +2275,12 @@ class _CalendarPageState extends State<CalendarPage> {
                     ],
                   ),
                 ),
-                activeTab == 'calendar'
-                    ? Row(
-                        crossAxisAlignment: CrossAxisAlignment.center,
-                        children: [
-                          if (_isYearView)
-                            const Spacer()
-                          else ...[
-                            // Switch to Apple iOS Year View (< 2026)
-                            GestureDetector(
+                if (activeTab == 'calendar' && !_isYearView)
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      // Switch to Apple iOS Year View (< 2026)
+                      GestureDetector(
                               behavior: HitTestBehavior.opaque,
                               onTap: () {
                                 _yearScrollController?.dispose();
@@ -2361,7 +2360,6 @@ class _CalendarPageState extends State<CalendarPage> {
                                 ],
                               ),
                             ),
-                          ],
                           //Apple Red Action Icons (Serch, Add +)
                           Builder(
                             builder: (btnCtx) => CupertinoButton(
@@ -2382,7 +2380,8 @@ class _CalendarPageState extends State<CalendarPage> {
                           ),
                         ],
                       )
-                    : Row(
+                    else if (activeTab != 'calendar')
+                      Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Column(
