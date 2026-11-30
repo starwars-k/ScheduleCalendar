@@ -4,8 +4,8 @@ Last updated: 2026-11-30
 
 ## In Progress / Open Branches & Issues
 
-- **Current task:** `docs/auto-update-progress` for [Issue #35](https://github.com/starwars-k/ScheduleCalendar/issues/35); its checklist is complete and the PR is pending.
-- **Open Pull Requests:** None at the time of this update.
+- **Current task:** `docs/auto-update-progress` for [Issue #35](https://github.com/starwars-k/ScheduleCalendar/issues/35); its checklist is complete and [PR #36](https://github.com/starwars-k/ScheduleCalendar/pull/36) is open.
+- **Open Pull Requests:** [PR #36](https://github.com/starwars-k/ScheduleCalendar/pull/36), closing Issue #35 on merge.
 - The example branch `feat/settings-inquiry-copilot-trigger` is already merged as [PR #28](https://github.com/starwars-k/ScheduleCalendar/pull/28), not open work.
 - **Remote branch refs without open PRs:** `origin/feat/apple-year-date-picker` and `origin/fix/birthday-event-type-timezone` have no commits ahead of `main`; they appear stale and need review before cleanup.
 - **Open issues with unchecked checklists, although implementation has merged:**
