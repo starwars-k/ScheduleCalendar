@@ -4,11 +4,11 @@ Last updated: 2026-11-30
 
 ## In Progress / Open Branches & Issues
 
-- **Active branches:** `fix/event-detail-page-header-layout` — [Issue #62](https://github.com/starwars-k/ScheduleCalendar/issues/62); layout and focused regression tests are implemented and verified, with documentation/PR completion in progress.
-- **Open Pull Requests:** None.
+- **Active branches:** `fix/event-detail-page-header-layout` — [Issue #62](https://github.com/starwars-k/ScheduleCalendar/issues/62); layout, focused regression tests, and documentation are complete.
+- **Open Pull Requests:** [PR #63](https://github.com/starwars-k/ScheduleCalendar/pull/63) — ready to merge; no status checks are configured.
 - **Open issues:**
   - [Issue #51](https://github.com/starwars-k/ScheduleCalendar/issues/51) — Curated themes and app icons; code, assets, fallback, and focused tests are verified. Physical iOS/Android launcher-icon runtime verification remains.
-  - [Issue #62](https://github.com/starwars-k/ScheduleCalendar/issues/62) — Event Details header layout; Flutter test suite retains the unrelated `widget_test.dart` Directionality failure and strict analysis reports 59 info-level diagnostics. `flutter analyze --no-fatal-infos` and focused Event Details tests pass.
+  - [Issue #62](https://github.com/starwars-k/ScheduleCalendar/issues/62) — Event Details header layout; all checklist items are verified and [PR #63](https://github.com/starwars-k/ScheduleCalendar/pull/63) will close it on merge. Full Flutter tests retain the unrelated `widget_test.dart` Directionality failure; strict analysis reports 59 info-level diagnostics. Non-fatal analysis and focused Event Details tests pass.
 
 ## Recently Completed Features & PRs
 
