@@ -4,6 +4,7 @@ Last updated: 2026-11-30
 
 ## In Progress / Open Branches & Issues
 
+- **Current task:** `feat/autonomous-workflow-rules` for [Issue #52](https://github.com/starwars-k/ScheduleCalendar/issues/52); aligning Copilot and Cline zero-confirmation policies.
 - **Current task:** `security/user-data-isolation-and-builder-guard` for [Issue #45](https://github.com/starwars-k/ScheduleCalendar/issues/45); implementation and unit testing complete.
 - **Open Pull Requests:** [PR #44](https://github.com/starwars-k/ScheduleCalendar/pull/44), closing Issue #43 on merge.
 - - **Open issues with unchecked checklists, although implementation has merged:**

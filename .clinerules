@@ -1,0 +1,5 @@
+# Cline Workspace Rules
+- Follow `.github/copilot-instructions.md` as the canonical source for project architecture, style, issue tracking, verification, documentation, and Git workflows.
+- Execute each task autonomously without asking for permission or confirmation between steps. Read and edit files, run terminal verification, update documentation, and perform Git/GitHub CLI workflows as the task requires.
+- Before every commit and pull request, update `README.md`, `PROGRESS.md`, and `NEXT_STEPS.md` in the same task branch.
+- If verification fails, diagnose and fix the root cause, rerun the applicable checks, and report any environmental blocker accurately.

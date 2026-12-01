@@ -207,4 +207,4 @@ Follow [`.github/copilot-instructions.md`](.github/copilot-instructions.md) for 
 1. For each new task that adds or edits code or documentation, create a GitHub Issue with a `- [ ]` checklist before branching or editing files.
 2. Use a dedicated branch created from up-to-date `main` and one pull request per task. Verify the change and update the issue checklist as work is completed.
 3. Include `Closes #<issue-number>` in the pull request only when every checklist item is complete and verified. Otherwise, leave the issue open, omit the closing reference, and comment with the remaining work.
-4. Update this README in the same task branch whenever a feature, API, setting, environment variable, or setup/build instruction changes.
+4. Before every commit and pull request, update `README.md`, `PROGRESS.md`, and `NEXT_STEPS.md` in the same task branch. Keep the README accurate when features, APIs, settings, environment variables, or setup/build instructions change.
