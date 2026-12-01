@@ -770,9 +770,10 @@ class _TodoListPageState extends State<TodoListPage> {
                                       todoTitleMaxLength,
                                     ),
                                   ],
+                                  style: TextStyle(color: _palette.text),
                                   decoration: InputDecoration(
                                     hintText: widget.isJapanese ? 'タイトル' : 'Title',
-                                    hintStyle: TextStyle(color: CupertinoColors.placeholderText),
+                                    hintStyle: TextStyle(color: _palette.secondaryText),
                                     border: InputBorder.none,
                                     counterText: '',
                                   ),
@@ -785,9 +786,10 @@ class _TodoListPageState extends State<TodoListPage> {
                                   controller: descCtrl,
                                   maxLines: 3,
                                   minLines: 1,
+                                  style: TextStyle(color: _palette.text),
                                   decoration: InputDecoration(
                                     hintText: widget.isJapanese ? 'メモ' : 'Notes',
-                                    hintStyle: TextStyle(color: CupertinoColors.placeholderText),
+                                    hintStyle: TextStyle(color: _palette.secondaryText),
                                     border: InputBorder.none,
                                   ),
                                 ),

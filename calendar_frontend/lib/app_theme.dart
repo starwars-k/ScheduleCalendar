@@ -202,6 +202,15 @@ ThemeData buildAppThemeData(AppThemePreset preset) {
     scaffoldBackgroundColor: palette.pageBackground,
     canvasColor: palette.surface,
     dividerColor: palette.hairline,
+    inputDecorationTheme: InputDecorationTheme(
+      hintStyle: TextStyle(color: palette.secondaryText),
+      errorStyle: TextStyle(color: palette.accent),
+      border: OutlineInputBorder(borderSide: BorderSide(color: palette.hairline)),
+      enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: palette.hairline)),
+      focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: palette.accent)),
+      filled: true,
+      fillColor: palette.surface,
+    ),
     appBarTheme: AppBarTheme(
       backgroundColor: palette.surface,
       foregroundColor: palette.text,

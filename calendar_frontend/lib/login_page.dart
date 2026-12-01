@@ -341,7 +341,7 @@ class _LoginPageState extends State<LoginPage> {
                     const SizedBox(height: 16),
                     Container(
                       decoration: BoxDecoration(
-                        color: palette.onAccent,
+                        color: palette.surface,
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: Column(
@@ -354,9 +354,11 @@ class _LoginPageState extends State<LoginPage> {
                                 enabled: !sending,
                                 keyboardType: TextInputType.emailAddress,
                                 autofillHints: const [AutofillHints.email],
+                                style: TextStyle(color: palette.text),
+                                cursorColor: palette.accent,
                                 decoration: InputDecoration(
                                   hintText: _isJapanese ? 'メールアドレス' : 'Email address',
-                                  hintStyle: TextStyle(color: CupertinoColors.placeholderText),
+                                  hintStyle: TextStyle(color: palette.secondaryText),
                                   border: InputBorder.none,
                                 ),
                               ),
@@ -367,9 +369,11 @@ class _LoginPageState extends State<LoginPage> {
                               child: TextField(
                                 controller: resetTokenCtrl,
                                 enabled: !sending,
+                                style: TextStyle(color: palette.text),
+                                cursorColor: palette.accent,
                                 decoration: InputDecoration(
                                   hintText: _isJapanese ? 'リセットコード' : 'Reset Code',
-                                  hintStyle: TextStyle(color: CupertinoColors.placeholderText),
+                                  hintStyle: TextStyle(color: palette.secondaryText),
                                   border: InputBorder.none,
                                 ),
                               ),
@@ -381,9 +385,11 @@ class _LoginPageState extends State<LoginPage> {
                                 controller: newPasswordCtrl,
                                 enabled: !sending,
                                 obscureText: obscureNewPassword,
+                                style: TextStyle(color: palette.text),
+                                cursorColor: palette.accent,
                                 decoration: InputDecoration(
                                   hintText: _isJapanese ? '新しいパスワード(6文字以上)' : 'New Password (min 6 chars)',
-                                  hintStyle: TextStyle(color: CupertinoColors.placeholderText),
+                                  hintStyle: TextStyle(color: palette.secondaryText),
                                   border: InputBorder.none,
                                   suffixIcon: IconButton(
                                     icon: Icon(
@@ -560,11 +566,13 @@ class _LoginPageState extends State<LoginPage> {
                                   controller: _usernameController,
                                   enabled: !_isSubmitting,
                                   keyboardType: _isRegisterMode ? TextInputType.text : TextInputType.emailAddress,
+                                  style: TextStyle(color: palette.text),
+                                  cursorColor: palette.accent,
                                   decoration: InputDecoration(
                                     hintText: _isRegisterMode
                                         ? (_isJapanese ? 'ユーザー名（3文字以上）' : 'Username (min 3 characters)')
                                         : (_isJapanese ? 'ユーザー名またはメールアドレス' : 'Username or Email'),
-                                    hintStyle: TextStyle(color: CupertinoColors.placeholderText),
+                                    hintStyle: TextStyle(color: palette.secondaryText),
                                     border: InputBorder.none,
                                   ),
                                 ),
@@ -577,9 +585,11 @@ class _LoginPageState extends State<LoginPage> {
                                     controller: _emailController,
                                     enabled: !_isSubmitting,
                                     keyboardType: TextInputType.emailAddress,
+                                    style: TextStyle(color: palette.text),
+                                    cursorColor: palette.accent,
                                     decoration: InputDecoration(
                                       hintText: _isJapanese ? 'メールアドレス' : 'Email address',
-                                      hintStyle: TextStyle(color: CupertinoColors.placeholderText),
+                                      hintStyle: TextStyle(color: palette.secondaryText),
                                       border: InputBorder.none,
                                     ),
                                   ),
@@ -593,11 +603,13 @@ class _LoginPageState extends State<LoginPage> {
                                   enabled: !_isSubmitting,
                                   obscureText: _obscurePassword,
                                   onSubmitted: (_) => _sumbmitAuth(),
+                                  style: TextStyle(color: palette.text),
+                                  cursorColor: palette.accent,
                                   decoration: InputDecoration(
                                     hintText: _isJapanese
                                         ? 'パスワード(6文字以上)'
                                         : 'Password (min 6 characters)',
-                                    hintStyle: TextStyle(color: CupertinoColors.placeholderText),
+                                    hintStyle: TextStyle(color: palette.secondaryText),
                                     border: InputBorder.none,
                                     suffixIcon: IconButton(
                                       icon: Icon(

@@ -540,6 +540,7 @@ class _SettingsPageState extends State<SettingsPage> {
                   controller: currentCtrl,
                   obscureText: obscure1,
                   placeholder: _isJa ? '現在のパスワード' : 'Current Password',
+                  style: TextStyle(color: _palette.text),
                   padding: const EdgeInsets.symmetric(
                     horizontal: 10,
                     vertical: 8,
@@ -563,6 +564,7 @@ class _SettingsPageState extends State<SettingsPage> {
                   controller: newCtrl,
                   obscureText: obscure2,
                   placeholder: _isJa ? '新しいパスワード' : 'New Password',
+                  style: TextStyle(color: _palette.text),
                   padding: const EdgeInsets.symmetric(
                     horizontal: 10,
                     vertical: 8,
@@ -586,6 +588,7 @@ class _SettingsPageState extends State<SettingsPage> {
                   controller: confirmCtrl,
                   obscureText: obscure3,
                   placeholder: _isJa ? '新しいパスワード（確認）' : 'Confirm New Password',
+                  style: TextStyle(color: _palette.text),
                   padding: const EdgeInsets.symmetric(
                     horizontal: 10,
                     vertical: 8,
@@ -755,6 +758,7 @@ class _SettingsPageState extends State<SettingsPage> {
                   obscureText: obscure,
                   autofocus: true,
                   placeholder: _isJa ? 'パスワード' : 'Password',
+                  style: TextStyle(color: _palette.text),
                   padding: const EdgeInsets.symmetric(
                     horizontal: 10,
                     vertical: 8,
@@ -1105,6 +1109,7 @@ class _SettingsPageState extends State<SettingsPage> {
                                 ),
                               ],
                               padding: const EdgeInsets.all(14),
+                              style: TextStyle(color: _palette.text),
                               decoration: BoxDecoration(
                                 color: appleSurface,
                                 borderRadius: BorderRadius.circular(10),
@@ -1126,6 +1131,7 @@ class _SettingsPageState extends State<SettingsPage> {
                                 ),
                               ],
                               padding: const EdgeInsets.all(14),
+                              style: TextStyle(color: _palette.text),
                               decoration: BoxDecoration(
                                 color: appleSurface,
                                 borderRadius: BorderRadius.circular(10),
