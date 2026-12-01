@@ -6,6 +6,7 @@ import 'package:calendar_frontend/initialSetupPage.dart';
 import 'package:calendar_frontend/job_setting_page.dart';
 import 'package:calendar_frontend/payroll_models.dart';
 import 'package:calendar_frontend/app_theme.dart';
+import 'package:calendar_frontend/input_limits.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -152,7 +153,10 @@ class PayrollPageState extends State<PayrollPage> {
     try {
       final response = await http.get(
         Uri.parse('${widget.backendBaseUrl}/api/user/settings'),
-        headers: {'Authorization': 'Bearer ${widget.authToken}'},
+        headers: {
+          'Authorization': 'Bearer ${widget.authToken}',
+          'Accept-Language': _isJapanese ? 'ja' : 'en',
+        },
       );
       if (response.statusCode != 200) {
         throw Exception('HTTP ${response.statusCode}: ${response.body}');
@@ -203,6 +207,7 @@ class PayrollPageState extends State<PayrollPage> {
   Map<String, String> get _authHeaders => {
     'Authorization': 'Bearer ${widget.authToken}',
     'Content-Type': 'application/json',
+    'Accept-Language': _isJapanese ? 'ja' : 'en',
   };
 
   String _formatRateInput(double rate) => rate.toStringAsFixed(_isYen ? 0 : 2);
@@ -764,6 +769,14 @@ class PayrollPageState extends State<PayrollPage> {
                                         amountController.text.trim(),
                                       );
                                       if (title.isEmpty ||
+                                          !isWithinInputLimit(
+                                            title,
+                                            jobTitleMaxLength,
+                                          ) ||
+                                          !isWithinInputLimit(
+                                            placeController.text,
+                                            jobPlaceMaxLength,
+                                          ) ||
                                           amount == null ||
                                           !amount.isFinite ||
                                           amount < 0) {
@@ -780,8 +793,10 @@ class PayrollPageState extends State<PayrollPage> {
                                       });
                                       try {
                                         final payload = jsonEncode({
-                                          'title': title,
-                                          'place': placeController.text.trim(),
+                                          'title': sanitizeInputText(title),
+                                          'place': sanitizeInputText(
+                                            placeController.text,
+                                          ),
                                           'salaryType': salaryType,
                                           'salaryAmount': amount,
                                           'transportType':
@@ -839,6 +854,7 @@ class PayrollPageState extends State<PayrollPage> {
                           controller: titleController,
                           label: _isJapanese ? 'タイトル / 職種' : 'Title',
                           placeholder: _isJapanese ? '職種' : 'Job title',
+                          maxLength: jobTitleMaxLength,
                         ),
                         const SizedBox(height: 12),
                         _buildFormField(
@@ -847,6 +863,7 @@ class PayrollPageState extends State<PayrollPage> {
                           placeholder: _isJapanese
                               ? '勤務先または場所'
                               : 'Workplace or location',
+                          maxLength: jobPlaceMaxLength,
                         ),
                         const SizedBox(height: 12),
                         _buildSelectorRow(
@@ -1019,7 +1036,15 @@ class PayrollPageState extends State<PayrollPage> {
                                       );
                                       if (amount == null ||
                                           !amount.isFinite ||
-                                          amount < 0) {
+                                          amount < 0 ||
+                                          !isWithinInputLimit(
+                                            titleController.text,
+                                            bonusTitleMaxLength,
+                                          ) ||
+                                          !isWithinInputLimit(
+                                            memoController.text,
+                                            bonusNotesMaxLength,
+                                          )) {
                                         setSheetState(() {
                                           errorText = _isJapanese
                                               ? '有効な支給額を入力してください'
@@ -1034,20 +1059,24 @@ class PayrollPageState extends State<PayrollPage> {
                                       try {
                                         final payload = jsonEncode({
                                           'title':
-                                              titleController.text
-                                                  .trim()
-                                                  .isEmpty
+                                              sanitizeInputText(
+                                                titleController.text,
+                                              ).isEmpty
                                               ? (_isJapanese
                                                     ? 'ボーナス給与'
                                                     : 'Bonus')
-                                              : titleController.text.trim(),
+                                              : sanitizeInputText(
+                                                  titleController.text,
+                                                ),
                                           'jobId': selectedJobId,
                                           'amount': amount,
                                           'bonusDate': bonusDate
                                               .toIso8601String()
                                               .split('T')
                                               .first,
-                                          'memo': memoController.text.trim(),
+                                          'memo': sanitizeInputText(
+                                            memoController.text,
+                                          ),
                                         });
                                         final response = bonus == null
                                             ? await http.post(
@@ -1099,6 +1128,7 @@ class PayrollPageState extends State<PayrollPage> {
                           controller: titleController,
                           label: _isJapanese ? 'タイトル' : 'Title',
                           placeholder: _isJapanese ? 'ボーナス給与' : 'Bonus',
+                          maxLength: bonusTitleMaxLength,
                         ),
                         const SizedBox(height: 12),
                         _buildFormField(
@@ -1179,6 +1209,7 @@ class PayrollPageState extends State<PayrollPage> {
                           label: _isJapanese ? 'メモ' : 'Notes',
                           placeholder: _isJapanese ? 'メモを追加' : 'Add notes',
                           maxLines: 3,
+                          maxLength: bonusNotesMaxLength,
                         ),
                         if (errorText != null) ...[
                           const SizedBox(height: 10),
@@ -1309,6 +1340,7 @@ class PayrollPageState extends State<PayrollPage> {
     TextInputType? keyboardType,
     List<TextInputFormatter>? inputFormatters,
     int maxLines = 1,
+    int? maxLength,
   }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1339,8 +1371,17 @@ class PayrollPageState extends State<PayrollPage> {
                   controller: controller,
                   placeholder: placeholder,
                   keyboardType: keyboardType,
-                  inputFormatters: inputFormatters,
+                  inputFormatters: [
+                    const SafeTextInputFormatter(),
+                    if (maxLength != null)
+                      CodePointLengthFormatter(maxLength),
+                    ...?inputFormatters,
+                  ],
                   maxLines: maxLines,
+                  maxLength: maxLength,
+                  maxLengthEnforcement: maxLength == null
+                      ? null
+                      : MaxLengthEnforcement.enforced,
                   padding: const EdgeInsets.symmetric(vertical: 11),
                   decoration: BoxDecoration(),
                 ),

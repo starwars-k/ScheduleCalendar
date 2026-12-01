@@ -10,6 +10,7 @@ import 'package:calendar_frontend/settings_page.dart';
 import 'package:calendar_frontend/notification_service.dart';
 import 'package:calendar_frontend/custom_repeat_multi_select_sheet.dart';
 import 'package:calendar_frontend/app_theme.dart';
+import 'package:calendar_frontend/input_limits.dart';
 
 import 'package:table_calendar/table_calendar.dart';
 import 'package:http/http.dart' as http;
@@ -337,6 +338,7 @@ class _CalendarPageState extends State<CalendarPage> {
   Map<String, String> _authHeaders({bool json = false}) {
     final headers = <String, String>{
       'Authorization': 'Bearer ${widget.authToken}',
+      'Accept-Language': _activeSettings.language,
     };
     if (json) {
       headers['Content-Type'] = 'application/json';
@@ -1543,6 +1545,15 @@ class _CalendarPageState extends State<CalendarPage> {
                                     ),
                                     child: TextField(
                                       controller: _titleController,
+                                      maxLength: eventTitleMaxLength,
+                                      maxLengthEnforcement:
+                                          MaxLengthEnforcement.enforced,
+                                      inputFormatters: const [
+                                        SafeTextInputFormatter(),
+                                        CodePointLengthFormatter(
+                                          eventTitleMaxLength,
+                                        ),
+                                      ],
                                       style: TextStyle(
                                         fontSize: 16,
                                         color: themeColors.text,
@@ -1554,6 +1565,7 @@ class _CalendarPageState extends State<CalendarPage> {
                                               CupertinoColors.placeholderText,
                                         ),
                                         border: InputBorder.none,
+                                        counterText: '',
                                       ),
                                       onChanged: (_) => setDialogState(() {}),
                                     ),
@@ -1567,6 +1579,15 @@ class _CalendarPageState extends State<CalendarPage> {
                                       controller: _memoController,
                                       maxLines: 3,
                                       minLines: 1,
+                                      maxLength: eventNotesMaxLength,
+                                      maxLengthEnforcement:
+                                          MaxLengthEnforcement.enforced,
+                                      inputFormatters: const [
+                                        SafeTextInputFormatter(),
+                                        CodePointLengthFormatter(
+                                          eventNotesMaxLength,
+                                        ),
+                                      ],
                                       style: TextStyle(
                                         fontSize: 15,
                                         color: themeColors.secondaryText,
@@ -1578,6 +1599,7 @@ class _CalendarPageState extends State<CalendarPage> {
                                               CupertinoColors.placeholderText,
                                         ),
                                         border: InputBorder.none,
+                                        counterText: '',
                                       ),
                                     ),
                                   ),
@@ -3685,12 +3707,12 @@ class _CalendarPageState extends State<CalendarPage> {
     DateTime startTime,
     DateTime endTime,
   ) {
-    final title = _titleController.text.trim();
+    final title = sanitizeInputText(_titleController.text);
     return {
       'title': title.isEmpty
           ? (_activeSettings.language == 'ja' ? '新規予定' : 'New Event')
           : title,
-      'description': _memoController.text,
+      'description': sanitizeInputText(_memoController.text),
       'startTime': _isTodo ? null : _formatToBackendIso(startTime),
       'endTime': _formatToBackendIso(endTime),
       'eventType': _eventType,

@@ -58,17 +58,23 @@ public class InquiryService {
         if (request == null) {
             throw new IllegalArgumentException("Inquiry request is required");
         }
-        String category = request.category() == null ? "" : request.category().trim().toUpperCase(Locale.ROOT);
-        String title = request.title() == null ? "" : request.title().trim();
-        String description = request.description() == null ? "" : request.description().trim();
+        String category = request.category() == null
+                ? ""
+                : TextInputRules.sanitize(request.category()).toUpperCase(Locale.ROOT);
+        String title = request.title() == null ? "" : TextInputRules.sanitize(request.title());
+        String description = request.description() == null
+                ? ""
+                : TextInputRules.sanitize(request.description());
 
-        if (!CATEGORIES.contains(category)) {
+        if (TextInputRules.length(category) > TextInputRules.INQUIRY_CATEGORY_MAX
+                || !CATEGORIES.contains(category)) {
             throw new IllegalArgumentException("Category must be CALENDAR, UI, BUG, FEATURE, or GENERAL");
         }
-        if (title.isBlank() || title.length() > 200) {
+        if (title.isBlank() || TextInputRules.length(title) > TextInputRules.INQUIRY_TITLE_MAX) {
             throw new IllegalArgumentException("Subject is required and must be 200 characters or fewer");
         }
-        if (description.isBlank() || description.length() > 10000) {
+        if (description.isBlank()
+                || TextInputRules.length(description) > TextInputRules.INQUIRY_DETAILS_MAX) {
             throw new IllegalArgumentException("Details are required and must be 10000 characters or fewer");
         }
         if (githubToken == null || githubToken.isBlank()) {

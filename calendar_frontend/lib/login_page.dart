@@ -91,7 +91,10 @@ class _LoginPageState extends State<LoginPage> {
 
       final response = await http.post(
         uri,
-        headers: {'Content-Type': 'application/json'},
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept-Language': _isJapanese ? 'ja' : 'en',
+        },
         body: jsonEncode(payload),
       );
       Map<String, dynamic> data = {};
@@ -190,7 +193,10 @@ class _LoginPageState extends State<LoginPage> {
             try {
               final res = await http.post(
                 Uri.parse('${widget.backendBaseUrl}/api/auth/forgot-password'),
-                headers: {'Content-Type': 'application/json'},
+                headers: {
+                  'Content-Type': 'application/json',
+                  'Accept-Language': _isJapanese ? 'ja' : 'en',
+                },
                 body: jsonEncode({'email': emailText}),
               );
               final Map<String, dynamic> body = res.body.isNotEmpty
@@ -244,7 +250,10 @@ class _LoginPageState extends State<LoginPage> {
             try {
               final res = await http.post(
                 Uri.parse('${widget.backendBaseUrl}/api/auth/reset-password'),
-                headers: {'Content-Type': 'application/json'},
+                headers: {
+                  'Content-Type': 'application/json',
+                  'Accept-Language': _isJapanese ? 'ja' : 'en',
+                },
                 body: jsonEncode({
                   'resetToken': code,
                   'newPassword': newPass,

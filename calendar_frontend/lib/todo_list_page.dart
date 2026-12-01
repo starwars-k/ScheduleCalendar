@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
 import 'package:calendar_frontend/todo_model.dart';
 import 'package:calendar_frontend/app_theme.dart';
+import 'package:calendar_frontend/input_limits.dart';
 
 class TodoListPage extends StatefulWidget {
   final String backendBaseUrl;
@@ -41,6 +42,7 @@ class _TodoListPageState extends State<TodoListPage> {
   Map<String, String> _headers({bool json = false}) {
     final headers = <String, String>{
       'Authorization': 'Bearer ${widget.authToken}',
+      'Accept-Language': widget.isJapanese ? 'ja' : 'en',
     };
     if (json) {
       headers['Content-Type'] = 'application/json';
@@ -610,9 +612,16 @@ class _TodoListPageState extends State<TodoListPage> {
           }
 
           Future<void> saveTodo() async {
-            if (titleCtrl.text.trim().isEmpty) {
+            if (titleCtrl.text.trim().isEmpty ||
+                !isWithinInputLimit(titleCtrl.text, todoTitleMaxLength)) {
               ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text(widget.isJapanese ? 'タイトルを入力してください' : 'Title cannot be empty')),
+                SnackBar(
+                  content: Text(
+                    widget.isJapanese
+                        ? 'タイトルを入力してください（200文字以内）'
+                        : 'Enter a title of 200 characters or fewer.',
+                  ),
+                ),
               );
               return;
             }
@@ -620,7 +629,7 @@ class _TodoListPageState extends State<TodoListPage> {
                 '${dueTime.hour.toString().padLeft(2, '0')}:${dueTime.minute.toString().padLeft(2, '0')}';
             final payload = TodoItem(
               id: existing?.id,
-              title: titleCtrl.text.trim(),
+              title: sanitizeInputText(titleCtrl.text),
               description: descCtrl.text.trim(),
               category: category,
               priority: priority,
@@ -752,10 +761,20 @@ class _TodoListPageState extends State<TodoListPage> {
                                 child: TextField(
                                   controller: titleCtrl,
                                   autofocus: !isEditing,
+                                  maxLength: todoTitleMaxLength,
+                                  maxLengthEnforcement:
+                                      MaxLengthEnforcement.enforced,
+                                  inputFormatters: const [
+                                    SafeTextInputFormatter(),
+                                    CodePointLengthFormatter(
+                                      todoTitleMaxLength,
+                                    ),
+                                  ],
                                   decoration: InputDecoration(
                                     hintText: widget.isJapanese ? 'タイトル' : 'Title',
                                     hintStyle: TextStyle(color: CupertinoColors.placeholderText),
                                     border: InputBorder.none,
+                                    counterText: '',
                                   ),
                                   onChanged: (_) => setModalState(() {}),
                                 ),

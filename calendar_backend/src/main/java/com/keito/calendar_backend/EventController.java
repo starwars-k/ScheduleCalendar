@@ -554,6 +554,13 @@ public class EventController {
                 && (shiftSalary == null || (Double.isFinite(shiftSalary) && shiftSalary >= 0));
     }
 
+    private boolean sanitizeAndValidateText(DailyEvent event) {
+        event.setTitle(TextInputRules.sanitize(event.getTitle()));
+        event.setDescription(TextInputRules.sanitize(event.getDescription()));
+        return TextInputRules.length(event.getTitle()) <= TextInputRules.EVENT_TITLE_MAX
+                && TextInputRules.length(event.getDescription()) <= TextInputRules.EVENT_NOTES_MAX;
+    }
+
     private void normalizeShiftSalary(DailyEvent event) {
         if (!"Job".equals(event.getEventType())
                 || event.getJobId() != null
@@ -574,7 +581,9 @@ public class EventController {
         }
 
         User user = userOpt.get();
-        if (!hasValidShiftPayrollFields(event) || !hasValidRepeatConfig(event)) {
+        if (!sanitizeAndValidateText(event)
+                || !hasValidShiftPayrollFields(event)
+                || !hasValidRepeatConfig(event)) {
             return ResponseEntity.badRequest().body(Map.of("error", "Invalid event repeat or shift payroll fields"));
         }
         normalizeRepeatConfig(event);
@@ -710,7 +719,9 @@ public class EventController {
         }
 
         User user = userOpt.get();
-        if (!hasValidShiftPayrollFields(updatedEvent) || !hasValidRepeatConfig(updatedEvent)) {
+        if (!sanitizeAndValidateText(updatedEvent)
+                || !hasValidShiftPayrollFields(updatedEvent)
+                || !hasValidRepeatConfig(updatedEvent)) {
             return ResponseEntity.badRequest().body(Map.of("error", "Invalid event repeat or shift payroll fields"));
         }
         normalizeRepeatConfig(updatedEvent);

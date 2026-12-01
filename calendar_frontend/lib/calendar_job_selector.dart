@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:calendar_frontend/payroll_models.dart';
 import 'package:calendar_frontend/app_theme.dart';
+import 'package:calendar_frontend/input_limits.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -51,7 +52,10 @@ Future<PayrollJob?> showCalendarJobSelector({
 }) async {
   final response = await http.get(
     Uri.parse('$backendBaseUrl/api/jobs'),
-    headers: {'Authorization': 'Bearer $authToken'},
+    headers: {
+      'Authorization': 'Bearer $authToken',
+      'Accept-Language': isJapanese ? 'ja' : 'en',
+    },
   );
   if (response.statusCode != 200) {
     throw Exception('HTTP ${response.statusCode}: ${response.body}');
@@ -198,11 +202,21 @@ Future<PayrollJob?> showCreateCalendarJobSheet({
                           onPressed: isSaving
                               ? null
                               : () async {
-                                  final title = titleController.text.trim();
+                                  final title = sanitizeInputText(
+                                    titleController.text,
+                                  );
                                   final amount = double.tryParse(
                                     amountController.text.trim(),
                                   );
                                   if (title.isEmpty ||
+                                      !isWithinInputLimit(
+                                        title,
+                                        jobTitleMaxLength,
+                                      ) ||
+                                      !isWithinInputLimit(
+                                        placeController.text,
+                                        jobPlaceMaxLength,
+                                      ) ||
                                       amount == null ||
                                       !amount.isFinite ||
                                       amount < 0) {
@@ -223,10 +237,15 @@ Future<PayrollJob?> showCreateCalendarJobSheet({
                                       headers: {
                                         'Authorization': 'Bearer $authToken',
                                         'Content-Type': 'application/json',
+                                        'Accept-Language': isJapanese
+                                            ? 'ja'
+                                            : 'en',
                                       },
                                       body: jsonEncode({
                                         'title': title,
-                                        'place': placeController.text.trim(),
+                                        'place': sanitizeInputText(
+                                          placeController.text,
+                                        ),
                                         'salaryType': salaryType,
                                         'salaryAmount': amount,
                                       }),
@@ -269,6 +288,7 @@ Future<PayrollJob?> showCreateCalendarJobSheet({
                       controller: titleController,
                       label: isJapanese ? 'タイトル / 職種' : 'Title',
                       placeholder: isJapanese ? '職種' : 'Job title',
+                      maxLength: jobTitleMaxLength,
                     ),
                     const SizedBox(height: 12),
                     _CalendarJobTextField(
@@ -277,6 +297,7 @@ Future<PayrollJob?> showCreateCalendarJobSheet({
                       placeholder: isJapanese
                           ? '勤務先または場所'
                           : 'Workplace or location',
+                      maxLength: jobPlaceMaxLength,
                     ),
                     const SizedBox(height: 12),
                     _CalendarJobSelectorField(
@@ -329,10 +350,7 @@ Future<PayrollJob?> showCreateCalendarJobSheet({
                       const SizedBox(height: 10),
                       Text(
                         errorText!,
-                        style: TextStyle(
-                          color: palette.accent,
-                          fontSize: 13,
-                        ),
+                        style: TextStyle(color: palette.accent, fontSize: 13),
                       ),
                     ],
                   ],
@@ -357,6 +375,7 @@ class _CalendarJobTextField extends StatelessWidget {
   final String? prefix;
   final TextInputType? keyboardType;
   final List<TextInputFormatter>? inputFormatters;
+  final int? maxLength;
 
   const _CalendarJobTextField({
     required this.controller,
@@ -365,6 +384,7 @@ class _CalendarJobTextField extends StatelessWidget {
     this.prefix,
     this.keyboardType,
     this.inputFormatters,
+    this.maxLength,
   });
 
   @override
@@ -399,7 +419,15 @@ class _CalendarJobTextField extends StatelessWidget {
                   controller: controller,
                   placeholder: placeholder,
                   keyboardType: keyboardType,
-                  inputFormatters: inputFormatters,
+                  maxLength: maxLength,
+                  maxLengthEnforcement: maxLength == null
+                      ? null
+                      : MaxLengthEnforcement.enforced,
+                  inputFormatters: [
+                    const SafeTextInputFormatter(),
+                    if (maxLength != null) CodePointLengthFormatter(maxLength!),
+                    ...?inputFormatters,
+                  ],
                   padding: const EdgeInsets.symmetric(vertical: 11),
                   decoration: const BoxDecoration(),
                 ),

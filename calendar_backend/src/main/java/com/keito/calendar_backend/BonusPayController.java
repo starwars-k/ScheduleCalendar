@@ -39,6 +39,12 @@ public class BonusPayController {
     }
 
     private String validate(BonusPay request, Long userId) {
+        if (TextInputRules.length(request.getTitle()) > TextInputRules.BONUS_TITLE_MAX) {
+            return "Title is too long";
+        }
+        if (TextInputRules.length(request.getMemo()) > TextInputRules.BONUS_NOTES_MAX) {
+            return "Notes are too long";
+        }
         if (request.getAmount() == null || request.getAmount().signum() < 0) {
             return "Amount must be zero or greater";
         }
@@ -50,6 +56,11 @@ public class BonusPayController {
             return "Job not found";
         }
         return null;
+    }
+
+    private void sanitizeText(BonusPay request) {
+        request.setTitle(TextInputRules.sanitize(request.getTitle()));
+        request.setMemo(TextInputRules.sanitize(request.getMemo()));
     }
 
     @GetMapping
@@ -75,6 +86,7 @@ public class BonusPayController {
         if (user.isEmpty()) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "Unauthorized"));
         }
+        sanitizeText(request);
         String validationError = validate(request, user.get().getId());
         if (validationError != null) {
             return ResponseEntity.badRequest().body(Map.of("error", validationError));
@@ -101,6 +113,7 @@ public class BonusPayController {
         if (existing.isEmpty()) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Bonus not found"));
         }
+        sanitizeText(request);
         String validationError = validate(request, user.get().getId());
         if (validationError != null) {
             return ResponseEntity.badRequest().body(Map.of("error", validationError));
@@ -133,10 +146,10 @@ public class BonusPayController {
         BigDecimal amount = source.getAmount();
         target.setTitle(source.getTitle() == null || source.getTitle().isBlank()
                 ? ("ja".equalsIgnoreCase(user.getLanguage()) ? "ボーナス給与" : "Bonus")
-                : source.getTitle().trim());
+                : source.getTitle());
         target.setAmount(amount);
         target.setBonusDate(source.getBonusDate());
         target.setJobId(source.getJobId());
-        target.setMemo(source.getMemo() == null ? "" : source.getMemo().trim());
+        target.setMemo(source.getMemo() == null ? "" : source.getMemo());
     }
 }
