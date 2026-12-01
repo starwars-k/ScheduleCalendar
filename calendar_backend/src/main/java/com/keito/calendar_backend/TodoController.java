@@ -167,8 +167,12 @@ public class TodoController {
         if (userOpt.isEmpty()) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "Unauthorized"));
         }
-        if (request.getTitle() == null || request.getTitle().isBlank()) {
+        String title = TextInputRules.sanitize(request.getTitle());
+        if (title == null || title.isBlank()) {
             return ResponseEntity.badRequest().body(Map.of("error", "Title is required"));
+        }
+        if (TextInputRules.length(title) > TextInputRules.TODO_TITLE_MAX) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Title is too long"));
         }
 
         User user = userOpt.get();
@@ -181,7 +185,7 @@ public class TodoController {
 
         TodoItem todo = new TodoItem();
         todo.setUserId(user.getId());
-        todo.setTitle(request.getTitle().trim());
+        todo.setTitle(title);
         todo.setDescription(request.getDescription() != null ? request.getDescription() : "");
         todo.setCategory((request.getCategory() != null && !request.getCategory().isBlank()) ? request.getCategory() : "Task");
         todo.setPriority((request.getPriority() != null && !request.getPriority().isBlank()) ? request.getPriority().toUpperCase() : "MEDIUM");
@@ -219,6 +223,10 @@ public class TodoController {
 
         ZoneId userZone = resolveUserZone(user);
         TodoItem existing = existingOpt.get();
+        String title = TextInputRules.sanitize(request.getTitle());
+        if (title != null && TextInputRules.length(title) > TextInputRules.TODO_TITLE_MAX) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Title is too long"));
+        }
 
         LocalDate fallbackDate = existing.getDueDateTimeUtc() != null
                 ? fromUtc(existing.getDueDateTimeUtc(), userZone).toLocalDate()
@@ -228,8 +236,8 @@ public class TodoController {
         LocalTime targetTime = dueTimeOn ? parseDueTime(request.getDueTime()) : LocalTime.of(23, 59, 59);
         LocalDateTime localDue = LocalDateTime.of(targetDate, targetTime);
 
-        if (request.getTitle() != null && !request.getTitle().isBlank()) {
-            existing.setTitle(request.getTitle().trim());
+        if (title != null && !title.isBlank()) {
+            existing.setTitle(title);
         }
         existing.setDescription(request.getDescription() != null ? request.getDescription() : "");
         if (request.getCategory() != null && !request.getCategory().isBlank()) {

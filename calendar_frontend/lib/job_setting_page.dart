@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:calendar_frontend/initialSetupPage.dart';
 import 'package:calendar_frontend/payroll_models.dart';
 import 'package:calendar_frontend/app_theme.dart';
+import 'package:calendar_frontend/input_limits.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -49,6 +50,7 @@ class _JobSettingPageState extends State<JobSettingPage> {
   Map<String, String> get _headers => {
     'Authorization': 'Bearer ${widget.authToken}',
     'Content-Type': 'application/json',
+    'Accept-Language': _ja ? 'ja' : 'en',
   };
 
   @override
@@ -82,7 +84,10 @@ class _JobSettingPageState extends State<JobSettingPage> {
         ),
         http.get(
           Uri.parse('${widget.backendBaseUrl}/api/user/settings'),
-          headers: {'Authorization': 'Bearer ${widget.authToken}'},
+          headers: {
+            'Authorization': 'Bearer ${widget.authToken}',
+            'Accept-Language': _ja ? 'ja' : 'en',
+          },
         ),
       ]);
       for (final response in responses) {
@@ -204,6 +209,8 @@ class _JobSettingPageState extends State<JobSettingPage> {
             final amount = double.tryParse(salary.text.trim());
             final transportAmount = double.tryParse(transport.text.trim());
             if (title.text.trim().isEmpty ||
+                !isWithinInputLimit(title.text, jobTitleMaxLength) ||
+                !isWithinInputLimit(place.text, jobPlaceMaxLength) ||
                 amount == null ||
                 !amount.isFinite ||
                 amount < 0 ||
@@ -227,8 +234,8 @@ class _JobSettingPageState extends State<JobSettingPage> {
                       Uri.parse('${widget.backendBaseUrl}/api/jobs'),
                       headers: _headers,
                       body: jsonEncode({
-                        'title': title.text.trim(),
-                        'place': place.text.trim(),
+                        'title': sanitizeInputText(title.text),
+                        'place': sanitizeInputText(place.text),
                         'salaryType': salaryType,
                         'salaryAmount': amount,
                         'transportType': transportType,
@@ -239,8 +246,8 @@ class _JobSettingPageState extends State<JobSettingPage> {
                       Uri.parse('${widget.backendBaseUrl}/api/jobs/${job.id}'),
                       headers: _headers,
                       body: jsonEncode({
-                        'title': title.text.trim(),
-                        'place': place.text.trim(),
+                        'title': sanitizeInputText(title.text),
+                        'place': sanitizeInputText(place.text),
                         'salaryType': salaryType,
                         'salaryAmount': amount,
                         'transportType': transportType,
@@ -265,11 +272,13 @@ class _JobSettingPageState extends State<JobSettingPage> {
               title,
               _ja ? 'タイトル / 職種' : 'Title',
               textCapitalization: TextCapitalization.words,
+              maxLength: jobTitleMaxLength,
             ),
             _input(
               place,
               _ja ? '勤務先 / 場所' : 'Place',
               textCapitalization: TextCapitalization.words,
+              maxLength: jobPlaceMaxLength,
             ),
             _selector(
               _ja ? '給与形態' : 'Salary Type',
@@ -382,13 +391,13 @@ class _JobSettingPageState extends State<JobSettingPage> {
                       Uri.parse('${widget.backendBaseUrl}/api/bonuses'),
                       headers: _headers,
                       body: jsonEncode({
-                        'title': title.text.trim().isEmpty
+                        'title': sanitizeInputText(title.text).isEmpty
                             ? (_ja ? 'ボーナス給与' : 'Bonus')
-                            : title.text.trim(),
+                            : sanitizeInputText(title.text),
                         'amount': parsedAmount,
                         'bonusDate': DateFormat('yyyy-MM-dd').format(date),
                         'jobId': jobId,
-                        'memo': memo.text.trim(),
+                        'memo': sanitizeInputText(memo.text),
                       }),
                     )
                   : await http.put(
@@ -397,13 +406,13 @@ class _JobSettingPageState extends State<JobSettingPage> {
                       ),
                       headers: _headers,
                       body: jsonEncode({
-                        'title': title.text.trim().isEmpty
+                        'title': sanitizeInputText(title.text).isEmpty
                             ? (_ja ? 'ボーナス給与' : 'Bonus')
-                            : title.text.trim(),
+                            : sanitizeInputText(title.text),
                         'amount': parsedAmount,
                         'bonusDate': DateFormat('yyyy-MM-dd').format(date),
                         'jobId': jobId,
-                        'memo': memo.text.trim(),
+                        'memo': sanitizeInputText(memo.text),
                       }),
                     );
               if (response.statusCode != 200 && response.statusCode != 201) {
@@ -422,7 +431,11 @@ class _JobSettingPageState extends State<JobSettingPage> {
             }
           },
           children: [
-            _input(title, _ja ? 'タイトル' : 'Title'),
+            _input(
+              title,
+              _ja ? 'タイトル' : 'Title',
+              maxLength: bonusTitleMaxLength,
+            ),
             _input(
               amount,
               _ja ? '支給額' : 'Amount',
@@ -464,7 +477,12 @@ class _JobSettingPageState extends State<JobSettingPage> {
                 }
               },
             ),
-            _input(memo, _ja ? 'メモ' : 'Notes', maxLines: 3),
+            _input(
+              memo,
+              _ja ? 'メモ' : 'Notes',
+              maxLines: 3,
+              maxLength: bonusNotesMaxLength,
+            ),
           ],
         ),
       ),
@@ -769,6 +787,7 @@ class _JobSettingPageState extends State<JobSettingPage> {
     TextInputType? keyboardType,
     TextCapitalization textCapitalization = TextCapitalization.none,
     int maxLines = 1,
+    int? maxLength,
   }) {
     return CupertinoTextField(
       controller: controller,
@@ -783,9 +802,16 @@ class _JobSettingPageState extends State<JobSettingPage> {
       keyboardType: keyboardType,
       textCapitalization: textCapitalization,
       maxLines: maxLines,
-      inputFormatters: keyboardType == null
+      maxLength: maxLength,
+      maxLengthEnforcement: maxLength == null
           ? null
-          : [FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,2}'))],
+          : MaxLengthEnforcement.enforced,
+      inputFormatters: [
+        const SafeTextInputFormatter(),
+        if (maxLength != null) CodePointLengthFormatter(maxLength),
+        if (keyboardType != null)
+          FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,2}')),
+      ],
       decoration: BoxDecoration(
         color: _grouped,
         borderRadius: BorderRadius.circular(10),

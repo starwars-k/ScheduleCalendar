@@ -7,6 +7,7 @@ import 'package:calendar_frontend/main.dart';
 import 'package:calendar_frontend/notification_service.dart';
 import 'package:calendar_frontend/payroll_models.dart';
 import 'package:calendar_frontend/app_theme.dart';
+import 'package:calendar_frontend/input_limits.dart';
 
 import 'package:intl/intl.dart';
 import 'package:http/http.dart' as http;
@@ -95,6 +96,7 @@ class _EventDetailPageState extends State<EventDetailPage> {
   Map<String, String> _headers({bool json = false}) {
     final headers = <String, String>{
       'Authorization': 'Bearer ${widget.authToken}',
+      'Accept-Language': widget.isJapanese ? 'ja' : 'en',
     };
     if (json) {
       headers['Content-Type'] = 'application/json';
@@ -449,12 +451,12 @@ class _EventDetailPageState extends State<EventDetailPage> {
     var succeeded = false;
     await showLoadingIfNeeded(() async {
       try {
-        final title = _eventTitle.trim();
+        final title = sanitizeInputText(_eventTitle);
         final Map<String, dynamic> eventData = {
           'title': title.isEmpty
               ? (widget.isJapanese ? '新規予定' : 'New Event')
               : title,
-          'description': _eventDescription,
+          'description': sanitizeInputText(_eventDescription),
           'eventType': _eventType,
           'jobId': _eventType == 'Job' ? _jobId : null,
           'shiftSalary':

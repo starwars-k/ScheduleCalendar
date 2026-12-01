@@ -49,6 +49,12 @@ public class JobController {
         if (request.getTitle() == null || request.getTitle().isBlank()) {
             return "Title is required";
         }
+        if (TextInputRules.length(request.getTitle()) > TextInputRules.JOB_TITLE_MAX) {
+            return "Title is too long";
+        }
+        if (TextInputRules.length(request.getPlace()) > TextInputRules.JOB_PLACE_MAX) {
+            return "Place is too long";
+        }
         if (request.getSalaryType() == null
                 || !SALARY_TYPES.contains(request.getSalaryType().trim().toUpperCase())) {
             return "Salary type must be YEARLY, MONTHLY, DAILY, or HOURLY";
@@ -67,6 +73,11 @@ public class JobController {
             return "Transport amount must be zero or greater";
         }
         return null;
+    }
+
+    private void sanitizeText(Job request) {
+        request.setTitle(TextInputRules.sanitize(request.getTitle()));
+        request.setPlace(TextInputRules.sanitize(request.getPlace()));
     }
 
     @GetMapping
@@ -92,6 +103,7 @@ public class JobController {
         if (user.isEmpty()) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "Unauthorized"));
         }
+        sanitizeText(request);
         String validationError = validate(request);
         if (validationError != null) {
             return ResponseEntity.badRequest().body(Map.of("error", validationError));
@@ -118,6 +130,7 @@ public class JobController {
         if (existing.isEmpty()) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Job not found"));
         }
+        sanitizeText(request);
         String validationError = validate(request);
         if (validationError != null) {
             return ResponseEntity.badRequest().body(Map.of("error", validationError));
@@ -156,8 +169,8 @@ public class JobController {
     }
 
     private void copyEditableFields(Job source, Job target) {
-        target.setTitle(source.getTitle().trim());
-        target.setPlace(source.getPlace() == null ? "" : source.getPlace().trim());
+        target.setTitle(source.getTitle());
+        target.setPlace(source.getPlace() == null ? "" : source.getPlace());
         target.setSalaryType(source.getSalaryType().trim().toUpperCase());
         target.setSalaryAmount(source.getSalaryAmount());
         target.setTransportType(source.getTransportType() == null

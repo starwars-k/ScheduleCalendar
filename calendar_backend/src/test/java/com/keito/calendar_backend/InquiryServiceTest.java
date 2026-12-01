@@ -3,6 +3,7 @@ package com.keito.calendar_backend;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.net.http.HttpClient;
@@ -66,6 +67,16 @@ class InquiryServiceTest {
         assertFalse(passwordRequest.eligible());
         assertFalse(japaneseAccountRequest.eligible());
         assertEquals("NEEDS_APPROVAL", passwordRequest.ruleCategory());
+    }
+
+    @Test
+    void rejectsOverlongInquiryFieldsBeforeSubmissionConfigurationIsChecked() {
+        InquiryRequest request = new InquiryRequest(
+                "BUG",
+                "Valid subject",
+                "d".repeat(TextInputRules.INQUIRY_DETAILS_MAX + 1));
+
+        assertThrows(IllegalArgumentException.class, () -> inquiryService.submit(request));
     }
 
     private InquiryService.AutoUpdateEligibility evaluate(

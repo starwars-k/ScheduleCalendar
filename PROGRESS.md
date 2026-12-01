@@ -4,8 +4,10 @@ Last updated: 2026-11-30
 
 ## In Progress / Open Branches & Issues
 
+- **Active branch:** `feat/error-handling-and-validation` — API error handling and text validation implementation/verification complete; PR pending.
 - **Open Pull Requests:** None.
 - **Open issues:**
+  - [Issue #58](https://github.com/starwars-k/ScheduleCalendar/issues/58) — Error Handling & Validation Hardening; implementation and verification complete, PR/merge pending.
   - [Issue #51](https://github.com/starwars-k/ScheduleCalendar/issues/51) — Curated themes and app icons; code, assets, fallback, and focused tests are verified. Physical iOS/Android launcher-icon runtime verification remains.
 
 ## Recently Completed Features & PRs

@@ -254,7 +254,11 @@ class _InitialSetupPageState extends State<InitialSetupPage> {
     try {
       final response = await http.put(
         Uri.parse('${widget.backendBaseUrl}/api/user/settings'),
-        headers: {'Content-Type': 'application/json', 'Authorization': 'Bearer ${widget.authToken}'},
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer ${widget.authToken}',
+          'Accept-Language': _selectedLanguage,
+        },
         body: jsonEncode({
           'timezone': _selectedTimezone,
           'language': _selectedLanguage,

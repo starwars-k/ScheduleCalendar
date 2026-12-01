@@ -2,11 +2,13 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:calendar_frontend/initialSetupPage.dart';
 import 'package:calendar_frontend/notification_service.dart';
 import 'package:calendar_frontend/app_theme.dart';
+import 'package:calendar_frontend/input_limits.dart';
 import 'package:calendar_frontend/app_icon_service.dart';
 
 class SettingsPage extends StatefulWidget {
@@ -335,6 +337,7 @@ class _SettingsPageState extends State<SettingsPage> {
         headers: {
           'Content-Type': 'application/json',
           'Authorization': 'Bearer ${widget.authToken}',
+          'Accept-Language': nextLanguage,
         },
         body: jsonEncode({
           'username': nextUsername,
@@ -649,6 +652,7 @@ class _SettingsPageState extends State<SettingsPage> {
                           headers: {
                             'Content-Type': 'application/json',
                             'Authorization': 'Bearer ${widget.authToken}',
+                            'Accept-Language': _isJa ? 'ja' : 'en',
                           },
                           body: jsonEncode({
                             'currentPassword': currentCtrl.text,
@@ -841,6 +845,7 @@ class _SettingsPageState extends State<SettingsPage> {
         headers: {
           'Content-Type': 'application/json',
           'Authorization': 'Bearer ${widget.authToken}',
+          'Accept-Language': _isJa ? 'ja' : 'en',
         },
         body: jsonEncode({'password': enteredPassword}),
       );
@@ -942,13 +947,19 @@ class _SettingsPageState extends State<SettingsPage> {
             }
 
             Future<void> submitInquiry() async {
-              final title = subjectController.text.trim();
-              final description = detailsController.text.trim();
-              if (title.isEmpty || description.isEmpty) {
+              final title = sanitizeInputText(subjectController.text);
+              final description = sanitizeInputText(detailsController.text);
+              if (title.isEmpty ||
+                  description.isEmpty ||
+                  !isWithinInputLimit(title, inquiryTitleMaxLength) ||
+                  !isWithinInputLimit(
+                    description,
+                    inquiryDetailsMaxLength,
+                  )) {
                 setSheetState(() {
                   errorText = _isJa
-                      ? '件名とお問い合わせ内容を入力してください。'
-                      : 'Please enter both a subject and details.';
+                      ? '件名と内容を入力してください（件名200文字、内容10000文字以内）。'
+                      : 'Enter a subject (up to 200 characters) and details (up to 10000 characters).';
                 });
                 return;
               }
@@ -963,6 +974,7 @@ class _SettingsPageState extends State<SettingsPage> {
                   headers: {
                     'Content-Type': 'application/json',
                     'Authorization': 'Bearer ${widget.authToken}',
+                    'Accept-Language': _isJa ? 'ja' : 'en',
                   },
                   body: jsonEncode({
                     'category': category,
@@ -1083,7 +1095,15 @@ class _SettingsPageState extends State<SettingsPage> {
                               controller: subjectController,
                               placeholder: _isJa ? '件名' : 'Subject',
                               maxLines: 1,
-                              maxLength: 200,
+                              maxLength: inquiryTitleMaxLength,
+                              maxLengthEnforcement:
+                                  MaxLengthEnforcement.enforced,
+                              inputFormatters: const [
+                                SafeTextInputFormatter(),
+                                CodePointLengthFormatter(
+                                  inquiryTitleMaxLength,
+                                ),
+                              ],
                               padding: const EdgeInsets.all(14),
                               decoration: BoxDecoration(
                                 color: appleSurface,
@@ -1096,7 +1116,15 @@ class _SettingsPageState extends State<SettingsPage> {
                               placeholder: _isJa ? 'お問い合わせ内容' : 'Details',
                               maxLines: 5,
                               minLines: 4,
-                              maxLength: 10000,
+                              maxLength: inquiryDetailsMaxLength,
+                              maxLengthEnforcement:
+                                  MaxLengthEnforcement.enforced,
+                              inputFormatters: const [
+                                SafeTextInputFormatter(),
+                                CodePointLengthFormatter(
+                                  inquiryDetailsMaxLength,
+                                ),
+                              ],
                               padding: const EdgeInsets.all(14),
                               decoration: BoxDecoration(
                                 color: appleSurface,
@@ -1845,6 +1873,7 @@ class _EditAccountDialogState extends State<_EditAccountDialog> {
         headers: {
           'Content-Type': 'application/json',
           'Authorization': 'Bearer ${widget.authToken}',
+          'Accept-Language': widget.isJa ? 'ja' : 'en',
         },
         body: jsonEncode({
           'username': nextUsername,

@@ -60,6 +60,10 @@ A full-stack schedule, task, and part-time income management application built w
 * **Settings Inquiry Form:** A standard bilingual Contact & Feedback form collects a category, subject, and details. The backend silently creates a GitHub issue and applies content-based triage: sufficiently detailed UI changes and bug fixes qualify for Copilot; feature requests qualify only when they relate to Calendar, To-Do List, or Payroll; general inquiries, short requests, and personal account support wait for owner approval. Users receive only a generic confirmation and the API returns only the submission status.
 * **Credential Protection & Data Isolation:** Passwords use PBKDF2-HMAC-SHA256 hashing and API access uses signed Bearer tokens. All event, todo, job, and bonus read/write endpoints strictly enforce authenticated-principal ownership, and user settings/auth payloads omit internal credential hashes and serialization references.
 
+### API Errors & Input Validation
+* Error responses across the REST API use a stable `{"code":"...","error":"..."}` shape. Messages are localized to English or Japanese using the request's `Accept-Language` header; unexpected failures return a generic message, while diagnostic details remain server-side.
+* User-entered text is trimmed and stripped of control characters (notes retain line breaks and tabs). Backend validation is authoritative, with matching frontend limits: event title 200 / notes 4,000; job title 120 / place 200; bonus title 120 / notes 4,000; To-Do title 200; inquiry category 32 / subject 200 / details 10,000 characters.
+
 ---
 
 ## Database (Neon PostgreSQL)
@@ -96,6 +100,7 @@ ScheduleCalendar/
 │   │   ├── EventDetailPage.dart    # Event details, editing & recurrence deletion
 │   │   ├── custom_repeat_multi_select_sheet.dart # Apple-style repeat month/day selector
 │   │   ├── app_theme.dart          # Persisted theme presets and app-wide palettes
+│   │   ├── input_limits.dart       # Shared client-side text sanitization and limits
 │   │   ├── app_icon_service.dart   # Platform app icon selection bridge
 │   │   ├── job_setting_page.dart   # Job, bonus, transportation & tax settings
 │   │   ├── payroll_models.dart     # Job and bonus API models
@@ -109,6 +114,9 @@ ScheduleCalendar/
 │   ├── pom.xml
 │   ├── src/main/java/com/keito/calendar_backend/
 │   │   ├── AuthController.java     # Auth, password management & profile settings endpoints
+│   │   ├── ApiErrorAdvice.java     # Standardized localized REST error handling
+│   │   ├── ApiErrorResponse.java   # Stable public error response payload
+│   │   ├── TextInputRules.java     # Backend text sanitization and field length limits
 │   │   ├── AuthService.java        # Token signing, password hashing & birthday event helper
 │   │   ├── EventController.java    # Event CRUD, recurrence expansion & holiday sync
 │   │   ├── JobController.java      # Authenticated job-profile CRUD
@@ -190,10 +198,10 @@ flutter run -d chrome --dart-define=BACKEND_BASE_URL=http://localhost:8080
 ```
 `BACKEND_BASE_URL` is a Flutter compile-time define; if omitted, the app uses the deployed backend URL.
 
-Run the analyzer and backend compile checks with:
+Run the analyzer, Flutter tests, and backend compile check with:
 ```bash
-(cd calendar_frontend && flutter analyze)
-(cd calendar_backend && set -a && source .env && set +a && ./mvnw test-compile)
+(cd calendar_frontend && flutter analyze --no-fatal-infos && flutter test)
+(cd calendar_backend && ./mvnw test-compile)
 ```
 
 ### Build
