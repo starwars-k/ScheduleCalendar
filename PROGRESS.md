@@ -4,16 +4,16 @@ Last updated: 2026-11-30
 
 ## In Progress / Open Branches & Issues
 
-- **Active branch:** `fix/event-detail-page-grey-screen` — Issue #60; implementation and focused regression tests are complete. Strict analysis reports 59 info-level diagnostics; the full test suite retains the unrelated `widget_test.dart` Directionality failure.
-- **Open Pull Requests:** [PR #61](https://github.com/starwars-k/ScheduleCalendar/pull/61) — EventDetailPage fallback and Navigator regression tests; verified, awaiting merge.
+- **Active branches:** None.
+- **Open Pull Requests:** None.
 - **Open issues:**
-  - [Issue #60](https://github.com/starwars-k/ScheduleCalendar/issues/60) — All checklist items are complete; closes when PR #61 merges.
   - [Issue #51](https://github.com/starwars-k/ScheduleCalendar/issues/51) — Curated themes and app icons; code, assets, fallback, and focused tests are verified. Physical iOS/Android launcher-icon runtime verification remains.
 
 ## Recently Completed Features & PRs
 
 | Date | PR / commits | Summary | Verification |
 | --- | --- | --- | --- |
+| 2026-11-30 | [PR #61](https://github.com/starwars-k/ScheduleCalendar/pull/61) | Prevented Event Details from failing on missing event types; added full-Navigator coverage for regular, Birthday/Holiday, Job, custom-repeat, unknown-timezone, and legacy metadata cases. Closes [Issue #60](https://github.com/starwars-k/ScheduleCalendar/issues/60). | Focused EventDetailPage tests pass. `flutter analyze --no-fatal-infos` passes with 59 info-level diagnostics; strict `flutter analyze` reports those infos. Full `flutter test` retains the unrelated `widget_test.dart` Directionality failure. Backend compile is not applicable. |
 | 2026-11-30 | [PR #59](https://github.com/starwars-k/ScheduleCalendar/pull/59) | Standardized localized REST errors and hardened backend/frontend input sanitization and limits; added focused tests and documented limits/error payloads. Closes [Issue #58](https://github.com/starwars-k/ScheduleCalendar/issues/58). | Backend `./mvnw test-compile` and 11 focused tests passed. Flutter `--no-fatal-infos` passed; strict analysis has 59 existing info notices. Full `flutter test` passes new tests but retains the existing `widget_test.dart` Directionality failure. |
 | 2026-11-30 | [Issue #25](https://github.com/starwars-k/ScheduleCalendar/issues/25) | Verified and closed the stale checklist for Calendar job-shift payroll details already implemented in [PR #21](https://github.com/starwars-k/ScheduleCalendar/pull/21). | Focused Flutter event-model, payroll, and Event Details tests passed; `flutter analyze --no-fatal-infos` passed with 58 info notices; backend `./mvnw test-compile` passed. Full `flutter test` retains an unrelated existing `widget_test.dart` failure (missing `Directionality`). |
 | 2026-11-30 | [PR #54](https://github.com/starwars-k/ScheduleCalendar/pull/54) | Added custom interval recurrence with Apple-style month/day multi-select sheets; limited Timeline View entry to Event Details and removed Month/Day header buttons; added curated app themes and Settings app-icon selection. | Focused theme/icon tests passed. `flutter analyze` reports 58 info-level notices and no errors or warnings; full `flutter test` has an unrelated `widget_test.dart` failure (missing `Directionality`). Backend compile is not applicable to these frontend changes. Native runtime icon verification remains pending a device/build host. |
