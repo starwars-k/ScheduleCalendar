@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:calendar_frontend/payroll_models.dart';
+import 'package:calendar_frontend/app_theme.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -131,6 +132,7 @@ Future<PayrollJob?> showCreateCalendarJobSheet({
   required String currency,
   required bool isJapanese,
 }) async {
+  final palette = AppThemePalette.of(context);
   final titleController = TextEditingController();
   final placeController = TextEditingController();
   final amountController = TextEditingController();
@@ -150,7 +152,7 @@ Future<PayrollJob?> showCreateCalendarJobSheet({
         child: SafeArea(
           top: false,
           child: Material(
-            color: Colors.white,
+            color: palette.surface,
             borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
             child: ConstrainedBox(
               constraints: BoxConstraints(
@@ -166,7 +168,7 @@ Future<PayrollJob?> showCreateCalendarJobSheet({
                         width: 36,
                         height: 5,
                         decoration: BoxDecoration(
-                          color: const Color(0xFFE5E5EA),
+                          color: palette.hairline,
                           borderRadius: BorderRadius.circular(3),
                         ),
                       ),
@@ -254,8 +256,8 @@ Future<PayrollJob?> showCreateCalendarJobSheet({
                               ? const CupertinoActivityIndicator()
                               : Text(
                                   isJapanese ? '保存' : 'Save',
-                                  style: const TextStyle(
-                                    color: Color(0xFFFF3B30),
+                                  style: TextStyle(
+                                    color: palette.accent,
                                     fontWeight: FontWeight.w600,
                                   ),
                                 ),
@@ -327,8 +329,8 @@ Future<PayrollJob?> showCreateCalendarJobSheet({
                       const SizedBox(height: 10),
                       Text(
                         errorText!,
-                        style: const TextStyle(
-                          color: Color(0xFFFF3B30),
+                        style: TextStyle(
+                          color: palette.accent,
                           fontSize: 13,
                         ),
                       ),
@@ -366,45 +368,48 @@ class _CalendarJobTextField extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Text(
-        label,
-        style: const TextStyle(
-          color: CupertinoColors.secondaryLabel,
-          fontSize: 13,
-          fontWeight: FontWeight.w600,
+  Widget build(BuildContext context) {
+    final palette = AppThemePalette.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: TextStyle(
+            color: palette.secondaryText,
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+          ),
         ),
-      ),
-      const SizedBox(height: 6),
-      Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
-        decoration: BoxDecoration(
-          color: const Color(0xFFF2F2F7),
-          borderRadius: BorderRadius.circular(10),
-        ),
-        child: Row(
-          children: [
-            if (prefix != null) ...[
-              Text(prefix!, style: const TextStyle(fontSize: 16)),
-              const SizedBox(width: 8),
-            ],
-            Expanded(
-              child: CupertinoTextField(
-                controller: controller,
-                placeholder: placeholder,
-                keyboardType: keyboardType,
-                inputFormatters: inputFormatters,
-                padding: const EdgeInsets.symmetric(vertical: 11),
-                decoration: const BoxDecoration(),
+        const SizedBox(height: 6),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
+          decoration: BoxDecoration(
+            color: palette.groupedBackground,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Row(
+            children: [
+              if (prefix != null) ...[
+                Text(prefix!, style: const TextStyle(fontSize: 16)),
+                const SizedBox(width: 8),
+              ],
+              Expanded(
+                child: CupertinoTextField(
+                  controller: controller,
+                  placeholder: placeholder,
+                  keyboardType: keyboardType,
+                  inputFormatters: inputFormatters,
+                  padding: const EdgeInsets.symmetric(vertical: 11),
+                  decoration: const BoxDecoration(),
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
-      ),
-    ],
-  );
+      ],
+    );
+  }
 }
 
 class _CalendarJobSelectorField extends StatelessWidget {
@@ -419,39 +424,42 @@ class _CalendarJobSelectorField extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Text(
-        label,
-        style: const TextStyle(
-          color: CupertinoColors.secondaryLabel,
-          fontSize: 13,
-          fontWeight: FontWeight.w600,
+  Widget build(BuildContext context) {
+    final palette = AppThemePalette.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: TextStyle(
+            color: palette.secondaryText,
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+          ),
         ),
-      ),
-      const SizedBox(height: 6),
-      CupertinoButton(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
-        color: const Color(0xFFF2F2F7),
-        borderRadius: BorderRadius.circular(10),
-        onPressed: onTap,
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(
-                value,
-                style: const TextStyle(color: Colors.black, fontSize: 16),
+        const SizedBox(height: 6),
+        CupertinoButton(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+          color: palette.groupedBackground,
+          borderRadius: BorderRadius.circular(10),
+          onPressed: onTap,
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  value,
+                  style: TextStyle(color: palette.text, fontSize: 16),
+                ),
               ),
-            ),
-            const Icon(
-              CupertinoIcons.chevron_up_chevron_down,
-              color: CupertinoColors.secondaryLabel,
-              size: 16,
-            ),
-          ],
+              Icon(
+                CupertinoIcons.chevron_up_chevron_down,
+                color: palette.secondaryText,
+                size: 16,
+              ),
+            ],
+          ),
         ),
-      ),
-    ],
-  );
+      ],
+    );
+  }
 }

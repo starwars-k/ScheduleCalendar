@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
 import 'package:calendar_frontend/todo_model.dart';
+import 'package:calendar_frontend/app_theme.dart';
 
 class TodoListPage extends StatefulWidget {
   final String backendBaseUrl;
@@ -27,6 +28,8 @@ class TodoListPage extends StatefulWidget {
 }
 
 class _TodoListPageState extends State<TodoListPage> {
+  AppThemePalette get _palette => AppThemePalette.of(context);
+
   List<TodoItem> _todos = [];
   bool _isLoading = false;
   String _filter = 'Active';
@@ -331,8 +334,9 @@ class _TodoListPageState extends State<TodoListPage> {
     int selectedHour = initialTime.hour;
     int selectedMinute = initialTime.minute;
 
-    const appleRed = Color(0xFFFF3B30);
-    const appleGroupedBg = Color(0xFFF2F2F7);
+    final palette = AppThemePalette.of(context);
+    final appleRed = palette.accent;
+    final appleGroupedBg = palette.groupedBackground;
 
     final result = await showCupertinoDialog<TimeOfDay>(
       context: context,
@@ -365,7 +369,7 @@ class _TodoListPageState extends State<TodoListPage> {
                       borderRadius: BorderRadius.circular(16),
                       boxShadow: [
                         BoxShadow(
-                          color: Colors.black.withOpacity(0.18),
+                          color: _palette.text.withOpacity(0.18),
                           blurRadius: 24,
                           offset: const Offset(0, 8),
                         ),
@@ -376,8 +380,8 @@ class _TodoListPageState extends State<TodoListPage> {
                       children: [
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                          decoration: const BoxDecoration(
-                            color: Colors.white,
+                          decoration: BoxDecoration(
+                            color: _palette.surface,
                             borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
                           ),
                           child: Row(
@@ -387,15 +391,15 @@ class _TodoListPageState extends State<TodoListPage> {
                                 onPressed: () => Navigator.of(ctx).pop(null),
                                 child: Text(
                                   isJa ? 'キャンセル' : 'Cancel',
-                                  style: const TextStyle(color: Color(0xFF8E8E93)),
+                                  style: TextStyle(color: Color(0xFF8E8E93)),
                                 ),
                               ),
                               Text(
                                 isJa ? '時間を選択' : 'Select Time',
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 16,
                                   fontWeight: FontWeight.w600,
-                                  color: Colors.black,
+                                  color: _palette.text,
                                   decoration: TextDecoration.none,
                                 ),
                               ),
@@ -407,7 +411,7 @@ class _TodoListPageState extends State<TodoListPage> {
                                 },
                                 child: Text(
                                   isJa ? '完了' : 'Done',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     color: appleRed,
                                     fontWeight: FontWeight.w600,
                                   ),
@@ -431,7 +435,7 @@ class _TodoListPageState extends State<TodoListPage> {
                                   FilteringTextInputFormatter.digitsOnly,
                                   LengthLimitingTextInputFormatter(2),
                                 ],
-                                style: const TextStyle(fontSize: 32, fontWeight: FontWeight.bold),
+                                style: TextStyle(fontSize: 32, fontWeight: FontWeight.bold),
                                 padding: const EdgeInsets.symmetric(vertical: 12),
                                 onChanged: (v) {
                                   final parsed = int.tryParse(v);
@@ -441,14 +445,14 @@ class _TodoListPageState extends State<TodoListPage> {
                                 },
                               ),
                             ),
-                            const Padding(
+                            Padding(
                               padding: EdgeInsets.symmetric(horizontal: 10),
                               child: Text(
                                 ':',
                                 style: TextStyle(
                                   fontSize: 32,
                                   fontWeight: FontWeight.bold,
-                                  color: Colors.black,
+                                  color: _palette.text,
                                   decoration: TextDecoration.none,
                                 ),
                               ),
@@ -463,7 +467,7 @@ class _TodoListPageState extends State<TodoListPage> {
                                   FilteringTextInputFormatter.digitsOnly,
                                   LengthLimitingTextInputFormatter(2),
                                 ],
-                                style: const TextStyle(fontSize: 32, fontWeight: FontWeight.bold),
+                                style: TextStyle(fontSize: 32, fontWeight: FontWeight.bold),
                                 padding: const EdgeInsets.symmetric(vertical: 12),
                                 onChanged: (v) {
                                   final parsed = int.tryParse(v);
@@ -482,7 +486,7 @@ class _TodoListPageState extends State<TodoListPage> {
                             final active = selectedMinute == m;
                             return CupertinoButton(
                               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                              color: active ? appleRed : Colors.white,
+                              color: active ? appleRed : _palette.surface,
                               borderRadius: BorderRadius.circular(20),
                               onPressed: () => setMinutePreset(m),
                               child: Text(
@@ -490,7 +494,7 @@ class _TodoListPageState extends State<TodoListPage> {
                                 style: TextStyle(
                                   fontSize: 14,
                                   fontWeight: FontWeight.w600,
-                                  color: active ? Colors.white : Colors.black,
+                                  color: active ? palette.onAccent : palette.text,
                                 ),
                               ),
                             );
@@ -545,10 +549,10 @@ class _TodoListPageState extends State<TodoListPage> {
         ? existing.reminder!
         : DateTime(dueDate.year, dueDate.month, dueDate.day, 9, 0);
     String? activePicker;
-    const Color appleRed = Color(0xFFFF3B30);
-    const Color appleGroupedBg = Color(0xFFF2F2F7);
-    const Color appleHairline = Color(0xFFE5E5EA);
-    const Color appleSecondaryLabel = Color(0xFF8E8E93);
+    final appleRed = _palette.accent;
+    final appleGroupedBg = _palette.groupedBackground;
+    final appleHairline = _palette.hairline;
+    final appleSecondaryLabel = _palette.secondaryText;
 
     await showModalBottomSheet<void>(
       context: context,
@@ -564,7 +568,7 @@ class _TodoListPageState extends State<TodoListPage> {
           Widget buildGroupedCard(List<Widget> children) {
             return Container(
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: _palette.surface,
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Column(
@@ -573,7 +577,7 @@ class _TodoListPageState extends State<TodoListPage> {
                   for (int i = 0; i < children.length; i++) ...[
                     children[i],
                     if (i < children.length - 1)
-                      const Divider(height: 1, thickness: 0.5, indent: 16, color: appleHairline),
+                      Divider(height: 1, thickness: 0.5, indent: 16, color: appleHairline),
                   ],
                 ],
               ),
@@ -598,7 +602,7 @@ class _TodoListPageState extends State<TodoListPage> {
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w500,
-                    color: isActive ? appleRed : Colors.black87,
+                    color: isActive ? appleRed : _palette.secondaryText,
                   ),
                 ),
               ),
@@ -692,14 +696,14 @@ class _TodoListPageState extends State<TodoListPage> {
                                 onPressed: () => Navigator.pop(ctx),
                                 child: Text(
                                   widget.isJapanese ? 'キャンセル' : 'Cancel',
-                                  style: const TextStyle(color: appleRed, fontSize: 16),
+                                  style: TextStyle(color: appleRed, fontSize: 16),
                                 ),
                               ),
                               Text(
                                 isEditing
                                     ? (widget.isJapanese ? 'タスクを編集' : 'Edit To-Do')
                                     : (widget.isJapanese ? '新規タスク' : 'New To-Do'),
-                                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
+                                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
                               ),
                               Row(
                                 mainAxisSize: MainAxisSize.min,
@@ -734,7 +738,7 @@ class _TodoListPageState extends State<TodoListPage> {
                         ],
                       ),
                     ),
-                    const Divider(height: 1, thickness: 0.5, color: Color(0xFFD1D1D6)),
+                    Divider(height: 1, thickness: 0.5, color: Color(0xFFD1D1D6)),
                     Expanded(
                       child: SingleChildScrollView(
                         physics: const BouncingScrollPhysics(),
@@ -750,7 +754,7 @@ class _TodoListPageState extends State<TodoListPage> {
                                   autofocus: !isEditing,
                                   decoration: InputDecoration(
                                     hintText: widget.isJapanese ? 'タイトル' : 'Title',
-                                    hintStyle: const TextStyle(color: CupertinoColors.placeholderText),
+                                    hintStyle: TextStyle(color: CupertinoColors.placeholderText),
                                     border: InputBorder.none,
                                   ),
                                   onChanged: (_) => setModalState(() {}),
@@ -764,7 +768,7 @@ class _TodoListPageState extends State<TodoListPage> {
                                   minLines: 1,
                                   decoration: InputDecoration(
                                     hintText: widget.isJapanese ? 'メモ' : 'Notes',
-                                    hintStyle: const TextStyle(color: CupertinoColors.placeholderText),
+                                    hintStyle: TextStyle(color: CupertinoColors.placeholderText),
                                     border: InputBorder.none,
                                   ),
                                 ),
@@ -801,7 +805,7 @@ class _TodoListPageState extends State<TodoListPage> {
                                               Text(_categoryLabel(c)),
                                               if (category == c) ...[
                                                 const SizedBox(width: 8),
-                                                const Icon(
+                                                Icon(
                                                   CupertinoIcons.checkmark,
                                                   size: 17,
                                                   color: appleRed,
@@ -829,7 +833,7 @@ class _TodoListPageState extends State<TodoListPage> {
                                     children: [
                                       Text(
                                         widget.isJapanese ? 'カテゴリー' : 'Category',
-                                        style: const TextStyle(fontSize: 15),
+                                        style: TextStyle(fontSize: 15),
                                       ),
                                       Row(
                                         mainAxisSize: MainAxisSize.min,
@@ -845,13 +849,13 @@ class _TodoListPageState extends State<TodoListPage> {
                                           const SizedBox(width: 8),
                                           Text(
                                             _categoryLabel(category),
-                                            style: const TextStyle(
+                                            style: TextStyle(
                                               fontSize: 15,
                                               color: appleSecondaryLabel,
                                             ),
                                           ),
                                           const SizedBox(width: 6),
-                                          const Icon(
+                                          Icon(
                                             CupertinoIcons.chevron_up_chevron_down,
                                             size: 16,
                                             color: appleSecondaryLabel,
@@ -888,7 +892,7 @@ class _TodoListPageState extends State<TodoListPage> {
                                               ),
                                               if (priority == p) ...[
                                                 const SizedBox(width: 8),
-                                                const Icon(
+                                                Icon(
                                                   CupertinoIcons.checkmark,
                                                   size: 17,
                                                   color: appleRed,
@@ -916,7 +920,7 @@ class _TodoListPageState extends State<TodoListPage> {
                                     children: [
                                       Text(
                                         widget.isJapanese ? '優先度' : 'Priority',
-                                        style: const TextStyle(fontSize: 15),
+                                        style: TextStyle(fontSize: 15),
                                       ),
                                       Row(
                                         mainAxisSize: MainAxisSize.min,
@@ -930,7 +934,7 @@ class _TodoListPageState extends State<TodoListPage> {
                                             ),
                                           ),
                                           const SizedBox(width: 6),
-                                          const Icon(
+                                          Icon(
                                             CupertinoIcons.chevron_up_chevron_down,
                                             size: 16,
                                             color: appleSecondaryLabel,
@@ -951,7 +955,7 @@ class _TodoListPageState extends State<TodoListPage> {
                                   children: [
                                     Text(
                                       widget.isJapanese ? '期限日' : 'Due Date',
-                                      style: const TextStyle(fontSize: 15),
+                                      style: TextStyle(fontSize: 15),
                                     ),
                                     buildApplePill(
                                       label: DateFormat(dateFmt).format(dueDate),
@@ -977,7 +981,7 @@ class _TodoListPageState extends State<TodoListPage> {
                                   children: [
                                     Text(
                                       widget.isJapanese ? '期限時刻を設定' : 'Due Time',
-                                      style: const TextStyle(fontSize: 15),
+                                      style: TextStyle(fontSize: 15),
                                     ),
                                     Row(
                                       mainAxisSize: MainAxisSize.min,
@@ -1029,7 +1033,7 @@ class _TodoListPageState extends State<TodoListPage> {
                                   children: [
                                     Text(
                                       widget.isJapanese ? 'リマインダー' : 'Reminder',
-                                      style: const TextStyle(fontSize: 15),
+                                      style: TextStyle(fontSize: 15),
                                     ),
                                     CupertinoSwitch(
                                       value: reminderOn,
@@ -1118,10 +1122,10 @@ class _TodoListPageState extends State<TodoListPage> {
 
   @override
   Widget build(BuildContext context) {
-    const Color appleRed = Color(0xFFFF3B30);
-    const Color appleGroupedBg = Color(0xFFF2F2F7);
-    const Color appleHairline = Color(0xFFE5E5EA);
-    const Color appleSecondaryLabel = Color(0xFF8E8E93);
+    final appleRed = _palette.accent;
+    final appleGroupedBg = _palette.groupedBackground;
+    final appleHairline = _palette.hairline;
+    final appleSecondaryLabel = _palette.secondaryText;
     final visibleTodos = _filteredTodos;
 
     String filterLabel(String key) {
@@ -1156,7 +1160,7 @@ class _TodoListPageState extends State<TodoListPage> {
                           padding: const EdgeInsets.symmetric(vertical: 6),
                           child: Text(
                             filterLabel(key),
-                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
+                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
                           ),
                         ),
                     },
@@ -1172,7 +1176,7 @@ class _TodoListPageState extends State<TodoListPage> {
                   color: appleRed,
                   borderRadius: BorderRadius.circular(10),
                   onPressed: () => _showTodoEditor(),
-                  child: const Icon(CupertinoIcons.plus, color: Colors.white, size: 18),
+                  child: Icon(CupertinoIcons.plus, color: _palette.onAccent, size: 18),
                 ),
               ],
             ),
@@ -1184,7 +1188,7 @@ class _TodoListPageState extends State<TodoListPage> {
               children: [
                 Text(
                   widget.isJapanese ? '並べ替え' : 'Sort',
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: appleSecondaryLabel,
                     fontSize: 13,
                   ),
@@ -1213,7 +1217,7 @@ class _TodoListPageState extends State<TodoListPage> {
                                   ),
                                   if (_sortBy == option) ...[
                                     const SizedBox(width: 8),
-                                    const Icon(
+                                    Icon(
                                       CupertinoIcons.checkmark,
                                       color: appleRed,
                                       size: 17,
@@ -1243,13 +1247,13 @@ class _TodoListPageState extends State<TodoListPage> {
                             : (widget.isJapanese
                                 ? 'タイトル (A–Z)'
                                 : 'Title (A–Z)'),
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: appleRed,
                           fontSize: 13,
                         ),
                       ),
                       const SizedBox(width: 4),
-                      const Icon(
+                      Icon(
                         CupertinoIcons.chevron_down,
                         color: appleRed,
                         size: 13,
@@ -1270,7 +1274,7 @@ class _TodoListPageState extends State<TodoListPage> {
                           children: [
                             Text(
                               widget.isJapanese ? 'タスクがありません' : 'No Reminders',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 17,
                                 fontWeight: FontWeight.w500,
                                 color: appleSecondaryLabel,
@@ -1281,7 +1285,7 @@ class _TodoListPageState extends State<TodoListPage> {
                               onPressed: () => _showTodoEditor(),
                               child: Text(
                                 widget.isJapanese ? '+ タスクを追加' : '+ New To-Do',
-                                style: const TextStyle(color: appleRed, fontSize: 14),
+                                style: TextStyle(color: appleRed, fontSize: 14),
                               ),
                             ),
                           ],
@@ -1293,7 +1297,7 @@ class _TodoListPageState extends State<TodoListPage> {
                         itemBuilder: (context, _) {
                           return Container(
                             decoration: BoxDecoration(
-                              color: Colors.white,
+                              color: _palette.surface,
                               borderRadius: BorderRadius.circular(12),
                             ),
                             child: Column(
@@ -1348,7 +1352,7 @@ class _TodoListPageState extends State<TodoListPage> {
                                                             : TextDecoration.none,
                                                         color: todo.isComplete
                                                             ? appleSecondaryLabel
-                                                            : Colors.black,
+                                                            : _palette.text,
                                                       ),
                                                     ),
                                                     if (todo.description.isNotEmpty) ...[
@@ -1357,7 +1361,7 @@ class _TodoListPageState extends State<TodoListPage> {
                                                         todo.description,
                                                         maxLines: 1,
                                                         overflow: TextOverflow.ellipsis,
-                                                        style: const TextStyle(
+                                                        style: TextStyle(
                                                           fontSize: 13,
                                                           color: appleSecondaryLabel,
                                                         ),
@@ -1371,7 +1375,7 @@ class _TodoListPageState extends State<TodoListPage> {
                                                       children: [
                                                         Text(
                                                           dueLabel,
-                                                          style: const TextStyle(
+                                                          style: TextStyle(
                                                             fontSize: 12,
                                                             color: appleSecondaryLabel,
                                                           ),
@@ -1437,7 +1441,7 @@ class _TodoListPageState extends State<TodoListPage> {
                                                 padding: const EdgeInsets.symmetric(horizontal: 4),
                                                 minSize: 32,
                                                 onPressed: () => _deleteTodo(todo),
-                                                child: const Icon(
+                                                child: Icon(
                                                   CupertinoIcons.trash,
                                                   size: 18,
                                                   color: appleRed,
@@ -1450,7 +1454,7 @@ class _TodoListPageState extends State<TodoListPage> {
                                     },
                                   ),
                                   if (index < visibleTodos.length - 1)
-                                    const Divider(
+                                    Divider(
                                       height: 1,
                                       thickness: 0.5,
                                       indent: 50,

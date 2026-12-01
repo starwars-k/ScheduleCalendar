@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:calendar_frontend/app_theme.dart';
 
 const List<String> kSupportedTimezones = [
   'America/Chicago',
@@ -295,17 +296,18 @@ class _InitialSetupPageState extends State<InitialSetupPage> {
 
   @override
   Widget build(BuildContext context) {
-    const Color appleRed = Color(0xFFFF3B30);
-    const Color appleGroupedBg = Color(0xFFF2F2F7);
-    const Color appleHairline = Color(0xFFE5E5EA);
-    const Color appleSecondaryLabel = Color(0xFF8E8E93);
+    final palette = AppThemePalette.of(context);
+    final appleRed = palette.accent;
+    final appleGroupedBg = palette.groupedBackground;
+    final appleHairline = palette.hairline;
+    final appleSecondaryLabel = palette.secondaryText;
 
     Widget buildSectionHeader(String title) {
       return Padding(
         padding: const EdgeInsets.only(left: 16, bottom: 6),
         child: Text(
           title,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 12,
             fontWeight: FontWeight.w600,
             letterSpacing: 0.4,
@@ -330,11 +332,11 @@ class _InitialSetupPageState extends State<InitialSetupPage> {
                   children: [
                     Text(
                       _isJapanese ? 'ようこそ、${widget.username} さん' : 'Welcome, ${widget.username}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 26,
                         fontWeight: FontWeight.w700,
                         letterSpacing: -0.5,
-                        color: Colors.black,
+                        color: palette.text,
                       ),
                       textAlign: TextAlign.center,
                     ),
@@ -343,14 +345,14 @@ class _InitialSetupPageState extends State<InitialSetupPage> {
                       _isJapanese
                           ? 'カレンダーを始める前に基本設定を行ってください'
                           : 'Configure your preferences before opening your calendar',
-                      style: const TextStyle(fontSize: 14, color: appleSecondaryLabel),
+                      style: TextStyle(fontSize: 14, color: appleSecondaryLabel),
                       textAlign: TextAlign.center,
                     ),
                     const SizedBox(height: 26),
 
                     buildSectionHeader(_isJapanese ? '一般設定' : 'PREFERENCES'),
                     Container(
-                      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
+                      decoration: BoxDecoration(color: palette.surface, borderRadius: BorderRadius.circular(12)),
                       child: Column(
                         children: [
                           // Display Language Picker
@@ -370,7 +372,7 @@ class _InitialSetupPageState extends State<InitialSetupPage> {
                                           Text(entry.value),
                                           if (_selectedLanguage == entry.key) ...[
                                             const SizedBox(width: 8),
-                                            const Icon(CupertinoIcons.checkmark, size: 17, color: appleRed),
+                                            Icon(CupertinoIcons.checkmark, size: 17, color: appleRed),
                                           ],
                                         ],
                                       ),
@@ -391,20 +393,20 @@ class _InitialSetupPageState extends State<InitialSetupPage> {
                               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
                               child: Row(
                                 children: [
-                                  const Icon(CupertinoIcons.globe, color: appleRed, size: 22),
+                                  Icon(CupertinoIcons.globe, color: appleRed, size: 22),
                                   const SizedBox(width: 12),
                                   Expanded(
                                     child: Text(
                                       _isJapanese ? '表示言語' : 'Language',
-                                      style: const TextStyle(fontSize: 15, color: Colors.black),
+                                      style: TextStyle(fontSize: 15, color: palette.text),
                                     ),
                                   ),
                                   Text(
                                     _languageOptions[_selectedLanguage] ?? 'English',
-                                    style: const TextStyle(fontSize: 15, color: appleSecondaryLabel),
+                                    style: TextStyle(fontSize: 15, color: appleSecondaryLabel),
                                   ),
                                   const SizedBox(width: 6),
-                                  const Icon(
+                                  Icon(
                                     CupertinoIcons.chevron_up_chevron_down,
                                     size: 16,
                                     color: appleSecondaryLabel,
@@ -413,7 +415,7 @@ class _InitialSetupPageState extends State<InitialSetupPage> {
                               ),
                             ),
                           ),
-                          const Divider(height: 1, thickness: 0.5, indent: 50, color: appleHairline),
+                          Divider(height: 1, thickness: 0.5, indent: 50, color: appleHairline),
                           // Default Timezone Picker
                           GestureDetector(
                             behavior: HitTestBehavior.opaque,
@@ -422,20 +424,20 @@ class _InitialSetupPageState extends State<InitialSetupPage> {
                               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
                               child: Row(
                                 children: [
-                                  const Icon(CupertinoIcons.clock, color: appleRed, size: 22),
+                                  Icon(CupertinoIcons.clock, color: appleRed, size: 22),
                                   const SizedBox(width: 12),
                                   Expanded(
                                     child: Text(
                                       _isJapanese ? 'タイムゾーン' : 'Timezone',
-                                      style: const TextStyle(fontSize: 15, color: Colors.black),
+                                      style: TextStyle(fontSize: 15, color: palette.text),
                                     ),
                                   ),
                                   Text(
                                     _selectedTimezone,
-                                    style: const TextStyle(fontSize: 14, color: appleSecondaryLabel),
+                                    style: TextStyle(fontSize: 14, color: appleSecondaryLabel),
                                   ),
                                   const SizedBox(width: 6),
-                                  const Icon(
+                                  Icon(
                                     CupertinoIcons.chevron_up_chevron_down,
                                     size: 16,
                                     color: appleSecondaryLabel,
@@ -451,14 +453,14 @@ class _InitialSetupPageState extends State<InitialSetupPage> {
 
                     buildSectionHeader(_isJapanese ? 'モジュール' : 'OPTIONAL MODULES'),
                     Container(
-                      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
+                      decoration: BoxDecoration(color: palette.surface, borderRadius: BorderRadius.circular(12)),
                       child: Column(
                         children: [
                           Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                             child: Row(
                               children: [
-                                const Icon(CupertinoIcons.checkmark_circle, color: appleRed, size: 22),
+                                Icon(CupertinoIcons.checkmark_circle, color: appleRed, size: 22),
                                 const SizedBox(width: 12),
                                 Expanded(
                                   child: Column(
@@ -466,12 +468,12 @@ class _InitialSetupPageState extends State<InitialSetupPage> {
                                     children: [
                                       Text(
                                         _isJapanese ? 'To-Do リスト' : 'To-Do List',
-                                        style: const TextStyle(fontSize: 15, color: Colors.black),
+                                        style: TextStyle(fontSize: 15, color: palette.text),
                                       ),
                                       const SizedBox(height: 2),
                                       Text(
                                         _isJapanese ? 'タスクやチェックリストの管理機能' : 'Manage daily tasks and checklists',
-                                        style: const TextStyle(fontSize: 12, color: appleSecondaryLabel),
+                                        style: TextStyle(fontSize: 12, color: appleSecondaryLabel),
                                       ),
                                     ],
                                   ),
@@ -484,12 +486,12 @@ class _InitialSetupPageState extends State<InitialSetupPage> {
                               ],
                             ),
                           ),
-                          const Divider(height: 1, thickness: 0.5, indent: 50, color: appleHairline),
+                          Divider(height: 1, thickness: 0.5, indent: 50, color: appleHairline),
                           Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                             child: Row(
                               children: [
-                                const Icon(CupertinoIcons.bell, color: appleSecondaryLabel, size: 22),
+                                Icon(CupertinoIcons.bell, color: appleSecondaryLabel, size: 22),
                                 const SizedBox(width: 12),
                                 Expanded(
                                   child: Column(
@@ -497,12 +499,12 @@ class _InitialSetupPageState extends State<InitialSetupPage> {
                                     children: [
                                       Text(
                                         _isJapanese ? '通知' : 'Notifications',
-                                        style: const TextStyle(fontSize: 15, color: Colors.black),
+                                        style: TextStyle(fontSize: 15, color: palette.text),
                                       ),
                                       const SizedBox(height: 2),
                                       Text(
                                         _isJapanese ? '予定のリマインダーを受け取る' : 'Receive event reminders',
-                                        style: const TextStyle(fontSize: 12, color: appleSecondaryLabel),
+                                        style: TextStyle(fontSize: 12, color: appleSecondaryLabel),
                                       ),
                                     ],
                                   ),
@@ -515,12 +517,12 @@ class _InitialSetupPageState extends State<InitialSetupPage> {
                               ],
                             ),
                           ),
-                          const Divider(height: 1, thickness: 0.5, indent: 50, color: appleHairline),
+                          Divider(height: 1, thickness: 0.5, indent: 50, color: appleHairline),
                           Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                             child: Row(
                               children: [
-                                const Icon(CupertinoIcons.money_dollar_circle, color: appleSecondaryLabel, size: 22),
+                                Icon(CupertinoIcons.money_dollar_circle, color: appleSecondaryLabel, size: 22),
                                 const SizedBox(width: 12),
                                 Expanded(
                                   child: Column(
@@ -532,7 +534,7 @@ class _InitialSetupPageState extends State<InitialSetupPage> {
                                         children: [
                                           Text(
                                             _isJapanese ? '給与計算' : 'Payroll',
-                                            style: const TextStyle(fontSize: 15, color: Colors.black),
+                                            style: TextStyle(fontSize: 15, color: palette.text),
                                           ),
                                         ],
                                       ),
@@ -541,7 +543,7 @@ class _InitialSetupPageState extends State<InitialSetupPage> {
                                         _isJapanese
                                             ? 'シフトや勤務時間からの給料自動計算'
                                             : 'Calculate earnings from work shifts and hours',
-                                        style: const TextStyle(fontSize: 12, color: appleSecondaryLabel),
+                                        style: TextStyle(fontSize: 12, color: appleSecondaryLabel),
                                       ),
                                     ],
                                   ),
@@ -554,12 +556,12 @@ class _InitialSetupPageState extends State<InitialSetupPage> {
                               ],
                             ),
                           ),
-                          const Divider(height: 1, thickness: 0.5, indent: 50, color: appleHairline),
+                          Divider(height: 1, thickness: 0.5, indent: 50, color: appleHairline),
                           Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                             child: Row(
                               children: [
-                                const Icon(CupertinoIcons.gift, color: appleSecondaryLabel, size: 22),
+                                Icon(CupertinoIcons.gift, color: appleSecondaryLabel, size: 22),
                                 const SizedBox(width: 12),
                                 Expanded(
                                   child: Column(
@@ -567,14 +569,14 @@ class _InitialSetupPageState extends State<InitialSetupPage> {
                                     children: [
                                       Text(
                                         _isJapanese ? '誕生日イベントで年齢を表示' : 'Show Age on Birthday Events',
-                                        style: const TextStyle(fontSize: 15, color: Colors.black),
+                                        style: TextStyle(fontSize: 15, color: palette.text),
                                       ),
                                       const SizedBox(height: 2),
                                       Text(
                                         _isJapanese
                                             ? '誕生日イベントのタイトルに年齢を表示します'
                                             : 'Include your age in birthday event titles',
-                                        style: const TextStyle(fontSize: 12, color: appleSecondaryLabel),
+                                        style: TextStyle(fontSize: 12, color: appleSecondaryLabel),
                                       ),
                                     ],
                                   ),
@@ -594,7 +596,7 @@ class _InitialSetupPageState extends State<InitialSetupPage> {
                       const SizedBox(height: 12),
                       Text(
                         _errorMessage!,
-                        style: const TextStyle(color: appleRed, fontSize: 13),
+                        style: TextStyle(color: appleRed, fontSize: 13),
                         textAlign: TextAlign.center,
                       ),
                     ],
@@ -605,10 +607,10 @@ class _InitialSetupPageState extends State<InitialSetupPage> {
                       padding: const EdgeInsets.symmetric(vertical: 14),
                       onPressed: _isSaving ? null : _saveAndContinue,
                       child: _isSaving
-                          ? const CupertinoActivityIndicator(color: Colors.white)
+                          ? CupertinoActivityIndicator(color: palette.onAccent)
                           : Text(
                               _isJapanese ? '保存してカレンダーへ進む' : 'Save & Continue',
-                              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Colors.white),
+                              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: palette.onAccent),
                             ),
                     ),
                   ],

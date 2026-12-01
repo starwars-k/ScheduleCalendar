@@ -6,12 +6,12 @@ The authenticated app opens on the Calendar tab. The bottom navigation provides 
 
 ## Calendar
 
-1. Month View shows the year control, month title and previous/next arrows, a Day switch, Search, and Add on one row. Selecting a date opens its Day timeline. Day View shows the selected date and day-navigation arrows; its Month switch returns to the month grid. The year control opens Year View; when Year View is active, only the app header remains above the calendar.
+1. Month View shows the year control, month title and previous/next arrows, Search, and Add on one row. Tapping a month date selects that date and updates the event agenda below the calendar without opening the daily timeline. The year control opens Year View; when Year View is active, only the app header remains above the calendar.
 2. Year View is a continuous vertical list from 1920 through 2100. Each year has a large, left-aligned title and a 3 × 4 grid of Sunday–Saturday mini-months without weekday labels. The current month and today's date are highlighted in red.
-3. Tapping a mini-month exits Year View and opens that month, fetching events when the selected year changes. Tapping the bottom Calendar tab exits Year/Day View and returns to today.
-4. Day View scrolls through 24 hourly slots, shows a red current-time line, and positions timed event blocks with title, time, and event-type color. Tap an empty hour to open a New Event form prefilled with that date and hour; tap an event block to open Event Details.
+3. Tapping a mini-month exits Year View and opens that month, fetching events when the selected year changes. Tapping the bottom Calendar tab exits Year/Timeline View and returns to today.
+4. The daily timeline is opened only from the View Day Timeline action on Event Details. It scrolls through 24 hourly slots, shows a red current-time line, and positions timed event blocks with title, time, and event-type color. Tap an empty hour to open a New Event form prefilled with that date and hour; tap an event block to open Event Details.
 5. Search opens event search. Add opens the New Event or Add Job Shift actions. Event creation and editing use Apple-style sheets, date pickers, and the hybrid time picker for 24-hour entry or `:00`, `:15`, `:30`, and `:45` presets.
-6. Event details support event type, notes, independent start/end timezones, recurring schedules, and single/future-series edits or deletion. Repeat settings include Daily, Weekly, Biweekly, Monthly, Yearly, and Custom (Sun–Sat); custom repeat days are selected with weekday pills in Add/Edit and Event Details. Changing an event's start time preserves its prior duration.
+6. Event details support event type, notes, independent start/end timezones, an action to open the daily timeline for that event's date, and single/future-series edits or deletion. Event Repeat is strictly read-only on Event Details and editable on Edit/Create. Repeat settings include Daily, Weekly, Biweekly, Monthly, Yearly, and Custom support for Yearly, Monthly, Weekly, and Daily options. Changing an event's start time preserves its prior duration.
 7. Event notifications can be enabled per event and configured for `0`, `5`, `10`, `15`, `30`, `60`, or `1440` minutes before the event.
 8. Saving a birthday in the profile creates yearly all-day Birthday events from the birth year through the current year plus nine. The `showBirthdayAge` setting controls localized age text in event titles.
 
@@ -45,10 +45,11 @@ The authenticated app opens on the Calendar tab. The bottom navigation provides 
 
 1. Initial setup enables To-Do List, Payroll, notifications, and Birthday Age Display by default; each preference can later be changed in Settings.
 2. Settings provides profile and account controls, language (`en`/`ja`), timezone, optional To-Do/Payroll/notification preferences, and the `showBirthdayAge` preference.
-3. Choose System, Light, or Dark in Theme settings. The selected theme is saved locally and applied across the app.
-4. Account actions include changing the password, requesting an email-delivered password reset code, logging out with confirmation, and permanently deleting the account.
-5. Contact the app team through the bilingual **Contact & Feedback / お問い合わせ・ご要望** form. Choose UI / Design Improvement, Bug Report, Feature Request, or General Inquiry, then provide a subject and details.
-6. Submission shows a standard confirmation. GitHub issue creation and content-based Copilot/owner triage happen silently on the authenticated backend; the form and API response do not expose issue identifiers or internal triage details.
+3. Choose System, White, Black, Slate, Sand, or Green in Theme settings. The device-local selection applies across the app immediately; System follows the device appearance.
+4. Choose Classic, White, Black, Slate, Sand, or Green in App Icon settings. iOS and Android switch to the matching installed icon; web/PWA icons stay static and show an unsupported-platform notice. The icon preference is saved locally.
+5. Account actions include changing the password, requesting an email-delivered password reset code, logging out with confirmation, and permanently deleting the account.
+6. Contact the app team through the bilingual **Contact & Feedback / お問い合わせ・ご要望** form. Choose UI / Design Improvement, Bug Report, Feature Request, or General Inquiry, then provide a subject and details.
+7. Submission shows a standard confirmation. GitHub issue creation and content-based Copilot/owner triage happen silently on the authenticated backend; the form and API response do not expose issue identifiers or internal triage details.
 
 ## Inquiry Triage (Internal)
 

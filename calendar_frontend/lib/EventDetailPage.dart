@@ -6,6 +6,7 @@ import 'package:calendar_frontend/calendar_job_selector.dart';
 import 'package:calendar_frontend/main.dart';
 import 'package:calendar_frontend/notification_service.dart';
 import 'package:calendar_frontend/payroll_models.dart';
+import 'package:calendar_frontend/app_theme.dart';
 
 import 'package:intl/intl.dart';
 import 'package:http/http.dart' as http;
@@ -18,6 +19,7 @@ class EventDetailPage extends StatefulWidget {
   final Function() onUpdate;
   final Function(int) onDelete;
   final Function(String) onEdit;
+  final VoidCallback onViewTimeline;
   final List<String> allEventTypes;
   final Function(String) onEventTypeChanged;
   final bool isJapanese;
@@ -30,6 +32,7 @@ class EventDetailPage extends StatefulWidget {
     required this.onDelete,
     required this.onUpdate,
     required this.onEdit,
+    required this.onViewTimeline,
     required this.allEventTypes,
     required this.onEventTypeChanged,
     this.isJapanese = false,
@@ -44,10 +47,6 @@ class _EventDetailPageState extends State<EventDetailPage> {
   late String _eventType;
   late String _eventTitle;
   late String _eventDescription;
-  late bool _isRepeating;
-  late String _repeatType;
-  late Set<String> _repeatDays;
-  bool _isRepeatDirty = false;
   late int? _jobId;
   late int _breakMinutes;
   late double _deductionAmount;
@@ -60,10 +59,11 @@ class _EventDetailPageState extends State<EventDetailPage> {
   late final TextEditingController _shiftSalaryController;
   static const String _baseUrl = kBackendBaseUrl;
 
-  static const Color _appleRed = Color(0xFFFF3B30);
-  static const Color _appleGroupedBg = Color(0xFFF2F2F7);
-  static const Color _appleHairline = Color(0xFFE5E5EA);
-  static const Color _appleSecondaryLabel = Color(0xFF8E8E93);
+  AppThemePalette get _palette => AppThemePalette.of(context);
+  Color get _appleRed => _palette.accent;
+  Color get _appleGroupedBg => _palette.groupedBackground;
+  Color get _appleHairline => _palette.hairline;
+  Color get _appleSecondaryLabel => _palette.secondaryText;
   static const List<String> _repeatDayTokens = [
     'SUN',
     'MON',
@@ -145,13 +145,6 @@ class _EventDetailPageState extends State<EventDetailPage> {
     _eventType = widget.event.eventType;
     _eventTitle = widget.event.title;
     _eventDescription = widget.event.description;
-    _isRepeating = widget.event.isRepeating == true;
-    _repeatType = widget.event.repeatType ?? 'None';
-    _repeatDays = (widget.event.repeatDays ?? '')
-        .split(',')
-        .map((day) => day.trim().toUpperCase())
-        .where(_repeatDayTokens.contains)
-        .toSet();
     _jobId = widget.event.jobId;
     _breakMinutes = widget.event.breakMinutes;
     _deductionAmount = widget.event.deductionAmount;
@@ -183,67 +176,156 @@ class _EventDetailPageState extends State<EventDetailPage> {
   String _formatPayrollAmount(double amount) =>
       amount.toStringAsFixed(widget.currency == 'JPY' ? 0 : 2);
 
-  String _repeatTypeLabel(String type) {
-    if (type == 'CUSTOM') {
-      return widget.isJapanese ? '曜日指定（日〜土）' : 'Custom (Sun - Sat)';
-    }
-    return type;
-  }
+  String _repeatSummary() {
+    final event = widget.event;
+    final isJa = widget.isJapanese;
+    final frequency = event.customRepeatFrequency?.toUpperCase() ?? 'WEEKLY';
+    final interval = event.customRepeatInterval ?? 1;
+    final start = event.displayStartTime ?? event.displayEndTime;
 
-  Future<void> _selectRepeatType() async {
-    final selected = await showCupertinoModalPopup<String>(
-      context: context,
-      builder: (sheetContext) => CupertinoActionSheet(
-        title: Text(widget.isJapanese ? '繰り返し' : 'Repeat'),
-        actions: [
-          for (final type in [
-            'None',
-            'Daily',
-            'Weekly',
-            'Biweekly',
-            'Monthly',
-            'Yearly',
-            'CUSTOM',
-          ])
-            CupertinoActionSheetAction(
-              onPressed: () => Navigator.pop(sheetContext, type),
-              child: Text(_repeatTypeLabel(type)),
-            ),
-        ],
-        cancelButton: CupertinoActionSheetAction(
-          isDefaultAction: true,
-          onPressed: () => Navigator.pop(sheetContext),
-          child: Text(widget.isJapanese ? 'キャンセル' : 'Cancel'),
-        ),
-      ),
-    );
-    if (selected == null || !mounted) return;
-    setState(() {
-      _isRepeating = selected != 'None';
-      _repeatType = selected;
-      if (selected == 'CUSTOM' && _repeatDays.isEmpty) {
-        final start = widget.event.displayStartTime ?? widget.event.displayEndTime;
-        _repeatDays.add(_repeatDayTokens[start.weekday % 7]);
+    String summary;
+    if (event.repeatType == 'CUSTOM') {
+      switch (frequency) {
+        case 'YEARLY':
+          final months =
+              (event.customRepeatMonths ?? '')
+                  .split(',')
+                  .map((value) => int.tryParse(value.trim()))
+                  .whereType<int>()
+                  .where((month) => month >= 1 && month <= 12)
+                  .toList()
+                ..sort();
+          final monthNames = isJa
+              ? _monthLabelsJa
+              : const [
+                  'January',
+                  'February',
+                  'March',
+                  'April',
+                  'May',
+                  'June',
+                  'July',
+                  'August',
+                  'September',
+                  'October',
+                  'November',
+                  'December',
+                ];
+          final selectedMonths = months
+              .map((month) => monthNames[month - 1])
+              .join(isJa ? '、' : ', ');
+          summary = isJa
+              ? '$interval年ごと、$selectedMonthsの${start.day}日'
+              : 'Every $interval ${interval == 1 ? 'year' : 'years'} on $selectedMonths, day ${start.day}';
+          break;
+        case 'MONTHLY':
+          final monthDays =
+              (event.customRepeatMonthDays ?? '')
+                  .split(',')
+                  .map((value) => int.tryParse(value.trim()))
+                  .whereType<int>()
+                  .where((day) => day >= 1 && day <= 31)
+                  .toList()
+                ..sort();
+          if (event.customRepeatWeekOfMonth != null &&
+              event.customRepeatWeekday != null) {
+            final week = event.customRepeatWeekOfMonth!;
+            final weekdayIndex = _repeatDayTokens.indexOf(
+              event.customRepeatWeekday!.toUpperCase(),
+            );
+            final weekday = weekdayIndex < 0
+                ? ''
+                : (isJa
+                      ? _repeatDayLabelsJa[weekdayIndex]
+                      : _repeatDayLabelsEn[weekdayIndex]);
+            summary = isJa
+                ? '$intervalか月ごと、第$week週$weekday'
+                : 'Every $interval ${interval == 1 ? 'month' : 'months'} on the ${_ordinal(week)} $weekday';
+          } else {
+            final days = monthDays.join(isJa ? '日、' : ', ');
+            summary = isJa
+                ? '$intervalか月ごと、$days日'
+                : 'Every $interval ${interval == 1 ? 'month' : 'months'} on day $days';
+          }
+          break;
+        case 'WEEKLY':
+          final weekdayIndices =
+              (event.repeatDays ?? '')
+                  .split(',')
+                  .map(
+                    (day) => _repeatDayTokens.indexOf(day.trim().toUpperCase()),
+                  )
+                  .where((index) => index >= 0)
+                  .toSet()
+                  .toList()
+                ..sort();
+          final weekdays = weekdayIndices
+              .map(
+                (index) => isJa
+                    ? _repeatDayLabelsJa[index]
+                    : _repeatDayLabelsEn[index],
+              )
+              .join(isJa ? '、' : ', ');
+          summary = isJa
+              ? '$interval週間ごと、$weekdays'
+              : 'Every $interval ${interval == 1 ? 'week' : 'weeks'} on $weekdays';
+          break;
+        case 'DAILY':
+          summary = isJa
+              ? '$interval日ごと'
+              : 'Every $interval ${interval == 1 ? 'day' : 'days'}';
+          break;
+        default:
+          summary = isJa ? '曜日指定' : 'Custom weekly';
       }
-      _isRepeatDirty = true;
-    });
+    } else {
+      summary = switch (event.repeatType) {
+        'Daily' => isJa ? '毎日' : 'Every day',
+        'Weekly' => isJa ? '毎週' : 'Every week',
+        'Biweekly' => isJa ? '2週間ごと' : 'Every 2 weeks',
+        'Monthly' => isJa ? '毎月' : 'Every month',
+        'Yearly' => isJa ? '毎年' : 'Every year',
+        _ => event.repeatType ?? (isJa ? '繰り返し' : 'Repeats'),
+      };
+    }
+
+    final repeatEndOn = event.repeatEndOn;
+    if ((event.endOn ?? (repeatEndOn != null)) && repeatEndOn != null) {
+      final localEnd = DailyEvent.convertUtcToTimezone(
+        repeatEndOn,
+        event.startTimezone,
+      );
+      final date = DateFormat.yMMMd(isJa ? 'ja' : 'en').format(localEnd);
+      summary = isJa ? '$summary（$dateまで）' : '$summary · Until $date';
+    }
+    return summary;
   }
 
-  Future<void> _saveRepeatSettings() async {
-    if (_isRepeating && _repeatType == 'CUSTOM' && _repeatDays.isEmpty) {
-      _showShiftPayrollMessage(
-        widget.isJapanese
-            ? '繰り返す曜日を1つ以上選択してください'
-            : 'Select at least one weekday for this repeat.',
-      );
-      return;
-    }
-    if (!await _updateEventOnServer() && mounted) {
-      _showShiftPayrollMessage(
-        widget.isJapanese ? '繰り返し設定を保存できませんでした' : 'Could not save repeat settings.',
-      );
-    }
+  String _ordinal(int number) {
+    if (widget.isJapanese) return '$number';
+    if (number % 100 >= 11 && number % 100 <= 13) return '${number}th';
+    return switch (number % 10) {
+      1 => '${number}st',
+      2 => '${number}nd',
+      3 => '${number}rd',
+      _ => '${number}th',
+    };
   }
+
+  static const List<String> _monthLabelsJa = [
+    '1月',
+    '2月',
+    '3月',
+    '4月',
+    '5月',
+    '6月',
+    '7月',
+    '8月',
+    '9月',
+    '10月',
+    '11月',
+    '12月',
+  ];
 
   Future<void> _deleteSingleEvent() async {
     try {
@@ -399,11 +481,15 @@ class _EventDetailPageState extends State<EventDetailPage> {
           'startTimezone': widget.event.startTimezone,
           'endTimezone': widget.event.endTimezone,
           'isAllDay': widget.event.isAllDay,
-          'isRepeating': _isRepeating,
-          'repeatType': _isRepeating ? _repeatType : 'None',
-          'repeatDays': _isRepeating && _repeatType == 'CUSTOM'
-              ? _repeatDayTokens.where(_repeatDays.contains).join(',')
-              : null,
+          'isRepeating': widget.event.isRepeating,
+          'repeatType': widget.event.repeatType ?? 'None',
+          'repeatDays': widget.event.repeatDays,
+          'customRepeatFrequency': widget.event.customRepeatFrequency,
+          'customRepeatInterval': widget.event.customRepeatInterval,
+          'customRepeatMonths': widget.event.customRepeatMonths,
+          'customRepeatMonthDays': widget.event.customRepeatMonthDays,
+          'customRepeatWeekOfMonth': widget.event.customRepeatWeekOfMonth,
+          'customRepeatWeekday': widget.event.customRepeatWeekday,
           'endOn': widget.event.endOn ?? (widget.event.repeatEndOn != null),
           'repeatEndOn': widget.event.repeatEndOn != null
               ? DailyEvent.convertUtcToTimezone(
@@ -423,9 +509,6 @@ class _EventDetailPageState extends State<EventDetailPage> {
         );
         if (response.statusCode == 200 || response.statusCode == 204) {
           widget.onUpdate();
-          if (_isRepeatDirty && mounted) {
-            setState(() => _isRepeatDirty = false);
-          }
           succeeded = true;
         } else if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -675,13 +758,13 @@ class _EventDetailPageState extends State<EventDetailPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(label, style: const TextStyle(fontSize: 13)),
+            Text(label, style: TextStyle(fontSize: 13)),
             const SizedBox(height: 7),
             Row(
               children: [
                 Text(
                   widget.currency == 'JPY' ? '¥' : '\$',
-                  style: const TextStyle(color: _appleSecondaryLabel),
+                  style: TextStyle(color: _appleSecondaryLabel),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
@@ -704,7 +787,7 @@ class _EventDetailPageState extends State<EventDetailPage> {
 
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: _palette.surface,
         borderRadius: BorderRadius.circular(12),
       ),
       child: Column(
@@ -715,7 +798,7 @@ class _EventDetailPageState extends State<EventDetailPage> {
               alignment: Alignment.centerLeft,
               child: Text(
                 widget.isJapanese ? 'シフト給与設定' : 'Shift Payroll',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12,
                   color: _appleSecondaryLabel,
                   fontWeight: FontWeight.w600,
@@ -728,7 +811,7 @@ class _EventDetailPageState extends State<EventDetailPage> {
               widget.isJapanese ? 'このシフトの給与額' : 'Shift Salary',
               _shiftSalaryController,
             ),
-            const Divider(height: 1, indent: 16, color: _appleHairline),
+            Divider(height: 1, indent: 16, color: _appleHairline),
           ],
           CupertinoButton(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
@@ -738,11 +821,11 @@ class _EventDetailPageState extends State<EventDetailPage> {
               children: [
                 Text(
                   widget.isJapanese ? '休憩時間' : 'Break Time',
-                  style: const TextStyle(color: Colors.black, fontSize: 15),
+                  style: TextStyle(color: _palette.text, fontSize: 15),
                 ),
                 Text(
                   widget.isJapanese ? '$_breakMinutes分' : '$_breakMinutes min',
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: _appleSecondaryLabel,
                     fontSize: 15,
                   ),
@@ -750,12 +833,12 @@ class _EventDetailPageState extends State<EventDetailPage> {
               ],
             ),
           ),
-          const Divider(height: 1, indent: 16, color: _appleHairline),
+          Divider(height: 1, indent: 16, color: _appleHairline),
           amountField(
             widget.isJapanese ? '天引き' : 'Deduction',
             _deductionController,
           ),
-          const Divider(height: 1, indent: 16, color: _appleHairline),
+          Divider(height: 1, indent: 16, color: _appleHairline),
           CupertinoButton(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
             onPressed: _selectAllowanceType,
@@ -764,11 +847,11 @@ class _EventDetailPageState extends State<EventDetailPage> {
               children: [
                 Text(
                   widget.isJapanese ? '手当設定' : 'Allowance Type',
-                  style: const TextStyle(color: Colors.black, fontSize: 15),
+                  style: TextStyle(color: _palette.text, fontSize: 15),
                 ),
                 Text(
                   _allowanceTypeLabel(_allowanceType),
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: _appleSecondaryLabel,
                     fontSize: 15,
                   ),
@@ -776,7 +859,7 @@ class _EventDetailPageState extends State<EventDetailPage> {
               ],
             ),
           ),
-          const Divider(height: 1, indent: 16, color: _appleHairline),
+          Divider(height: 1, indent: 16, color: _appleHairline),
           amountField(
             widget.isJapanese ? '手当金額' : 'Allowance Amount',
             _allowanceController,
@@ -786,7 +869,7 @@ class _EventDetailPageState extends State<EventDetailPage> {
             onPressed: _persistShiftPayrollDetails,
             child: Text(
               widget.isJapanese ? 'シフト給与を保存' : 'Save Shift Payroll',
-              style: const TextStyle(
+              style: TextStyle(
                 color: _appleRed,
                 fontSize: 15,
                 fontWeight: FontWeight.w600,
@@ -868,7 +951,8 @@ class _EventDetailPageState extends State<EventDetailPage> {
   Widget build(BuildContext context) {
     final Color eventColor = _getEventColor(_eventType);
     final List<String> timeLines = _buildAppleTimeLines();
-    final bool hasRepeat = _isRepeating && _repeatType != 'None';
+    final bool hasRepeat =
+        widget.event.isRepeating && widget.event.repeatType != 'None';
 
     return PopScope(
       canPop: true,
@@ -883,8 +967,8 @@ class _EventDetailPageState extends State<EventDetailPage> {
           children: [
             // Apple Calendar Navigation Header
             Container(
-              decoration: const BoxDecoration(
-                color: Color(0xFFF9F9FB),
+              decoration: BoxDecoration(
+                color: _palette.surface,
                 border: Border(
                   bottom: BorderSide(color: _appleHairline, width: 0.5),
                 ),
@@ -902,7 +986,7 @@ class _EventDetailPageState extends State<EventDetailPage> {
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            const Icon(
+                            Icon(
                               CupertinoIcons.chevron_left,
                               size: 20,
                               color: _appleRed,
@@ -910,7 +994,7 @@ class _EventDetailPageState extends State<EventDetailPage> {
                             const SizedBox(width: 2),
                             Text(
                               widget.isJapanese ? 'カレンダー' : 'Calendar',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 color: _appleRed,
                                 fontSize: 16,
                               ),
@@ -920,10 +1004,10 @@ class _EventDetailPageState extends State<EventDetailPage> {
                       ),
                       Text(
                         widget.isJapanese ? '予定の詳細' : 'Event Details',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 17,
                           fontWeight: FontWeight.w600,
-                          color: Colors.black,
+                          color: _palette.text,
                         ),
                       ),
                       CupertinoButton(
@@ -931,7 +1015,7 @@ class _EventDetailPageState extends State<EventDetailPage> {
                         onPressed: () => widget.onEdit(_eventType),
                         child: Text(
                           widget.isJapanese ? '編集' : 'Edit',
-                          style: const TextStyle(
+                          style: TextStyle(
                             color: _appleRed,
                             fontSize: 16,
                             fontWeight: FontWeight.w500,
@@ -957,7 +1041,7 @@ class _EventDetailPageState extends State<EventDetailPage> {
                       Container(
                         padding: const EdgeInsets.all(16),
                         decoration: BoxDecoration(
-                          color: Colors.white,
+                          color: _palette.surface,
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: Column(
@@ -965,7 +1049,7 @@ class _EventDetailPageState extends State<EventDetailPage> {
                           children: [
                             Text(
                               widget.isJapanese ? '日時ログ' : 'Day/Time Log',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 color: _appleSecondaryLabel,
                                 fontSize: 12,
                                 fontWeight: FontWeight.w600,
@@ -991,11 +1075,11 @@ class _EventDetailPageState extends State<EventDetailPage> {
                                 Expanded(
                                   child: Text(
                                     _eventTitle,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 21,
                                       fontWeight: FontWeight.w700,
                                       letterSpacing: -0.4,
-                                      color: Colors.black,
+                                      color: _palette.text,
                                     ),
                                   ),
                                 ),
@@ -1008,7 +1092,7 @@ class _EventDetailPageState extends State<EventDetailPage> {
                                 style: TextStyle(
                                   fontSize: 15,
                                   color: i == 0
-                                      ? Colors.black87
+                                      ? _palette.secondaryText
                                       : _appleSecondaryLabel,
                                 ),
                               ),
@@ -1019,20 +1103,23 @@ class _EventDetailPageState extends State<EventDetailPage> {
                               const SizedBox(height: 8),
                               Row(
                                 children: [
-                                  const Icon(
+                                  Icon(
                                     CupertinoIcons.repeat,
                                     size: 14,
                                     color: _appleRed,
                                   ),
                                   const SizedBox(width: 6),
-                                  Text(
-                                    widget.isJapanese
-                                        ? '繰り返し: ${_repeatTypeLabel(_repeatType)}'
-                                        : 'Repeats ${_repeatTypeLabel(_repeatType)}',
-                                    style: const TextStyle(
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w500,
-                                      color: _appleRed,
+                                  Expanded(
+                                    child: Text(
+                                      widget.isJapanese
+                                          ? '繰り返し: ${_repeatSummary()}'
+                                          : 'Repeats ${_repeatSummary()}',
+                                      softWrap: true,
+                                      style: TextStyle(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w500,
+                                        color: _appleRed,
+                                      ),
                                     ),
                                   ),
                                 ],
@@ -1042,7 +1129,7 @@ class _EventDetailPageState extends State<EventDetailPage> {
                               const SizedBox(height: 6),
                               Row(
                                 children: [
-                                  const Icon(
+                                  Icon(
                                     CupertinoIcons.bell_fill,
                                     size: 14,
                                     color: _appleRed,
@@ -1056,7 +1143,7 @@ class _EventDetailPageState extends State<EventDetailPage> {
                                         : (widget.isJapanese
                                               ? '$_notificationMinutesBefore分前に通知'
                                               : 'Alert $_notificationMinutesBefore min before'),
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 14,
                                       fontWeight: FontWeight.w500,
                                       color: _appleRed,
@@ -1068,160 +1155,44 @@ class _EventDetailPageState extends State<EventDetailPage> {
                           ],
                         ),
                       ),
-                      const SizedBox(height: 16),
-
-                      if (!widget.event.isTodo) ...[
-                        Container(
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Column(
-                            children: [
-                              CupertinoButton(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 16,
-                                  vertical: 12,
-                                ),
-                                onPressed: _selectRepeatType,
-                                child: Row(
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    Text(
-                                      widget.isJapanese
-                                          ? '繰り返し'
-                                          : 'Repeat',
-                                      style: const TextStyle(
-                                        color: Colors.black,
-                                        fontSize: 15,
-                                      ),
-                                    ),
-                                    Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Text(
-                                          _repeatTypeLabel(
-                                            _isRepeating
-                                                ? _repeatType
-                                                : 'None',
-                                          ),
-                                          style: const TextStyle(
-                                            color: _appleSecondaryLabel,
-                                            fontSize: 15,
-                                          ),
-                                        ),
-                                        const SizedBox(width: 6),
-                                        const Icon(
-                                          CupertinoIcons
-                                              .chevron_up_chevron_down,
-                                          size: 16,
-                                          color: _appleSecondaryLabel,
-                                        ),
-                                      ],
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              if (_isRepeating && _repeatType == 'CUSTOM') ...[
-                                const Divider(
-                                  height: 1,
-                                  indent: 16,
-                                  color: _appleHairline,
-                                ),
-                                Padding(
-                                  padding: const EdgeInsets.all(12),
-                                  child: Row(
-                                    children: List.generate(
-                                      _repeatDayTokens.length,
-                                      (index) {
-                                        final token = _repeatDayTokens[index];
-                                        final selected = _repeatDays.contains(
-                                          token,
-                                        );
-                                        return Expanded(
-                                          child: Padding(
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: 2,
-                                            ),
-                                            child: GestureDetector(
-                                              behavior: HitTestBehavior.opaque,
-                                              onTap: () => setState(() {
-                                                if (selected) {
-                                                  _repeatDays.remove(token);
-                                                } else {
-                                                  _repeatDays.add(token);
-                                                }
-                                                _isRepeatDirty = true;
-                                              }),
-                                              child: AnimatedContainer(
-                                                duration: const Duration(
-                                                  milliseconds: 150,
-                                                ),
-                                                height: 34,
-                                                decoration: BoxDecoration(
-                                                  color: selected
-                                                      ? _appleRed
-                                                      : _appleGroupedBg,
-                                                  borderRadius:
-                                                      BorderRadius.circular(18),
-                                                ),
-                                                alignment: Alignment.center,
-                                                child: Text(
-                                                  widget.isJapanese
-                                                      ? _repeatDayLabelsJa[index]
-                                                      : _repeatDayLabelsEn[index],
-                                                  style: TextStyle(
-                                                    color: selected
-                                                        ? Colors.white
-                                                        : Colors.black87,
-                                                    fontSize: 12,
-                                                    fontWeight: FontWeight.w600,
-                                                  ),
-                                                ),
-                                              ),
-                                            ),
-                                          ),
-                                        );
-                                      },
-                                    ),
-                                  ),
-                                ),
-                              ],
-                              if (_isRepeatDirty) ...[
-                                const Divider(
-                                  height: 1,
-                                  indent: 16,
-                                  color: _appleHairline,
-                                ),
-                                CupertinoButton(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 16,
-                                    vertical: 10,
-                                  ),
-                                  onPressed: _saveRepeatSettings,
-                                  child: Text(
-                                    widget.isJapanese
-                                        ? '繰り返し設定を保存'
-                                        : 'Save Repeat Settings',
-                                    style: const TextStyle(
-                                      color: _appleRed,
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ],
-                          ),
+                      const SizedBox(height: 8),
+                      CupertinoButton(
+                        key: const ValueKey('event-detail-view-timeline'),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 10,
                         ),
-                        const SizedBox(height: 16),
-                      ],
+                        color: const Color(0x1FFF3B30),
+                        borderRadius: BorderRadius.circular(12),
+                        onPressed: widget.onViewTimeline,
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(
+                              CupertinoIcons.clock,
+                              size: 17,
+                              color: _appleRed,
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              widget.isJapanese
+                                  ? '日別タイムラインを見る'
+                                  : 'View Day Timeline',
+                              style: TextStyle(
+                                color: _appleRed,
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 16),
 
                       // Card 2: Calendar / Event Type Picker
                       Container(
                         decoration: BoxDecoration(
-                          color: Colors.white,
+                          color: _palette.surface,
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: InkWell(
@@ -1261,7 +1232,7 @@ class _EventDetailPageState extends State<EventDetailPage> {
                                             Text(_eventTypeLabel(type)),
                                             if (currentType == type) ...[
                                               const SizedBox(width: 8),
-                                              const Icon(
+                                              Icon(
                                                 CupertinoIcons.checkmark,
                                                 size: 17,
                                                 color: _appleRed,
@@ -1376,9 +1347,9 @@ class _EventDetailPageState extends State<EventDetailPage> {
                               children: [
                                 Text(
                                   widget.isJapanese ? 'カレンダー' : 'Calendar',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 15,
-                                    color: Colors.black,
+                                    color: _palette.text,
                                   ),
                                 ),
                                 Row(
@@ -1397,13 +1368,13 @@ class _EventDetailPageState extends State<EventDetailPage> {
                                       _eventType.isNotEmpty
                                           ? _eventTypeLabel(_eventType)
                                           : widget.allEventTypes.first,
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         fontSize: 15,
                                         color: _appleSecondaryLabel,
                                       ),
                                     ),
                                     const SizedBox(width: 6),
-                                    const Icon(
+                                    Icon(
                                       CupertinoIcons.chevron_up_chevron_down,
                                       size: 16,
                                       color: _appleSecondaryLabel,
@@ -1420,7 +1391,7 @@ class _EventDetailPageState extends State<EventDetailPage> {
                         const SizedBox(height: 8),
                         Container(
                           decoration: BoxDecoration(
-                            color: Colors.white,
+                            color: _palette.surface,
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: InkWell(
@@ -1433,7 +1404,7 @@ class _EventDetailPageState extends State<EventDetailPage> {
                               ),
                               child: Row(
                                 children: [
-                                  const Icon(
+                                  Icon(
                                     CupertinoIcons.briefcase_fill,
                                     size: 18,
                                     color: _appleRed,
@@ -1450,10 +1421,10 @@ class _EventDetailPageState extends State<EventDetailPage> {
                                                 : '$_eventTitle • $_eventDescription'),
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(fontSize: 15),
+                                      style: TextStyle(fontSize: 15),
                                     ),
                                   ),
-                                  const Icon(
+                                  Icon(
                                     CupertinoIcons.chevron_up_chevron_down,
                                     size: 16,
                                     color: _appleSecondaryLabel,
@@ -1472,7 +1443,7 @@ class _EventDetailPageState extends State<EventDetailPage> {
                       const SizedBox(height: 16),
                       Container(
                         decoration: BoxDecoration(
-                          color: Colors.white,
+                          color: _palette.surface,
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: Column(
@@ -1487,7 +1458,7 @@ class _EventDetailPageState extends State<EventDetailPage> {
                                   Expanded(
                                     child: Text(
                                       widget.isJapanese ? '通知' : 'Notification',
-                                      style: const TextStyle(fontSize: 15),
+                                      style: TextStyle(fontSize: 15),
                                     ),
                                   ),
                                   CupertinoSwitch(
@@ -1514,7 +1485,7 @@ class _EventDetailPageState extends State<EventDetailPage> {
                               ),
                             ),
                             if (_isNotificationEnabled) ...[
-                              const Divider(
+                              Divider(
                                 height: 1,
                                 indent: 16,
                                 color: _appleHairline,
@@ -1561,7 +1532,7 @@ class _EventDetailPageState extends State<EventDetailPage> {
                                               if (minutes ==
                                                   _notificationMinutesBefore) ...[
                                                 const SizedBox(width: 8),
-                                                const Icon(
+                                                Icon(
                                                   CupertinoIcons.checkmark,
                                                   color: _appleRed,
                                                   size: 17,
@@ -1601,8 +1572,8 @@ class _EventDetailPageState extends State<EventDetailPage> {
                                   children: [
                                     Text(
                                       widget.isJapanese ? '通知タイミング' : 'Alert',
-                                      style: const TextStyle(
-                                        color: Colors.black,
+                                      style: TextStyle(
+                                        color: _palette.text,
                                         fontSize: 15,
                                       ),
                                     ),
@@ -1624,12 +1595,12 @@ class _EventDetailPageState extends State<EventDetailPage> {
                                               : (widget.isJapanese
                                                     ? '1日前'
                                                     : '1 day before'),
-                                          style: const TextStyle(
+                                          style: TextStyle(
                                             color: _appleSecondaryLabel,
                                           ),
                                         ),
                                         const SizedBox(width: 6),
-                                        const Icon(
+                                        Icon(
                                           CupertinoIcons
                                               .chevron_up_chevron_down,
                                           color: _appleSecondaryLabel,
@@ -1652,7 +1623,7 @@ class _EventDetailPageState extends State<EventDetailPage> {
                           width: double.infinity,
                           padding: const EdgeInsets.all(16),
                           decoration: BoxDecoration(
-                            color: Colors.white,
+                            color: _palette.surface,
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: Column(
@@ -1660,7 +1631,7 @@ class _EventDetailPageState extends State<EventDetailPage> {
                             children: [
                               Text(
                                 widget.isJapanese ? 'メモ' : 'Notes',
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 13,
                                   fontWeight: FontWeight.w600,
                                   color: _appleSecondaryLabel,
@@ -1669,9 +1640,9 @@ class _EventDetailPageState extends State<EventDetailPage> {
                               const SizedBox(height: 6),
                               Text(
                                 _eventDescription,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 15,
-                                  color: Colors.black87,
+                                  color: _palette.secondaryText,
                                   height: 1.4,
                                 ),
                               ),
@@ -1685,7 +1656,7 @@ class _EventDetailPageState extends State<EventDetailPage> {
                       // Card 4: Apple Calendar Full-Width Red Delete Row
                       Container(
                         decoration: BoxDecoration(
-                          color: Colors.white,
+                          color: _palette.surface,
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: InkWell(
@@ -1696,7 +1667,7 @@ class _EventDetailPageState extends State<EventDetailPage> {
                             child: Center(
                               child: Text(
                                 widget.isJapanese ? '予定を削除' : 'Delete Event',
-                                style: const TextStyle(
+                                style: TextStyle(
                                   color: _appleRed,
                                   fontSize: 16,
                                   fontWeight: FontWeight.w500,
