@@ -2,7 +2,7 @@
 
 ## In Progress
 
-- **Event Details blank-screen fix** ([Issue #60](https://github.com/starwars-k/ScheduleCalendar/issues/60), branch `fix/event-detail-page-grey-screen`) — fallback rendering and Navigator regression tests are implemented; full-suite verification identifies the existing `widget_test.dart` Directionality failure. PR creation and merge remain.
+- **Event Details blank-screen fix** ([PR #61](https://github.com/starwars-k/ScheduleCalendar/pull/61), [Issue #60](https://github.com/starwars-k/ScheduleCalendar/issues/60), branch `fix/event-detail-page-grey-screen`) — fallback rendering and Navigator regression tests are implemented; full-suite verification identifies the existing `widget_test.dart` Directionality failure. PR merge remains.
 
 ## Recently Completed
 

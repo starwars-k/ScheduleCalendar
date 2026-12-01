@@ -5,9 +5,9 @@ Last updated: 2026-11-30
 ## In Progress / Open Branches & Issues
 
 - **Active branch:** `fix/event-detail-page-grey-screen` — Issue #60; implementation and focused regression tests are complete. Strict analysis reports 59 info-level diagnostics; the full test suite retains the unrelated `widget_test.dart` Directionality failure.
-- **Open Pull Requests:** None yet.
+- **Open Pull Requests:** [PR #61](https://github.com/starwars-k/ScheduleCalendar/pull/61) — EventDetailPage fallback and Navigator regression tests; verified, awaiting merge.
 - **Open issues:**
-  - [Issue #60](https://github.com/starwars-k/ScheduleCalendar/issues/60) — Prevent Event Details from failing to render for missing/unknown event categories; Navigator-based regression coverage is in place.
+  - [Issue #60](https://github.com/starwars-k/ScheduleCalendar/issues/60) — All checklist items are complete; closes when PR #61 merges.
   - [Issue #51](https://github.com/starwars-k/ScheduleCalendar/issues/51) — Curated themes and app icons; code, assets, fallback, and focused tests are verified. Physical iOS/Android launcher-icon runtime verification remains.
 
 ## Recently Completed Features & PRs
