@@ -141,6 +141,12 @@ class _EventDetailPageState extends State<EventDetailPage> {
     }
   }
 
+  String get _displayEventType {
+    if (_eventType.trim().isNotEmpty) return _eventType;
+    if (widget.allEventTypes.isNotEmpty) return widget.allEventTypes.first;
+    return widget.isJapanese ? '不明' : 'Unknown';
+  }
+
   @override
   void initState() {
     super.initState();
@@ -1200,9 +1206,7 @@ class _EventDetailPageState extends State<EventDetailPage> {
                         child: InkWell(
                           borderRadius: BorderRadius.circular(12),
                           onTap: () async {
-                            final currentType = _eventType.isNotEmpty
-                                ? _eventType
-                                : widget.allEventTypes.first;
+                            final currentType = _displayEventType;
                             final selected =
                                 await showCupertinoModalPopup<String>(
                                   context: context,
@@ -1367,9 +1371,7 @@ class _EventDetailPageState extends State<EventDetailPage> {
                                     ),
                                     const SizedBox(width: 8),
                                     Text(
-                                      _eventType.isNotEmpty
-                                          ? _eventTypeLabel(_eventType)
-                                          : widget.allEventTypes.first,
+                                      _eventTypeLabel(_displayEventType),
                                       style: TextStyle(
                                         fontSize: 15,
                                         color: _appleSecondaryLabel,

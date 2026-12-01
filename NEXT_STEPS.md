@@ -1,5 +1,9 @@
 # Next Steps
 
+## In Progress
+
+- **Event Details blank-screen fix** ([Issue #60](https://github.com/starwars-k/ScheduleCalendar/issues/60), branch `fix/event-detail-page-grey-screen`) — fallback rendering and Navigator regression tests are implemented; full-suite verification identifies the existing `widget_test.dart` Directionality failure. PR creation and merge remain.
+
 ## Recently Completed
 
 - **Error Handling & Validation Hardening** ([PR #59](https://github.com/starwars-k/ScheduleCalendar/pull/59), [Issue #58](https://github.com/starwars-k/ScheduleCalendar/issues/58)) — localized standardized API errors, server/client validation and sanitization, and focused tests. Full Flutter tests retain the existing `widget_test.dart` Directionality failure.
