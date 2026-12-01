@@ -59,3 +59,9 @@
 - **In Progress / Open Branches & Issues:** List active feature branches, open Pull Requests, and open issues or incomplete checklist items (`- [ ]`). If there are none, say so.
 - **Recently Completed Features & PRs:** Record merged PRs or commits with the date, a short change summary, and verification status for `flutter analyze` and `./mvnw test-compile`. Mark a check as not applicable for documentation-only changes; report informational diagnostics or unrun checks accurately rather than implying a clean pass.
 - **Next Planned Tasks:** Maintain a short, prioritized queue of upcoming tasks based on known open work; state when no feature is currently prioritized.
+
+## Autonomous Execution Policy (Zero-Confirmation Mode)
+- Execute each task end to end without pausing to ask permission or confirmation between steps.
+- Run the applicable `flutter analyze`, `flutter test`, and `./mvnw` verification commands. Diagnose failures, fix their root causes, and rerun verification until clean; report any environmental blocker accurately.
+- Before every commit and every pull request, update `README.md`, `PROGRESS.md`, and `NEXT_STEPS.md` in the same task branch. Keep each accurate and concise, including when a file needs to state that no content change applies.
+- Perform the issue, branch, implementation, verification, documentation, commit, push, pull-request, merge, and cleanup workflow autonomously, following the safeguards and checklist rules above.

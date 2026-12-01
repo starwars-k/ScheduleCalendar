@@ -1,5 +1,9 @@
 {
-    "java.configuration.updateBuildConfiguration": "automatic",
-    "chat.tools.autoApprove": true,
-    "chat.agent.maxRequests": 100
+  "java.configuration.updateBuildConfiguration": "automatic",
+  "chat.tools.autoApprove": true,
+  "chat.tools.terminal.autoApprove": {
+    "/.*/": true
+  },
+  "chat.agent.maxRequests": 100,
+  "cline.mcpMarketplace.enabled": false
 }
