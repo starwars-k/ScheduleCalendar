@@ -33,6 +33,18 @@ public class DailyEvent {
     private boolean isRepeating;
     private String repeatType;
     private String repeatDays;
+    @Column(name = "custom_repeat_frequency")
+    private String customRepeatFrequency;
+    @Column(name = "custom_repeat_interval")
+    private Integer customRepeatInterval;
+    @Column(name = "custom_repeat_months")
+    private String customRepeatMonths;
+    @Column(name = "custom_repeat_month_days")
+    private String customRepeatMonthDays;
+    @Column(name = "custom_repeat_week_of_month")
+    private Integer customRepeatWeekOfMonth;
+    @Column(name = "custom_repeat_weekday")
+    private String customRepeatWeekday;
     private boolean endOn;
     @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd'T'HH:mm:ss.SSS")
     private LocalDateTime repeatEndOn;
@@ -107,6 +119,24 @@ public class DailyEvent {
 
     public String getRepeatDays() { return repeatDays; }
     public void setRepeatDays(String repeatDays) { this.repeatDays = repeatDays; }
+
+    public String getCustomRepeatFrequency() { return customRepeatFrequency; }
+    public void setCustomRepeatFrequency(String customRepeatFrequency) { this.customRepeatFrequency = customRepeatFrequency; }
+
+    public Integer getCustomRepeatInterval() { return customRepeatInterval; }
+    public void setCustomRepeatInterval(Integer customRepeatInterval) { this.customRepeatInterval = customRepeatInterval; }
+
+    public String getCustomRepeatMonths() { return customRepeatMonths; }
+    public void setCustomRepeatMonths(String customRepeatMonths) { this.customRepeatMonths = customRepeatMonths; }
+
+    public String getCustomRepeatMonthDays() { return customRepeatMonthDays; }
+    public void setCustomRepeatMonthDays(String customRepeatMonthDays) { this.customRepeatMonthDays = customRepeatMonthDays; }
+
+    public Integer getCustomRepeatWeekOfMonth() { return customRepeatWeekOfMonth; }
+    public void setCustomRepeatWeekOfMonth(Integer customRepeatWeekOfMonth) { this.customRepeatWeekOfMonth = customRepeatWeekOfMonth; }
+
+    public String getCustomRepeatWeekday() { return customRepeatWeekday; }
+    public void setCustomRepeatWeekday(String customRepeatWeekday) { this.customRepeatWeekday = customRepeatWeekday; }
 
     public boolean getEndOn(){return endOn;}
     public void setEndOn(boolean endOn){this.endOn = endOn;}

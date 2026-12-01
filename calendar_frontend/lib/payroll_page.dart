@@ -5,6 +5,7 @@ import 'package:calendar_frontend/event_model.dart';
 import 'package:calendar_frontend/initialSetupPage.dart';
 import 'package:calendar_frontend/job_setting_page.dart';
 import 'package:calendar_frontend/payroll_models.dart';
+import 'package:calendar_frontend/app_theme.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -107,10 +108,11 @@ class PayrollPage extends StatefulWidget {
 }
 
 class PayrollPageState extends State<PayrollPage> {
-  static const Color _appleRed = Color(0xFFFF3B30);
-  static const Color _appleGroupedBg = Color(0xFFF2F2F7);
-  static const Color _appleHairline = Color(0xFFE5E5EA);
-  static const Color _appleSecondaryLabel = Color(0xFF8E8E93);
+  AppThemePalette get _palette => AppThemePalette.of(context);
+  Color get _appleRed => _palette.accent;
+  Color get _appleGroupedBg => _palette.groupedBackground;
+  Color get _appleHairline => _palette.hairline;
+  Color get _appleSecondaryLabel => _palette.secondaryText;
 
   final TextEditingController _targetController = TextEditingController();
   DateTime _month = DateTime.now();
@@ -707,7 +709,7 @@ class PayrollPageState extends State<PayrollPage> {
             child: SafeArea(
               top: false,
               child: Material(
-                color: Colors.white,
+                color: _palette.surface,
                 borderRadius: const BorderRadius.vertical(
                   top: Radius.circular(18),
                 ),
@@ -746,7 +748,7 @@ class PayrollPageState extends State<PayrollPage> {
                                     ? (_isJapanese ? '新規勤務先を追加' : 'Add New Job')
                                     : (_isJapanese ? '勤務先を編集' : 'Edit Job'),
                                 textAlign: TextAlign.center,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 17,
                                   fontWeight: FontWeight.w600,
                                 ),
@@ -824,7 +826,7 @@ class PayrollPageState extends State<PayrollPage> {
                                   ? const CupertinoActivityIndicator()
                                   : Text(
                                       _isJapanese ? '保存' : 'Save',
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         color: _appleRed,
                                         fontWeight: FontWeight.w600,
                                       ),
@@ -905,7 +907,7 @@ class PayrollPageState extends State<PayrollPage> {
                           const SizedBox(height: 10),
                           Text(
                             errorText!,
-                            style: const TextStyle(
+                            style: TextStyle(
                               color: _appleRed,
                               fontSize: 13,
                             ),
@@ -958,7 +960,7 @@ class PayrollPageState extends State<PayrollPage> {
             child: SafeArea(
               top: false,
               child: Material(
-                color: Colors.white,
+                color: _palette.surface,
                 borderRadius: const BorderRadius.vertical(
                   top: Radius.circular(18),
                 ),
@@ -1001,7 +1003,7 @@ class PayrollPageState extends State<PayrollPage> {
                                           ? 'ボーナス給与を編集'
                                           : 'Edit Bonus Pay'),
                                 textAlign: TextAlign.center,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 17,
                                   fontWeight: FontWeight.w600,
                                 ),
@@ -1084,7 +1086,7 @@ class PayrollPageState extends State<PayrollPage> {
                                   ? const CupertinoActivityIndicator()
                                   : Text(
                                       _isJapanese ? '保存' : 'Save',
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         color: _appleRed,
                                         fontWeight: FontWeight.w600,
                                       ),
@@ -1182,7 +1184,7 @@ class PayrollPageState extends State<PayrollPage> {
                           const SizedBox(height: 10),
                           Text(
                             errorText!,
-                            style: const TextStyle(
+                            style: TextStyle(
                               color: _appleRed,
                               fontSize: 13,
                             ),
@@ -1210,7 +1212,7 @@ class PayrollPageState extends State<PayrollPage> {
       context: context,
       builder: (context) => Container(
         height: 320,
-        color: Colors.white,
+        color: _palette.surface,
         child: SafeArea(
           top: false,
           child: Column(
@@ -1226,7 +1228,7 @@ class PayrollPageState extends State<PayrollPage> {
                     onPressed: () => Navigator.pop(context, selectedDate),
                     child: Text(
                       _isJapanese ? '完了' : 'Done',
-                      style: const TextStyle(color: _appleRed),
+                      style: TextStyle(color: _appleRed),
                     ),
                   ),
                 ],
@@ -1313,7 +1315,7 @@ class PayrollPageState extends State<PayrollPage> {
       children: [
         Text(
           label,
-          style: const TextStyle(
+          style: TextStyle(
             color: _appleSecondaryLabel,
             fontSize: 13,
             fontWeight: FontWeight.w600,
@@ -1329,7 +1331,7 @@ class PayrollPageState extends State<PayrollPage> {
           child: Row(
             children: [
               if (prefix != null) ...[
-                Text(prefix, style: const TextStyle(fontSize: 16)),
+                Text(prefix, style: TextStyle(fontSize: 16)),
                 const SizedBox(width: 8),
               ],
               Expanded(
@@ -1340,7 +1342,7 @@ class PayrollPageState extends State<PayrollPage> {
                   inputFormatters: inputFormatters,
                   maxLines: maxLines,
                   padding: const EdgeInsets.symmetric(vertical: 11),
-                  decoration: const BoxDecoration(),
+                  decoration: BoxDecoration(),
                 ),
               ),
             ],
@@ -1360,7 +1362,7 @@ class PayrollPageState extends State<PayrollPage> {
       children: [
         Text(
           label,
-          style: const TextStyle(
+          style: TextStyle(
             color: _appleSecondaryLabel,
             fontSize: 13,
             fontWeight: FontWeight.w600,
@@ -1377,10 +1379,10 @@ class PayrollPageState extends State<PayrollPage> {
               Expanded(
                 child: Text(
                   value,
-                  style: const TextStyle(color: Colors.black, fontSize: 16),
+                  style: TextStyle(color: _palette.text, fontSize: 16),
                 ),
               ),
-              const Icon(
+              Icon(
                 CupertinoIcons.chevron_up_chevron_down,
                 color: _appleSecondaryLabel,
                 size: 16,
@@ -1528,7 +1530,7 @@ class PayrollPageState extends State<PayrollPage> {
       builder: (context) => SafeArea(
         top: false,
         child: Material(
-          color: Colors.white,
+          color: _palette.surface,
           borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
@@ -1537,7 +1539,7 @@ class PayrollPageState extends State<PayrollPage> {
               children: [
                 Text(
                   _isJapanese ? '給与見込の内訳' : 'Payroll Breakdown',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.w700,
                   ),
@@ -1545,7 +1547,7 @@ class PayrollPageState extends State<PayrollPage> {
                 const SizedBox(height: 8),
                 for (final (label, amount) in rows)
                   _buildBreakdownRow(label, amount),
-                const Divider(height: 20),
+                Divider(height: 20),
                 _buildBreakdownRow(
                   _withTax
                       ? (_isJapanese ? '手取り' : 'Take-Home')
@@ -1621,7 +1623,7 @@ class PayrollPageState extends State<PayrollPage> {
       bool isTotal = false,
     }) {
       final style = TextStyle(
-        color: isHeader ? _appleSecondaryLabel : Colors.black,
+        color: isHeader ? _appleSecondaryLabel : _palette.text,
         fontSize: isHeader ? 11 : 12,
         fontWeight: isHeader || isTotal ? FontWeight.w700 : FontWeight.w500,
       );
@@ -1663,7 +1665,7 @@ class PayrollPageState extends State<PayrollPage> {
         _isJapanese ? '給料実績' : 'Earned',
         isHeader: true,
       ),
-      const Divider(height: 1, color: _appleHairline),
+      Divider(height: 1, color: _appleHairline),
       for (final job in _jobs) ...[
         tableRow(
           job.title,
@@ -1689,7 +1691,7 @@ class PayrollPageState extends State<PayrollPage> {
             ),
           ),
         ),
-        const Divider(height: 1, color: _appleHairline),
+        Divider(height: 1, color: _appleHairline),
       ],
       if (unlinkedShifts.isNotEmpty) ...[
         tableRow(
@@ -1715,7 +1717,7 @@ class PayrollPageState extends State<PayrollPage> {
             ),
           ),
         ),
-        const Divider(height: 1, color: _appleHairline),
+        Divider(height: 1, color: _appleHairline),
       ],
       tableRow(
         _isJapanese ? '合計' : 'Total',
@@ -1732,7 +1734,7 @@ class PayrollPageState extends State<PayrollPage> {
           padding: const EdgeInsets.fromLTRB(4, 18, 4, 8),
           child: Text(
             _isJapanese ? '勤務先別給与' : 'PAY BY JOB',
-            style: const TextStyle(
+            style: TextStyle(
               color: _appleSecondaryLabel,
               fontSize: 12,
               fontWeight: FontWeight.w600,
@@ -1742,7 +1744,7 @@ class PayrollPageState extends State<PayrollPage> {
         ),
         Container(
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: _palette.surface,
             borderRadius: BorderRadius.circular(14),
           ),
           child: SingleChildScrollView(
@@ -1765,7 +1767,7 @@ class PayrollPageState extends State<PayrollPage> {
     return Container(
       padding: const EdgeInsets.fromLTRB(18, 18, 18, 14),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: _palette.surface,
         borderRadius: BorderRadius.circular(18),
       ),
       child: Column(
@@ -1785,14 +1787,14 @@ class PayrollPageState extends State<PayrollPage> {
                   children: [
                     Text(
                       '${_isJapanese ? '目標' : 'Target'} ${_formatMoney(target)}',
-                      style: const TextStyle(
-                        color: Colors.black,
+                      style: TextStyle(
+                        color: _palette.text,
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
                     const SizedBox(width: 4),
-                    const Icon(
+                    Icon(
                       CupertinoIcons.pencil,
                       size: 12,
                       color: _appleSecondaryLabel,
@@ -1814,7 +1816,7 @@ class PayrollPageState extends State<PayrollPage> {
                       ? (_isJapanese ? '手取り' : 'withTax')
                       : (_isJapanese ? '総支給' : 'Gross'),
                   style: TextStyle(
-                    color: _withTax ? Colors.white : Colors.black,
+                    color: _withTax ? _palette.onAccent : _palette.text,
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
                   ),
@@ -1847,7 +1849,7 @@ class PayrollPageState extends State<PayrollPage> {
                     children: [
                       Text(
                         _isJapanese ? '今日までの給料' : 'Earned to Date',
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: _appleSecondaryLabel,
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
@@ -1858,7 +1860,7 @@ class PayrollPageState extends State<PayrollPage> {
                         fit: BoxFit.scaleDown,
                         child: Text(
                           _formatMoney(_earnedToDatePay),
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 27,
                             fontWeight: FontWeight.w700,
                             letterSpacing: -.5,
@@ -1868,7 +1870,7 @@ class PayrollPageState extends State<PayrollPage> {
                       const SizedBox(height: 4),
                       Text(
                         _periodTitle,
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: _appleSecondaryLabel,
                           fontSize: 12,
                         ),
@@ -1887,7 +1889,7 @@ class PayrollPageState extends State<PayrollPage> {
                   children: [
                     Text(
                       _isJapanese ? '勤務時間' : 'Worked Hours',
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: _appleSecondaryLabel,
                         fontSize: 12,
                       ),
@@ -1895,7 +1897,7 @@ class PayrollPageState extends State<PayrollPage> {
                     const SizedBox(height: 4),
                     Text(
                       '${_hours(_allShiftsForPeriod()).toStringAsFixed(1)}${_isJapanese ? '時間' : 'h'}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w600,
                       ),
@@ -1909,7 +1911,7 @@ class PayrollPageState extends State<PayrollPage> {
                   children: [
                     Text(
                       _isJapanese ? '給料見込' : 'Estimated Pay',
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: _appleSecondaryLabel,
                         fontSize: 12,
                       ),
@@ -1917,7 +1919,7 @@ class PayrollPageState extends State<PayrollPage> {
                     const SizedBox(height: 4),
                     Text(
                       _formatMoney(_displayPayForPeriod),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w600,
                       ),
@@ -1933,7 +1935,7 @@ class PayrollPageState extends State<PayrollPage> {
             onPressed: _showPayrollBreakdown,
             child: Text(
               _isJapanese ? '給料見込の対象期間・内訳を確認する' : 'View Breakdown',
-              style: const TextStyle(color: _appleRed, fontSize: 13),
+              style: TextStyle(color: _appleRed, fontSize: 13),
             ),
           ),
         ],
@@ -1956,7 +1958,7 @@ class PayrollPageState extends State<PayrollPage> {
                 padding: const EdgeInsets.all(8),
                 minimumSize: const Size(36, 36),
                 onPressed: () => _changeMonth(-1),
-                child: const Icon(
+                child: Icon(
                   CupertinoIcons.chevron_left,
                   color: _appleRed,
                 ),
@@ -1965,7 +1967,7 @@ class PayrollPageState extends State<PayrollPage> {
                 child: Text(
                   _periodTitle,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 20,
                     fontWeight: FontWeight.w700,
                   ),
@@ -1975,7 +1977,7 @@ class PayrollPageState extends State<PayrollPage> {
                 padding: const EdgeInsets.all(8),
                 minimumSize: const Size(36, 36),
                 onPressed: () => _changeMonth(1),
-                child: const Icon(
+                child: Icon(
                   CupertinoIcons.chevron_right,
                   color: _appleRed,
                 ),
@@ -1984,14 +1986,14 @@ class PayrollPageState extends State<PayrollPage> {
                 padding: const EdgeInsets.all(8),
                 minimumSize: const Size(36, 36),
                 onPressed: _openJobSettings,
-                child: const Icon(CupertinoIcons.gear, color: _appleRed),
+                child: Icon(CupertinoIcons.gear, color: _appleRed),
               ),
             ],
           ),
           const SizedBox(height: 12),
           CupertinoSlidingSegmentedControl<String>(
             groupValue: _periodType,
-            backgroundColor: Colors.white,
+            backgroundColor: _palette.surface,
             thumbColor: _appleGroupedBg,
             children: {
               'yearly': Padding(
@@ -2022,7 +2024,7 @@ class PayrollPageState extends State<PayrollPage> {
               Expanded(
                 child: Text(
                   _isJapanese ? '勤務先' : 'JOBS',
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: _appleSecondaryLabel,
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
@@ -2035,7 +2037,7 @@ class PayrollPageState extends State<PayrollPage> {
                 onPressed: () => _showJobForm(),
                 child: Text(
                   _isJapanese ? '+ 新規勤務先を追加' : '+ Add New Job',
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: _appleRed,
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
@@ -2054,7 +2056,7 @@ class PayrollPageState extends State<PayrollPage> {
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: _palette.surface,
                 borderRadius: BorderRadius.circular(14),
               ),
               child: Column(
@@ -2062,7 +2064,7 @@ class PayrollPageState extends State<PayrollPage> {
                 children: [
                   Text(
                     _jobsError!,
-                    style: const TextStyle(color: _appleRed, height: 1.4),
+                    style: TextStyle(color: _appleRed, height: 1.4),
                   ),
                   CupertinoButton(
                     padding: EdgeInsets.zero,
@@ -2076,14 +2078,14 @@ class PayrollPageState extends State<PayrollPage> {
             Container(
               padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: _palette.surface,
                 borderRadius: BorderRadius.circular(14),
               ),
               child: Text(
                 _isJapanese
                     ? '勤務先を追加すると、勤務予定に基づいて給与を計算できます。'
                     : 'Add a job profile to calculate income from linked calendar shifts.',
-                style: const TextStyle(
+                style: TextStyle(
                   color: _appleSecondaryLabel,
                   height: 1.4,
                 ),
@@ -2100,7 +2102,7 @@ class PayrollPageState extends State<PayrollPage> {
               Expanded(
                 child: Text(
                   _isJapanese ? 'ボーナス給与' : 'BONUS PAY',
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: _appleSecondaryLabel,
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
@@ -2113,7 +2115,7 @@ class PayrollPageState extends State<PayrollPage> {
                 onPressed: () => _showBonusForm(),
                 child: Text(
                   _isJapanese ? '+ ボーナス給与を追加' : '+ Add Bonus Pay',
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: _appleRed,
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
@@ -2132,7 +2134,7 @@ class PayrollPageState extends State<PayrollPage> {
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: _palette.surface,
                 borderRadius: BorderRadius.circular(14),
               ),
               child: Column(
@@ -2140,7 +2142,7 @@ class PayrollPageState extends State<PayrollPage> {
                 children: [
                   Text(
                     _bonusesError!,
-                    style: const TextStyle(color: _appleRed, height: 1.4),
+                    style: TextStyle(color: _appleRed, height: 1.4),
                   ),
                   CupertinoButton(
                     padding: EdgeInsets.zero,
@@ -2154,14 +2156,14 @@ class PayrollPageState extends State<PayrollPage> {
             Container(
               padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: _palette.surface,
                 borderRadius: BorderRadius.circular(14),
               ),
               child: Text(
                 _isJapanese
                     ? 'この期間のボーナス給与はありません。'
                     : 'No bonus pay for this period.',
-                style: const TextStyle(color: _appleSecondaryLabel),
+                style: TextStyle(color: _appleSecondaryLabel),
               ),
             )
           else
@@ -2174,7 +2176,7 @@ class PayrollPageState extends State<PayrollPage> {
           const SizedBox(height: 20),
           Text(
             _isJapanese ? '未連携の勤務シフト' : 'UNLINKED WORK SHIFTS',
-            style: const TextStyle(
+            style: TextStyle(
               color: _appleSecondaryLabel,
               fontSize: 12,
               fontWeight: FontWeight.w600,
@@ -2186,20 +2188,20 @@ class PayrollPageState extends State<PayrollPage> {
             Container(
               padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: _palette.surface,
                 borderRadius: BorderRadius.circular(14),
               ),
               child: Text(
                 _isJapanese
                     ? '勤務先に未連携のシフトはありません。'
                     : 'No unlinked Job shifts in this period.',
-                style: const TextStyle(color: _appleSecondaryLabel),
+                style: TextStyle(color: _appleSecondaryLabel),
               ),
             )
           else
             Container(
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: _palette.surface,
                 borderRadius: BorderRadius.circular(14),
               ),
               child: Column(
@@ -2211,7 +2213,7 @@ class PayrollPageState extends State<PayrollPage> {
                   ) ...[
                     _buildUnlinkedShiftRow(unlinkedShifts[index]),
                     if (index < unlinkedShifts.length - 1)
-                      const Divider(
+                      Divider(
                         height: 1,
                         indent: 16,
                         color: _appleHairline,
@@ -2225,7 +2227,7 @@ class PayrollPageState extends State<PayrollPage> {
             _isJapanese
                 ? 'シフトと勤務先の給与設定から見込額を計算します。'
                 : 'Estimates use saved shifts, job rates, transportation, bonuses, and payroll settings.',
-            style: const TextStyle(
+            style: TextStyle(
               color: _appleSecondaryLabel,
               fontSize: 12,
               height: 1.4,
@@ -2247,12 +2249,12 @@ class PayrollPageState extends State<PayrollPage> {
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: _palette.surface,
         borderRadius: BorderRadius.circular(14),
       ),
       child: Row(
         children: [
-          const Icon(CupertinoIcons.gift_fill, color: _appleRed, size: 20),
+          Icon(CupertinoIcons.gift_fill, color: _appleRed, size: 20),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
@@ -2262,7 +2264,7 @@ class PayrollPageState extends State<PayrollPage> {
                   bonus.title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w600,
                   ),
@@ -2270,7 +2272,7 @@ class PayrollPageState extends State<PayrollPage> {
                 const SizedBox(height: 3),
                 Text(
                   details,
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: _appleSecondaryLabel,
                     fontSize: 12,
                   ),
@@ -2281,7 +2283,7 @@ class PayrollPageState extends State<PayrollPage> {
                     bonus.memo,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: _appleSecondaryLabel,
                       fontSize: 12,
                     ),
@@ -2293,12 +2295,12 @@ class PayrollPageState extends State<PayrollPage> {
           const SizedBox(width: 6),
           Text(
             _formatMoney(_tablePay(bonus.amount, earned: false)),
-            style: const TextStyle(fontWeight: FontWeight.w600),
+            style: TextStyle(fontWeight: FontWeight.w600),
           ),
           CupertinoButton(
             padding: const EdgeInsets.all(6),
             onPressed: () => _showBonusForm(bonus: bonus),
-            child: const Icon(
+            child: Icon(
               CupertinoIcons.pencil,
               size: 18,
               color: _appleSecondaryLabel,
@@ -2307,7 +2309,7 @@ class PayrollPageState extends State<PayrollPage> {
           CupertinoButton(
             padding: const EdgeInsets.all(6),
             onPressed: () => _deleteBonus(bonus),
-            child: const Icon(CupertinoIcons.trash, size: 18, color: _appleRed),
+            child: Icon(CupertinoIcons.trash, size: 18, color: _appleRed),
           ),
         ],
       ),
@@ -2327,7 +2329,7 @@ class PayrollPageState extends State<PayrollPage> {
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 14, 8, 14),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: _palette.surface,
         borderRadius: BorderRadius.circular(14),
       ),
       child: Column(
@@ -2335,7 +2337,7 @@ class PayrollPageState extends State<PayrollPage> {
         children: [
           Row(
             children: [
-              const Icon(CupertinoIcons.briefcase_fill, color: _appleRed),
+              Icon(CupertinoIcons.briefcase_fill, color: _appleRed),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(
@@ -2345,7 +2347,7 @@ class PayrollPageState extends State<PayrollPage> {
                       job.title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w600,
                       ),
@@ -2355,7 +2357,7 @@ class PayrollPageState extends State<PayrollPage> {
                         job.place,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: _appleSecondaryLabel,
                           fontSize: 13,
                         ),
@@ -2366,7 +2368,7 @@ class PayrollPageState extends State<PayrollPage> {
               CupertinoButton(
                 padding: const EdgeInsets.all(6),
                 onPressed: () => _showJobForm(job: job),
-                child: const Icon(
+                child: Icon(
                   CupertinoIcons.pencil,
                   size: 19,
                   color: _appleSecondaryLabel,
@@ -2375,7 +2377,7 @@ class PayrollPageState extends State<PayrollPage> {
               CupertinoButton(
                 padding: const EdgeInsets.all(6),
                 onPressed: () => _deleteJob(job),
-                child: const Icon(
+                child: Icon(
                   CupertinoIcons.trash,
                   size: 19,
                   color: _appleRed,
@@ -2393,7 +2395,7 @@ class PayrollPageState extends State<PayrollPage> {
                 : job.salaryType == 'MONTHLY'
                 ? (_isJapanese ? ' / 月' : ' / mo')
                 : (_isJapanese ? ' / 年' : ' / yr')}',
-            style: const TextStyle(color: _appleSecondaryLabel, fontSize: 13),
+            style: TextStyle(color: _appleSecondaryLabel, fontSize: 13),
           ),
           const SizedBox(height: 10),
           Row(
@@ -2403,7 +2405,7 @@ class PayrollPageState extends State<PayrollPage> {
                   _isJapanese
                       ? 'この期間: ${_formatMoney(_tablePay(periodPay, earned: false))} ($days日・${hours.toStringAsFixed(1)}時間)'
                       : 'Selected period: ${_formatMoney(_tablePay(periodPay, earned: false))} ($days days • ${hours.toStringAsFixed(1)} hr)',
-                  style: const TextStyle(fontWeight: FontWeight.w600),
+                  style: TextStyle(fontWeight: FontWeight.w600),
                 ),
               ),
             ],
@@ -2422,7 +2424,7 @@ class PayrollPageState extends State<PayrollPage> {
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       child: Row(
         children: [
-          const Icon(CupertinoIcons.briefcase_fill, color: _appleRed, size: 20),
+          Icon(CupertinoIcons.briefcase_fill, color: _appleRed, size: 20),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -2432,7 +2434,7 @@ class PayrollPageState extends State<PayrollPage> {
                   event.title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w600,
                   ),
@@ -2440,7 +2442,7 @@ class PayrollPageState extends State<PayrollPage> {
                 const SizedBox(height: 3),
                 Text(
                   '${_formatDate(start)} • ${_formatTime(start)}–${_formatTime(end)}',
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: _appleSecondaryLabel,
                     fontSize: 12,
                   ),
@@ -2456,11 +2458,11 @@ class PayrollPageState extends State<PayrollPage> {
                 _formatMoney(
                   _tablePay(event.shiftSalary ?? 0, earned: false),
                 ),
-                style: const TextStyle(fontWeight: FontWeight.w600),
+                style: TextStyle(fontWeight: FontWeight.w600),
               ),
               Text(
                 '${hours.toStringAsFixed(2)} ${_isJapanese ? '時間' : 'hr'}',
-                style: const TextStyle(
+                style: TextStyle(
                   color: _appleSecondaryLabel,
                   fontSize: 12,
                 ),

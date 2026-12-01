@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:calendar_frontend/initialSetupPage.dart';
 import 'package:calendar_frontend/payroll_models.dart';
+import 'package:calendar_frontend/app_theme.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -27,9 +28,10 @@ class JobSettingPage extends StatefulWidget {
 }
 
 class _JobSettingPageState extends State<JobSettingPage> {
-  static const _red = Color(0xFFFF3B30);
-  static const _grouped = Color(0xFFF2F2F7);
-  static const _secondary = Color(0xFF8E8E93);
+  AppThemePalette get _palette => AppThemePalette.of(context);
+  Color get _red => _palette.accent;
+  Color get _grouped => _palette.groupedBackground;
+  Color get _secondary => _palette.secondaryText;
 
   final _taxRateController = TextEditingController();
   final _deductionController = TextEditingController();
@@ -489,7 +491,7 @@ class _JobSettingPageState extends State<JobSettingPage> {
         top: false,
         child: Container(
           height: 280,
-          color: Colors.white,
+          color: _palette.surface,
           child: Column(
             children: [
               Row(
@@ -687,7 +689,7 @@ class _JobSettingPageState extends State<JobSettingPage> {
       child: SafeArea(
         top: false,
         child: Material(
-          color: Colors.white,
+          color: _palette.surface,
           borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
           child: ConstrainedBox(
             constraints: BoxConstraints(
@@ -703,7 +705,7 @@ class _JobSettingPageState extends State<JobSettingPage> {
                       width: 36,
                       height: 5,
                       decoration: BoxDecoration(
-                        color: const Color(0xFFE5E5EA),
+                        color: _palette.hairline,
                         borderRadius: BorderRadius.circular(3),
                       ),
                     ),
@@ -719,7 +721,7 @@ class _JobSettingPageState extends State<JobSettingPage> {
                         child: Text(
                           title,
                           textAlign: TextAlign.center,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontWeight: FontWeight.w600,
                             fontSize: 16,
                           ),
@@ -732,7 +734,7 @@ class _JobSettingPageState extends State<JobSettingPage> {
                             ? const CupertinoActivityIndicator()
                             : Text(
                                 _ja ? '保存' : 'Save',
-                                style: const TextStyle(color: _red),
+                                style: TextStyle(color: _red),
                               ),
                       ),
                     ],
@@ -748,7 +750,7 @@ class _JobSettingPageState extends State<JobSettingPage> {
                     const SizedBox(height: 10),
                     Text(
                       error,
-                      style: const TextStyle(color: _red, fontSize: 13),
+                      style: TextStyle(color: _red, fontSize: 13),
                     ),
                   ],
                 ],
@@ -775,7 +777,7 @@ class _JobSettingPageState extends State<JobSettingPage> {
           ? null
           : Padding(
               padding: const EdgeInsets.only(left: 12),
-              child: Text(prefix, style: const TextStyle(color: _secondary)),
+              child: Text(prefix, style: TextStyle(color: _secondary)),
             ),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
       keyboardType: keyboardType,
@@ -802,12 +804,12 @@ class _JobSettingPageState extends State<JobSettingPage> {
           Expanded(
             child: Text(
               label,
-              style: const TextStyle(color: Colors.black, fontSize: 14),
+              style: TextStyle(color: _palette.text, fontSize: 14),
             ),
           ),
-          Text(value, style: const TextStyle(color: _secondary, fontSize: 14)),
+          Text(value, style: TextStyle(color: _secondary, fontSize: 14)),
           const SizedBox(width: 6),
-          const Icon(
+          Icon(
             CupertinoIcons.chevron_up_chevron_down,
             size: 14,
             color: _secondary,
@@ -825,7 +827,7 @@ class _JobSettingPageState extends State<JobSettingPage> {
           Expanded(
             child: Text(
               title.toUpperCase(),
-              style: const TextStyle(
+              style: TextStyle(
                 color: _secondary,
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
@@ -839,7 +841,7 @@ class _JobSettingPageState extends State<JobSettingPage> {
             onPressed: onAction,
             child: Text(
               action,
-              style: const TextStyle(color: _red, fontSize: 14),
+              style: TextStyle(color: _red, fontSize: 14),
             ),
           ),
         ],
@@ -849,7 +851,7 @@ class _JobSettingPageState extends State<JobSettingPage> {
 
   Widget _card(Widget child) => Container(
     decoration: BoxDecoration(
-      color: Colors.white,
+      color: _palette.surface,
       borderRadius: BorderRadius.circular(14),
     ),
     child: child,
@@ -859,7 +861,7 @@ class _JobSettingPageState extends State<JobSettingPage> {
     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
     child: Row(
       children: [
-        const Icon(CupertinoIcons.briefcase_fill, color: _red, size: 20),
+        Icon(CupertinoIcons.briefcase_fill, color: _red, size: 20),
         const SizedBox(width: 10),
         Expanded(
           child: Column(
@@ -867,19 +869,19 @@ class _JobSettingPageState extends State<JobSettingPage> {
             children: [
               Text(
                 job.title,
-                style: const TextStyle(fontWeight: FontWeight.w600),
+                style: TextStyle(fontWeight: FontWeight.w600),
               ),
               if (job.place.isNotEmpty)
                 Text(
                   job.place,
-                  style: const TextStyle(color: _secondary, fontSize: 12),
+                  style: TextStyle(color: _secondary, fontSize: 12),
                 ),
               const SizedBox(height: 3),
               Text(
                 '${_salaryLabel(job.salaryType)} • ${_money(job.salaryAmount)}'
                 ' • ${_transportLabel(job.transportType)}'
                 '${job.transportType == 'NONE' ? '' : ' ${_money(job.transportAmount)}'}',
-                style: const TextStyle(color: _secondary, fontSize: 12),
+                style: TextStyle(color: _secondary, fontSize: 12),
               ),
             ],
           ),
@@ -887,12 +889,12 @@ class _JobSettingPageState extends State<JobSettingPage> {
         CupertinoButton(
           padding: const EdgeInsets.all(6),
           onPressed: () => _showJobForm(job: job),
-          child: const Icon(CupertinoIcons.pencil, size: 18, color: _secondary),
+          child: Icon(CupertinoIcons.pencil, size: 18, color: _secondary),
         ),
         CupertinoButton(
           padding: const EdgeInsets.all(6),
           onPressed: () => _deleteJob(job),
-          child: const Icon(CupertinoIcons.trash, size: 18, color: _red),
+          child: Icon(CupertinoIcons.trash, size: 18, color: _red),
         ),
       ],
     ),
@@ -902,7 +904,7 @@ class _JobSettingPageState extends State<JobSettingPage> {
     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
     child: Row(
       children: [
-        const Icon(CupertinoIcons.gift_fill, color: _red, size: 20),
+        Icon(CupertinoIcons.gift_fill, color: _red, size: 20),
         const SizedBox(width: 10),
         Expanded(
           child: Column(
@@ -910,36 +912,36 @@ class _JobSettingPageState extends State<JobSettingPage> {
             children: [
               Text(
                 bonus.title,
-                style: const TextStyle(fontWeight: FontWeight.w600),
+                style: TextStyle(fontWeight: FontWeight.w600),
               ),
               Text(
                 '${_ja ? DateFormat('yyyy年M月d日', 'ja').format(bonus.bonusDate) : DateFormat('MMM d, yyyy').format(bonus.bonusDate)}'
                 '${bonus.jobId == null ? '' : ' • ${_jobs.where((job) => job.id == bonus.jobId).map((job) => job.title).firstOrNull ?? ''}'}',
-                style: const TextStyle(color: _secondary, fontSize: 12),
+                style: TextStyle(color: _secondary, fontSize: 12),
               ),
               if (bonus.memo.isNotEmpty)
                 Text(
                   bonus.memo,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: _secondary, fontSize: 12),
+                  style: TextStyle(color: _secondary, fontSize: 12),
                 ),
             ],
           ),
         ),
         Text(
           _money(bonus.amount),
-          style: const TextStyle(fontWeight: FontWeight.w600),
+          style: TextStyle(fontWeight: FontWeight.w600),
         ),
         CupertinoButton(
           padding: const EdgeInsets.all(6),
           onPressed: () => _showBonusForm(bonus: bonus),
-          child: const Icon(CupertinoIcons.pencil, size: 18, color: _secondary),
+          child: Icon(CupertinoIcons.pencil, size: 18, color: _secondary),
         ),
         CupertinoButton(
           padding: const EdgeInsets.all(6),
           onPressed: () => _deleteBonus(bonus),
-          child: const Icon(CupertinoIcons.trash, size: 18, color: _red),
+          child: Icon(CupertinoIcons.trash, size: 18, color: _red),
         ),
       ],
     ),
@@ -951,8 +953,8 @@ class _JobSettingPageState extends State<JobSettingPage> {
       backgroundColor: _grouped,
       appBar: AppBar(
         title: Text(_ja ? '勤務先設定' : 'Job Settings'),
-        backgroundColor: Colors.white,
-        foregroundColor: Colors.black,
+        backgroundColor: _palette.surface,
+        foregroundColor: _palette.text,
         elevation: 0,
       ),
       body: _isLoading
@@ -991,7 +993,7 @@ class _JobSettingPageState extends State<JobSettingPage> {
                           padding: const EdgeInsets.all(16),
                           child: Text(
                             _ja ? '勤務先がありません。' : 'No saved jobs.',
-                            style: const TextStyle(color: _secondary),
+                            style: TextStyle(color: _secondary),
                           ),
                         )
                       : Column(
@@ -999,7 +1001,7 @@ class _JobSettingPageState extends State<JobSettingPage> {
                             for (var i = 0; i < _jobs.length; i++) ...[
                               _jobTile(_jobs[i]),
                               if (i < _jobs.length - 1)
-                                const Divider(height: 1, indent: 44),
+                                Divider(height: 1, indent: 44),
                             ],
                           ],
                         ),
@@ -1015,7 +1017,7 @@ class _JobSettingPageState extends State<JobSettingPage> {
                           padding: const EdgeInsets.all(16),
                           child: Text(
                             _ja ? 'ボーナス給与がありません。' : 'No bonus pay records.',
-                            style: const TextStyle(color: _secondary),
+                            style: TextStyle(color: _secondary),
                           ),
                         )
                       : Column(
@@ -1023,7 +1025,7 @@ class _JobSettingPageState extends State<JobSettingPage> {
                             for (var i = 0; i < _bonuses.length; i++) ...[
                               _bonusTile(_bonuses[i]),
                               if (i < _bonuses.length - 1)
-                                const Divider(height: 1, indent: 44),
+                                Divider(height: 1, indent: 44),
                             ],
                           ],
                         ),
@@ -1085,7 +1087,7 @@ class _JobSettingPageState extends State<JobSettingPage> {
                                 ? const CupertinoActivityIndicator()
                                 : Text(
                                     _ja ? '保存' : 'Save',
-                                    style: const TextStyle(color: _red),
+                                    style: TextStyle(color: _red),
                                   ),
                           ),
                         ),

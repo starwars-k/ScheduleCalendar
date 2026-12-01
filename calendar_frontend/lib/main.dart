@@ -8,6 +8,8 @@ import 'package:calendar_frontend/payroll_models.dart';
 import 'package:calendar_frontend/calendar_job_selector.dart';
 import 'package:calendar_frontend/settings_page.dart';
 import 'package:calendar_frontend/notification_service.dart';
+import 'package:calendar_frontend/custom_repeat_multi_select_sheet.dart';
+import 'package:calendar_frontend/app_theme.dart';
 
 import 'package:table_calendar/table_calendar.dart';
 import 'package:http/http.dart' as http;
@@ -47,135 +49,86 @@ class ScheduleCalendarApp extends StatefulWidget {
 }
 
 class _ScheduleCalendarAppState extends State<ScheduleCalendarApp> {
-  static const _themePreferenceKey = 'app_theme_mode';
-  static const _lightAppleRed = Color(0xFFFF3B30);
-  static const _darkAppleRed = Color(0xFFFF453A);
+  static const _themePreferenceKey = 'app_theme_preset';
+  static const _legacyThemePreferenceKey = 'app_theme_mode';
 
-  ThemeMode _themeMode = ThemeMode.system;
+  AppThemePreset _themePreset = AppThemePreset.system;
 
   @override
   void initState() {
     super.initState();
-    _loadThemeMode();
+    _loadThemePreset();
   }
 
-  Future<void> _loadThemeMode() async {
+  Future<void> _loadThemePreset() async {
     final preferences = await SharedPreferences.getInstance();
-    final storedMode = preferences.getString(_themePreferenceKey);
+    final storedPreset =
+        preferences.getString(_themePreferenceKey) ??
+        preferences.getString(_legacyThemePreferenceKey);
     if (!mounted) return;
     setState(() {
-      _themeMode = switch (storedMode) {
-        'light' => ThemeMode.light,
-        'dark' => ThemeMode.dark,
-        _ => ThemeMode.system,
-      };
+      _themePreset = AppThemePresetSettings.fromPreference(storedPreset);
     });
   }
 
-  Future<void> _saveThemeMode(ThemeMode mode) async {
-    final storedMode = switch (mode) {
-      ThemeMode.light => 'light',
-      ThemeMode.dark => 'dark',
-      ThemeMode.system => 'system',
-    };
+  Future<void> _saveThemePreset(AppThemePreset preset) async {
     final preferences = await SharedPreferences.getInstance();
-    final saved = await preferences.setString(_themePreferenceKey, storedMode);
+    final saved = await preferences.setString(
+      _themePreferenceKey,
+      preset.name,
+    );
     if (!saved) {
-      throw StateError('Could not persist the selected theme mode.');
+      throw StateError('Could not persist the selected theme.');
     }
     if (!mounted) return;
-    setState(() => _themeMode = mode);
+    setState(() => _themePreset = preset);
   }
 
-  ThemeData _buildLightTheme() => ThemeData(
-    useMaterial3: true,
-    colorScheme:
-        ColorScheme.fromSeed(
-          seedColor: _lightAppleRed,
-          brightness: Brightness.light,
-        ).copyWith(
-          primary: _lightAppleRed,
-          onPrimary: Colors.white,
-          surface: Colors.white,
-          onSurface: const Color(0xFF1C1C1E),
-        ),
-    scaffoldBackgroundColor: const Color(0xFFF2F2F7),
-    appBarTheme: const AppBarTheme(
-      backgroundColor: Colors.white,
-      foregroundColor: Color(0xFF1C1C1E),
-    ),
-    cupertinoOverrideTheme: const CupertinoThemeData(
-      brightness: Brightness.light,
-      primaryColor: _lightAppleRed,
-      scaffoldBackgroundColor: Colors.white,
-      barBackgroundColor: Colors.white,
-    ),
-  );
-
-  ThemeData _buildDarkTheme() => ThemeData(
-    useMaterial3: true,
-    colorScheme:
-        ColorScheme.fromSeed(
-          seedColor: _darkAppleRed,
-          brightness: Brightness.dark,
-        ).copyWith(
-          primary: _darkAppleRed,
-          onPrimary: Colors.white,
-          secondary: const Color(0xFF64D2FF),
-          surface: const Color(0xFF1C1C1E),
-          onSurface: Colors.white,
-        ),
-    scaffoldBackgroundColor: const Color(0xFF000000),
-    appBarTheme: const AppBarTheme(
-      backgroundColor: Color(0xFF1C1C1E),
-      foregroundColor: Colors.white,
-    ),
-    cupertinoOverrideTheme: const CupertinoThemeData(
-      brightness: Brightness.dark,
-      primaryColor: _darkAppleRed,
-      scaffoldBackgroundColor: Color(0xFF000000),
-      barBackgroundColor: Color(0xFF1C1C1E),
-    ),
-  );
-
   @override
-  Widget build(BuildContext context) => MaterialApp(
-    title: 'Schedule Calendar',
-    theme: _buildLightTheme(),
-    darkTheme: _buildDarkTheme(),
-    themeMode: _themeMode,
-    home: AuthGatePage(
-      themeMode: _themeMode,
-      onThemeModeChanged: _saveThemeMode,
-    ),
-    builder: (context, child) => Stack(
-      children: [
-        child!,
-        ValueListenableBuilder<bool>(
-          valueListenable: globalLoading,
-          builder: (context, isLoading, child) {
-            if (!isLoading) return const SizedBox.shrink();
-            return Container(
-              color: Colors.black.withOpacity(0.3),
-              child: const Center(
-                child: CircularProgressIndicator(color: Colors.black),
-              ),
-            );
-          },
-        ),
-      ],
-    ),
-  );
+  Widget build(BuildContext context) {
+    final isSystemTheme = _themePreset == AppThemePreset.system;
+    return MaterialApp(
+      title: 'Schedule Calendar',
+      theme: buildAppThemeData(
+        isSystemTheme ? AppThemePreset.white : _themePreset,
+      ),
+      darkTheme: buildAppThemeData(
+        isSystemTheme ? AppThemePreset.black : _themePreset,
+      ),
+      themeMode: _themePreset.themeMode,
+      home: AuthGatePage(
+        themePreset: _themePreset,
+        onThemePresetChanged: _saveThemePreset,
+      ),
+      builder: (context, child) => Stack(
+        children: [
+          child!,
+          ValueListenableBuilder<bool>(
+            valueListenable: globalLoading,
+            builder: (context, isLoading, child) {
+              if (!isLoading) return const SizedBox.shrink();
+              return Container(
+                color: Theme.of(context).colorScheme.onSurface.withOpacity(0.3),
+                child: const Center(
+                  child: CircularProgressIndicator(),
+                ),
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class AuthGatePage extends StatefulWidget {
-  final ThemeMode themeMode;
-  final Future<void> Function(ThemeMode mode)? onThemeModeChanged;
+  final AppThemePreset themePreset;
+  final Future<void> Function(AppThemePreset preset)? onThemePresetChanged;
 
   const AuthGatePage({
     super.key,
-    this.themeMode = ThemeMode.system,
-    this.onThemeModeChanged,
+    this.themePreset = AppThemePreset.system,
+    this.onThemePresetChanged,
   });
 
   @override
@@ -291,8 +244,8 @@ class _AuthGatePageState extends State<AuthGatePage> {
       username: _username ?? '',
       appSettings: _appSettings,
       onLogout: _logout,
-      themeMode: widget.themeMode,
-      onThemeModeChanged: widget.onThemeModeChanged,
+      themePreset: widget.themePreset,
+      onThemePresetChanged: widget.onThemePresetChanged,
     );
   }
 }
@@ -316,8 +269,8 @@ class CalendarPage extends StatefulWidget {
   final String username;
   final UserAppSettings appSettings;
   final Future<void> Function() onLogout;
-  final ThemeMode themeMode;
-  final Future<void> Function(ThemeMode mode)? onThemeModeChanged;
+  final AppThemePreset themePreset;
+  final Future<void> Function(AppThemePreset preset)? onThemePresetChanged;
 
   const CalendarPage({
     super.key,
@@ -325,8 +278,8 @@ class CalendarPage extends StatefulWidget {
     required this.username,
     required this.appSettings,
     required this.onLogout,
-    this.themeMode = ThemeMode.system,
-    this.onThemeModeChanged,
+    this.themePreset = AppThemePreset.system,
+    this.onThemePresetChanged,
   });
 
   @override
@@ -356,6 +309,13 @@ class _CalendarPageState extends State<CalendarPage> {
   bool _isAllDay = false;
   bool _isRepeating = false;
   Set<String> _repeatDays = {};
+  String _customRepeatFrequency = 'WEEKLY';
+  int _customRepeatInterval = 1;
+  Set<int> _customRepeatMonths = {};
+  Set<int> _customRepeatMonthDays = {};
+  bool _customRepeatMonthlyUsesWeekday = false;
+  int _customRepeatWeekOfMonth = 1;
+  String _customRepeatWeekday = 'SUN';
   bool _endOn = false;
   bool _isTodo = false;
   bool _setDueTime = false;
@@ -367,7 +327,6 @@ class _CalendarPageState extends State<CalendarPage> {
   int _currentTabIndex = 0;
   late UserAppSettings _activeSettings;
   DateTime _repeatEndDate = DateTime.now().add(const Duration(days: 1));
-  CalendarFormat _calendarFormat = CalendarFormat.month;
   bool _isYearView = false;
   bool _isDayView = false;
   ScrollController? _yearScrollController;
@@ -458,8 +417,109 @@ class _CalendarPageState extends State<CalendarPage> {
     '金',
     '土',
   ];
+  static const List<String> _customRepeatFrequencies = [
+    'YEARLY',
+    'MONTHLY',
+    'WEEKLY',
+    'DAILY',
+  ];
+  static const List<String> _monthLabelsEn = [
+    'January',
+    'February',
+    'March',
+    'April',
+    'May',
+    'June',
+    'July',
+    'August',
+    'September',
+    'October',
+    'November',
+    'December',
+  ];
+  static const List<String> _monthLabelsJa = [
+    '1月',
+    '2月',
+    '3月',
+    '4月',
+    '5月',
+    '6月',
+    '7月',
+    '8月',
+    '9月',
+    '10月',
+    '11月',
+    '12月',
+  ];
 
   String _repeatDayToken(DateTime date) => _repeatDayTokens[date.weekday % 7];
+
+  Future<int?> _chooseCustomRepeatInterval(
+    BuildContext context,
+    int interval,
+    int maximum,
+    bool isJapanese,
+  ) {
+    var selected = interval.clamp(1, maximum).toInt();
+    return showCupertinoModalPopup<int>(
+      context: context,
+      builder: (context) => Container(
+        height: 270,
+        color: CupertinoColors.systemBackground.resolveFrom(context),
+        child: SafeArea(
+          top: false,
+          child: Column(
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  CupertinoButton(
+                    onPressed: () => Navigator.pop(context),
+                    child: Text(isJapanese ? 'キャンセル' : 'Cancel'),
+                  ),
+                  CupertinoButton(
+                    onPressed: () => Navigator.pop(context, selected),
+                    child: Text(isJapanese ? '完了' : 'Done'),
+                  ),
+                ],
+              ),
+              Expanded(
+                child: CupertinoPicker(
+                  scrollController: FixedExtentScrollController(
+                    initialItem: selected - 1,
+                  ),
+                  itemExtent: 40,
+                  onSelectedItemChanged: (index) => selected = index + 1,
+                  children: List<Widget>.generate(
+                    maximum,
+                    (index) => Center(child: Text('${index + 1}')),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  String _customRepeatSelectionSummary(
+    Set<int> selection,
+    List<String> labels,
+  ) {
+    final sorted = selection.toList()..sort();
+    return sorted.map((value) => labels[value - 1]).join(', ');
+  }
+
+  Set<int> _parseRepeatNumberSet(String? value, {required int maximum}) {
+    if (value == null || value.trim().isEmpty) return {};
+    return value
+        .split(',')
+        .map((token) => int.tryParse(token.trim()))
+        .whereType<int>()
+        .where((number) => number >= 1 && number <= maximum)
+        .toSet();
+  }
 
   Color _getEventColor(String type) {
     switch (type) {
@@ -476,7 +536,7 @@ class _CalendarPageState extends State<CalendarPage> {
       case 'Holiday':
         return Colors.grey;
       default:
-        return Colors.black;
+        return AppThemePalette.of(context).text;
     }
   }
 
@@ -586,9 +646,9 @@ class _CalendarPageState extends State<CalendarPage> {
             backgroundColor: const Color(0xFF1C1C1E),
             content: Row(
               children: [
-                const Icon(
+                Icon(
                   CupertinoIcons.bell_fill,
-                  color: Color(0xFFFF3B30),
+                  color: Theme.of(context).colorScheme.primary,
                   size: 18,
                 ),
                 const SizedBox(width: 10),
@@ -728,6 +788,27 @@ class _CalendarPageState extends State<CalendarPage> {
           currency: _activeSettings.currency,
           onDelete: (id) => _deleteEvent(id),
           onUpdate: () => fetchEventsFromJava(),
+          onViewTimeline: () {
+            final eventDate = event.isTodo
+                ? event.displayEndTime
+                : event.displayEffectiveTime;
+            final selectedDate = DateTime(
+              eventDate.year,
+              eventDate.month,
+              eventDate.day,
+            );
+            final yearChanged = selectedDate.year != _focusedDay.year;
+            setState(() {
+              _selectedDay = selectedDate;
+              _focusedDay = selectedDate;
+              _isYearView = false;
+              _isDayView = true;
+            });
+            Navigator.pop(detailContext);
+            if (yearChanged) {
+              unawaited(fetchEventsFromJava(targetYear: selectedDate.year));
+            }
+          },
           onEdit: (currentEventType) async {
             final bool? isUpdated = await _showAddEventDialog(
               detailContext,
@@ -756,6 +837,7 @@ class _CalendarPageState extends State<CalendarPage> {
     PayrollJob? initialJob,
     DateTime? initialStartTime,
   }) async {
+    final themeColors = AppThemePalette.of(context);
     final bool isEditing = eventToEdit != null;
     _titleController.text =
         initialJob?.title ?? (isEditing ? eventToEdit.title : '');
@@ -834,6 +916,49 @@ class _CalendarPageState extends State<CalendarPage> {
               .where(_repeatDayTokens.contains)
               .toSet()
         : {};
+    final storedCustomFrequency = isEditing
+        ? eventToEdit.customRepeatFrequency?.toUpperCase()
+        : null;
+    _customRepeatFrequency =
+        storedCustomFrequency != null &&
+            _customRepeatFrequencies.contains(storedCustomFrequency)
+        ? storedCustomFrequency
+        : 'WEEKLY';
+    _customRepeatInterval = isEditing
+        ? (eventToEdit.customRepeatInterval ?? 1)
+        : 1;
+    _customRepeatMonths = isEditing
+        ? _parseRepeatNumberSet(eventToEdit.customRepeatMonths, maximum: 12)
+        : {};
+    if (_customRepeatMonths.isEmpty) {
+      _customRepeatMonths.add(_startTime.month);
+    }
+    _customRepeatMonthDays = isEditing
+        ? _parseRepeatNumberSet(eventToEdit.customRepeatMonthDays, maximum: 31)
+        : {};
+    if (_customRepeatMonthDays.isEmpty) {
+      _customRepeatMonthDays.add(_startTime.day);
+    }
+    _customRepeatMonthlyUsesWeekday =
+        isEditing &&
+        eventToEdit.customRepeatWeekOfMonth != null &&
+        eventToEdit.customRepeatWeekday != null;
+    final storedWeekOfMonth = isEditing
+        ? eventToEdit.customRepeatWeekOfMonth
+        : null;
+    _customRepeatWeekOfMonth =
+        storedWeekOfMonth != null &&
+            storedWeekOfMonth >= 1 &&
+            storedWeekOfMonth <= 4
+        ? storedWeekOfMonth
+        : ((_startTime.day - 1) ~/ 7 + 1).clamp(1, 4).toInt();
+    final storedWeekday = isEditing
+        ? eventToEdit.customRepeatWeekday?.toUpperCase()
+        : null;
+    _customRepeatWeekday =
+        storedWeekday != null && _repeatDayTokens.contains(storedWeekday)
+        ? storedWeekday
+        : _repeatDayToken(_startTime);
     if (_repeatType == 'CUSTOM' && _repeatDays.isEmpty) {
       _repeatDays.add(_repeatDayToken(_startTime));
     }
@@ -866,7 +991,7 @@ class _CalendarPageState extends State<CalendarPage> {
           case 'Yearly':
             return '毎年';
           case 'CUSTOM':
-            return '曜日指定（日〜土）';
+            return 'カスタム';
           case 'None':
           default:
             return 'しない';
@@ -884,7 +1009,7 @@ class _CalendarPageState extends State<CalendarPage> {
         case 'Yearly':
           return 'Every Year';
         case 'CUSTOM':
-          return 'Custom (Sun - Sat)';
+          return 'Custom';
         case 'None':
         default:
           return 'Never';
@@ -1084,17 +1209,34 @@ class _CalendarPageState extends State<CalendarPage> {
                 return;
               }
             }
-            if (!_isTodo &&
+            final invalidCustomRepeat =
                 _isRepeating &&
                 _repeatType == 'CUSTOM' &&
-                _repeatDays.isEmpty) {
+                (_customRepeatInterval < 1 ||
+                    (_customRepeatFrequency == 'YEARLY' &&
+                        (_customRepeatInterval > 100 ||
+                            _customRepeatMonths.isEmpty)) ||
+                    (_customRepeatFrequency == 'MONTHLY' &&
+                        (_customRepeatInterval > 12 ||
+                            (_customRepeatMonthlyUsesWeekday
+                                ? (_customRepeatWeekOfMonth < 1 ||
+                                      _customRepeatWeekOfMonth > 4 ||
+                                      !_repeatDayTokens.contains(
+                                        _customRepeatWeekday,
+                                      ))
+                                : _customRepeatMonthDays.isEmpty))) ||
+                    (_customRepeatFrequency == 'WEEKLY' &&
+                        (_customRepeatInterval > 52 || _repeatDays.isEmpty)) ||
+                    (_customRepeatFrequency == 'DAILY' &&
+                        _customRepeatInterval > 365));
+            if (!_isTodo && invalidCustomRepeat) {
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
                   behavior: SnackBarBehavior.floating,
                   content: Text(
                     isJapanese
-                        ? '繰り返す曜日を1つ以上選択してください'
-                        : 'Select at least one weekday for this repeat.',
+                        ? '繰り返し設定を確認してください'
+                        : 'Check the custom repeat settings.',
                   ),
                 ),
               );
@@ -1118,7 +1260,7 @@ class _CalendarPageState extends State<CalendarPage> {
           Widget buildGroupedCard(List<Widget> children) {
             return Container(
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: themeColors.surface,
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Column(
@@ -1127,11 +1269,11 @@ class _CalendarPageState extends State<CalendarPage> {
                   for (int i = 0; i < children.length; i++) ...[
                     children[i],
                     if (i < children.length - 1)
-                      const Divider(
+                      Divider(
                         height: 1,
                         thickness: 0.5,
                         indent: 16,
-                        color: Color(0xFFE5E5EA),
+                        color: themeColors.hairline,
                       ),
                   ],
                 ],
@@ -1154,8 +1296,8 @@ class _CalendarPageState extends State<CalendarPage> {
                 ),
                 decoration: BoxDecoration(
                   color: isActive
-                      ? CupertinoColors.activeBlue.withOpacity(0.14)
-                      : const Color(0xFFEFEFF4),
+                      ? themeColors.accent.withOpacity(0.14)
+                    : themeColors.secondarySurface,
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Row(
@@ -1166,8 +1308,8 @@ class _CalendarPageState extends State<CalendarPage> {
                         icon,
                         size: 13,
                         color: isActive
-                            ? CupertinoColors.activeBlue
-                            : Colors.black87,
+                            ? themeColors.accent
+                            : themeColors.secondaryText,
                       ),
                       const SizedBox(width: 4),
                     ],
@@ -1177,8 +1319,8 @@ class _CalendarPageState extends State<CalendarPage> {
                         fontSize: 13,
                         fontWeight: FontWeight.w500,
                         color: isActive
-                            ? CupertinoColors.activeBlue
-                            : Colors.black87,
+                            ? themeColors.accent
+                            : themeColors.secondaryText,
                       ),
                     ),
                   ],
@@ -1203,7 +1345,7 @@ class _CalendarPageState extends State<CalendarPage> {
                   children: [
                     Text(
                       label,
-                      style: const TextStyle(fontSize: 15, color: Colors.black),
+                      style: TextStyle(fontSize: 15, color: themeColors.text),
                     ),
                     const SizedBox(height: 8),
                     Wrap(spacing: 6, runSpacing: 6, children: pills),
@@ -1217,7 +1359,7 @@ class _CalendarPageState extends State<CalendarPage> {
                 children: [
                   Text(
                     label,
-                    style: const TextStyle(fontSize: 15, color: Colors.black),
+                    style: TextStyle(fontSize: 15, color: themeColors.text),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
@@ -1277,7 +1419,7 @@ class _CalendarPageState extends State<CalendarPage> {
                 children: kSupportedTimezones
                     .map(
                       (tz) => Center(
-                        child: Text(tz, style: const TextStyle(fontSize: 16)),
+                        child: Text(tz, style: TextStyle(fontSize: 16)),
                       ),
                     )
                     .toList(),
@@ -1297,7 +1439,7 @@ class _CalendarPageState extends State<CalendarPage> {
               ),
               child: Container(
                 height: MediaQuery.of(context).size.height * 0.94,
-                color: const Color(0xFFF2F2F7),
+                color: themeColors.groupedBackground,
                 child: LayoutBuilder(
                   builder: (context, constraints) {
                     final bool isVeryNarrow = constraints.maxWidth < 365;
@@ -1336,8 +1478,8 @@ class _CalendarPageState extends State<CalendarPage> {
                                         Navigator.pop(context, false),
                                     child: Text(
                                       isJapanese ? 'キャンセル' : 'Cancel',
-                                      style: const TextStyle(
-                                        color: CupertinoColors.activeBlue,
+                                      style: TextStyle(
+                                        color: themeColors.accent,
                                         fontSize: 16,
                                       ),
                                     ),
@@ -1346,10 +1488,10 @@ class _CalendarPageState extends State<CalendarPage> {
                                     isEditing
                                         ? (isJapanese ? '予定を編集' : 'Edit Event')
                                         : (isJapanese ? '新規予定' : 'New Event'),
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 17,
                                       fontWeight: FontWeight.w600,
-                                      color: Colors.black,
+                                      color: themeColors.text,
                                     ),
                                   ),
                                   CupertinoButton(
@@ -1364,7 +1506,7 @@ class _CalendarPageState extends State<CalendarPage> {
                                       style: TextStyle(
                                         fontSize: 16,
                                         fontWeight: FontWeight.w600,
-                                        color: CupertinoColors.activeBlue,
+                                        color: themeColors.accent,
                                       ),
                                     ),
                                   ),
@@ -1373,7 +1515,7 @@ class _CalendarPageState extends State<CalendarPage> {
                             ],
                           ),
                         ),
-                        const Divider(
+                        Divider(
                           height: 1,
                           thickness: 0.5,
                           color: Color(0xFFD1D1D6),
@@ -1401,13 +1543,13 @@ class _CalendarPageState extends State<CalendarPage> {
                                     ),
                                     child: TextField(
                                       controller: _titleController,
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         fontSize: 16,
-                                        color: Colors.black,
+                                        color: themeColors.text,
                                       ),
                                       decoration: InputDecoration(
                                         hintText: isJapanese ? 'タイトル' : 'Title',
-                                        hintStyle: const TextStyle(
+                                        hintStyle: TextStyle(
                                           color:
                                               CupertinoColors.placeholderText,
                                         ),
@@ -1425,13 +1567,13 @@ class _CalendarPageState extends State<CalendarPage> {
                                       controller: _memoController,
                                       maxLines: 3,
                                       minLines: 1,
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         fontSize: 15,
-                                        color: Colors.black87,
+                                        color: themeColors.secondaryText,
                                       ),
                                       decoration: InputDecoration(
                                         hintText: isJapanese ? 'メモ' : 'Notes',
-                                        hintStyle: const TextStyle(
+                                        hintStyle: TextStyle(
                                           color:
                                               CupertinoColors.placeholderText,
                                         ),
@@ -1461,9 +1603,9 @@ class _CalendarPageState extends State<CalendarPage> {
                                                   isJapanese
                                                       ? 'To-Do リストに追加'
                                                       : 'Add to To-Do List',
-                                                  style: const TextStyle(
+                                                  style: TextStyle(
                                                     fontSize: 15,
-                                                    color: Colors.black,
+                                                    color: themeColors.text,
                                                   ),
                                                 ),
                                                 const SizedBox(height: 2),
@@ -1475,9 +1617,9 @@ class _CalendarPageState extends State<CalendarPage> {
                                                       : (isJapanese
                                                             ? '通常のカレンダー予定'
                                                             : 'Standard calendar event'),
-                                                  style: const TextStyle(
+                                                  style: TextStyle(
                                                     fontSize: 12,
-                                                    color: Colors.grey,
+                                                    color: themeColors.secondaryText,
                                                   ),
                                                 ),
                                               ],
@@ -1533,9 +1675,9 @@ class _CalendarPageState extends State<CalendarPage> {
                                                     ? '期限時刻を設定'
                                                     : 'Set Due Time')
                                               : (isJapanese ? '終日' : 'All-day'),
-                                          style: const TextStyle(
+                                          style: TextStyle(
                                             fontSize: 15,
-                                            color: Colors.black,
+                                            color: themeColors.text,
                                           ),
                                         ),
                                         CupertinoSwitch(
@@ -1914,7 +2056,7 @@ class _CalendarPageState extends State<CalendarPage> {
                                                           const SizedBox(
                                                             width: 8,
                                                           ),
-                                                          const Icon(
+                                                          Icon(
                                                             CupertinoIcons
                                                                 .checkmark,
                                                             size: 17,
@@ -1982,9 +2124,9 @@ class _CalendarPageState extends State<CalendarPage> {
                                           children: [
                                             Text(
                                               isJapanese ? '繰り返し' : 'Repeat',
-                                              style: const TextStyle(
+                                              style: TextStyle(
                                                 fontSize: 15,
-                                                color: Colors.black,
+                                                color: themeColors.text,
                                               ),
                                             ),
                                             Row(
@@ -1996,17 +2138,17 @@ class _CalendarPageState extends State<CalendarPage> {
                                                         ? _repeatType
                                                         : 'None',
                                                   ),
-                                                  style: const TextStyle(
+                                                  style: TextStyle(
                                                     fontSize: 15,
-                                                    color: Colors.grey,
+                                                    color: themeColors.secondaryText,
                                                   ),
                                                 ),
                                                 const SizedBox(width: 6),
-                                                const Icon(
+                                                Icon(
                                                   CupertinoIcons
                                                       .chevron_up_chevron_down,
                                                   size: 16,
-                                                  color: Colors.grey,
+                                                  color: themeColors.secondaryText,
                                                 ),
                                               ],
                                             ),
@@ -2016,85 +2158,646 @@ class _CalendarPageState extends State<CalendarPage> {
                                     ),
                                     if (_isRepeating &&
                                         _repeatType == 'CUSTOM') ...[
-                                      Padding(
-                                        padding: const EdgeInsets.fromLTRB(
-                                          12,
-                                          8,
-                                          12,
-                                          10,
+                                      CupertinoButton(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 16,
+                                          vertical: 10,
                                         ),
-                                        child: Row(
-                                          children: List.generate(
-                                            _repeatDayTokens.length,
-                                            (index) {
-                                              final token =
-                                                  _repeatDayTokens[index];
-                                              final isSelected = _repeatDays
-                                                  .contains(token);
-                                              final label = isJapanese
-                                                  ? _repeatDayLabelsJa[index]
-                                                  : _repeatDayLabelsEn[index];
-                                              return Expanded(
-                                                child: Padding(
-                                                  padding:
-                                                      const EdgeInsets.symmetric(
-                                                        horizontal: 2,
+                                        onPressed: () async {
+                                          final selected =
+                                              await showCupertinoModalPopup<
+                                                String
+                                              >(
+                                                context: context,
+                                                builder: (pickerContext) =>
+                                                    CupertinoActionSheet(
+                                                      title: Text(
+                                                        isJapanese
+                                                            ? '頻度'
+                                                            : 'Frequency',
                                                       ),
-                                                  child: GestureDetector(
-                                                    behavior:
-                                                        HitTestBehavior.opaque,
-                                                    onTap: () {
-                                                      setDialogState(() {
-                                                        if (isSelected) {
-                                                          _repeatDays.remove(
-                                                            token,
-                                                          );
-                                                        } else {
-                                                          _repeatDays.add(
-                                                            token,
-                                                          );
-                                                        }
-                                                      });
-                                                    },
-                                                    child: AnimatedContainer(
-                                                      duration: const Duration(
-                                                        milliseconds: 150,
-                                                      ),
-                                                      height: 34,
-                                                      decoration: BoxDecoration(
-                                                        color: isSelected
-                                                            ? const Color(
-                                                                0xFFFF3B30,
-                                                              )
-                                                            : const Color(
-                                                                0xFFF2F2F7,
+                                                      actions: _customRepeatFrequencies.map((
+                                                        frequency,
+                                                      ) {
+                                                        final label =
+                                                            switch (frequency) {
+                                                              'YEARLY' =>
+                                                                isJapanese
+                                                                    ? '毎年'
+                                                                    : 'Yearly',
+                                                              'MONTHLY' =>
+                                                                isJapanese
+                                                                    ? '毎月'
+                                                                    : 'Monthly',
+                                                              'WEEKLY' =>
+                                                                isJapanese
+                                                                    ? '毎週'
+                                                                    : 'Weekly',
+                                                              _ =>
+                                                                isJapanese
+                                                                    ? '毎日'
+                                                                    : 'Daily',
+                                                            };
+                                                        return CupertinoActionSheetAction(
+                                                          onPressed: () =>
+                                                              Navigator.pop(
+                                                                pickerContext,
+                                                                frequency,
                                                               ),
-                                                        borderRadius:
-                                                            BorderRadius.circular(
-                                                              18,
+                                                          child: Text(label),
+                                                        );
+                                                      }).toList(),
+                                                      cancelButton:
+                                                          CupertinoActionSheetAction(
+                                                            isDefaultAction:
+                                                                true,
+                                                            onPressed: () =>
+                                                                Navigator.pop(
+                                                                  pickerContext,
+                                                                ),
+                                                            child: Text(
+                                                              isJapanese
+                                                                  ? 'キャンセル'
+                                                                  : 'Cancel',
                                                             ),
-                                                      ),
-                                                      alignment:
-                                                          Alignment.center,
-                                                      child: Text(
-                                                        label,
-                                                        style: TextStyle(
-                                                          color: isSelected
-                                                              ? Colors.white
-                                                              : Colors.black87,
-                                                          fontSize: 12,
-                                                          fontWeight:
-                                                              FontWeight.w600,
-                                                        ),
-                                                      ),
+                                                          ),
                                                     ),
+                                              );
+                                          if (selected == null ||
+                                              !context.mounted) {
+                                            return;
+                                          }
+                                          setDialogState(
+                                            () => _customRepeatFrequency =
+                                                selected,
+                                          );
+                                        },
+                                        child: Row(
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.spaceBetween,
+                                          children: [
+                                            Text(
+                                              isJapanese ? '頻度' : 'Frequency',
+                                              style: TextStyle(
+                                                color: themeColors.text,
+                                                fontSize: 15,
+                                              ),
+                                            ),
+                                            Row(
+                                              children: [
+                                                Text(
+                                                  switch (_customRepeatFrequency) {
+                                                    'YEARLY' =>
+                                                      isJapanese
+                                                          ? '毎年'
+                                                          : 'Yearly',
+                                                    'MONTHLY' =>
+                                                      isJapanese
+                                                          ? '毎月'
+                                                          : 'Monthly',
+                                                    'WEEKLY' =>
+                                                      isJapanese
+                                                          ? '毎週'
+                                                          : 'Weekly',
+                                                    _ =>
+                                                      isJapanese
+                                                          ? '毎日'
+                                                          : 'Daily',
+                                                  },
+                                                  style: TextStyle(
+                                                    color: themeColors.secondaryText,
+                                                    fontSize: 15,
                                                   ),
                                                 ),
+                                                const SizedBox(width: 6),
+                                                Icon(
+                                                  CupertinoIcons
+                                                      .chevron_up_chevron_down,
+                                                  size: 16,
+                                                  color: themeColors.secondaryText,
+                                                ),
+                                              ],
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      CupertinoButton(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 16,
+                                          vertical: 10,
+                                        ),
+                                        onPressed: () async {
+                                          final maximum =
+                                              switch (_customRepeatFrequency) {
+                                                'YEARLY' => 100,
+                                                'MONTHLY' => 12,
+                                                'WEEKLY' => 52,
+                                                _ => 365,
+                                              };
+                                          final selected =
+                                              await _chooseCustomRepeatInterval(
+                                                context,
+                                                _customRepeatInterval,
+                                                maximum,
+                                                isJapanese,
+                                              );
+                                          if (selected == null ||
+                                              !context.mounted) {
+                                            return;
+                                          }
+                                          setDialogState(
+                                            () => _customRepeatInterval =
+                                                selected,
+                                          );
+                                        },
+                                        child: Row(
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.spaceBetween,
+                                          children: [
+                                            Text(
+                                              isJapanese ? '間隔' : 'Interval',
+                                              style: TextStyle(
+                                                color: themeColors.text,
+                                                fontSize: 15,
+                                              ),
+                                            ),
+                                            Text(
+                                              isJapanese
+                                                  ? '$_customRepeatInterval 回'
+                                                  : 'Every $_customRepeatInterval',
+                                              style: TextStyle(
+                                                color: themeColors.secondaryText,
+                                                fontSize: 15,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      if (_customRepeatFrequency == 'YEARLY')
+                                        CupertinoButton(
+                                          key: const ValueKey(
+                                            'custom-repeat-months',
+                                          ),
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 16,
+                                            vertical: 8,
+                                          ),
+                                          onPressed: () async {
+                                            final selected =
+                                                await showCustomRepeatMultiSelectSheet(
+                                                  context: context,
+                                                  title: isJapanese
+                                                      ? '月を選択'
+                                                      : 'Select Months',
+                                                  values: List<int>.generate(
+                                                    12,
+                                                    (index) => index + 1,
+                                                  ),
+                                                  labels: isJapanese
+                                                      ? _monthLabelsJa
+                                                      : _monthLabelsEn,
+                                                  initialSelection:
+                                                      _customRepeatMonths,
+                                                  columns: 3,
+                                                  isJapanese: isJapanese,
+                                                );
+                                            if (selected == null ||
+                                                !context.mounted) {
+                                              return;
+                                            }
+                                            setDialogState(
+                                              () => _customRepeatMonths =
+                                                  selected,
+                                            );
+                                          },
+                                          child: Row(
+                                            children: [
+                                              Expanded(
+                                                child: Column(
+                                                  crossAxisAlignment:
+                                                      CrossAxisAlignment.start,
+                                                  children: [
+                                                    Text(
+                                                      isJapanese ? '月' : 'Months',
+                                                      style: TextStyle(
+                                                        color: CupertinoColors
+                                                            .label
+                                                            .resolveFrom(context),
+                                                        fontSize: 15,
+                                                      ),
+                                                    ),
+                                                    const SizedBox(height: 4),
+                                                    Text(
+                                                      _customRepeatMonths.isEmpty
+                                                          ? (isJapanese
+                                                                ? '月を選択'
+                                                                : 'Select months')
+                                                          : _customRepeatSelectionSummary(
+                                                              _customRepeatMonths,
+                                                              isJapanese
+                                                                  ? _monthLabelsJa
+                                                                  : _monthLabelsEn,
+                                                            ),
+                                                      maxLines: 2,
+                                                      overflow:
+                                                          TextOverflow.ellipsis,
+                                                      style: TextStyle(
+                                                        color: CupertinoColors
+                                                            .secondaryLabel
+                                                            .resolveFrom(context),
+                                                        fontSize: 13,
+                                                      ),
+                                                    ),
+                                                  ],
+                                                ),
+                                              ),
+                                              const SizedBox(width: 8),
+                                              Icon(
+                                                CupertinoIcons.chevron_down,
+                                                size: 16,
+                                                color: CupertinoColors
+                                                    .secondaryLabel
+                                                    .resolveFrom(context),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      if (_customRepeatFrequency == 'MONTHLY')
+                                        Padding(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 16,
+                                            vertical: 8,
+                                          ),
+                                          child: CupertinoSegmentedControl<bool>(
+                                            groupValue:
+                                                _customRepeatMonthlyUsesWeekday,
+                                            children: {
+                                              false: Padding(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                      horizontal: 8,
+                                                    ),
+                                                child: Text(
+                                                  isJapanese
+                                                      ? '日付'
+                                                      : 'Days of month',
+                                                ),
+                                              ),
+                                              true: Padding(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                      horizontal: 8,
+                                                    ),
+                                                child: Text(
+                                                  isJapanese ? '曜日' : 'Weekday',
+                                                ),
+                                              ),
+                                            },
+                                            onValueChanged: (value) {
+                                              setDialogState(
+                                                () =>
+                                                    _customRepeatMonthlyUsesWeekday =
+                                                        value,
                                               );
                                             },
                                           ),
                                         ),
-                                      ),
+                                      if (_customRepeatFrequency == 'MONTHLY' &&
+                                          !_customRepeatMonthlyUsesWeekday)
+                                        CupertinoButton(
+                                          key: const ValueKey(
+                                            'custom-repeat-month-days',
+                                          ),
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 16,
+                                            vertical: 8,
+                                          ),
+                                          onPressed: () async {
+                                            final dayLabels =
+                                                List<String>.generate(
+                                                  31,
+                                                  (index) => '${index + 1}',
+                                                );
+                                            final selected =
+                                                await showCustomRepeatMultiSelectSheet(
+                                                  context: context,
+                                                  title: isJapanese
+                                                      ? '日付を選択'
+                                                      : 'Select Days',
+                                                  values: List<int>.generate(
+                                                    31,
+                                                    (index) => index + 1,
+                                                  ),
+                                                  labels: dayLabels,
+                                                  initialSelection:
+                                                      _customRepeatMonthDays,
+                                                  columns: 7,
+                                                  isJapanese: isJapanese,
+                                                );
+                                            if (selected == null ||
+                                                !context.mounted) {
+                                              return;
+                                            }
+                                            setDialogState(
+                                              () => _customRepeatMonthDays =
+                                                  selected,
+                                            );
+                                          },
+                                          child: Row(
+                                            children: [
+                                              Expanded(
+                                                child: Column(
+                                                  crossAxisAlignment:
+                                                      CrossAxisAlignment.start,
+                                                  children: [
+                                                    Text(
+                                                      isJapanese
+                                                          ? '日付'
+                                                          : 'Days of month',
+                                                      style: TextStyle(
+                                                        color: CupertinoColors
+                                                            .label
+                                                            .resolveFrom(context),
+                                                        fontSize: 15,
+                                                      ),
+                                                    ),
+                                                    const SizedBox(height: 4),
+                                                    Text(
+                                                      _customRepeatMonthDays
+                                                              .isEmpty
+                                                          ? (isJapanese
+                                                                ? '日付を選択'
+                                                                : 'Select days')
+                                                          : _customRepeatSelectionSummary(
+                                                              _customRepeatMonthDays,
+                                                              List<String>.generate(
+                                                                31,
+                                                                (index) =>
+                                                                    '${index + 1}',
+                                                              ),
+                                                            ),
+                                                      maxLines: 1,
+                                                      overflow:
+                                                          TextOverflow.ellipsis,
+                                                      style: TextStyle(
+                                                        color: CupertinoColors
+                                                            .secondaryLabel
+                                                            .resolveFrom(context),
+                                                        fontSize: 13,
+                                                      ),
+                                                    ),
+                                                  ],
+                                                ),
+                                              ),
+                                              const SizedBox(width: 8),
+                                              Icon(
+                                                CupertinoIcons.chevron_down,
+                                                size: 16,
+                                                color: CupertinoColors
+                                                    .secondaryLabel
+                                                    .resolveFrom(context),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      if (_customRepeatFrequency == 'MONTHLY' &&
+                                          _customRepeatMonthlyUsesWeekday)
+                                        Padding(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 16,
+                                            vertical: 4,
+                                          ),
+                                          child: Row(
+                                            children: [
+                                              Expanded(
+                                                child: CupertinoButton(
+                                                  padding:
+                                                      const EdgeInsets.symmetric(
+                                                        vertical: 8,
+                                                      ),
+                                                  onPressed: () async {
+                                                    final selected = await showCupertinoModalPopup<int>(
+                                                      context: context,
+                                                      builder: (pickerContext) => CupertinoActionSheet(
+                                                        title: Text(
+                                                          isJapanese
+                                                              ? '月の週'
+                                                              : 'Week of month',
+                                                        ),
+                                                        actions: List<Widget>.generate(4, (
+                                                          index,
+                                                        ) {
+                                                          final week =
+                                                              index + 1;
+                                                          return CupertinoActionSheetAction(
+                                                            onPressed: () =>
+                                                                Navigator.pop(
+                                                                  pickerContext,
+                                                                  week,
+                                                                ),
+                                                            child: Text(
+                                                              isJapanese
+                                                                  ? '第$week週'
+                                                                  : '$week${week == 1
+                                                                        ? 'st'
+                                                                        : week == 2
+                                                                        ? 'nd'
+                                                                        : week == 3
+                                                                        ? 'rd'
+                                                                        : 'th'}',
+                                                            ),
+                                                          );
+                                                        }),
+                                                        cancelButton:
+                                                            CupertinoActionSheetAction(
+                                                              onPressed: () =>
+                                                                  Navigator.pop(
+                                                                    pickerContext,
+                                                                  ),
+                                                              child: Text(
+                                                                isJapanese
+                                                                    ? 'キャンセル'
+                                                                    : 'Cancel',
+                                                              ),
+                                                            ),
+                                                      ),
+                                                    );
+                                                    if (selected != null &&
+                                                        context.mounted) {
+                                                      setDialogState(
+                                                        () =>
+                                                            _customRepeatWeekOfMonth =
+                                                                selected,
+                                                      );
+                                                    }
+                                                  },
+                                                  child: Text(
+                                                    isJapanese
+                                                        ? '第$_customRepeatWeekOfMonth週'
+                                                        : '$_customRepeatWeekOfMonth${_customRepeatWeekOfMonth == 1
+                                                              ? 'st'
+                                                              : _customRepeatWeekOfMonth == 2
+                                                              ? 'nd'
+                                                              : _customRepeatWeekOfMonth == 3
+                                                              ? 'rd'
+                                                              : 'th'} week',
+                                                  ),
+                                                ),
+                                              ),
+                                              Expanded(
+                                                child: CupertinoButton(
+                                                  padding:
+                                                      const EdgeInsets.symmetric(
+                                                        vertical: 8,
+                                                      ),
+                                                  onPressed: () async {
+                                                    final selected = await showCupertinoModalPopup<String>(
+                                                      context: context,
+                                                      builder: (pickerContext) => CupertinoActionSheet(
+                                                        title: Text(
+                                                          isJapanese
+                                                              ? '曜日'
+                                                              : 'Day of week',
+                                                        ),
+                                                        actions: List<Widget>.generate(
+                                                          _repeatDayTokens
+                                                              .length,
+                                                          (
+                                                            index,
+                                                          ) => CupertinoActionSheetAction(
+                                                            onPressed: () =>
+                                                                Navigator.pop(
+                                                                  pickerContext,
+                                                                  _repeatDayTokens[index],
+                                                                ),
+                                                            child: Text(
+                                                              isJapanese
+                                                                  ? _repeatDayLabelsJa[index]
+                                                                  : _repeatDayLabelsEn[index],
+                                                            ),
+                                                          ),
+                                                        ),
+                                                        cancelButton:
+                                                            CupertinoActionSheetAction(
+                                                              onPressed: () =>
+                                                                  Navigator.pop(
+                                                                    pickerContext,
+                                                                  ),
+                                                              child: Text(
+                                                                isJapanese
+                                                                    ? 'キャンセル'
+                                                                    : 'Cancel',
+                                                              ),
+                                                            ),
+                                                      ),
+                                                    );
+                                                    if (selected != null &&
+                                                        context.mounted) {
+                                                      setDialogState(
+                                                        () =>
+                                                            _customRepeatWeekday =
+                                                                selected,
+                                                      );
+                                                    }
+                                                  },
+                                                  child: Text(
+                                                    isJapanese
+                                                        ? _repeatDayLabelsJa[_repeatDayTokens
+                                                              .indexOf(
+                                                                _customRepeatWeekday,
+                                                              )]
+                                                        : _repeatDayLabelsEn[_repeatDayTokens
+                                                              .indexOf(
+                                                                _customRepeatWeekday,
+                                                              )],
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      if (_customRepeatFrequency == 'WEEKLY')
+                                        Padding(
+                                          padding: const EdgeInsets.fromLTRB(
+                                            12,
+                                            8,
+                                            12,
+                                            10,
+                                          ),
+                                          child: Row(
+                                            children: List.generate(
+                                              _repeatDayTokens.length,
+                                              (index) {
+                                                final token =
+                                                    _repeatDayTokens[index];
+                                                final isSelected = _repeatDays
+                                                    .contains(token);
+                                                final label = isJapanese
+                                                    ? _repeatDayLabelsJa[index]
+                                                    : _repeatDayLabelsEn[index];
+                                                return Expanded(
+                                                  child: Padding(
+                                                    padding:
+                                                        const EdgeInsets.symmetric(
+                                                          horizontal: 2,
+                                                        ),
+                                                    child: GestureDetector(
+                                                      behavior: HitTestBehavior
+                                                          .opaque,
+                                                      onTap: () {
+                                                        setDialogState(() {
+                                                          if (isSelected) {
+                                                            _repeatDays.remove(
+                                                              token,
+                                                            );
+                                                          } else {
+                                                            _repeatDays.add(
+                                                              token,
+                                                            );
+                                                          }
+                                                        });
+                                                      },
+                                                      child: AnimatedContainer(
+                                                        duration:
+                                                            const Duration(
+                                                              milliseconds: 150,
+                                                            ),
+                                                        height: 34,
+                                                        decoration: BoxDecoration(
+                                                          color: isSelected
+                                                              ? const Color(
+                                                                  0xFFFF3B30,
+                                                                )
+                                                              : const Color(
+                                                                  0xFFF2F2F7,
+                                                                ),
+                                                          borderRadius:
+                                                              BorderRadius.circular(
+                                                                18,
+                                                              ),
+                                                        ),
+                                                        alignment:
+                                                            Alignment.center,
+                                                        child: Text(
+                                                          label,
+                                                          style: TextStyle(
+                                                            color: isSelected
+                                                                ? themeColors.surface
+                                                                : Colors
+                                                                      .black87,
+                                                            fontSize: 12,
+                                                            fontWeight:
+                                                                FontWeight.w600,
+                                                          ),
+                                                        ),
+                                                      ),
+                                                    ),
+                                                  ),
+                                                );
+                                              },
+                                            ),
+                                          ),
+                                        ),
                                     ],
                                     if (_isRepeating) ...[
                                       Padding(
@@ -2110,9 +2813,9 @@ class _CalendarPageState extends State<CalendarPage> {
                                               isJapanese
                                                   ? '繰り返し終了日'
                                                   : 'End Repeat',
-                                              style: const TextStyle(
+                                              style: TextStyle(
                                                 fontSize: 15,
-                                                color: Colors.black,
+                                                color: themeColors.text,
                                               ),
                                             ),
                                             CupertinoSwitch(
@@ -2227,7 +2930,7 @@ class _CalendarPageState extends State<CalendarPage> {
                                                         const SizedBox(
                                                           width: 8,
                                                         ),
-                                                        const Icon(
+                                                        Icon(
                                                           CupertinoIcons
                                                               .checkmark,
                                                           size: 17,
@@ -2288,9 +2991,9 @@ class _CalendarPageState extends State<CalendarPage> {
                                         children: [
                                           Text(
                                             isJapanese ? 'カレンダー種類' : 'Calendar',
-                                            style: const TextStyle(
+                                            style: TextStyle(
                                               fontSize: 15,
-                                              color: Colors.black,
+                                              color: themeColors.text,
                                             ),
                                           ),
                                           Row(
@@ -2312,17 +3015,17 @@ class _CalendarPageState extends State<CalendarPage> {
                                                   _eventType,
                                                   isJapanese,
                                                 ),
-                                                style: const TextStyle(
+                                                style: TextStyle(
                                                   fontSize: 15,
-                                                  color: Colors.black87,
+                                                  color: themeColors.secondaryText,
                                                 ),
                                               ),
                                               const SizedBox(width: 6),
-                                              const Icon(
+                                              Icon(
                                                 CupertinoIcons
                                                     .chevron_up_chevron_down,
                                                 size: 16,
-                                                color: Colors.grey,
+                                                color: themeColors.secondaryText,
                                               ),
                                             ],
                                           ),
@@ -2344,9 +3047,9 @@ class _CalendarPageState extends State<CalendarPage> {
                                         ),
                                         child: Row(
                                           children: [
-                                            const Icon(
+                                            Icon(
                                               CupertinoIcons.briefcase_fill,
-                                              color: Color(0xFFFF3B30),
+                                              color: themeColors.accent,
                                               size: 18,
                                             ),
                                             const SizedBox(width: 10),
@@ -2356,17 +3059,17 @@ class _CalendarPageState extends State<CalendarPage> {
                                                     (isJapanese
                                                         ? '勤務先を選択'
                                                         : 'Select Job'),
-                                                style: const TextStyle(
+                                                style: TextStyle(
                                                   fontSize: 15,
-                                                  color: Colors.black87,
+                                                  color: themeColors.secondaryText,
                                                 ),
                                               ),
                                             ),
-                                            const Icon(
+                                            Icon(
                                               CupertinoIcons
                                                   .chevron_up_chevron_down,
                                               size: 16,
-                                              color: Colors.grey,
+                                              color: themeColors.secondaryText,
                                             ),
                                           ],
                                         ),
@@ -2388,9 +3091,9 @@ class _CalendarPageState extends State<CalendarPage> {
                                                 isJapanese
                                                     ? 'このシフトの給与額'
                                                     : 'Shift Salary',
-                                                style: const TextStyle(
+                                                style: TextStyle(
                                                   fontSize: 15,
-                                                  color: Colors.black,
+                                                  color: themeColors.text,
                                                 ),
                                               ),
                                             ),
@@ -2398,8 +3101,8 @@ class _CalendarPageState extends State<CalendarPage> {
                                               _activeSettings.currency == 'JPY'
                                                   ? '¥'
                                                   : '\$',
-                                              style: const TextStyle(
-                                                color: Colors.black54,
+                                              style: TextStyle(
+                                                color: themeColors.secondaryText,
                                               ),
                                             ),
                                             const SizedBox(width: 6),
@@ -2442,9 +3145,9 @@ class _CalendarPageState extends State<CalendarPage> {
                                                 isJapanese
                                                     ? '休憩時間'
                                                     : 'Break Time',
-                                                style: const TextStyle(
+                                                style: TextStyle(
                                                   fontSize: 15,
-                                                  color: Colors.black,
+                                                  color: themeColors.text,
                                                 ),
                                               ),
                                               Row(
@@ -2453,17 +3156,17 @@ class _CalendarPageState extends State<CalendarPage> {
                                                     isJapanese
                                                         ? '$_breakMinutes分'
                                                         : '$_breakMinutes min',
-                                                    style: const TextStyle(
+                                                    style: TextStyle(
                                                       fontSize: 15,
-                                                      color: Colors.black54,
+                                                      color: themeColors.secondaryText,
                                                     ),
                                                   ),
                                                   const SizedBox(width: 6),
-                                                  const Icon(
+                                                  Icon(
                                                     CupertinoIcons
                                                         .chevron_up_chevron_down,
                                                     size: 16,
-                                                    color: Colors.grey,
+                                                    color: themeColors.secondaryText,
                                                   ),
                                                 ],
                                               ),
@@ -2483,9 +3186,9 @@ class _CalendarPageState extends State<CalendarPage> {
                                                 isJapanese
                                                     ? '天引き'
                                                     : 'Deduction',
-                                                style: const TextStyle(
+                                                style: TextStyle(
                                                   fontSize: 15,
-                                                  color: Colors.black,
+                                                  color: themeColors.text,
                                                 ),
                                               ),
                                             ),
@@ -2493,8 +3196,8 @@ class _CalendarPageState extends State<CalendarPage> {
                                               _activeSettings.currency == 'JPY'
                                                   ? '¥'
                                                   : '\$',
-                                              style: const TextStyle(
-                                                color: Colors.black54,
+                                              style: TextStyle(
+                                                color: themeColors.secondaryText,
                                               ),
                                             ),
                                             const SizedBox(width: 6),
@@ -2532,9 +3235,9 @@ class _CalendarPageState extends State<CalendarPage> {
                                                 isJapanese
                                                     ? '手当設定'
                                                     : 'Allowance',
-                                                style: const TextStyle(
+                                                style: TextStyle(
                                                   fontSize: 15,
-                                                  color: Colors.black,
+                                                  color: themeColors.text,
                                                 ),
                                               ),
                                               Row(
@@ -2558,17 +3261,17 @@ class _CalendarPageState extends State<CalendarPage> {
                                                             ? 'なし'
                                                             : 'None',
                                                     },
-                                                    style: const TextStyle(
+                                                    style: TextStyle(
                                                       fontSize: 15,
-                                                      color: Colors.black54,
+                                                      color: themeColors.secondaryText,
                                                     ),
                                                   ),
                                                   const SizedBox(width: 6),
-                                                  const Icon(
+                                                  Icon(
                                                     CupertinoIcons
                                                         .chevron_up_chevron_down,
                                                     size: 16,
-                                                    color: Colors.grey,
+                                                    color: themeColors.secondaryText,
                                                   ),
                                                 ],
                                               ),
@@ -2588,9 +3291,9 @@ class _CalendarPageState extends State<CalendarPage> {
                                                 isJapanese
                                                     ? '手当金額'
                                                     : 'Allowance Amount',
-                                                style: const TextStyle(
+                                                style: TextStyle(
                                                   fontSize: 15,
-                                                  color: Colors.black,
+                                                  color: themeColors.text,
                                                 ),
                                               ),
                                             ),
@@ -2598,8 +3301,8 @@ class _CalendarPageState extends State<CalendarPage> {
                                               _activeSettings.currency == 'JPY'
                                                   ? '¥'
                                                   : '\$',
-                                              style: const TextStyle(
-                                                color: Colors.black54,
+                                              style: TextStyle(
+                                                color: themeColors.secondaryText,
                                               ),
                                             ),
                                             const SizedBox(width: 6),
@@ -2646,9 +3349,9 @@ class _CalendarPageState extends State<CalendarPage> {
                                                 isJapanese
                                                     ? '通知'
                                                     : 'Notification',
-                                                style: const TextStyle(
+                                                style: TextStyle(
                                                   fontSize: 15,
-                                                  color: Colors.black,
+                                                  color: themeColors.text,
                                                 ),
                                               ),
                                               if (!_activeSettings
@@ -2663,9 +3366,9 @@ class _CalendarPageState extends State<CalendarPage> {
                                                     isJapanese
                                                         ? '※設定画面の通知がOFFのため通知されません'
                                                         : 'Global notifications are OFF in Settings',
-                                                    style: const TextStyle(
+                                                    style: TextStyle(
                                                       fontSize: 11,
-                                                      color: Color(0xFFFF3B30),
+                                                      color: themeColors.accent,
                                                     ),
                                                   ),
                                                 ),
@@ -2770,7 +3473,7 @@ class _CalendarPageState extends State<CalendarPage> {
                                                               const SizedBox(
                                                                 width: 8,
                                                               ),
-                                                              const Icon(
+                                                              Icon(
                                                                 CupertinoIcons
                                                                     .checkmark,
                                                                 size: 17,
@@ -2819,9 +3522,9 @@ class _CalendarPageState extends State<CalendarPage> {
                                                   isJapanese
                                                       ? '通知タイミング'
                                                       : 'Alert',
-                                                  style: const TextStyle(
+                                                  style: TextStyle(
                                                     fontSize: 15,
-                                                    color: Colors.black,
+                                                    color: themeColors.text,
                                                   ),
                                                 ),
                                                 Row(
@@ -2830,17 +3533,17 @@ class _CalendarPageState extends State<CalendarPage> {
                                                   children: [
                                                     Text(
                                                       alertLabel(currentMins),
-                                                      style: const TextStyle(
+                                                      style: TextStyle(
                                                         fontSize: 14,
-                                                        color: Colors.grey,
+                                                        color: themeColors.secondaryText,
                                                       ),
                                                     ),
                                                     const SizedBox(width: 6),
-                                                    const Icon(
+                                                    Icon(
                                                       CupertinoIcons
                                                           .chevron_up_chevron_down,
                                                       size: 16,
-                                                      color: Colors.grey,
+                                                      color: themeColors.secondaryText,
                                                     ),
                                                   ],
                                                 ),
@@ -3011,8 +3714,51 @@ class _CalendarPageState extends State<CalendarPage> {
       'isAllDay': _isTodo ? !_setDueTime : _isAllDay,
       'isRepeating': _isTodo ? false : _isRepeating,
       'repeatType': (_isTodo || !_isRepeating) ? 'None' : _repeatType,
-      'repeatDays': !_isTodo && _isRepeating && _repeatType == 'CUSTOM'
+      'repeatDays':
+          !_isTodo &&
+              _isRepeating &&
+              _repeatType == 'CUSTOM' &&
+              _customRepeatFrequency == 'WEEKLY'
           ? _repeatDayTokens.where(_repeatDays.contains).join(',')
+          : null,
+      'customRepeatFrequency':
+          !_isTodo && _isRepeating && _repeatType == 'CUSTOM'
+          ? _customRepeatFrequency
+          : null,
+      'customRepeatInterval':
+          !_isTodo && _isRepeating && _repeatType == 'CUSTOM'
+          ? _customRepeatInterval
+          : null,
+      'customRepeatMonths':
+          !_isTodo &&
+              _isRepeating &&
+              _repeatType == 'CUSTOM' &&
+              _customRepeatFrequency == 'YEARLY'
+          ? (_customRepeatMonths.toList()..sort()).join(',')
+          : null,
+      'customRepeatMonthDays':
+          !_isTodo &&
+              _isRepeating &&
+              _repeatType == 'CUSTOM' &&
+              _customRepeatFrequency == 'MONTHLY' &&
+              !_customRepeatMonthlyUsesWeekday
+          ? (_customRepeatMonthDays.toList()..sort()).join(',')
+          : null,
+      'customRepeatWeekOfMonth':
+          !_isTodo &&
+              _isRepeating &&
+              _repeatType == 'CUSTOM' &&
+              _customRepeatFrequency == 'MONTHLY' &&
+              _customRepeatMonthlyUsesWeekday
+          ? _customRepeatWeekOfMonth
+          : null,
+      'customRepeatWeekday':
+          !_isTodo &&
+              _isRepeating &&
+              _repeatType == 'CUSTOM' &&
+              _customRepeatFrequency == 'MONTHLY' &&
+              _customRepeatMonthlyUsesWeekday
+          ? _customRepeatWeekday
           : null,
       'endOn': (!_isTodo && _isRepeating) ? _endOn : false,
       'repeatEndOn': (!_isTodo && _isRepeating && _endOn)
@@ -3103,8 +3849,9 @@ class _CalendarPageState extends State<CalendarPage> {
     int selectedHour = initialTime.hour;
     int selectedMinute = initialTime.minute;
 
-    const appleRed = Color(0xFFFF3B30);
-    const appleGroupedBg = Color(0xFFF2F2F7);
+    final themeColors = AppThemePalette.of(context);
+    final appleRed = themeColors.accent;
+    final appleGroupedBg = themeColors.groupedBackground;
 
     final result = await showCupertinoDialog<TimeOfDay>(
       context: context,
@@ -3137,7 +3884,7 @@ class _CalendarPageState extends State<CalendarPage> {
                       borderRadius: BorderRadius.circular(16),
                       boxShadow: [
                         BoxShadow(
-                          color: Colors.black.withOpacity(0.18),
+                          color: themeColors.text.withOpacity(0.18),
                           blurRadius: 24,
                           offset: const Offset(0, 8),
                         ),
@@ -3151,8 +3898,8 @@ class _CalendarPageState extends State<CalendarPage> {
                             horizontal: 8,
                             vertical: 4,
                           ),
-                          decoration: const BoxDecoration(
-                            color: Colors.white,
+                          decoration: BoxDecoration(
+                            color: themeColors.surface,
                             borderRadius: BorderRadius.vertical(
                               top: Radius.circular(16),
                             ),
@@ -3164,17 +3911,17 @@ class _CalendarPageState extends State<CalendarPage> {
                                 onPressed: () => Navigator.of(ctx).pop(null),
                                 child: Text(
                                   isJa ? 'キャンセル' : 'Cancel',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     color: Color(0xFF8E8E93),
                                   ),
                                 ),
                               ),
                               Text(
                                 isJa ? '時間を選択' : 'Select Time',
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 16,
                                   fontWeight: FontWeight.w600,
-                                  color: Colors.black,
+                                  color: themeColors.text,
                                   decoration: TextDecoration.none,
                                 ),
                               ),
@@ -3194,7 +3941,7 @@ class _CalendarPageState extends State<CalendarPage> {
                                 },
                                 child: Text(
                                   isJa ? '完了' : 'Done',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     color: appleRed,
                                     fontWeight: FontWeight.w600,
                                   ),
@@ -3218,9 +3965,10 @@ class _CalendarPageState extends State<CalendarPage> {
                                   FilteringTextInputFormatter.digitsOnly,
                                   LengthLimitingTextInputFormatter(2),
                                 ],
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 32,
                                   fontWeight: FontWeight.bold,
+                                  color: themeColors.text,
                                 ),
                                 padding: const EdgeInsets.symmetric(
                                   vertical: 12,
@@ -3235,17 +3983,19 @@ class _CalendarPageState extends State<CalendarPage> {
                                 },
                               ),
                             ),
-                            const Padding(
-                              padding: EdgeInsets.symmetric(horizontal: 10),
-                              child: Text(
-                                ':',
-                                style: TextStyle(
-                                  fontSize: 32,
-                                  fontWeight: FontWeight.bold,
-                                  color: Colors.black,
-                                  decoration: TextDecoration.none,
-                                ),
+                            Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                            ),
+                            child: Text(
+                              ':',
+                              style: TextStyle(
+                                fontSize: 32,
+                                fontWeight: FontWeight.bold,
+                                color: themeColors.text,
+                                decoration: TextDecoration.none,
                               ),
+                            ),
                             ),
                             SizedBox(
                               width: 84,
@@ -3257,9 +4007,10 @@ class _CalendarPageState extends State<CalendarPage> {
                                   FilteringTextInputFormatter.digitsOnly,
                                   LengthLimitingTextInputFormatter(2),
                                 ],
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 32,
                                   fontWeight: FontWeight.bold,
+                                  color: themeColors.text,
                                 ),
                                 padding: const EdgeInsets.symmetric(
                                   vertical: 12,
@@ -3286,7 +4037,7 @@ class _CalendarPageState extends State<CalendarPage> {
                                 horizontal: 14,
                                 vertical: 6,
                               ),
-                              color: active ? appleRed : Colors.white,
+                              color: active ? appleRed : themeColors.surface,
                               borderRadius: BorderRadius.circular(20),
                               onPressed: () => setMinutePreset(m),
                               child: Text(
@@ -3294,7 +4045,9 @@ class _CalendarPageState extends State<CalendarPage> {
                                 style: TextStyle(
                                   fontSize: 14,
                                   fontWeight: FontWeight.w600,
-                                  color: active ? Colors.white : Colors.black,
+                                  color: active
+                                      ? themeColors.onAccent
+                                      : themeColors.text,
                                 ),
                               ),
                             );
@@ -3335,12 +4088,13 @@ class _CalendarPageState extends State<CalendarPage> {
 
   @override
   Widget build(BuildContext context) {
-    const Color appleRed = Color(0xFFFF3B30);
-    const Color appleBg = Color(0xFFFFFFFF);
-    const Color appleGroupedBg = Color(0xFFF2F2F7);
-    const Color appleHairline = Color(0xFFE5E5EA);
-    const Color appleSecondaryLabel = Color(0xFF8E8E93);
-    const Color appleDarkCircle = Color(0xFF1C1C1E);
+    final themeColors = AppThemePalette.of(context);
+    final appleRed = themeColors.accent;
+    final appleBg = themeColors.pageBackground;
+    final appleGroupedBg = themeColors.groupedBackground;
+    final appleHairline = themeColors.hairline;
+    final appleSecondaryLabel = themeColors.secondaryText;
+    final appleSurface = themeColors.surface;
 
     String localQuery = '';
     bool isSearchByName = true;
@@ -3379,7 +4133,7 @@ class _CalendarPageState extends State<CalendarPage> {
       await showMenu(
         context: context,
         position: position,
-        color: Colors.white,
+        color: appleSurface,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         items: [
           PopupMenuItem(
@@ -3415,19 +4169,19 @@ class _CalendarPageState extends State<CalendarPage> {
                                 ? TextField(
                                     controller: searchController,
                                     autofocus: true,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 14,
-                                      color: Colors.black,
+                                      color: themeColors.text,
                                     ),
                                     decoration: InputDecoration(
                                       hintText: isJapanese
                                           ? 'タイトルで検索...'
                                           : 'Search by title...',
-                                      hintStyle: const TextStyle(
+                                      hintStyle: TextStyle(
                                         fontSize: 13,
                                         color: CupertinoColors.placeholderText,
                                       ),
-                                      prefixIcon: const Icon(
+                                      prefixIcon: Icon(
                                         CupertinoIcons.search,
                                         size: 16,
                                         color: appleSecondaryLabel,
@@ -3446,7 +4200,7 @@ class _CalendarPageState extends State<CalendarPage> {
                                                   () => localQuery = '',
                                                 );
                                               },
-                                              child: const Icon(
+                                              child: Icon(
                                                 CupertinoIcons
                                                     .clear_thick_circled,
                                                 size: 16,
@@ -3523,7 +4277,7 @@ class _CalendarPageState extends State<CalendarPage> {
                                                         const SizedBox(
                                                           width: 8,
                                                         ),
-                                                        const Icon(
+                                                        Icon(
                                                           CupertinoIcons
                                                               .checkmark,
                                                           size: 16,
@@ -3595,11 +4349,11 @@ class _CalendarPageState extends State<CalendarPage> {
                                                 color: localQuery.isEmpty
                                                     ? CupertinoColors
                                                           .placeholderText
-                                                    : Colors.black,
+                                                    : themeColors.text,
                                               ),
                                             ),
                                           ),
-                                          const Icon(
+                                          Icon(
                                             CupertinoIcons
                                                 .chevron_up_chevron_down,
                                             size: 14,
@@ -3622,9 +4376,9 @@ class _CalendarPageState extends State<CalendarPage> {
                                 ),
                                 child: Text(
                                   isJapanese ? 'タイトル' : 'Title',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 11,
-                                    color: Colors.black,
+                                    color: themeColors.text,
                                   ),
                                 ),
                               ),
@@ -3635,9 +4389,9 @@ class _CalendarPageState extends State<CalendarPage> {
                                 ),
                                 child: Text(
                                   isJapanese ? '種類' : 'Type',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 11,
-                                    color: Colors.black,
+                                    color: themeColors.text,
                                   ),
                                 ),
                               ),
@@ -3656,14 +4410,14 @@ class _CalendarPageState extends State<CalendarPage> {
                       ),
                       if (localQuery.isNotEmpty && suggestions.isNotEmpty) ...[
                         const SizedBox(height: 8),
-                        const Divider(height: 1),
+                        Divider(height: 1),
                         Container(
                           constraints: const BoxConstraints(maxHeight: 180),
                           child: ListView.separated(
                             shrinkWrap: true,
                             itemCount: suggestions.length,
                             separatorBuilder: (_, __) =>
-                                const Divider(height: 1),
+                                Divider(height: 1),
                             itemBuilder: (context, index) {
                               final event = suggestions[index];
                               return ListTile(
@@ -3681,9 +4435,9 @@ class _CalendarPageState extends State<CalendarPage> {
                                 ),
                                 title: Text(
                                   event.title,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 14,
-                                    color: Colors.black,
+                                    color: themeColors.text,
                                     fontWeight: FontWeight.w500,
                                   ),
                                   overflow: TextOverflow.ellipsis,
@@ -3692,7 +4446,7 @@ class _CalendarPageState extends State<CalendarPage> {
                                   DateFormat(
                                     isJapanese ? 'yyyy/MM/dd' : 'yyyy-MM-dd',
                                   ).format(event.displayEffectiveTime),
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 12,
                                     color: appleSecondaryLabel,
                                   ),
@@ -3719,13 +4473,13 @@ class _CalendarPageState extends State<CalendarPage> {
                       ],
                       if (localQuery.isNotEmpty && suggestions.isEmpty) ...[
                         const SizedBox(height: 8),
-                        const Divider(height: 1),
+                        Divider(height: 1),
                         SizedBox(
                           height: 40,
                           child: Center(
                             child: Text(
                               isJapanese ? '予定が見つかりません' : 'No matching events',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 13,
                                 color: appleSecondaryLabel,
                               ),
@@ -3762,7 +4516,7 @@ class _CalendarPageState extends State<CalendarPage> {
         nonCalendarTitle = isJapanese ? '設定' : 'Settings';
 
       return Container(
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           color: appleBg,
           border: Border(bottom: BorderSide(color: appleHairline, width: 0.5)),
         ),
@@ -3784,9 +4538,9 @@ class _CalendarPageState extends State<CalendarPage> {
                   padding: EdgeInsets.only(
                     bottom: (activeTab == 'calendar' && _isYearView) ? 0 : 6,
                   ),
-                  child: const Row(
+                  child: Row(
                     children: [
-                      Icon(CupertinoIcons.calendar, size: 16, color: appleRed),
+                    Icon(CupertinoIcons.calendar, size: 16, color: appleRed),
                       SizedBox(width: 6),
                       Text(
                         'Schedule Calendar',
@@ -3794,7 +4548,7 @@ class _CalendarPageState extends State<CalendarPage> {
                           fontSize: 15,
                           fontWeight: FontWeight.w700,
                           letterSpacing: 0.2,
-                          color: Colors.black,
+                          color: themeColors.text,
                         ),
                       ),
                     ],
@@ -3823,7 +4577,7 @@ class _CalendarPageState extends State<CalendarPage> {
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              const Icon(
+                              Icon(
                                 CupertinoIcons.chevron_left,
                                 size: 15,
                                 color: appleRed,
@@ -3831,7 +4585,7 @@ class _CalendarPageState extends State<CalendarPage> {
                               const SizedBox(width: 2),
                               Text(
                                 isJapanese ? '$yearText年' : yearText,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 16,
                                   fontWeight: FontWeight.w600,
                                   color: appleRed,
@@ -3842,7 +4596,7 @@ class _CalendarPageState extends State<CalendarPage> {
                         ),
                       ),
                       SizedBox(width: isCompact ? 6 : 10),
-                      // Month or Day Title + Previous / Next Navigation
+                      // Month or timeline date with previous / next navigation
                       Expanded(
                         child: Row(
                           children: [
@@ -3857,7 +4611,7 @@ class _CalendarPageState extends State<CalendarPage> {
                                       : (isCompact ? 22 : 28),
                                   fontWeight: FontWeight.w700,
                                   letterSpacing: -0.6,
-                                  color: Colors.black,
+                                  color: themeColors.text,
                                 ),
                               ),
                             ),
@@ -3869,7 +4623,7 @@ class _CalendarPageState extends State<CalendarPage> {
                               ),
                               minSize: 24,
                               onPressed: () => _navigateCalendarPeriod(-1),
-                              child: const Icon(
+                              child: Icon(
                                 CupertinoIcons.chevron_left,
                                 size: 15,
                                 color: appleSecondaryLabel,
@@ -3882,32 +4636,10 @@ class _CalendarPageState extends State<CalendarPage> {
                               ),
                               minSize: 24,
                               onPressed: () => _navigateCalendarPeriod(1),
-                              child: const Icon(
+                              child: Icon(
                                 CupertinoIcons.chevron_right,
                                 size: 15,
                                 color: appleSecondaryLabel,
-                              ),
-                            ),
-                            CupertinoButton(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 5,
-                                vertical: 2,
-                              ),
-                              minSize: 30,
-                              onPressed: () => setState(() {
-                                _isDayView = !_isDayView;
-                                _isYearView = false;
-                                _focusedDay = _selectedDay;
-                              }),
-                              child: Text(
-                                _isDayView
-                                    ? (isJapanese ? '月' : 'Month')
-                                    : (isJapanese ? '日' : 'Day'),
-                                style: const TextStyle(
-                                  color: appleRed,
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                ),
                               ),
                             ),
                           ],
@@ -3923,7 +4655,7 @@ class _CalendarPageState extends State<CalendarPage> {
                           minSize: 44,
                           onPressed: () =>
                               openAppleSearchMenu(btnCtx, screenWidth),
-                          child: const Icon(
+                          child: Icon(
                             CupertinoIcons.search,
                             color: appleRed,
                             size: 27,
@@ -3943,7 +4675,7 @@ class _CalendarPageState extends State<CalendarPage> {
                                 context,
                                 _selectedDay,
                               ),
-                        child: const Icon(
+                        child: Icon(
                           CupertinoIcons.plus,
                           color: appleRed,
                           size: 30,
@@ -3964,7 +4696,7 @@ class _CalendarPageState extends State<CalendarPage> {
                               fontSize: isCompact ? 24 : 28,
                               fontWeight: FontWeight.w700,
                               letterSpacing: -0.6,
-                              color: Colors.black,
+                              color: themeColors.text,
                             ),
                           ),
                         ],
@@ -3985,16 +4717,18 @@ class _CalendarPageState extends State<CalendarPage> {
       required bool isOutside,
     }) {
       Color? circleColor;
-      Color textColor = isOutside ? const Color(0xFFC7C7CC) : Colors.black;
+      Color textColor = isOutside
+          ? themeColors.secondaryText.withOpacity(0.55)
+          : themeColors.text;
       FontWeight weight = FontWeight.w400;
 
       if (isSelected && isToday) {
         circleColor = appleRed;
-        textColor = Colors.white;
+        textColor = themeColors.onAccent;
         weight = FontWeight.w700;
       } else if (isSelected) {
-        circleColor = appleDarkCircle;
-        textColor = Colors.white;
+        circleColor = appleRed;
+        textColor = themeColors.onAccent;
         weight = FontWeight.w700;
       } else if (isToday) {
         textColor = appleRed;
@@ -4002,7 +4736,7 @@ class _CalendarPageState extends State<CalendarPage> {
       }
 
       return Container(
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           border: Border(top: BorderSide(color: appleHairline, width: 0.5)),
         ),
         alignment: Alignment.topCenter,
@@ -4038,7 +4772,7 @@ class _CalendarPageState extends State<CalendarPage> {
           firstDay: DateTime(2000, 1, 1),
           lastDay: DateTime(2100, 12, 31),
           focusedDay: _focusedDay,
-          calendarFormat: _calendarFormat,
+          calendarFormat: CalendarFormat.month,
           headerVisible: false,
           daysOfWeekHeight: 26,
           rowHeight: isCompact ? 46 : 52,
@@ -4057,13 +4791,12 @@ class _CalendarPageState extends State<CalendarPage> {
             setState(() {
               _selectedDay = selectedDay;
               _focusedDay = focusedDay;
-              _isDayView = true;
+              _isDayView = false;
             });
             if (yearChanged) {
               unawaited(fetchEventsFromJava(targetYear: selectedDay.year));
             }
           },
-          onFormatChanged: (format) => setState(() => _calendarFormat = format),
           onPageChanged: (focusedDay) {
             setState(() => _focusedDay = focusedDay);
             fetchEventsFromJava(targetYear: focusedDay.year, silent: true);
@@ -4202,7 +4935,7 @@ class _CalendarPageState extends State<CalendarPage> {
                     style: TextStyle(
                       fontSize: isCompact ? 15 : 17,
                       fontWeight: FontWeight.w700,
-                      color: isCurrentMonth ? appleRed : Colors.black,
+                      color: isCurrentMonth ? appleRed : themeColors.text,
                     ),
                   ),
                 ),
@@ -4229,7 +4962,7 @@ class _CalendarPageState extends State<CalendarPage> {
                               width: dayCellSize,
                               height: dayCellSize,
                               decoration: isTodayCell
-                                  ? const BoxDecoration(
+                                  ? BoxDecoration(
                                       color: appleRed,
                                       shape: BoxShape.circle,
                                     )
@@ -4243,8 +4976,8 @@ class _CalendarPageState extends State<CalendarPage> {
                                       ? FontWeight.w700
                                       : FontWeight.w500,
                                   color: isTodayCell
-                                      ? Colors.white
-                                      : Colors.black87,
+                                      ? themeColors.onAccent
+                                      : themeColors.secondaryText,
                                   height: 1.0,
                                 ),
                               ),
@@ -4283,7 +5016,7 @@ class _CalendarPageState extends State<CalendarPage> {
                           fontSize: isCompact ? 30 : 34,
                           fontWeight: FontWeight.w800,
                           letterSpacing: -0.8,
-                          color: isCurrentYear ? appleRed : Colors.black,
+                          color: isCurrentYear ? appleRed : themeColors.text,
                         ),
                       ),
                     ),
@@ -4320,7 +5053,7 @@ class _CalendarPageState extends State<CalendarPage> {
           children: [
             Container(
               padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
-              decoration: const BoxDecoration(
+              decoration: BoxDecoration(
                 color: appleGroupedBg,
                 border: Border(
                   top: BorderSide(color: appleHairline, width: 0.5),
@@ -4344,7 +5077,7 @@ class _CalendarPageState extends State<CalendarPage> {
                       isJapanese
                           ? '${_selectedEvents.length}件'
                           : '${_selectedEvents.length} ${_selectedEvents.length == 1 ? 'event' : 'events'}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
                         color: appleSecondaryLabel,
                       ),
@@ -4360,7 +5093,7 @@ class _CalendarPageState extends State<CalendarPage> {
                         children: [
                           Text(
                             isJapanese ? '予定なし' : 'No Events',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 17,
                               fontWeight: FontWeight.w500,
                               color: appleSecondaryLabel,
@@ -4380,7 +5113,7 @@ class _CalendarPageState extends State<CalendarPage> {
                                   ),
                             child: Text(
                               isJapanese ? '+ 予定を追加' : '+ New Event',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 14,
                                 color: appleRed,
                               ),
@@ -4426,7 +5159,7 @@ class _CalendarPageState extends State<CalendarPage> {
                                     ).format(event.displayEndTime));
 
                         return Material(
-                          color: Colors.white,
+                          color: appleSurface,
                           borderRadius: BorderRadius.circular(12),
                           child: InkWell(
                             borderRadius: BorderRadius.circular(12),
@@ -4479,7 +5212,7 @@ class _CalendarPageState extends State<CalendarPage> {
                                                       (event.isTodo &&
                                                           event.isComplete)
                                                       ? appleSecondaryLabel
-                                                      : Colors.black,
+                                                      : themeColors.text,
                                                   decoration:
                                                       (event.isTodo &&
                                                           event.isComplete)
@@ -4506,7 +5239,7 @@ class _CalendarPageState extends State<CalendarPage> {
                                                 ),
                                                 child: Text(
                                                   isJapanese ? '高' : 'HIGH',
-                                                  style: const TextStyle(
+                                                  style: TextStyle(
                                                     fontSize: 10,
                                                     fontWeight: FontWeight.w700,
                                                     color: appleRed,
@@ -4523,7 +5256,7 @@ class _CalendarPageState extends State<CalendarPage> {
                                               : event.eventType,
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
-                                          style: const TextStyle(
+                                          style: TextStyle(
                                             fontSize: 13,
                                             color: appleSecondaryLabel,
                                           ),
@@ -4537,16 +5270,16 @@ class _CalendarPageState extends State<CalendarPage> {
                                     children: [
                                       Text(
                                         primaryTime,
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           fontSize: 13,
                                           fontWeight: FontWeight.w600,
-                                          color: Colors.black87,
+                                          color: themeColors.secondaryText,
                                         ),
                                       ),
                                       const SizedBox(height: 2),
                                       Text(
                                         secondaryTime,
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           fontSize: 12,
                                           color: appleSecondaryLabel,
                                         ),
@@ -4646,8 +5379,8 @@ class _CalendarPageState extends State<CalendarPage> {
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-                decoration: const BoxDecoration(
-                  color: Colors.white,
+                decoration: BoxDecoration(
+                  color: appleSurface,
                   border: Border(
                     bottom: BorderSide(color: appleHairline, width: 0.5),
                   ),
@@ -4659,7 +5392,7 @@ class _CalendarPageState extends State<CalendarPage> {
                   children: [
                     Text(
                       allDayLabel,
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: appleSecondaryLabel,
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
@@ -4717,7 +5450,9 @@ class _CalendarPageState extends State<CalendarPage> {
                     height: timelineHeight,
                     child: Stack(
                       children: [
-                        Positioned.fill(child: Container(color: Colors.white)),
+                        Positioned.fill(
+                          child: Container(color: appleSurface),
+                        ),
                         for (int hour = 0; hour < 24; hour++)
                           Positioned(
                             top: hour * hourHeight,
@@ -4737,7 +5472,7 @@ class _CalendarPageState extends State<CalendarPage> {
                                     child: Text(
                                       '${hour.toString().padLeft(2, '0')}:00',
                                       textAlign: TextAlign.right,
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         color: appleSecondaryLabel,
                                         fontSize: 11,
                                       ),
@@ -4796,17 +5531,17 @@ class _CalendarPageState extends State<CalendarPage> {
                                         block.event.title,
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           fontSize: 12,
                                           fontWeight: FontWeight.w700,
-                                          color: Colors.black87,
+                                          color: themeColors.secondaryText,
                                         ),
                                       ),
                                       Text(
                                         timelineTimeLabel(block.event),
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           fontSize: 10,
                                           color: appleSecondaryLabel,
                                         ),
@@ -4818,7 +5553,7 @@ class _CalendarPageState extends State<CalendarPage> {
                                         ),
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           fontSize: 10,
                                           color: appleSecondaryLabel,
                                         ),
@@ -4839,7 +5574,7 @@ class _CalendarPageState extends State<CalendarPage> {
                                 Container(
                                   width: 6,
                                   height: 6,
-                                  decoration: const BoxDecoration(
+                                  decoration: BoxDecoration(
                                     color: appleRed,
                                     shape: BoxShape.circle,
                                   ),
@@ -4868,8 +5603,8 @@ class _CalendarPageState extends State<CalendarPage> {
           filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
           child: Container(
             decoration: BoxDecoration(
-              color: const Color(0xFFF9F9FB).withOpacity(0.92),
-              border: const Border(
+              color: themeColors.surface.withOpacity(0.92),
+              border: Border(
                 top: BorderSide(color: appleHairline, width: 0.5),
               ),
             ),
@@ -5007,8 +5742,8 @@ class _CalendarPageState extends State<CalendarPage> {
                         authToken: widget.authToken,
                         username: widget.username,
                         initialSettings: _activeSettings,
-                        initialThemeMode: widget.themeMode,
-                        onThemeModeChanged: widget.onThemeModeChanged,
+                        initialThemePreset: widget.themePreset,
+                        onThemePresetChanged: widget.onThemePresetChanged,
                         onSettingsUpdated: (updated) {
                           final birthdayAgeChanged =
                               updated.showBirthdayAge !=

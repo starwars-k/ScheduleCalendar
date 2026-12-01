@@ -12,6 +12,12 @@ class DailyEvent {
   final bool isRepeating;
   final String? repeatType;
   final String? repeatDays;
+  final String? customRepeatFrequency;
+  final int? customRepeatInterval;
+  final String? customRepeatMonths;
+  final String? customRepeatMonthDays;
+  final int? customRepeatWeekOfMonth;
+  final String? customRepeatWeekday;
   final bool? endOn;
   final DateTime? repeatEndOn;
   final String? seriesId;
@@ -39,6 +45,12 @@ class DailyEvent {
     this.endTimezone = 'UTC',
     required this.repeatType,
     this.repeatDays,
+    this.customRepeatFrequency,
+    this.customRepeatInterval,
+    this.customRepeatMonths,
+    this.customRepeatMonthDays,
+    this.customRepeatWeekOfMonth,
+    this.customRepeatWeekday,
     required this.isAllDay,
     required this.isRepeating,
     this.repeatEndOn,
@@ -83,6 +95,16 @@ class DailyEvent {
       isRepeating: json['isRepeating'] ?? false,
       repeatType: json['repeatType']?.toString(),
       repeatDays: json['repeatDays']?.toString(),
+      customRepeatFrequency: json['customRepeatFrequency']?.toString(),
+      customRepeatInterval: json['customRepeatInterval'] is num
+          ? (json['customRepeatInterval'] as num).toInt()
+          : int.tryParse(json['customRepeatInterval']?.toString() ?? ''),
+      customRepeatMonths: json['customRepeatMonths']?.toString(),
+      customRepeatMonthDays: json['customRepeatMonthDays']?.toString(),
+      customRepeatWeekOfMonth: json['customRepeatWeekOfMonth'] is num
+          ? (json['customRepeatWeekOfMonth'] as num).toInt()
+          : int.tryParse(json['customRepeatWeekOfMonth']?.toString() ?? ''),
+      customRepeatWeekday: json['customRepeatWeekday']?.toString(),
       repeatEndOn: json['repeatEndOn'] != null
           ? DateTime.parse(json['repeatEndOn'].toString())
           : null,
@@ -224,6 +246,12 @@ class DailyEvent {
     'isRepeating': isRepeating,
     'repeatType': repeatType,
     'repeatDays': repeatDays,
+    'customRepeatFrequency': customRepeatFrequency,
+    'customRepeatInterval': customRepeatInterval,
+    'customRepeatMonths': customRepeatMonths,
+    'customRepeatMonthDays': customRepeatMonthDays,
+    'customRepeatWeekOfMonth': customRepeatWeekOfMonth,
+    'customRepeatWeekday': customRepeatWeekday,
     'repeatEndOn': repeatEndOn?.toIso8601String(),
     'endOn': endOn,
     'seriesId': seriesId,

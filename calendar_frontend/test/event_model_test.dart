@@ -18,6 +18,27 @@ void main() {
     expect(event.toJson(), containsPair('repeatDays', 'SUN,MON,WED'));
   });
 
+  test('round-trips structured custom repeat settings', () {
+    final event = DailyEvent.fromJson({
+      'title': 'Custom monthly event',
+      'startTime': '2026-03-02T09:00:00Z',
+      'endTime': '2026-03-02T10:00:00Z',
+      'eventType': 'Personal',
+      'isRepeating': true,
+      'repeatType': 'CUSTOM',
+      'customRepeatFrequency': 'MONTHLY',
+      'customRepeatInterval': 3,
+      'customRepeatMonthDays': '14,23',
+    });
+
+    expect(event.customRepeatFrequency, 'MONTHLY');
+    expect(event.customRepeatInterval, 3);
+    expect(event.customRepeatMonthDays, '14,23');
+    expect(event.toJson(), containsPair('customRepeatFrequency', 'MONTHLY'));
+    expect(event.toJson(), containsPair('customRepeatInterval', 3));
+    expect(event.toJson(), containsPair('customRepeatMonthDays', '14,23'));
+  });
+
   test('round-trips job shift payroll fields with safe defaults', () {
     final event = DailyEvent.fromJson({
       'title': 'Shift',
