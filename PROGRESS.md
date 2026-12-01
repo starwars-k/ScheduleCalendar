@@ -4,10 +4,11 @@ Last updated: 2026-11-30
 
 ## In Progress / Open Branches & Issues
 
-- **Active branches:** None.
+- **Active branches:** `fix/event-detail-page-header-layout` — [Issue #62](https://github.com/starwars-k/ScheduleCalendar/issues/62); layout and focused regression tests are implemented and verified, with documentation/PR completion in progress.
 - **Open Pull Requests:** None.
 - **Open issues:**
   - [Issue #51](https://github.com/starwars-k/ScheduleCalendar/issues/51) — Curated themes and app icons; code, assets, fallback, and focused tests are verified. Physical iOS/Android launcher-icon runtime verification remains.
+  - [Issue #62](https://github.com/starwars-k/ScheduleCalendar/issues/62) — Event Details header layout; Flutter test suite retains the unrelated `widget_test.dart` Directionality failure and strict analysis reports 59 info-level diagnostics. `flutter analyze --no-fatal-infos` and focused Event Details tests pass.
 
 ## Recently Completed Features & PRs
 

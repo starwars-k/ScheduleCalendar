@@ -2,7 +2,7 @@
 
 ## In Progress
 
-- None.
+- **Event Details header layout** ([Issue #62](https://github.com/starwars-k/ScheduleCalendar/issues/62), branch `fix/event-detail-page-header-layout`) — rounded, safe-area-inset sheet and centered localized title implemented. Focused Event Details tests and `flutter analyze --no-fatal-infos` pass; full `flutter test` retains the unrelated `widget_test.dart` Directionality failure; strict analysis reports 59 info-level diagnostics. Documentation, PR, and merge completion remain.
 
 ## Recently Completed
 
