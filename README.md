@@ -21,12 +21,12 @@ A full-stack schedule, task, and part-time income management application built w
 ## Key Features
 
 ### Multi-Timezone Calendar & Recurring Events
-* **Apple Calendar Views:** Browse Month, Day, and continuous Year views covering 1920–2100. The year view shows twelve Sunday–Saturday mini-months in a 3 × 4 grid without weekday headers; the current month and today are highlighted in red. Selecting a month-grid date opens its daily timeline; tapping a year-view mini-month returns to Month View, and tapping the Calendar tab returns to today.
+* **Apple Calendar Views:** Browse Month and continuous Year views covering 1920–2100, and open the daily timeline from Event Details. The year view shows twelve Sunday–Saturday mini-months in a 3 × 4 grid without weekday headers; the current month and today are highlighted in red. Selecting a calendar date updates the selected-day agenda without opening the timeline; tapping a year-view mini-month returns to Month View, and tapping the Calendar tab returns to today.
 * **Consistent Tab Headers:** Main tabs display the `Schedule Calendar` app header; To-Do List, Payroll, and Settings show their page title without a username above it.
-* **Calendar Header:** Month and Day modes share a single row with the year control, date title and navigation arrows, view switch, Search, and Add controls. Year View keeps only the app header.
+* **Calendar Header:** Month View shows the year control, month title and previous/next arrows, Search, and Add on one row. The Month/Day view-switch buttons have been removed; the daily Timeline View is opened only through the action on Event Details. Year View keeps only the app header.
 * **Timezone-Aware Scheduling:** Set independent start and end timezones per event; timestamps are normalized to UTC in PostgreSQL and rendered in the user's configured timezone.
-* **Recurring Series Management:** Supports `Daily`, `Weekly`, `Biweekly`, `Monthly`, `Yearly`, and custom weekday repeats (any selection of Sunday–Saturday, stored as `repeatDays` tokens such as `SUN,MON,WED`) with optional repeat end dates, single-occurrence edits, and bulk future deletion.
-* **Daily Timeline:** Scroll through 24 hourly slots, view positioned event blocks and the current-time indicator, tap an empty hour to create a prefilled event, or open event details from a block.
+* **Recurring Series Management:** Supports `Daily`, `Weekly`, `Biweekly`, `Monthly`, `Yearly`, and custom interval repeats for daily, weekly, monthly, and yearly schedules. Custom repeats can select weekdays, yearly months, monthly days of the month, or an nth weekday; yearly month and monthly day selections use Apple-style multi-select sheets. Repeat settings are editable when creating or editing an event and read-only in Event Details. Optional repeat end dates, single-occurrence edits, and bulk future deletion are supported.
+* **Daily Timeline:** Open the 24-hour timeline only from an event's Event Details page. View positioned event blocks and the current-time indicator, tap an empty hour to create a prefilled event, or open event details from a block.
 * **Automatic Public Holidays:** Automatically populates localized public holidays (`US`, `JP`, `GB`, `KR`, `AU`) based on your timezone and language settings.
 * **Event Details:** Review and edit the event title, type color, day/time, recurrence, timezone, and notification settings. Blank event titles are saved as `New Event` or `新規予定`.
 * **Job Shifts from Calendar:** The Calendar add menu includes a quick Add Job Shift action. Choose a saved job (or create one inline) to prefill the event title and workplace notes and link the event to that job. An unlinked Job event can store its own shift salary. Job shifts support breaks, deductions, meal/bonus/other allowances, and notifications for Payroll calculations.
@@ -52,7 +52,8 @@ A full-stack schedule, task, and part-time income management application built w
 
 ### Account, Profile & Localization
 * **Guided Initial Setup:** First-time onboarding flow to configure display language and timezone; To-Do List, Payroll, notifications, and Birthday Age Display are enabled by default and can be changed later.
-* **App Theme:** Choose System, Light, or Dark in Settings. The selection is persisted locally and applies through the app's Apple-inspired Material and Cupertino themes.
+* **App Theme:** Choose System, White, Black, Slate, Sand, or Green in Settings. The selection is persisted locally and applies across the app through its Apple-inspired Material and Cupertino themes.
+* **App Icon:** Choose Classic, White, Black, Slate, Sand, or Green in Settings. Native icon switching is supported on iOS and Android; web/PWA icons remain static and report that switching is unsupported.
 * **Bilingual Support:** Full English (`en`) and Japanese (`ja`) support across both the UI and backend-generated events.
 * **Birthday Events:** Saving a birthday creates yearly all-day events from the birth year through `currentYear + 9`. The Settings toggle (`showBirthdayAge`, on by default) controls whether localized event titles include each year's age.
 * **Profile & Account Security:** Edit account details, change passwords, request an email-delivered password reset code, log out with confirmation, or permanently delete the account. Password reset uses SMTP or the Resend HTTPS API; the reset code is not returned by the API.
@@ -93,6 +94,9 @@ ScheduleCalendar/
 │   │   ├── initialSetupPage.dart   # First-time onboarding & UserAppSettings model
 │   │   ├── settings_page.dart      # Profile, preferences, inquiries, security & account controls
 │   │   ├── EventDetailPage.dart    # Event details, editing & recurrence deletion
+│   │   ├── custom_repeat_multi_select_sheet.dart # Apple-style repeat month/day selector
+│   │   ├── app_theme.dart          # Persisted theme presets and app-wide palettes
+│   │   ├── app_icon_service.dart   # Platform app icon selection bridge
 │   │   ├── job_setting_page.dart   # Job, bonus, transportation & tax settings
 │   │   ├── payroll_models.dart     # Job and bonus API models
 │   │   ├── calendar_job_selector.dart # Shared Calendar job selector and inline creator

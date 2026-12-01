@@ -1,5 +1,5 @@
 # Next Steps
 
-1. Review and merge [PR #53](https://github.com/starwars-k/ScheduleCalendar/pull/53) for [Issue #52](https://github.com/starwars-k/ScheduleCalendar/issues/52).
-2. Merge the user data isolation work for [Issue #45](https://github.com/starwars-k/ScheduleCalendar/issues/45).
-3. Reconcile open issues [#22](https://github.com/starwars-k/ScheduleCalendar/issues/22)–[#25](https://github.com/starwars-k/ScheduleCalendar/issues/25).
+1. Verify native dynamic app-icon switching on iOS and Android devices; update and close [Issue #51](https://github.com/starwars-k/ScheduleCalendar/issues/51) once confirmed. Web/PWA icons remain static.
+2. Reconcile the unchecked checklist in [Issue #25](https://github.com/starwars-k/ScheduleCalendar/issues/25) against the payroll details shipped in [PR #21](https://github.com/starwars-k/ScheduleCalendar/pull/21).
+3. No other feature is currently prioritized.
