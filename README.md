@@ -61,7 +61,7 @@ A full-stack schedule, task, and part-time income management application built w
 * **Credential Protection & Data Isolation:** Passwords use PBKDF2-HMAC-SHA256 hashing and API access uses signed Bearer tokens. All event, todo, job, and bonus read/write endpoints strictly enforce authenticated-principal ownership, and user settings/auth payloads omit internal credential hashes and serialization references.
 
 ### API Errors & Input Validation
-* Error responses across the REST API use a stable `{"code":"...","error":"..."}` shape. Messages are localized to English or Japanese using the request's `Accept-Language` header; unexpected failures return a generic message, while diagnostic details remain server-side.
+* Error responses across the REST API use a stable `{"code":"...","error":"..."}` shape with codes such as `VALIDATION_ERROR`, `UNAUTHORIZED`, `NOT_FOUND`, and `INTERNAL_ERROR`. Messages are localized to English or Japanese using the request's `Accept-Language` header; unexpected failures return a generic message, while diagnostic details remain server-side.
 * User-entered text is trimmed and stripped of control characters (notes retain line breaks and tabs). Backend validation is authoritative, with matching frontend limits: event title 200 / notes 4,000; job title 120 / place 200; bonus title 120 / notes 4,000; To-Do title 200; inquiry category 32 / subject 200 / details 10,000 characters.
 
 ---
