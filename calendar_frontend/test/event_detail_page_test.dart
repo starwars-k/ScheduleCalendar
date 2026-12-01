@@ -1,6 +1,7 @@
 import 'package:calendar_frontend/EventDetailPage.dart';
 import 'package:calendar_frontend/app_theme.dart';
 import 'package:calendar_frontend/event_model.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -17,53 +18,40 @@ Future<void> _openEventDetails(
   await tester.pumpWidget(
     MaterialApp(
       theme: buildAppThemeData(themePreset),
+      builder: (context, child) {
+        final mediaQuery = MediaQuery.of(context);
+        const safeInsets = EdgeInsets.only(top: 44, bottom: 34);
+        return MediaQuery(
+          data: mediaQuery.copyWith(
+            padding: safeInsets,
+            viewPadding: safeInsets,
+          ),
+          child: child!,
+        );
+      },
       home: Builder(
         builder: (context) {
-          final mediaQuery = MediaQuery.of(context);
-          const safeInsets = EdgeInsets.only(top: 44, bottom: 34);
-          return MediaQuery(
-            data: mediaQuery.copyWith(
-              padding: safeInsets,
-              viewPadding: safeInsets,
-            ),
-            child: Scaffold(
-              body: Center(
-                child: ElevatedButton(
-                  onPressed: () {
-                    showModalBottomSheet<void>(
-                      context: context,
-                      isScrollControlled: true,
-                      useSafeArea: true,
-                      backgroundColor: Colors.transparent,
-                      constraints: const BoxConstraints(maxWidth: 640),
-                      builder: (_) => FractionallySizedBox(
-                        key: const ValueKey('event-detail-sheet'),
-                        heightFactor: 0.9,
-                        alignment: Alignment.bottomCenter,
-                        child: Padding(
-                          padding: const EdgeInsets.only(top: 12),
-                          child: ClipRRect(
-                            borderRadius: const BorderRadius.vertical(
-                              top: Radius.circular(16),
-                            ),
-                            child: EventDetailPage(
-                              event: event,
-                              authToken: 'token',
-                              onUpdate: () {},
-                              onDelete: (_) {},
-                              onEdit: (_) {},
-                              onViewTimeline: onViewTimeline ?? () {},
-                              allEventTypes: eventTypes,
-                              onEventTypeChanged: (_) {},
-                              isJapanese: isJapanese,
-                            ),
-                          ),
-                        ),
+          return Scaffold(
+            body: Center(
+              child: ElevatedButton(
+                onPressed: () {
+                  Navigator.of(context).push<void>(
+                    MaterialPageRoute<void>(
+                      builder: (_) => EventDetailPage(
+                        event: event,
+                        authToken: 'token',
+                        onUpdate: () {},
+                        onDelete: (_) {},
+                        onEdit: (_) {},
+                        onViewTimeline: onViewTimeline ?? () {},
+                        allEventTypes: eventTypes,
+                        onEventTypeChanged: (_) {},
+                        isJapanese: isJapanese,
                       ),
-                    );
-                  },
-                  child: const Text('Open event details'),
-                ),
+                    ),
+                  );
+                },
+                child: const Text('Open event details'),
               ),
             ),
           );
@@ -75,9 +63,11 @@ Future<void> _openEventDetails(
   await tester.pumpAndSettle();
 
   expect(tester.takeException(), isNull);
+  expect(find.byKey(const ValueKey('event-detail-sheet')), findsNothing);
   expect(find.text(isJapanese ? '予定の詳細' : 'Event Details'), findsOneWidget);
   expect(find.text(isJapanese ? '編集' : 'Edit'), findsOneWidget);
-  expect(find.text(isJapanese ? '日時ログ' : 'Day/Time Log'), findsOneWidget);
+  expect(find.text('Day/Time Log'), findsNothing);
+  expect(find.text('日時ログ'), findsNothing);
   expect(
     find.byKey(const ValueKey('event-detail-view-timeline')),
     findsOneWidget,
@@ -194,7 +184,7 @@ void main() {
   );
 
   testWidgets(
-    'centers the localized header below the safe area without overlapping content',
+    'centers the localized header within safe area without Day/Time Log label',
     (tester) async {
       final event = DailyEvent(
         title: 'Header layout',
@@ -220,34 +210,33 @@ void main() {
           isJapanese: isJapanese,
           themePreset: themePreset,
         );
+        final appRect = tester.getRect(find.byType(MaterialApp));
+        final pageRect = tester.getRect(find.byType(EventDetailPage));
         final headerRect = tester.getRect(
           find.byKey(const ValueKey('event-detail-header')),
-        );
-        final sheetRect = tester.getRect(
-          find.byKey(const ValueKey('event-detail-sheet')),
         );
         final titleFinder = find.byKey(
           const ValueKey('event-detail-header-title'),
         );
         final titleRect = tester.getRect(titleFinder);
-        final contentRect = tester.getRect(
-          find.text(isJapanese ? '日時ログ' : 'Day/Time Log'),
-        );
         final title = tester.widget<Text>(titleFinder);
 
-        expect(sheetRect.top, greaterThanOrEqualTo(44));
-        expect(headerRect.top, greaterThanOrEqualTo(44));
+        expect(pageRect, appRect);
+        expect(headerRect.top, 0);
+        expect(titleRect.top, greaterThanOrEqualTo(44));
         expect(
           (titleRect.center.dx - headerRect.center.dx).abs(),
           lessThanOrEqualTo(0.5),
         );
         expect(titleRect.bottom, lessThan(headerRect.bottom));
-        expect(headerRect.bottom, lessThan(contentRect.top));
         expect(title.maxLines, 1);
         expect(title.overflow, TextOverflow.ellipsis);
         expect(tester.takeException(), isNull);
 
-        await _closeEventDetails(tester);
+        await tester.tap(find.byIcon(CupertinoIcons.chevron_left));
+        await tester.pumpAndSettle();
+        expect(find.byType(EventDetailPage), findsNothing);
+        expect(find.text('Open event details'), findsOneWidget);
       }
     },
   );
