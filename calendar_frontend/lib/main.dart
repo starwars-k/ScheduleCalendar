@@ -780,64 +780,51 @@ class _CalendarPageState extends State<CalendarPage> {
 
   Future<void> _openEventDetails(BuildContext context, DailyEvent event) async {
     final isJapanese = _activeSettings.language == 'ja';
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      backgroundColor: Colors.transparent,
-      constraints: const BoxConstraints(maxWidth: 640),
-      builder: (detailContext) => FractionallySizedBox(
-        heightFactor: 0.9,
-        alignment: Alignment.bottomCenter,
-        child: Padding(
-          padding: const EdgeInsets.only(top: 12),
-          child: ClipRRect(
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
-            child: EventDetailPage(
-              event: event,
-              authToken: widget.authToken,
-              isJapanese: isJapanese,
-              currency: _activeSettings.currency,
-              onDelete: (id) => _deleteEvent(id),
-              onUpdate: () => fetchEventsFromJava(),
-              onViewTimeline: () {
-                final eventDate = event.isTodo
-                    ? event.displayEndTime
-                    : event.displayEffectiveTime;
-                final selectedDate = DateTime(
-                  eventDate.year,
-                  eventDate.month,
-                  eventDate.day,
-                );
-                final yearChanged = selectedDate.year != _focusedDay.year;
-                setState(() {
-                  _selectedDay = selectedDate;
-                  _focusedDay = selectedDate;
-                  _isYearView = false;
-                  _isDayView = true;
-                });
-                Navigator.pop(detailContext);
-                if (yearChanged) {
-                  unawaited(fetchEventsFromJava(targetYear: selectedDate.year));
-                }
-              },
-              onEdit: (currentEventType) async {
-                final bool? isUpdated = await _showAddEventDialog(
-                  detailContext,
-                  event.displayEffectiveTime,
-                  eventToEdit: event,
-                  initialEventType: currentEventType,
-                );
-                if (isUpdated == true && detailContext.mounted) {
-                  Navigator.pop(detailContext);
-                }
-              },
-              allEventTypes: _eventTypes,
-              onEventTypeChanged: (newType) {
-                setState(() => _eventType = newType);
-              },
-            ),
-          ),
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (detailContext) => EventDetailPage(
+          event: event,
+          authToken: widget.authToken,
+          isJapanese: isJapanese,
+          currency: _activeSettings.currency,
+          onDelete: (id) => _deleteEvent(id),
+          onUpdate: () => fetchEventsFromJava(),
+          onViewTimeline: () {
+            final eventDate = event.isTodo
+                ? event.displayEndTime
+                : event.displayEffectiveTime;
+            final selectedDate = DateTime(
+              eventDate.year,
+              eventDate.month,
+              eventDate.day,
+            );
+            final yearChanged = selectedDate.year != _focusedDay.year;
+            setState(() {
+              _selectedDay = selectedDate;
+              _focusedDay = selectedDate;
+              _isYearView = false;
+              _isDayView = true;
+            });
+            Navigator.pop(detailContext);
+            if (yearChanged) {
+              unawaited(fetchEventsFromJava(targetYear: selectedDate.year));
+            }
+          },
+          onEdit: (currentEventType) async {
+            final bool? isUpdated = await _showAddEventDialog(
+              detailContext,
+              event.displayEffectiveTime,
+              eventToEdit: event,
+              initialEventType: currentEventType,
+            );
+            if (isUpdated == true && detailContext.mounted) {
+              Navigator.pop(detailContext);
+            }
+          },
+          allEventTypes: _eventTypes,
+          onEventTypeChanged: (newType) {
+            setState(() => _eventType = newType);
+          },
         ),
       ),
     );

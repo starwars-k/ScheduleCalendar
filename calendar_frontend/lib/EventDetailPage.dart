@@ -1085,16 +1085,6 @@ class _EventDetailPageState extends State<EventDetailPage> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
-                              widget.isJapanese ? '日時ログ' : 'Day/Time Log',
-                              style: TextStyle(
-                                color: _appleSecondaryLabel,
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                                letterSpacing: 0.4,
-                              ),
-                            ),
-                            const SizedBox(height: 10),
                             Row(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
