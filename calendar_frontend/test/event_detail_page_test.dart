@@ -1,4 +1,5 @@
 import 'package:calendar_frontend/EventDetailPage.dart';
+import 'package:calendar_frontend/app_theme.dart';
 import 'package:calendar_frontend/event_model.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -9,33 +10,64 @@ Future<void> _openEventDetails(
   WidgetTester tester,
   DailyEvent event, {
   List<String> eventTypes = _eventTypes,
+  bool isJapanese = false,
+  AppThemePreset themePreset = AppThemePreset.white,
+  VoidCallback? onViewTimeline,
 }) async {
   await tester.pumpWidget(
     MaterialApp(
+      theme: buildAppThemeData(themePreset),
       home: Builder(
-        builder: (context) => Scaffold(
-          body: Center(
-            child: ElevatedButton(
-              onPressed: () {
-                Navigator.of(context).push<void>(
-                  MaterialPageRoute<void>(
-                    builder: (_) => EventDetailPage(
-                      event: event,
-                      authToken: 'token',
-                      onUpdate: () {},
-                      onDelete: (_) {},
-                      onEdit: (_) {},
-                      onViewTimeline: () {},
-                      allEventTypes: eventTypes,
-                      onEventTypeChanged: (_) {},
-                    ),
-                  ),
-                );
-              },
-              child: const Text('Open event details'),
+        builder: (context) {
+          final mediaQuery = MediaQuery.of(context);
+          const safeInsets = EdgeInsets.only(top: 44, bottom: 34);
+          return MediaQuery(
+            data: mediaQuery.copyWith(
+              padding: safeInsets,
+              viewPadding: safeInsets,
             ),
-          ),
-        ),
+            child: Scaffold(
+              body: Center(
+                child: ElevatedButton(
+                  onPressed: () {
+                    showModalBottomSheet<void>(
+                      context: context,
+                      isScrollControlled: true,
+                      useSafeArea: true,
+                      backgroundColor: Colors.transparent,
+                      constraints: const BoxConstraints(maxWidth: 640),
+                      builder: (_) => FractionallySizedBox(
+                        key: const ValueKey('event-detail-sheet'),
+                        heightFactor: 0.9,
+                        alignment: Alignment.bottomCenter,
+                        child: Padding(
+                          padding: const EdgeInsets.only(top: 12),
+                          child: ClipRRect(
+                            borderRadius: const BorderRadius.vertical(
+                              top: Radius.circular(16),
+                            ),
+                            child: EventDetailPage(
+                              event: event,
+                              authToken: 'token',
+                              onUpdate: () {},
+                              onDelete: (_) {},
+                              onEdit: (_) {},
+                              onViewTimeline: onViewTimeline ?? () {},
+                              allEventTypes: eventTypes,
+                              onEventTypeChanged: (_) {},
+                              isJapanese: isJapanese,
+                            ),
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                  child: const Text('Open event details'),
+                ),
+              ),
+            ),
+          );
+        },
       ),
     ),
   );
@@ -43,13 +75,16 @@ Future<void> _openEventDetails(
   await tester.pumpAndSettle();
 
   expect(tester.takeException(), isNull);
-  expect(find.text('Event Details'), findsOneWidget);
-  expect(find.text('Edit'), findsOneWidget);
-  expect(find.text('Day/Time Log'), findsOneWidget);
+  expect(find.text(isJapanese ? '予定の詳細' : 'Event Details'), findsOneWidget);
+  expect(find.text(isJapanese ? '編集' : 'Edit'), findsOneWidget);
+  expect(find.text(isJapanese ? '日時ログ' : 'Day/Time Log'), findsOneWidget);
   expect(
     find.byKey(const ValueKey('event-detail-view-timeline')),
     findsOneWidget,
   );
+}
+
+Future<void> _closeEventDetails(WidgetTester tester) async {
   Navigator.of(tester.element(find.byType(EventDetailPage))).pop();
   await tester.pumpAndSettle();
 }
@@ -153,6 +188,66 @@ void main() {
 
       for (final (event, eventTypes) in events) {
         await _openEventDetails(tester, event, eventTypes: eventTypes);
+        await _closeEventDetails(tester);
+      }
+    },
+  );
+
+  testWidgets(
+    'centers the localized header below the safe area without overlapping content',
+    (tester) async {
+      final event = DailyEvent(
+        title: 'Header layout',
+        description: '',
+        startTime: DateTime.utc(2026, 3, 14, 9),
+        endTime: DateTime.utc(2026, 3, 14, 10),
+        eventType: 'Personal',
+        repeatType: 'None',
+        isAllDay: false,
+        isRepeating: false,
+      );
+      final variants = [
+        (false, AppThemePreset.white),
+        (false, AppThemePreset.black),
+        (true, AppThemePreset.white),
+        (true, AppThemePreset.black),
+      ];
+
+      for (final (isJapanese, themePreset) in variants) {
+        await _openEventDetails(
+          tester,
+          event,
+          isJapanese: isJapanese,
+          themePreset: themePreset,
+        );
+        final headerRect = tester.getRect(
+          find.byKey(const ValueKey('event-detail-header')),
+        );
+        final sheetRect = tester.getRect(
+          find.byKey(const ValueKey('event-detail-sheet')),
+        );
+        final titleFinder = find.byKey(
+          const ValueKey('event-detail-header-title'),
+        );
+        final titleRect = tester.getRect(titleFinder);
+        final contentRect = tester.getRect(
+          find.text(isJapanese ? '日時ログ' : 'Day/Time Log'),
+        );
+        final title = tester.widget<Text>(titleFinder);
+
+        expect(sheetRect.top, greaterThanOrEqualTo(44));
+        expect(headerRect.top, greaterThanOrEqualTo(44));
+        expect(
+          (titleRect.center.dx - headerRect.center.dx).abs(),
+          lessThanOrEqualTo(0.5),
+        );
+        expect(titleRect.bottom, lessThan(headerRect.bottom));
+        expect(headerRect.bottom, lessThan(contentRect.top));
+        expect(title.maxLines, 1);
+        expect(title.overflow, TextOverflow.ellipsis);
+        expect(tester.takeException(), isNull);
+
+        await _closeEventDetails(tester);
       }
     },
   );
@@ -175,37 +270,12 @@ void main() {
       isRepeating: true,
     );
 
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Builder(
-          builder: (context) => Scaffold(
-            body: Center(
-              child: ElevatedButton(
-                onPressed: () {
-                  Navigator.of(context).push<void>(
-                    MaterialPageRoute<void>(
-                      builder: (_) => EventDetailPage(
-                        event: event,
-                        authToken: 'token',
-                        onUpdate: () {},
-                        onDelete: (_) {},
-                        onEdit: (_) {},
-                        onViewTimeline: () => openedTimeline = true,
-                        allEventTypes: const ['Personal'],
-                        onEventTypeChanged: (_) {},
-                      ),
-                    ),
-                  );
-                },
-                child: const Text('Open event details'),
-              ),
-            ),
-          ),
-        ),
-      ),
+    await _openEventDetails(
+      tester,
+      event,
+      eventTypes: const ['Personal'],
+      onViewTimeline: () => openedTimeline = true,
     );
-    await tester.tap(find.text('Open event details'));
-    await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull);
     expect(
@@ -217,5 +287,6 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('event-detail-view-timeline')));
     expect(openedTimeline, isTrue);
+    await _closeEventDetails(tester);
   });
 }

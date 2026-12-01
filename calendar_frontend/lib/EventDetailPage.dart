@@ -975,6 +975,7 @@ class _EventDetailPageState extends State<EventDetailPage> {
           children: [
             // Apple Calendar Navigation Header
             Container(
+              key: const ValueKey('event-detail-header'),
               decoration: BoxDecoration(
                 color: _palette.surface,
                 border: Border(
@@ -982,51 +983,80 @@ class _EventDetailPageState extends State<EventDetailPage> {
                 ),
               ),
               child: SafeArea(
+                minimum: const EdgeInsets.only(top: 8),
                 bottom: false,
                 child: SizedBox(
-                  height: 48,
+                  height: 52,
                   child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      CupertinoButton(
-                        padding: const EdgeInsets.symmetric(horizontal: 10),
-                        onPressed: () => Navigator.pop(context),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              CupertinoIcons.chevron_left,
-                              size: 20,
-                              color: _appleRed,
+                      SizedBox(
+                        width: 112,
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: CupertinoButton(
+                            padding: const EdgeInsets.symmetric(horizontal: 10),
+                            onPressed: () => Navigator.pop(context),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  CupertinoIcons.chevron_left,
+                                  size: 20,
+                                  color: _appleRed,
+                                ),
+                                const SizedBox(width: 2),
+                                Flexible(
+                                  child: Text(
+                                    widget.isJapanese
+                                        ? 'カレンダー'
+                                        : 'Calendar',
+                                    maxLines: 1,
+                                    softWrap: false,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: _appleRed,
+                                      fontSize: 16,
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
-                            const SizedBox(width: 2),
-                            Text(
-                              widget.isJapanese ? 'カレンダー' : 'Calendar',
+                          ),
+                        ),
+                      ),
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          child: Text(
+                            key: const ValueKey('event-detail-header-title'),
+                            widget.isJapanese ? '予定の詳細' : 'Event Details',
+                            maxLines: 1,
+                            softWrap: false,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 17,
+                              fontWeight: FontWeight.w600,
+                              color: _palette.text,
+                            ),
+                          ),
+                        ),
+                      ),
+                      SizedBox(
+                        width: 112,
+                        child: Align(
+                          alignment: Alignment.centerRight,
+                          child: CupertinoButton(
+                            padding: const EdgeInsets.symmetric(horizontal: 14),
+                            onPressed: () => widget.onEdit(_eventType),
+                            child: Text(
+                              widget.isJapanese ? '編集' : 'Edit',
                               style: TextStyle(
                                 color: _appleRed,
                                 fontSize: 16,
+                                fontWeight: FontWeight.w500,
                               ),
                             ),
-                          ],
-                        ),
-                      ),
-                      Text(
-                        widget.isJapanese ? '予定の詳細' : 'Event Details',
-                        style: TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.w600,
-                          color: _palette.text,
-                        ),
-                      ),
-                      CupertinoButton(
-                        padding: const EdgeInsets.symmetric(horizontal: 14),
-                        onPressed: () => widget.onEdit(_eventType),
-                        child: Text(
-                          widget.isJapanese ? '編集' : 'Edit',
-                          style: TextStyle(
-                            color: _appleRed,
-                            fontSize: 16,
-                            fontWeight: FontWeight.w500,
                           ),
                         ),
                       ),
