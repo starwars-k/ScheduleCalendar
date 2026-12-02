@@ -7,24 +7,39 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-
-import 'package:calendar_frontend/main.dart';
+import 'package:calendar_frontend/login_page.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const AuthGatePage());
+  testWidgets('LoginPage language toggle renders, switches en/ja, and has top Y coordinate at least 44.0', (WidgetTester tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: LoginPage(
+          backendBaseUrl: 'http://localhost:8080',
+          onLoginSuccess: (_, __, ___, ____) {},
+        ),
+      ),
+    );
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+    // Verify language toggle renders initially as English
+    final toggleFinder = find.text('English');
+    expect(toggleFinder, findsOneWidget);
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
+    // Verify top Y coordinate is >= 44.0
+    final topLeft = tester.getTopLeft(toggleFinder);
+    expect(topLeft.dy, greaterThanOrEqualTo(44.0));
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+    // Tap to switch language to Japanese
+    await tester.tap(toggleFinder);
+    await tester.pumpAndSettle();
+
+    final japaneseOption = find.text('日本語 (Japanese)');
+    expect(japaneseOption, findsWidgets);
+
+    await tester.tap(japaneseOption.first);
+    await tester.pumpAndSettle();
+
+    // Verify language switched to Japanese
+    expect(find.text('日本語 (Japanese)'), findsOneWidget);
   });
 }
+
