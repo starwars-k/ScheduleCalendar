@@ -4,17 +4,17 @@ Last updated: 2026-12-01
 
 ## In Progress / Open Branches & Issues
 
-- **Active branches:** `fix/event-detail-full-page-and-remove-day-time-log`
+- **Active branches:** `feat/event-details-contextual-timeline`
 - **Open Pull Requests:** None.
 - **Open issues:**
   - [Issue #51](https://github.com/starwars-k/ScheduleCalendar/issues/51) — Curated themes and app icons; code, assets, fallback, and focused tests are verified. Physical iOS/Android launcher-icon runtime verification remains.
-  - [Issue #64](https://github.com/starwars-k/ScheduleCalendar/issues/64) — Present Event Details as a full page and remove "Day/Time Log" label.
+  - [Issue #64](https://github.com/starwars-k/ScheduleCalendar/issues/64) — Present Event Details as a full page and embed inline ±1h timeline preview card.
 
 ## Recently Completed Features & PRs
 
 | Date | PR / commits | Summary | Verification |
 | --- | --- | --- | --- |
-| 2026-12-01 | [Issue #64](https://github.com/starwars-k/ScheduleCalendar/issues/64) | Presented `EventDetailPage` as a full page (`MaterialPageRoute`) and removed the obsolete `"Day/Time Log"` section label. | Focused tests and analyzer pass. |
+| 2026-12-01 | [Issue #67](https://github.com/starwars-k/ScheduleCalendar/issues/67) | Replaced the standalone "View Day Timeline" button on `EventDetailPage` with a tappable inline ±1h timeline preview card (minute-based window math clamped to `[00:00, 24:00]`, midnight/overnight and zero-duration clamping, all-day band, red current-time line, all 6 themes, `en`/`ja`). | `flutter test test/event_detail_page_test.dart` 9/9 pass; full suite 32 pass + unchanged pre-existing `widget_test.dart` Directionality failure; `flutter analyze` no errors/warnings (pre-existing 60 info notices only). Backend compile not applicable. |
 
 | 2026-12-01 | [PR #63](https://github.com/starwars-k/ScheduleCalendar/pull/63) | Presented Event Details in a rounded safe-area sheet with a centered localized header; added geometry, theme, and language regression coverage. Closes [Issue #62](https://github.com/starwars-k/ScheduleCalendar/issues/62). | Focused Event Details tests and `flutter analyze --no-fatal-infos` pass. Strict `flutter analyze` reports 59 info-level diagnostics. Full `flutter test` has the existing unrelated `widget_test.dart` Directionality failure (26 tests passed, 1 failed). Backend compile is not applicable. |
 | 2026-11-30 | [PR #61](https://github.com/starwars-k/ScheduleCalendar/pull/61) | Prevented Event Details from failing on missing event types; added full-Navigator coverage for regular, Birthday/Holiday, Job, custom-repeat, unknown-timezone, and legacy metadata cases. Closes [Issue #60](https://github.com/starwars-k/ScheduleCalendar/issues/60). | Focused EventDetailPage tests pass. `flutter analyze --no-fatal-infos` passes with 59 info-level diagnostics; strict `flutter analyze` reports those infos. Full `flutter test` retains the unrelated `widget_test.dart` Directionality failure. Backend compile is not applicable. |
