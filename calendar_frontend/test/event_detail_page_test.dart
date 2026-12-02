@@ -72,11 +72,37 @@ Future<void> _openEventDetails(
     find.byKey(const ValueKey('event-detail-view-timeline')),
     findsOneWidget,
   );
+  expect(
+    find.text(isJapanese ? 'タイムラインプレビュー' : 'Timeline Preview'),
+    findsOneWidget,
+  );
 }
 
 Future<void> _closeEventDetails(WidgetTester tester) async {
   Navigator.of(tester.element(find.byType(EventDetailPage))).pop();
   await tester.pumpAndSettle();
+}
+
+/// Builds a timed event on the given local date/time pair. Both start
+/// and end timezones default to UTC so the display time stays identical
+/// to the literal wall-clock time in the fixture.
+DailyEvent _timedEvent({
+  required DateTime start,
+  required DateTime end,
+  String title = 'Timeline test event',
+}) {
+  return DailyEvent(
+    title: title,
+    description: '',
+    startTime: start,
+    endTime: end,
+    eventType: 'Personal',
+    startTimezone: 'UTC',
+    endTimezone: 'UTC',
+    repeatType: 'None',
+    isAllDay: false,
+    isRepeating: false,
+  );
 }
 
 void main() {
@@ -278,4 +304,173 @@ void main() {
     expect(openedTimeline, isTrue);
     await _closeEventDetails(tester);
   });
+
+  testWidgets(
+    'timeline preview renders the event window expanded by ±1 hour',
+    (tester) async {
+      // 09:30 → 12:15 on a fixed past date (never "now", so no red line).
+      final event = _timedEvent(
+        start: DateTime(2026, 6, 15, 9, 30),
+        end: DateTime(2026, 6, 15, 12, 15),
+      );
+
+      await _openEventDetails(tester, event);
+
+      expect(tester.takeException(), isNull);
+      // Window is 08:00–13:00; grid lines exist for interior hours only.
+      expect(find.text('09:00'), findsOneWidget);
+      expect(find.text('10:00'), findsOneWidget);
+      expect(find.text('11:00'), findsOneWidget);
+      expect(find.text('12:00'), findsOneWidget);
+      // Boundary hours are not drawn (first slot's label is the window top).
+      expect(find.text('08:00'), findsNothing);
+      expect(find.text('13:00'), findsNothing);
+      // No labels outside the window.
+      expect(find.text('07:00'), findsNothing);
+      expect(find.text('14:00'), findsNothing);
+      // Event title appears in the detail header and inside the event
+      // block; the block adds the event's own time range.
+      expect(find.text('Timeline test event'), findsNWidgets(2));
+      expect(find.text('09:30 – 12:15'), findsOneWidget);
+      expect(find.text('(±1h window)'), findsOneWidget);
+      await _closeEventDetails(tester);
+    },
+  );
+
+  testWidgets(
+    'timeline preview clamps the midnight-crossing window to the start day',
+    (tester) async {
+      // 23:30 → 01:00 next day: window 22:30–02:00 clamps to 23:00–02:00.
+      final event = _timedEvent(
+        start: DateTime(2026, 6, 15, 23, 30),
+        end: DateTime(2026, 6, 16, 1, 0),
+      );
+
+      await _openEventDetails(tester, event);
+
+      expect(tester.takeException(), isNull);
+      // Window clamps to 22:00–24:00, so the single interior grid line is
+      // 23:00 and nothing past midnight exists.
+      expect(find.text('01:00'), findsNothing);
+      expect(find.text('02:00'), findsNothing);
+      expect(find.text('23:00'), findsOneWidget);
+      expect(find.text('22:00'), findsNothing);
+      // The clamped event block still shows the full start→end range.
+      expect(find.text('23:30 – 01:00'), findsOneWidget);
+      await _closeEventDetails(tester);
+    },
+  );
+
+  testWidgets(
+    'timeline preview clamps an early-morning window to 00:00 and '
+    'single-hours zero-duration events',
+    (tester) async {
+      // 00:45 → 02:10: window −0:55–03:10 clamps to 00:00–03:00.
+      final early = _timedEvent(
+        start: DateTime(2026, 6, 15, 0, 45),
+        end: DateTime(2026, 6, 15, 2, 10),
+      );
+
+      await _openEventDetails(tester, early);
+      expect(tester.takeException(), isNull);
+      expect(find.text('01:00'), findsOneWidget);
+      expect(find.text('02:00'), findsOneWidget);
+      // 00:00 is the window top: its grid line is intentionally omitted.
+      expect(find.text('00:00'), findsNothing);
+      expect(find.text('03:00'), findsNothing);
+      await _closeEventDetails(tester);
+
+      // Zero-duration timed event (start == end) renders the start hour.
+      final instant = _timedEvent(
+        start: DateTime(2026, 6, 15, 15),
+        end: DateTime(2026, 6, 15, 15),
+      );
+      await _openEventDetails(tester, instant);
+      expect(tester.takeException(), isNull);
+      // A 1-hour window has no interior grid lines, so no hour labels and
+      // the (zero-length) event block still present.
+      expect(find.text('15:00'), findsNothing);
+      expect(find.text('14:00'), findsNothing);
+      expect(find.text('16:00'), findsNothing);
+      expect(find.text('15:00 – 15:00'), findsOneWidget);
+      await _closeEventDetails(tester);
+    },
+  );
+
+  testWidgets('timeline preview renders an all-day band', (tester) async {
+    final event = DailyEvent(
+      title: 'Anniversary',
+      description: '',
+      startTime: DateTime.utc(2026, 6, 15),
+      endTime: DateTime.utc(2026, 6, 15),
+      eventType: 'Personal',
+      repeatType: 'Yearly',
+      isAllDay: true,
+      isRepeating: true,
+    );
+
+    await _openEventDetails(tester, event);
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('All-day event'), findsOneWidget);
+    // No timed event block is rendered for an all-day event.
+    expect(find.text('09:00 – 17:00'), findsNothing);
+    await _closeEventDetails(tester);
+  });
+
+  testWidgets(
+    'tapping the timeline preview card invokes onViewTimeline',
+    (tester) async {
+      var calls = 0;
+      final event = _timedEvent(
+        start: DateTime(2026, 6, 15, 14),
+        end: DateTime(2026, 6, 15, 15, 30),
+      );
+
+      await _openEventDetails(
+        tester,
+        event,
+        onViewTimeline: () => calls++,
+      );
+
+      // Any point of the card (e.g. the preview title) opens the timeline.
+      await tester.tap(find.text('Timeline Preview'));
+      await tester.pumpAndSettle();
+      expect(calls, 1);
+      expect(tester.takeException(), isNull);
+      await _closeEventDetails(tester);
+    },
+  );
+
+  testWidgets(
+    'timeline preview renders without overflow across all themes and '
+    'localizations',
+    (tester) async {
+      final event = _timedEvent(
+        start: DateTime(2026, 6, 15, 9, 30),
+        end: DateTime(2026, 6, 15, 12, 15),
+      );
+      for (final preset in AppThemePreset.values) {
+        for (final isJa in const [false, true]) {
+          await _openEventDetails(
+            tester,
+            event,
+            themePreset: preset,
+            isJapanese: isJa,
+          );
+          expect(tester.takeException(), isNull);
+          expect(
+            find.text(isJa ? 'タイムラインプレビュー' : 'Timeline Preview'),
+            findsOneWidget,
+          );
+          expect(find.text('09:30 – 12:15'), findsOneWidget);
+          expect(
+            find.byKey(const ValueKey('event-detail-view-timeline')),
+            findsOneWidget,
+          );
+          await _closeEventDetails(tester);
+        }
+      }
+    },
+  );
 }

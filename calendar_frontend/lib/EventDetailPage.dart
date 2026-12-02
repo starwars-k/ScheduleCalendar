@@ -759,6 +759,267 @@ class _EventDetailPageState extends State<EventDetailPage> {
     );
   }
 
+  Widget _buildTimelinePreviewCard() {
+    // Determine the start/end DateTimes (display time already applied).
+    final end = widget.event.displayEndTime;
+    final start = widget.event.displayStartTime ?? end;
+    final isJa = widget.isJapanese;
+    final eventColor = _getEventColor(_eventType);
+    final isAllDay = widget.event.isAllDay;
+
+    // ---------------------------------------------------------------------
+    // Compute the visible hour window (±1 hour) clamped to [0, 24].
+    // For all‑day events we simply show the full 24‑hour range.
+    // ---------------------------------------------------------------------
+    // ---------------------------------------------------------------------
+    // Visible hour window: [eventStart - 1h, eventEnd + 1h] expressed in
+    // whole hours and clamped to the start day's [00:00, 24:00]. Overnight
+    // events are clipped at midnight; zero-duration timed events use the
+    // single hour containing their start.
+    // ---------------------------------------------------------------------
+    final dayStart = DateTime(start.year, start.month, start.day);
+    final startMinutes = start.difference(dayStart).inMinutes;
+    final endMinutes = end.difference(dayStart).inMinutes.clamp(0, 1440).toInt();
+    final bool hasRange = !isAllDay && endMinutes > startMinutes;
+    final int windowStartHour;
+    final int windowEndHour;
+    if (hasRange) {
+      windowStartHour = (startMinutes - 60).clamp(0, 1380).toInt() ~/ 60;
+      windowEndHour = (endMinutes + 60).clamp(0, 1440) ~/ 60;
+    } else if (!isAllDay) {
+      windowStartHour = (startMinutes ~/ 60).clamp(0, 23).toInt();
+      windowEndHour = windowStartHour + 1;
+    } else {
+      windowStartHour = 0;
+      windowEndHour = 24;
+    }
+
+    const double hourHeight = 44.0;
+    final double totalHeight = (windowEndHour - windowStartHour) * hourHeight;
+
+    // Event block metrics (timed events only), clamped to the window.
+    final double eventTop = isAllDay
+        ? 0
+        : ((startMinutes - windowStartHour * 60) / 60) * hourHeight;
+    double eventHeight = 0;
+    if (!isAllDay) {
+      // Height of the event block inside the window, clamped so it never
+      // overflows. Zero-duration timed events (and events ending exactly
+      // at local midnight, where the visible end clamps to 24:00) render
+      // a small fixed-height block at their start position.
+      final double maxBlockHeight =
+          (totalHeight - eventTop).clamp(0.0, totalHeight).toDouble();
+      final int durationMinutes = endMinutes - startMinutes;
+      final double rawHeight = durationMinutes / 60 * hourHeight;
+      eventHeight = durationMinutes > 0
+          ? rawHeight.clamp(0.0, maxBlockHeight).toDouble()
+          : 24.0.clamp(0.0, maxBlockHeight).toDouble();
+    }
+
+    // Current time indicator: red line/dot for events on today's date,
+    // shown only while "now" is inside the visible window.
+    final now = DateTime.now();
+    final bool isToday = !isAllDay &&
+        start.year == now.year &&
+        start.month == now.month &&
+        start.day == now.day;
+    double? currentIndicatorOffset;
+    if (isToday) {
+      final nowMinutes = now
+              .difference(DateTime(now.year, now.month, now.day))
+              .inMinutes
+          .toDouble();
+      if (nowMinutes >= windowStartHour * 60 &&
+          nowMinutes <= windowEndHour * 60) {
+        currentIndicatorOffset =
+            (nowMinutes - windowStartHour * 60) / 60 * hourHeight;
+      }
+    }
+
+    // ---------------------------------------------------------------------
+    // Build the timeline preview UI.
+    // ---------------------------------------------------------------------
+    return GestureDetector(
+      key: const ValueKey('event-detail-view-timeline'),
+      onTap: widget.onViewTimeline,
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: _palette.surface,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: _appleHairline, width: 0.5),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Row(
+                  children: [
+                    Icon(CupertinoIcons.clock, size: 16, color: _appleRed),
+                    const SizedBox(width: 6),
+                    Text(
+                      isJa ? 'タイムラインプレビュー' : 'Timeline Preview',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: _appleSecondaryLabel,
+                      ),
+                    ),
+                  ],
+                ),
+                Icon(CupertinoIcons.chevron_right, size: 14, color: _appleSecondaryLabel),
+              ],
+            ),
+            const SizedBox(height: 12),
+            // Timeline container
+            Container(
+              height: totalHeight,
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Stack(
+                children: [
+                  // Hourly grid lines and labels. The first slot's line is
+                  // omitted: its label row would start above the fixed-height
+                  // container and overflow. Hairlines use the theme divider.
+                  for (int h = windowStartHour + 1; h < windowEndHour; h++)
+                    Positioned(
+                      top: (h - windowStartHour) * hourHeight,
+                      left: 0,
+                      right: 0,
+                      child: Row(
+                        children: [
+                          SizedBox(
+                            width: 40,
+                            child: Text(
+                              '${h.toString().padLeft(2, '0')}:00',
+                              style: TextStyle(fontSize: 12, color: _appleSecondaryLabel),
+                            ),
+                          ),
+                          const Expanded(
+                            child: Divider(height: 1, thickness: 0.5),
+                          ),
+                        ],
+                      ),
+                    ),
+                  // All-day events: tinted band spanning the visible day.
+                  if (isAllDay)
+                    Positioned(
+                      top: 8,
+                      bottom: 8,
+                      left: 0,
+                      right: 0,
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: eventColor.withValues(alpha: 0.18),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: eventColor.withValues(alpha: 0.9)),
+                        ),
+                        alignment: Alignment.center,
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(
+                              CupertinoIcons.sun_max,
+                              size: 14,
+                              color: eventColor.withValues(alpha: 0.9),
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              isJa ? '終日イベント' : 'All-day event',
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: _palette.text,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  // Event block
+                  if (!isAllDay)
+                    Positioned(
+                      top: eventTop,
+                      left: 48,
+                      right: 0,
+                      height: eventHeight,
+                      child: Container(
+                        transform: Matrix4.translationValues(0, -5, 0),
+                        decoration: BoxDecoration(
+                          color: eventColor.withValues(alpha: 0.2),
+                          borderRadius: BorderRadius.circular(4),
+                          border: Border.all(color: eventColor, width: 1),
+                        ),
+                        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 4,
+                              color: eventColor,
+                            ),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                _eventTitle,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: _palette.text),
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              '${DateFormat('HH:mm').format(start)} – ${DateFormat('HH:mm').format(end)}',
+                              style: TextStyle(fontSize: 11, color: _appleSecondaryLabel),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  // Current time indicator
+                  if (!isAllDay && currentIndicatorOffset != null)
+                    Positioned(
+                      top: currentIndicatorOffset,
+                      left: 0,
+                      right: 0,
+                      child: Row(
+                        children: [
+                          const SizedBox(width: 40),
+                          Expanded(
+                            child: Container(
+                              height: 1,
+                              color: Colors.red,
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          Container(
+                            width: 6,
+                            height: 6,
+                            decoration: const BoxDecoration(shape: BoxShape.circle, color: Colors.red),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 8),
+            // Optional caption (kept from original for accessibility)
+            Row(
+              children: [
+                Text(
+                  isJa ? '(±1時間枠)' : '(±1h window)',
+                  style: TextStyle(fontSize: 11, color: _appleSecondaryLabel, fontStyle: FontStyle.italic),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+
   Widget _buildShiftPayrollCard() {
     Widget amountField(String label, TextEditingController controller) {
       return Padding(
@@ -1112,6 +1373,9 @@ class _EventDetailPageState extends State<EventDetailPage> {
                                   ),
                                 ),
                               ],
+
+
+
                             ),
                             const SizedBox(height: 12),
                             for (int i = 0; i < timeLines.length; i++) ...[
@@ -1184,37 +1448,7 @@ class _EventDetailPageState extends State<EventDetailPage> {
                         ),
                       ),
                       const SizedBox(height: 8),
-                      CupertinoButton(
-                        key: const ValueKey('event-detail-view-timeline'),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 10,
-                        ),
-                        color: const Color(0x1FFF3B30),
-                        borderRadius: BorderRadius.circular(12),
-                        onPressed: widget.onViewTimeline,
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(
-                              CupertinoIcons.clock,
-                              size: 17,
-                              color: _appleRed,
-                            ),
-                            const SizedBox(width: 8),
-                            Text(
-                              widget.isJapanese
-                                  ? '日別タイムラインを見る'
-                                  : 'View Day Timeline',
-                              style: TextStyle(
-                                color: _appleRed,
-                                fontSize: 14,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
+                      _buildTimelinePreviewCard(),
                       const SizedBox(height: 16),
 
                       // Card 2: Calendar / Event Type Picker
