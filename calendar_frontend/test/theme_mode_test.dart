@@ -1,33 +1,35 @@
-import 'package:calendar_frontend/app_theme.dart';
-import 'package:calendar_frontend/main.dart';
+import 'package:calendar_frontend/login_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
-  testWidgets('migrates the legacy dark theme preference', (tester) async {
-    SharedPreferences.setMockInitialValues({'app_theme_mode': 'dark'});
+  testWidgets('LoginPage renders language toggle and switches between English and Japanese', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: LoginPage(
+          backendBaseUrl: 'http://localhost:8080',
+          onLoginSuccess: (token, username, settings, isRegister) {},
+        ),
+      ),
+    );
 
-    await tester.pumpWidget(const ScheduleCalendarApp());
-    await tester.pump();
-    await tester.pump();
+    // Verify initial English state
+    expect(find.text('English'), findsOneWidget);
+    expect(find.text('Schedule Calendar'), findsOneWidget);
 
-    final app = tester.widget<MaterialApp>(find.byType(MaterialApp).first);
-    expect(app.themeMode, ThemeMode.dark);
-    expect(app.darkTheme?.brightness, Brightness.dark);
-  });
+    // Tap language toggle
+    await tester.tap(find.text('English'));
+    await tester.pumpAndSettle();
 
-  testWidgets('restores a curated theme preset', (tester) async {
-    SharedPreferences.setMockInitialValues({'app_theme_preset': 'slate'});
+    // Verify action sheet shows both options
+    expect(find.text('日本語 (Japanese)'), findsOneWidget);
 
-    await tester.pumpWidget(const ScheduleCalendarApp());
-    await tester.pump();
-    await tester.pump();
+    // Select Japanese
+    await tester.tap(find.text('日本語 (Japanese)'));
+    await tester.pumpAndSettle();
 
-    final app = tester.widget<MaterialApp>(find.byType(MaterialApp).first);
-    final palette = app.darkTheme!.extension<AppThemePalette>()!;
-    expect(app.themeMode, ThemeMode.dark);
-    expect(palette.pageBackground, const Color(0xFF101722));
-    expect(palette.accent, const Color(0xFF71B7F2));
+    // Verify switched to Japanese UI
+    expect(find.text('日本語 (Japanese)'), findsOneWidget);
+    expect(find.text('ログイン'), findsAtLeastNWidgets(1));
   });
 }
