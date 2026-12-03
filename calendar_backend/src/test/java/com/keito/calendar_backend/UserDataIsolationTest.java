@@ -1,5 +1,6 @@
 package com.keito.calendar_backend;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
@@ -10,6 +11,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -31,6 +33,7 @@ class UserDataIsolationTest {
 
     private User user1;
     private User user2;
+    private final ObjectMapper objectMapper = new ObjectMapper();
 
     @BeforeEach
     void setUp() {
@@ -63,15 +66,43 @@ class UserDataIsolationTest {
     }
 
     @Test
-    void userSettingsExposesOnlyProfileDataWithoutCredentialHashes() {
+    void userSettingsExposesOnlyProfileDataWithoutCredentialsOrDomainRecords() throws Exception {
         ResponseEntity<?> response = userController.getSettings("Bearer token1");
         assertEquals(HttpStatus.OK, response.getStatusCode());
         Map<?, ?> body = assertInstanceOf(Map.class, response.getBody());
+        assertEquals(Set.of(
+                "username",
+                "email",
+                "birthday",
+                "currency",
+                "timezone",
+                "language",
+                "enableTodoList",
+                "enablePayroll",
+                "enableNotifications",
+                "showBirthdayAge",
+                "taxEnabled",
+                "taxRatePercent",
+                "fixedMonthlyDeduction",
+                "payrollTargetAmount",
+                "setupComplete"), body.keySet());
         assertEquals("user1", body.get("username"));
         assertEquals("user1@example.com", body.get("email"));
-        assertFalse(body.containsKey("passwordHash"));
-        assertFalse(body.containsKey("password"));
-        assertFalse(body.containsKey("token"));
+        String json = objectMapper.writeValueAsString(body);
+        assertDoesNotContainDomainData(json);
+    }
+
+    private void assertDoesNotContainDomainData(String json) {
+        assertFalse(json.contains("passwordHash"));
+        assertFalse(json.contains("hash1"));
+        assertFalse(json.contains("DailyEvent"));
+        assertFalse(json.contains("TodoItem"));
+        assertFalse(json.contains("Job"));
+        assertFalse(json.contains("BonusPay"));
+        assertFalse(json.contains("\"events\""));
+        assertFalse(json.contains("\"todos\""));
+        assertFalse(json.contains("\"jobs\""));
+        assertFalse(json.contains("\"bonuses\""));
     }
 
     @Test

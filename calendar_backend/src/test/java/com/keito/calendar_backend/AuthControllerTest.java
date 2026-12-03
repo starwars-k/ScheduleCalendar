@@ -4,9 +4,12 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.verify;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.Map;
+import java.util.Set;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -18,6 +21,8 @@ import org.springframework.http.ResponseEntity;
 
 @ExtendWith(MockitoExtension.class)
 class AuthControllerTest {
+    private final ObjectMapper objectMapper = new ObjectMapper();
+
     @Mock
     private AuthService authService;
 
@@ -55,5 +60,49 @@ class AuthControllerTest {
         assertEquals(
                 "Failed to send the password reset email. Please check the email provider configuration and try again.",
                 body.get("error"));
+    }
+
+    @Test
+    void registerResponseContainsOnlyAccountAndSettingsFields() throws Exception {
+        User user = new User("person", "internal-password-hash");
+        user.setId(7L);
+        user.setEmail("person@example.com");
+        when(authService.register("person", "person@example.com", "password", "en"))
+                .thenReturn(user);
+        when(authService.generateToken(7L)).thenReturn("signed-token");
+
+        ResponseEntity<?> response = authController.register(Map.of(
+                "username", "person",
+                "email", "person@example.com",
+                "password", "password"));
+
+        assertEquals(HttpStatus.CREATED, response.getStatusCode());
+        Map<?, ?> body = assertInstanceOf(Map.class, response.getBody());
+        assertEquals(Set.of(
+                "token",
+                "username",
+                "email",
+                "birthday",
+                "currency",
+                "userId",
+                "timezone",
+                "language",
+                "enableTodoList",
+                "enablePayroll",
+                "enableNotifications",
+                "showBirthdayAge",
+                "taxEnabled",
+                "taxRatePercent",
+                "fixedMonthlyDeduction",
+                "payrollTargetAmount",
+                "setupComplete"), body.keySet());
+
+        String json = objectMapper.writeValueAsString(body);
+        assertFalse(json.contains("internal-password-hash"));
+        assertFalse(json.contains("passwordHash"));
+        assertFalse(json.contains("DailyEvent"));
+        assertFalse(json.contains("TodoItem"));
+        assertFalse(json.contains("Job"));
+        assertFalse(json.contains("BonusPay"));
     }
 }

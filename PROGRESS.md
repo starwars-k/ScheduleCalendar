@@ -4,10 +4,10 @@ Last updated: 2026-12-02
 
 ## In Progress / Open Branches & Issues
 
-- **Active branches:** `fix/delete-account-keyboard-layout` (Issue #74; implementation and verification complete).
-- **Open Pull Requests:** [PR #75](https://github.com/starwars-k/ScheduleCalendar/pull/75) — Delete Account keyboard zoom and layout fix.
+- **Active branches:** `fix/user-response-data-isolation` (Issue #76; implementation, documentation, and verification complete; PR pending).
+- **Open Pull Requests:** None.
 - **Open issues:**
-  - [Issue #74](https://github.com/starwars-k/ScheduleCalendar/issues/74) — Delete Account keyboard-safe dialog; checklist complete, closes when PR #75 merges.
+  - [Issue #76](https://github.com/starwars-k/ScheduleCalendar/issues/76) — Harden User entity serialization and auth/settings response payloads.
   - [Issue #51](https://github.com/starwars-k/ScheduleCalendar/issues/51) — Curated themes and app icons; code, assets, fallback, and focused tests are verified. Physical iOS/Android launcher-icon runtime verification remains.
   - [Issue #64](https://github.com/starwars-k/ScheduleCalendar/issues/64) — Present Event Details as a full page and embed inline ±1h timeline preview card.
 
@@ -15,6 +15,7 @@ Last updated: 2026-12-02
 
 | Date | PR / commits | Summary | Verification |
 | --- | --- | --- | --- |
+| 2026-12-03 | [PR #75](https://github.com/starwars-k/ScheduleCalendar/pull/75), [Issue #74](https://github.com/starwars-k/ScheduleCalendar/issues/74) | Made the Delete Account confirmation keyboard-safe with a 16px password field, scrollable inset-aware dialog, and device-width web viewport. | `flutter analyze --no-fatal-infos` passed with informational diagnostics only; `flutter test` passed (33 tests). Backend compile not applicable. |
 | 2026-12-02 | [PR #73](https://github.com/starwars-k/ScheduleCalendar/pull/73) | Lowered the `日本語 / English` language toggle position on `LoginPage` to `top: 52, right: 20` and added top Y coordinate (`>= 44.0`) widget regression coverage. Closes [Issue #71](https://github.com/starwars-k/ScheduleCalendar/issues/71). | `flutter analyze --no-fatal-infos` and `flutter test test/widget_test.dart` passed with zero errors. Backend compile not applicable. |
 | 2026-12-01 | [Issue #67](https://github.com/starwars-k/ScheduleCalendar/issues/67) | Replaced the standalone "View Day Timeline" button on `EventDetailPage` with a tappable inline ±1h timeline preview card (minute-based window math clamped to `[00:00, 24:00]`, midnight/overnight and zero-duration clamping, all-day band, red current-time line, all 6 themes, `en`/`ja`). | `flutter test test/event_detail_page_test.dart` 9/9 pass; full suite 32 pass + unchanged pre-existing `widget_test.dart` Directionality failure; `flutter analyze` no errors/warnings (pre-existing 60 info notices only). Backend compile not applicable. |
 | 2026-12-01 | [PR #63](https://github.com/starwars-k/ScheduleCalendar/pull/63) | Presented Event Details in a rounded safe-area sheet with a centered localized header; added geometry, theme, and language regression coverage. Closes [Issue #62](https://github.com/starwars-k/ScheduleCalendar/issues/62). | Focused Event Details tests and `flutter analyze --no-fatal-infos` pass. Strict `flutter analyze` reports 59 info-level diagnostics. Full `flutter test` has the existing unrelated `widget_test.dart` Directionality failure (26 tests passed, 1 failed). Backend compile is not applicable. |
@@ -36,7 +37,6 @@ Last updated: 2026-12-02
 
 ## Next Planned Tasks
 
-1. Harden `User` entity and builders to prevent exposing non-user domain data (`DailyEvent`, `Todo`, `Payroll`) in `calendar_backend`.
-2. Fix `Forgot Password` email delivery failure (`POST /api/auth/forgot-password` in `calendar_backend`).
-3. Complete the remaining UI Model refinements (`EventDetailPage`, `Add / Edit Event Page`, `Calendar Page`, `To-Do List Page`, `Initial Settings / Settings`, and `Job Setting / Payroll`) tracked in `NEXT_STEPS.md`.
-4. Verify launcher-icon changes for all six styles on physical iOS and Android devices, then close [Issue #51](https://github.com/starwars-k/ScheduleCalendar/issues/51) if confirmed.
+1. Fix `Forgot Password` email delivery failure (`POST /api/auth/forgot-password` in `calendar_backend`).
+2. Complete the remaining UI Model refinements (`EventDetailPage`, `Add / Edit Event Page`, `Calendar Page`, `To-Do List Page`, `Initial Settings / Settings`, and `Job Setting / Payroll`) tracked in `NEXT_STEPS.md`.
+3. Verify launcher-icon changes for all six styles on physical iOS and Android devices, then close [Issue #51](https://github.com/starwars-k/ScheduleCalendar/issues/51) if confirmed.
