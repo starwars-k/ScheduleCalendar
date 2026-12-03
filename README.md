@@ -1,6 +1,6 @@
 # Schedule Calendar
 
-A full-stack schedule, task, and part-time income management application built with **Flutter (Dart)** and **Spring Boot (Java)**. The app uses Schedule Calendar branding and a custom red-and-white calendar icon across iOS, Android, macOS, and Web.
+A full-stack schedule, task, and part-time income management application built with **Flutter (Dart)** and **Spring Boot (Java)**. The app uses Schedule Calendar branding with selectable launcher icons on iOS and Android; web/PWA icons remain static.
 
 🔗 **Live Web App:** [https://starwars-k.github.io/ScheduleCalendar/](https://starwars-k.github.io/ScheduleCalendar/)  
 *(Note: The backend runs on Render's free tier, so the first request after inactivity may take 30–50 seconds to wake up.)*
@@ -21,17 +21,18 @@ A full-stack schedule, task, and part-time income management application built w
 ## Key Features
 
 ### Multi-Timezone Calendar & Recurring Events
-* **Apple Calendar Views:** Browse Month and continuous Year views covering 1920–2100, and open the daily timeline from Event Details. The year view shows twelve Sunday–Saturday mini-months in a 3 × 4 grid without weekday headers; the current month and today are highlighted in red. Selecting a calendar date updates the selected-day agenda without opening the timeline; tapping a year-view mini-month returns to Month View, and tapping the Calendar tab returns to today.
+* **Apple Calendar Views:** Browse Month and continuous Year views covering 1920–2100, and open the daily timeline from Event Details. The year view shows twelve Sunday–Saturday mini-months in a 3 × 4 grid without weekday headers; the current month and today are highlighted in red. Selecting a calendar date updates the selected-day agenda without opening the timeline, and the month grid retains a fixed height while scrolling into the agenda. Tapping a year-view mini-month returns to Month View, and tapping the Calendar tab returns to today.
 * **Consistent Tab Headers:** Main tabs display the `Schedule Calendar` app header; To-Do List, Payroll, and Settings show their page title without a username above it.
 * **Calendar Header:** Month View shows the year control, month title and previous/next arrows, Search, and Add on one row. The Month/Day view-switch buttons have been removed; the daily Timeline View is opened only through the embedded timeline preview card on Event Details. Year View keeps only the app header.
+* **Calendar Search & Feedback:** Search filters events by title or event type. Selecting a date updates the month agenda without opening the daily timeline; deleting an event displays a confirmation toast, and the initial Welcome event uses the user's selected timezone.
 * **Timezone-Aware Scheduling:** Set independent start and end timezones per event; timestamps are normalized to UTC in PostgreSQL and rendered in the user's configured timezone.
 * **Recurring Series Management:** Supports `Daily`, `Weekly`, `Biweekly`, `Monthly`, `Yearly`, and custom interval repeats for daily, weekly, monthly, and yearly schedules. Custom repeats can select weekdays, yearly months, monthly days of the month, or an nth weekday; yearly month and monthly day selections use Apple-style multi-select sheets. Repeat settings are editable when creating or editing an event and read-only in Event Details. Optional repeat end dates, single-occurrence edits, and bulk future deletion are supported.
 * **Daily Timeline:** Open the 24-hour timeline from an event's Event Details page. View positioned event blocks and the current-time indicator, tap an empty hour to create a prefilled event, or open event details from a block.
 * **Inline Timeline Preview:** Event Details embeds a tappable ±1-hour timeline preview card showing the event's `[eventStart - 1h, eventEnd + 1h]` window (clamped to the `00:00`–`24:00` day) with hourly grid lines, the highlighted target event, overlapping same-day events, all-day event bands, and a red current-time line when viewed on today. The window is computed in whole minutes (overnight and zero-duration events clamp correctly) and renders across all 6 themes and `en`/`ja`. Tapping the card opens the full daily timeline for that date.
 * **Automatic Public Holidays:** Automatically populates localized public holidays (`US`, `JP`, `GB`, `KR`, `AU`) based on your timezone and language settings.
-* **Event Details:** Review and edit the event title, type color, day/time, recurrence, timezone, and notification settings in a full-page `EventDetailPage` navigation view. Its localized header title stays centered and single-line across themes and action widths. Unknown or missing event categories display a safe fallback label without blocking details. Blank event titles are saved as `New Event` or `新規予定`.
-* **Job Shifts from Calendar:** The Calendar add menu includes a quick Add Job Shift action. Choose a saved job (or create one inline) to prefill the event title and workplace notes and link the event to that job. An unlinked Job event can store its own shift salary. Job shifts support breaks, deductions, meal/bonus/other allowances, and notifications for Payroll calculations.
-* **Browser & In-App Notifications:** Per-event reminders can be enabled and configured for `0`, `5`, `10`, `15`, `30`, `60`, or `1440` minutes before an event, with browser notification permissions and duplicate-alert prevention.
+* **Event Details:** Review event title, type, schedule, recurrence, timezone, and notification settings in a full-page `EventDetailPage` navigation view. Job events include a read-only shift summary; edit shift details on the Add/Edit Event page. The localized header title stays centered and single-line across themes and action widths. Unknown or missing event categories display a safe fallback label without blocking details. Blank event titles are saved as `New Event` or `新規予定`.
+* **Job Shifts from Calendar:** The Calendar add menu includes a quick Add Job Shift action. Select a registered workplace or an unlinked shift; manage workplaces in Job Settings. Unlinked Job events can store their own shift salary. Job shifts support breaks, deductions, multiple named allowance entries, and notifications for Payroll calculations.
+* **Browser & In-App Notifications:** Events support multiple distinct reminder offsets, ordered from closest to the event start, with browser notification permissions and duplicate-alert prevention.
 
 ### Apple-Style Hybrid Time Picker & Smart Defaults
 * **Hybrid Time Selection:** Event and To-Do time fields use a custom picker supporting direct 24-hour keypad entry and quick minute presets (`:00`, `:15`, `:30`, `:45`). Date selection uses Apple-style Cupertino pickers.
@@ -40,8 +41,8 @@ A full-stack schedule, task, and part-time income management application built w
 
 ### Integrated To-Do List
 * **Optional Module:** Enable or disable the To-Do List during initial setup or anytime in Settings.
-* **Tabs, Sorting & Editing:** The list opens to Active tasks and provides Active, All, Favorites, and Completed segments. Sort by due date or title (A–Z); create and edit tasks with Apple-style Cupertino sheets and pickers.
-* **Task & Calendar Sync:** Track tasks with categories, priorities (`LOW`, `MEDIUM`, `HIGH`), favorites, reminders, and optional due times, with two-way linking to calendar events (`isTodo`, `linkedEventId`).
+* **Tabs, Sorting & Editing:** The list opens to Active tasks and provides Active, Favorite, and Completed segments. Sort by due date or title (A–Z); Active tasks sorted by due date are grouped into Today, Tomorrow, and Later. Create and edit tasks with Apple-style Cupertino sheets and pickers.
+* **Task & Calendar Sync:** Track tasks with categories, priorities (`LOW`, `MEDIUM`, `HIGH`), favorites, a unified notification setting, and optional due times, with two-way linking to calendar events (`isTodo`, `linkedEventId`).
 
 ### Payroll
 * **Job Profiles:** Add, edit, and delete jobs with a title, place, salary type (`YEARLY`, `MONTHLY`, `DAILY`, or `HOURLY`), and salary amount. Job profiles are stored per account.
