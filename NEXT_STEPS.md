@@ -2,7 +2,7 @@
 
 ## In Progress
 
-- **User/auth data isolation** — Issue #76 implementation, regression coverage, and verification are complete on `fix/user-response-data-isolation`; PR is pending.
+- **User/auth data isolation** — Issue #76 implementation, regression coverage, documentation, and verification are complete on `fix/user-response-data-isolation`; [PR #77](https://github.com/starwars-k/ScheduleCalendar/pull/77) is ready to merge.
 - **UI Model Alignment & Priority Bug/Security Queue** — Remaining UI Model refinements and backend security/password-reset fixes are tracked below.
 
 ## Recently Completed

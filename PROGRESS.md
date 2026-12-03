@@ -4,10 +4,10 @@ Last updated: 2026-12-02
 
 ## In Progress / Open Branches & Issues
 
-- **Active branches:** `fix/user-response-data-isolation` (Issue #76; implementation, documentation, and verification complete; PR pending).
-- **Open Pull Requests:** None.
+- **Active branches:** `fix/user-response-data-isolation` (Issue #76; implementation, documentation, and verification complete).
+- **Open Pull Requests:** [PR #77](https://github.com/starwars-k/ScheduleCalendar/pull/77) — Harden User entity and response data isolation.
 - **Open issues:**
-  - [Issue #76](https://github.com/starwars-k/ScheduleCalendar/issues/76) — Harden User entity serialization and auth/settings response payloads.
+  - [Issue #76](https://github.com/starwars-k/ScheduleCalendar/issues/76) — Harden User entity serialization and auth/settings response payloads; checklist complete, closes when PR #77 merges.
   - [Issue #51](https://github.com/starwars-k/ScheduleCalendar/issues/51) — Curated themes and app icons; code, assets, fallback, and focused tests are verified. Physical iOS/Android launcher-icon runtime verification remains.
   - [Issue #64](https://github.com/starwars-k/ScheduleCalendar/issues/64) — Present Event Details as a full page and embed inline ±1h timeline preview card.
 
