@@ -1183,11 +1183,6 @@ class _CalendarPageState extends State<CalendarPage> {
                   ),
                 ),
               );
-              for (final entry in _allowanceDrafts) {
-                entry.dispose();
-              }
-              _allowanceDrafts = [];
-              return result;
             }
           }
 
