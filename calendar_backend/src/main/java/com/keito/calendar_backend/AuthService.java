@@ -1,12 +1,15 @@
 package com.keito.calendar_backend;
 
 import org.springframework.stereotype.Service;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.mail.MailException;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.transaction.annotation.Transactional;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.keito.calendar_backend.DailyEvent;
@@ -41,6 +44,8 @@ import java.util.Optional;
 
 @Service
 public class AuthService {
+    private static final Logger logger = LoggerFactory.getLogger(AuthService.class);
+
     private final UserRepository userRepository;
     private final EventRepository eventRepository;
     private final String secretKey;
@@ -49,10 +54,9 @@ public class AuthService {
     private final String mailHost;
     private final ObjectProvider<JavaMailSender> mailSenderProvider;
     private final ObjectMapper objectMapper;
-    private final HttpClient httpClient = HttpClient.newBuilder()
-            .connectTimeout(Duration.ofSeconds(10))
-            .build();
+    private final HttpClient httpClient;
 
+    @Autowired
     public AuthService(
         UserRepository userRepository,
         EventRepository eventRepository,
@@ -63,14 +67,42 @@ public class AuthService {
         @Value("${app.mail.resend-api-key:}") String resendApiKey,
         @Value("${app.mail.from:}") String mailFrom
     ){
+        this(
+                userRepository,
+                eventRepository,
+                mailSenderProvider,
+                objectMapper,
+                secretKey,
+                mailHost,
+                resendApiKey,
+                mailFrom,
+                HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build());
+    }
+
+    AuthService(
+        UserRepository userRepository,
+        EventRepository eventRepository,
+        ObjectProvider<JavaMailSender> mailSenderProvider,
+        ObjectMapper objectMapper,
+        String secretKey,
+        String mailHost,
+        String resendApiKey,
+        String mailFrom,
+        HttpClient httpClient
+    ) {
         this.userRepository = userRepository;
         this.eventRepository = eventRepository;
         this.mailSenderProvider = mailSenderProvider;
         this.objectMapper = objectMapper;
         this.secretKey = secretKey;
-        this.mailHost = mailHost;
-        this.resendApiKey = resendApiKey;
-        this.mailFrom = mailFrom;
+        this.mailHost = normalizeOptionalConfig(mailHost);
+        this.resendApiKey = normalizeOptionalConfig(resendApiKey);
+        this.mailFrom = normalizeOptionalConfig(mailFrom);
+        this.httpClient = httpClient;
+    }
+
+    private static String normalizeOptionalConfig(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
     }
 
     public String hashPassword(String rawPassword) {
@@ -249,7 +281,21 @@ public class AuthService {
 
     private void sendPasswordResetEmail(String toEmail, String resetToken) {
         if (resendApiKey != null && !resendApiKey.isBlank()) {
-            sendResetEmailViaResend(toEmail, resetToken);
+            try {
+                sendResetEmailViaResend(toEmail, resetToken);
+                return;
+            } catch (PasswordResetDeliveryException resendFailure) {
+                if (mailHost == null || mailFrom == null) {
+                    throw resendFailure;
+                }
+                logger.warn("Resend email delivery failed; trying configured SMTP fallback", resendFailure);
+                try {
+                    sendResetEmailViaSmtp(toEmail, resetToken);
+                } catch (PasswordResetDeliveryException smtpFailure) {
+                    smtpFailure.addSuppressed(resendFailure);
+                    throw smtpFailure;
+                }
+            }
         } else {
             sendResetEmailViaSmtp(toEmail, resetToken);
         }
@@ -287,6 +333,8 @@ public class AuthService {
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new PasswordResetDeliveryException("Resend email request was interrupted", e);
+        } catch (IllegalArgumentException e) {
+            throw new PasswordResetDeliveryException("Resend email request configuration is invalid", e);
         }
     }
 
