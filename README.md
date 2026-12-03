@@ -42,7 +42,11 @@ A full-stack schedule, task, and part-time income management application built w
 
 ### Integrated To-Do List
 * **Optional Module:** Enable or disable the To-Do List during initial setup or anytime in Settings.
+
+* **Tabs, Sorting & Editing:** The list opens to Active tasks and provides Active, Favorite, and Completed segments. Sort by due date or title (A–Z); Active tasks sorted by due date are grouped into Due (overdue and today), Tomorrow, and Later. Create and edit tasks with Apple-style Cupertino sheets and pickers.
+
 * **Tabs, Sorting & Editing:** The list opens to Active tasks and provides Active, Favorite, and Completed segments. Sort by due date or title (A–Z); Active tasks sorted by due date are grouped into Today, Tomorrow, and Later. Create and edit tasks with Apple-style Cupertino sheets and an inline calendar date picker.
+
 * **Task & Calendar Sync:** Track tasks with categories, priorities (`LOW`, `MEDIUM`, `HIGH`), favorites, a unified notification setting, and optional due times, with two-way linking to calendar events (`isTodo`, `linkedEventId`).
 
 ### Payroll

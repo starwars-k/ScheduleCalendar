@@ -1262,13 +1262,13 @@ class _TodoListPageState extends State<TodoListPage> {
     String dueDateGroupLabel(int group) {
       if (widget.isJapanese) {
         return switch (group) {
-          0 => '今日',
+          0 => '期限',
           1 => '明日',
           _ => 'それ以降',
         };
       }
       return switch (group) {
-        0 => 'Today',
+        0 => 'Due',
         1 => 'Tomorrow',
         _ => 'Later',
       };
