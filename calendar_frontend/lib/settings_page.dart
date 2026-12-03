@@ -450,6 +450,50 @@ class _SettingsPageState extends State<SettingsPage> {
     });
   }
 
+  Future<void> _selectBirthdayAgeDisplay() async {
+    final selected = await showCupertinoModalPopup<bool>(
+      context: context,
+      builder: (sheetContext) => CupertinoActionSheet(
+        title: Text(
+          _isJa ? '誕生日イベントの年齢表示' : 'Birthday Age Display',
+        ),
+        actions: [
+          for (final enabled in [true, false])
+            CupertinoActionSheetAction(
+              onPressed: () => Navigator.pop(sheetContext, enabled),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(enabled ? 'ON' : 'OFF'),
+                  if (enabled == _showBirthdayAge) ...[
+                    const SizedBox(width: 8),
+                    Icon(
+                      CupertinoIcons.checkmark,
+                      size: 17,
+                      color: appleRed,
+                    ),
+                  ],
+                ],
+              ),
+            ),
+        ],
+        cancelButton: CupertinoActionSheetAction(
+          isDefaultAction: true,
+          onPressed: () => Navigator.pop(sheetContext),
+          child: Text(_isJa ? 'キャンセル' : 'Cancel'),
+        ),
+      ),
+    );
+    if (selected == null || selected == _showBirthdayAge || !mounted) return;
+
+    final previous = _showBirthdayAge;
+    setState(() => _showBirthdayAge = selected);
+    final ok = await _autoSaveSettings(showBirthdayAgeOverride: selected);
+    if (!ok && mounted) {
+      setState(() => _showBirthdayAge = previous);
+    }
+  }
+
   Future<void> _confirmBirthday() async {
     if (_birthday != null) return;
     final picked = _birthdayDraft;
@@ -1242,31 +1286,28 @@ class _SettingsPageState extends State<SettingsPage> {
                                             : 'Show Age on Birthday Events',
                                       ),
                                     ),
-                                    Text(
-                                      _showBirthdayAge ? 'ON' : 'OFF',
-                                      style: TextStyle(
-                                        color: appleSecondaryLabel,
-                                        fontSize: 12,
+                                    CupertinoButton(
+                                      padding: EdgeInsets.zero,
+                                      minimumSize: const Size(44, 32),
+                                      onPressed: _selectBirthdayAgeDisplay,
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Text(
+                                            _showBirthdayAge ? 'ON' : 'OFF',
+                                            style: TextStyle(
+                                              color: appleSecondaryLabel,
+                                              fontSize: 14,
+                                            ),
+                                          ),
+                                          const SizedBox(width: 4),
+                                          Icon(
+                                            CupertinoIcons.chevron_down,
+                                            size: 14,
+                                            color: appleSecondaryLabel,
+                                          ),
+                                        ],
                                       ),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    CupertinoSwitch(
-                                      activeTrackColor: appleRed,
-                                      value: _showBirthdayAge,
-                                      onChanged: (value) async {
-                                        final previous = _showBirthdayAge;
-                                        setState(
-                                          () => _showBirthdayAge = value,
-                                        );
-                                        final ok = await _autoSaveSettings(
-                                          showBirthdayAgeOverride: value,
-                                        );
-                                        if (!ok && mounted) {
-                                          setState(
-                                            () => _showBirthdayAge = previous,
-                                          );
-                                        }
-                                      },
                                     ),
                                   ],
                                 ),

@@ -17,7 +17,7 @@
 
 - **Refine Add / Edit Event Page UI & Job shift controls** ([Issue #82](https://github.com/starwars-k/ScheduleCalendar/issues/82)) — limit Job shifts to registered workplaces or unlinked shifts, add named allowance entries and earnings preview, and support multiple sorted notifications; Flutter and Maven checks unavailable in this environment.
 
-- **Fix Job Setting Page layout, per-workplace settings, Target mode, cold-start retry & Birthday dropdown** ([Issue #84](https://github.com/starwars-k/ScheduleCalendar/issues/84)) — fixed header/add-workplace access, added per-workplace income tax and monthly/yearly target settings, cold-start retries, and birthday-age controls; backend targeted tests pass (Flutter analysis unavailable: SDK not installed).
+- **Fix Job Setting Page layout, per-workplace settings, Target mode, cold-start retry & Birthday dropdown** ([Issue #84](https://github.com/starwars-k/ScheduleCalendar/issues/84)) — fixed header/add-workplace access, added per-workplace income tax and monthly/yearly target settings, cold-start retries, and the ON/OFF Birthday Age Display selector; backend targeted tests pass (Flutter analysis unavailable: SDK not installed).
 
 - **Refine `EventDetailPage` & Day Timeline navigation** ([Issue #80](https://github.com/starwars-k/ScheduleCalendar/issues/80)) — compacted the timeline preview, added return navigation and a read-only Job summary, and enabled unlimited persisted event notifications.
 
