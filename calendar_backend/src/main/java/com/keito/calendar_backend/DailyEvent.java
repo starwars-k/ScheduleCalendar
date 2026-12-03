@@ -3,6 +3,8 @@ package com.keito.calendar_backend;
 import jakarta.persistence.*;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonFormat;
@@ -77,6 +79,13 @@ public class DailyEvent {
 
     @Column(nullable = false, columnDefinition = "integer default 15")
     private Integer notificationMinutesBefore = 15;
+
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(
+            name = "daily_event_notification_times",
+            joinColumns = @JoinColumn(name = "event_id"))
+    @Column(name = "minutes_before", nullable = false)
+    private List<Integer> notificationTimes = new ArrayList<>();
   
     public DailyEvent(){}
     
@@ -191,4 +200,16 @@ public class DailyEvent {
 
     public Integer getNotificationMinutesBefore() { return notificationMinutesBefore != null ? notificationMinutesBefore : 15; }
     public void setNotificationMinutesBefore(Integer notificationMinutesBefore) { this.notificationMinutesBefore = notificationMinutesBefore != null ? notificationMinutesBefore : 15; }
+
+    public List<Integer> getNotificationTimes() {
+        return notificationTimes == null || notificationTimes.isEmpty()
+                ? List.of(getNotificationMinutesBefore())
+                : new ArrayList<>(notificationTimes);
+    }
+
+    public void setNotificationTimes(List<Integer> notificationTimes) {
+        this.notificationTimes = notificationTimes == null
+                ? new ArrayList<>()
+                : new ArrayList<>(notificationTimes);
+    }
 }

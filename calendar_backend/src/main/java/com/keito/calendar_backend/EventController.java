@@ -204,6 +204,7 @@ public class EventController {
                 copyShiftPayrollFields(latest, occurrence);
                 occurrence.setIsNotificationEnabled(latest.getIsNotificationEnabled());
                 occurrence.setNotificationMinutesBefore(latest.getNotificationMinutesBefore());
+                occurrence.setNotificationTimes(latest.getNotificationTimes());
                 newlyGenerated.add(occurrence);
                 step++;
             }
@@ -554,6 +555,11 @@ public class EventController {
                 && (shiftSalary == null || (Double.isFinite(shiftSalary) && shiftSalary >= 0));
     }
 
+    private boolean hasValidNotificationTimes(DailyEvent event) {
+        return event.getNotificationTimes().stream()
+                .allMatch(minutes -> minutes != null && minutes >= 0);
+    }
+
     private boolean sanitizeAndValidateText(DailyEvent event) {
         event.setTitle(TextInputRules.sanitize(event.getTitle()));
         event.setDescription(TextInputRules.sanitize(event.getDescription()));
@@ -583,9 +589,13 @@ public class EventController {
         User user = userOpt.get();
         if (!sanitizeAndValidateText(event)
                 || !hasValidShiftPayrollFields(event)
-                || !hasValidRepeatConfig(event)) {
-            return ResponseEntity.badRequest().body(Map.of("error", "Invalid event repeat or shift payroll fields"));
+                || !hasValidRepeatConfig(event)
+                || !hasValidNotificationTimes(event)) {
+            return ResponseEntity.badRequest().body(
+                    Map.of("error", "Invalid event repeat, shift payroll, or notification fields"));
         }
+        event.setNotificationTimes(event.getNotificationTimes());
+        event.setNotificationMinutesBefore(event.getNotificationTimes().get(0));
         normalizeRepeatConfig(event);
         normalizeShiftSalary(event);
         if (event.getJobId() != null
@@ -697,6 +707,7 @@ public class EventController {
             copyShiftPayrollFields(event, occurrence);
             occurrence.setIsNotificationEnabled(Boolean.TRUE.equals(event.getIsNotificationEnabled()));
             occurrence.setNotificationMinutesBefore(event.getNotificationMinutesBefore());
+            occurrence.setNotificationTimes(event.getNotificationTimes());
             eventsToSave.add(occurrence);
             safetyCount++;
         }
@@ -721,9 +732,13 @@ public class EventController {
         User user = userOpt.get();
         if (!sanitizeAndValidateText(updatedEvent)
                 || !hasValidShiftPayrollFields(updatedEvent)
-                || !hasValidRepeatConfig(updatedEvent)) {
-            return ResponseEntity.badRequest().body(Map.of("error", "Invalid event repeat or shift payroll fields"));
+                || !hasValidRepeatConfig(updatedEvent)
+                || !hasValidNotificationTimes(updatedEvent)) {
+            return ResponseEntity.badRequest().body(
+                    Map.of("error", "Invalid event repeat, shift payroll, or notification fields"));
         }
+        updatedEvent.setNotificationTimes(updatedEvent.getNotificationTimes());
+        updatedEvent.setNotificationMinutesBefore(updatedEvent.getNotificationTimes().get(0));
         normalizeRepeatConfig(updatedEvent);
         normalizeShiftSalary(updatedEvent);
         if (updatedEvent.getJobId() != null
@@ -766,6 +781,7 @@ public class EventController {
         existing.setIsAllDay(Boolean.TRUE.equals(updatedEvent.getIsAllDay()));
         existing.setIsNotificationEnabled(Boolean.TRUE.equals(updatedEvent.getIsNotificationEnabled()));
         existing.setNotificationMinutesBefore(updatedEvent.getNotificationMinutesBefore());
+        existing.setNotificationTimes(updatedEvent.getNotificationTimes());
         existing.setRepeatDays(updatedEvent.getRepeatDays());
         copyCustomRepeatFields(updatedEvent, existing);
         existing.setJobId(updatedEvent.getJobId());
@@ -826,6 +842,7 @@ public class EventController {
         existing.setRepeatEndOn(shouldRepeat ? toUtc(updatedEvent.getRepeatEndOn(), startZone) : null);
         existing.setIsNotificationEnabled(Boolean.TRUE.equals(updatedEvent.getIsNotificationEnabled()));
         existing.setNotificationMinutesBefore(updatedEvent.getNotificationMinutesBefore());
+        existing.setNotificationTimes(updatedEvent.getNotificationTimes());
 
         if(!shouldRepeat){
             existing.setSeriesId(null);
@@ -903,6 +920,7 @@ public class EventController {
             copyShiftPayrollFields(updatedEvent, occurrence);
             occurrence.setIsNotificationEnabled(Boolean.TRUE.equals(updatedEvent.getIsNotificationEnabled()));
             occurrence.setNotificationMinutesBefore(updatedEvent.getNotificationMinutesBefore());
+            occurrence.setNotificationTimes(updatedEvent.getNotificationTimes());
 
             additionalEvents.add(occurrence);
             safetyCount++;

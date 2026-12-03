@@ -76,6 +76,30 @@ void main() {
     expect(legacyEvent.shiftSalary, isNull);
   });
 
+  test(
+    'round-trips multiple notification offsets and supports legacy data',
+    () {
+      final event = DailyEvent.fromJson({
+        'title': 'Reminders',
+        'endTime': '2026-10-29T17:00:00Z',
+        'eventType': 'Personal',
+        'notificationMinutesBefore': 30,
+        'notificationTimes': [0, 5, 30],
+      });
+
+      expect(event.notificationTimes, [0, 5, 30]);
+      expect(event.toJson(), containsPair('notificationTimes', [0, 5, 30]));
+
+      final legacyEvent = DailyEvent.fromJson({
+        'title': 'Legacy reminder',
+        'endTime': '2026-10-29T17:00:00Z',
+        'eventType': 'Personal',
+        'notificationMinutesBefore': 45,
+      });
+      expect(legacyEvent.notificationTimes, [45]);
+    },
+  );
+
   group('DailyEvent.convertUtcToTimezone daylight saving transitions', () {
     test('applies US spring-forward and fall-back transitions', () {
       final beforeSpringForward = DailyEvent.convertUtcToTimezone(

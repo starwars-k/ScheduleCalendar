@@ -74,10 +74,7 @@ class _ScheduleCalendarAppState extends State<ScheduleCalendarApp> {
 
   Future<void> _saveThemePreset(AppThemePreset preset) async {
     final preferences = await SharedPreferences.getInstance();
-    final saved = await preferences.setString(
-      _themePreferenceKey,
-      preset.name,
-    );
+    final saved = await preferences.setString(_themePreferenceKey, preset.name);
     if (!saved) {
       throw StateError('Could not persist the selected theme.');
     }
@@ -110,9 +107,7 @@ class _ScheduleCalendarAppState extends State<ScheduleCalendarApp> {
               if (!isLoading) return const SizedBox.shrink();
               return Container(
                 color: Theme.of(context).colorScheme.onSurface.withOpacity(0.3),
-                child: const Center(
-                  child: CircularProgressIndicator(),
-                ),
+                child: const Center(child: CircularProgressIndicator()),
               );
             },
           ),
@@ -323,6 +318,7 @@ class _CalendarPageState extends State<CalendarPage> {
   bool _isComplete = false;
   bool _isNotificationEnabled = false;
   int _notificationMinutesBefore = 15;
+  List<int> _notificationTimes = [15];
   Timer? _notificationTimer;
   final Set<String> _sentNotificationKeys = {};
   int _currentTabIndex = 0;
@@ -330,6 +326,7 @@ class _CalendarPageState extends State<CalendarPage> {
   DateTime _repeatEndDate = DateTime.now().add(const Duration(days: 1));
   bool _isYearView = false;
   bool _isDayView = false;
+  DailyEvent? _timelineReturnEvent;
   ScrollController? _yearScrollController;
   Timer? _dayTimelineTimer;
   List<DailyEvent> _events = [];
@@ -627,12 +624,12 @@ class _CalendarPageState extends State<CalendarPage> {
                     0,
                   )
                 : event.displayEffectiveTime);
-      final DateTime notifyAt = baseTime.subtract(
-        Duration(minutes: event.notificationMinutesBefore),
-      );
-      final diffSeconds = now.difference(notifyAt).inSeconds;
-      if (diffSeconds >= 0 && diffSeconds < 120) {
-        final key = '${event.id ?? event.title}_${notifyAt.toIso8601String()}';
+      for (final minutes in event.notificationTimes) {
+        final DateTime notifyAt = baseTime.subtract(Duration(minutes: minutes));
+        final diffSeconds = now.difference(notifyAt).inSeconds;
+        if (diffSeconds < 0 || diffSeconds >= 120) continue;
+        final key =
+            '${event.id ?? event.title}_${minutes}_${notifyAt.toIso8601String()}';
         if (_sentNotificationKeys.contains(key)) continue;
         _sentNotificationKeys.add(key);
 
@@ -800,6 +797,7 @@ class _CalendarPageState extends State<CalendarPage> {
             );
             final yearChanged = selectedDate.year != _focusedDay.year;
             setState(() {
+              _timelineReturnEvent = event;
               _selectedDay = selectedDate;
               _focusedDay = selectedDate;
               _isYearView = false;
@@ -856,6 +854,9 @@ class _CalendarPageState extends State<CalendarPage> {
     _notificationMinutesBefore = isEditing
         ? eventToEdit.notificationMinutesBefore
         : 15;
+    _notificationTimes = isEditing
+        ? (eventToEdit.notificationTimes.toList()..sort())
+        : [15];
     _breakMinutes = isEditing ? eventToEdit.breakMinutes : 0;
     _deductionController.text = isEditing
         ? _formatPayrollAmount(eventToEdit.deductionAmount)
@@ -1298,7 +1299,7 @@ class _CalendarPageState extends State<CalendarPage> {
                 decoration: BoxDecoration(
                   color: isActive
                       ? themeColors.accent.withOpacity(0.14)
-                    : themeColors.secondarySurface,
+                      : themeColors.secondarySurface,
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Row(
@@ -1640,7 +1641,8 @@ class _CalendarPageState extends State<CalendarPage> {
                                                             : 'Standard calendar event'),
                                                   style: TextStyle(
                                                     fontSize: 12,
-                                                    color: themeColors.secondaryText,
+                                                    color: themeColors
+                                                        .secondaryText,
                                                   ),
                                                 ),
                                               ],
@@ -2161,7 +2163,8 @@ class _CalendarPageState extends State<CalendarPage> {
                                                   ),
                                                   style: TextStyle(
                                                     fontSize: 15,
-                                                    color: themeColors.secondaryText,
+                                                    color: themeColors
+                                                        .secondaryText,
                                                   ),
                                                 ),
                                                 const SizedBox(width: 6),
@@ -2169,7 +2172,8 @@ class _CalendarPageState extends State<CalendarPage> {
                                                   CupertinoIcons
                                                       .chevron_up_chevron_down,
                                                   size: 16,
-                                                  color: themeColors.secondaryText,
+                                                  color:
+                                                      themeColors.secondaryText,
                                                 ),
                                               ],
                                             ),
@@ -2286,7 +2290,8 @@ class _CalendarPageState extends State<CalendarPage> {
                                                           : 'Daily',
                                                   },
                                                   style: TextStyle(
-                                                    color: themeColors.secondaryText,
+                                                    color: themeColors
+                                                        .secondaryText,
                                                     fontSize: 15,
                                                   ),
                                                 ),
@@ -2295,7 +2300,8 @@ class _CalendarPageState extends State<CalendarPage> {
                                                   CupertinoIcons
                                                       .chevron_up_chevron_down,
                                                   size: 16,
-                                                  color: themeColors.secondaryText,
+                                                  color:
+                                                      themeColors.secondaryText,
                                                 ),
                                               ],
                                             ),
@@ -2347,7 +2353,8 @@ class _CalendarPageState extends State<CalendarPage> {
                                                   ? '$_customRepeatInterval 回'
                                                   : 'Every $_customRepeatInterval',
                                               style: TextStyle(
-                                                color: themeColors.secondaryText,
+                                                color:
+                                                    themeColors.secondaryText,
                                                 fontSize: 15,
                                               ),
                                             ),
@@ -2399,17 +2406,22 @@ class _CalendarPageState extends State<CalendarPage> {
                                                       CrossAxisAlignment.start,
                                                   children: [
                                                     Text(
-                                                      isJapanese ? '月' : 'Months',
+                                                      isJapanese
+                                                          ? '月'
+                                                          : 'Months',
                                                       style: TextStyle(
                                                         color: CupertinoColors
                                                             .label
-                                                            .resolveFrom(context),
+                                                            .resolveFrom(
+                                                              context,
+                                                            ),
                                                         fontSize: 15,
                                                       ),
                                                     ),
                                                     const SizedBox(height: 4),
                                                     Text(
-                                                      _customRepeatMonths.isEmpty
+                                                      _customRepeatMonths
+                                                              .isEmpty
                                                           ? (isJapanese
                                                                 ? '月を選択'
                                                                 : 'Select months')
@@ -2425,7 +2437,9 @@ class _CalendarPageState extends State<CalendarPage> {
                                                       style: TextStyle(
                                                         color: CupertinoColors
                                                             .secondaryLabel
-                                                            .resolveFrom(context),
+                                                            .resolveFrom(
+                                                              context,
+                                                            ),
                                                         fontSize: 13,
                                                       ),
                                                     ),
@@ -2538,7 +2552,9 @@ class _CalendarPageState extends State<CalendarPage> {
                                                       style: TextStyle(
                                                         color: CupertinoColors
                                                             .label
-                                                            .resolveFrom(context),
+                                                            .resolveFrom(
+                                                              context,
+                                                            ),
                                                         fontSize: 15,
                                                       ),
                                                     ),
@@ -2551,7 +2567,9 @@ class _CalendarPageState extends State<CalendarPage> {
                                                                 : 'Select days')
                                                           : _customRepeatSelectionSummary(
                                                               _customRepeatMonthDays,
-                                                              List<String>.generate(
+                                                              List<
+                                                                String
+                                                              >.generate(
                                                                 31,
                                                                 (index) =>
                                                                     '${index + 1}',
@@ -2563,7 +2581,9 @@ class _CalendarPageState extends State<CalendarPage> {
                                                       style: TextStyle(
                                                         color: CupertinoColors
                                                             .secondaryLabel
-                                                            .resolveFrom(context),
+                                                            .resolveFrom(
+                                                              context,
+                                                            ),
                                                         fontSize: 13,
                                                       ),
                                                     ),
@@ -2803,7 +2823,8 @@ class _CalendarPageState extends State<CalendarPage> {
                                                           label,
                                                           style: TextStyle(
                                                             color: isSelected
-                                                                ? themeColors.surface
+                                                                ? themeColors
+                                                                      .surface
                                                                 : Colors
                                                                       .black87,
                                                             fontSize: 12,
@@ -3038,7 +3059,8 @@ class _CalendarPageState extends State<CalendarPage> {
                                                 ),
                                                 style: TextStyle(
                                                   fontSize: 15,
-                                                  color: themeColors.secondaryText,
+                                                  color:
+                                                      themeColors.secondaryText,
                                                 ),
                                               ),
                                               const SizedBox(width: 6),
@@ -3046,7 +3068,8 @@ class _CalendarPageState extends State<CalendarPage> {
                                                 CupertinoIcons
                                                     .chevron_up_chevron_down,
                                                 size: 16,
-                                                color: themeColors.secondaryText,
+                                                color:
+                                                    themeColors.secondaryText,
                                               ),
                                             ],
                                           ),
@@ -3082,7 +3105,8 @@ class _CalendarPageState extends State<CalendarPage> {
                                                         : 'Select Job'),
                                                 style: TextStyle(
                                                   fontSize: 15,
-                                                  color: themeColors.secondaryText,
+                                                  color:
+                                                      themeColors.secondaryText,
                                                 ),
                                               ),
                                             ),
@@ -3123,7 +3147,8 @@ class _CalendarPageState extends State<CalendarPage> {
                                                   ? '¥'
                                                   : '\$',
                                               style: TextStyle(
-                                                color: themeColors.secondaryText,
+                                                color:
+                                                    themeColors.secondaryText,
                                               ),
                                             ),
                                             const SizedBox(width: 6),
@@ -3179,7 +3204,8 @@ class _CalendarPageState extends State<CalendarPage> {
                                                         : '$_breakMinutes min',
                                                     style: TextStyle(
                                                       fontSize: 15,
-                                                      color: themeColors.secondaryText,
+                                                      color: themeColors
+                                                          .secondaryText,
                                                     ),
                                                   ),
                                                   const SizedBox(width: 6),
@@ -3187,7 +3213,8 @@ class _CalendarPageState extends State<CalendarPage> {
                                                     CupertinoIcons
                                                         .chevron_up_chevron_down,
                                                     size: 16,
-                                                    color: themeColors.secondaryText,
+                                                    color: themeColors
+                                                        .secondaryText,
                                                   ),
                                                 ],
                                               ),
@@ -3218,7 +3245,8 @@ class _CalendarPageState extends State<CalendarPage> {
                                                   ? '¥'
                                                   : '\$',
                                               style: TextStyle(
-                                                color: themeColors.secondaryText,
+                                                color:
+                                                    themeColors.secondaryText,
                                               ),
                                             ),
                                             const SizedBox(width: 6),
@@ -3284,7 +3312,8 @@ class _CalendarPageState extends State<CalendarPage> {
                                                     },
                                                     style: TextStyle(
                                                       fontSize: 15,
-                                                      color: themeColors.secondaryText,
+                                                      color: themeColors
+                                                          .secondaryText,
                                                     ),
                                                   ),
                                                   const SizedBox(width: 6),
@@ -3292,7 +3321,8 @@ class _CalendarPageState extends State<CalendarPage> {
                                                     CupertinoIcons
                                                         .chevron_up_chevron_down,
                                                     size: 16,
-                                                    color: themeColors.secondaryText,
+                                                    color: themeColors
+                                                        .secondaryText,
                                                   ),
                                                 ],
                                               ),
@@ -3323,7 +3353,8 @@ class _CalendarPageState extends State<CalendarPage> {
                                                   ? '¥'
                                                   : '\$',
                                               style: TextStyle(
-                                                color: themeColors.secondaryText,
+                                                color:
+                                                    themeColors.secondaryText,
                                               ),
                                             ),
                                             const SizedBox(width: 6),
@@ -3522,11 +3553,11 @@ class _CalendarPageState extends State<CalendarPage> {
                                               ),
                                             );
                                             if (selected != null) {
-                                              setDialogState(
-                                                () =>
-                                                    _notificationMinutesBefore =
-                                                        selected,
-                                              );
+                                              setDialogState(() {
+                                                _notificationMinutesBefore =
+                                                    selected;
+                                                _notificationTimes = [selected];
+                                              });
                                             }
                                           },
                                           child: Padding(
@@ -3556,7 +3587,8 @@ class _CalendarPageState extends State<CalendarPage> {
                                                       alertLabel(currentMins),
                                                       style: TextStyle(
                                                         fontSize: 14,
-                                                        color: themeColors.secondaryText,
+                                                        color: themeColors
+                                                            .secondaryText,
                                                       ),
                                                     ),
                                                     const SizedBox(width: 6),
@@ -3564,7 +3596,8 @@ class _CalendarPageState extends State<CalendarPage> {
                                                       CupertinoIcons
                                                           .chevron_up_chevron_down,
                                                       size: 16,
-                                                      color: themeColors.secondaryText,
+                                                      color: themeColors
+                                                          .secondaryText,
                                                     ),
                                                   ],
                                                 ),
@@ -3798,6 +3831,7 @@ class _CalendarPageState extends State<CalendarPage> {
       'isComplete': _isTodo ? _isComplete : false,
       'isNotificationEnabled': _isNotificationEnabled,
       'notificationMinutesBefore': _notificationMinutesBefore,
+      'notificationTimes': _notificationTimes,
     };
   }
 
@@ -3932,9 +3966,7 @@ class _CalendarPageState extends State<CalendarPage> {
                                 onPressed: () => Navigator.of(ctx).pop(null),
                                 child: Text(
                                   isJa ? 'キャンセル' : 'Cancel',
-                                  style: TextStyle(
-                                    color: Color(0xFF8E8E93),
-                                  ),
+                                  style: TextStyle(color: Color(0xFF8E8E93)),
                                 ),
                               ),
                               Text(
@@ -4005,18 +4037,18 @@ class _CalendarPageState extends State<CalendarPage> {
                               ),
                             ),
                             Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                            ),
-                            child: Text(
-                              ':',
-                              style: TextStyle(
-                                fontSize: 32,
-                                fontWeight: FontWeight.bold,
-                                color: themeColors.text,
-                                decoration: TextDecoration.none,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
                               ),
-                            ),
+                              child: Text(
+                                ':',
+                                style: TextStyle(
+                                  fontSize: 32,
+                                  fontWeight: FontWeight.bold,
+                                  color: themeColors.text,
+                                  decoration: TextDecoration.none,
+                                ),
+                              ),
                             ),
                             SizedBox(
                               width: 84,
@@ -4437,8 +4469,7 @@ class _CalendarPageState extends State<CalendarPage> {
                           child: ListView.separated(
                             shrinkWrap: true,
                             itemCount: suggestions.length,
-                            separatorBuilder: (_, __) =>
-                                Divider(height: 1),
+                            separatorBuilder: (_, __) => Divider(height: 1),
                             itemBuilder: (context, index) {
                               final event = suggestions[index];
                               return ListTile(
@@ -4561,7 +4592,7 @@ class _CalendarPageState extends State<CalendarPage> {
                   ),
                   child: Row(
                     children: [
-                    Icon(CupertinoIcons.calendar, size: 16, color: appleRed),
+                      Icon(CupertinoIcons.calendar, size: 16, color: appleRed),
                       SizedBox(width: 6),
                       Text(
                         'Schedule Calendar',
@@ -4579,22 +4610,19 @@ class _CalendarPageState extends State<CalendarPage> {
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
-                      // Switch to Apple iOS Year View (< 2026)
-                      GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () {
-                          _yearScrollController?.dispose();
-                          _yearScrollController = null;
-                          setState(() {
-                            _isYearView = true;
-                            _isDayView = false;
-                          });
-                        },
-                        child: Padding(
+                      if (_isDayView && _timelineReturnEvent != null)
+                        CupertinoButton(
+                          key: const ValueKey('day-timeline-back-to-event'),
                           padding: const EdgeInsets.symmetric(
                             vertical: 6,
                             horizontal: 2,
                           ),
+                          minSize: 32,
+                          onPressed: () {
+                            final event = _timelineReturnEvent!;
+                            setState(() => _timelineReturnEvent = null);
+                            unawaited(_openEventDetails(context, event));
+                          },
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
@@ -4605,7 +4633,7 @@ class _CalendarPageState extends State<CalendarPage> {
                               ),
                               const SizedBox(width: 2),
                               Text(
-                                isJapanese ? '$yearText年' : yearText,
+                                isJapanese ? '予定' : 'Event',
                                 style: TextStyle(
                                   fontSize: 16,
                                   fontWeight: FontWeight.w600,
@@ -4614,8 +4642,45 @@ class _CalendarPageState extends State<CalendarPage> {
                               ),
                             ],
                           ),
+                        )
+                      else
+                        GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () {
+                            _yearScrollController?.dispose();
+                            _yearScrollController = null;
+                            setState(() {
+                              _timelineReturnEvent = null;
+                              _isYearView = true;
+                              _isDayView = false;
+                            });
+                          },
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              vertical: 6,
+                              horizontal: 2,
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  CupertinoIcons.chevron_left,
+                                  size: 15,
+                                  color: appleRed,
+                                ),
+                                const SizedBox(width: 2),
+                                Text(
+                                  isJapanese ? '$yearText年' : yearText,
+                                  style: TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w600,
+                                    color: appleRed,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
-                      ),
                       SizedBox(width: isCompact ? 6 : 10),
                       // Month or timeline date with previous / next navigation
                       Expanded(
@@ -4813,6 +4878,7 @@ class _CalendarPageState extends State<CalendarPage> {
               _selectedDay = selectedDay;
               _focusedDay = focusedDay;
               _isDayView = false;
+              _timelineReturnEvent = null;
             });
             if (yearChanged) {
               unawaited(fetchEventsFromJava(targetYear: selectedDay.year));
@@ -4938,6 +5004,7 @@ class _CalendarPageState extends State<CalendarPage> {
               _selectedDay = targetDate;
               _isYearView = false;
               _isDayView = false;
+              _timelineReturnEvent = null;
             });
             if (yearChanged) {
               await fetchEventsFromJava(targetYear: year);
@@ -5134,10 +5201,7 @@ class _CalendarPageState extends State<CalendarPage> {
                                   ),
                             child: Text(
                               isJapanese ? '+ 予定を追加' : '+ New Event',
-                              style: TextStyle(
-                                fontSize: 14,
-                                color: appleRed,
-                              ),
+                              style: TextStyle(fontSize: 14, color: appleRed),
                             ),
                           ),
                         ],
@@ -5471,9 +5535,7 @@ class _CalendarPageState extends State<CalendarPage> {
                     height: timelineHeight,
                     child: Stack(
                       children: [
-                        Positioned.fill(
-                          child: Container(color: appleSurface),
-                        ),
+                        Positioned.fill(child: Container(color: appleSurface)),
                         for (int hour = 0; hour < 24; hour++)
                           Positioned(
                             top: hour * hourHeight,
@@ -5625,9 +5687,7 @@ class _CalendarPageState extends State<CalendarPage> {
           child: Container(
             decoration: BoxDecoration(
               color: themeColors.surface.withOpacity(0.92),
-              border: Border(
-                top: BorderSide(color: appleHairline, width: 0.5),
-              ),
+              border: Border(top: BorderSide(color: appleHairline, width: 0.5)),
             ),
             child: SafeArea(
               top: false,
@@ -5685,6 +5745,7 @@ class _CalendarPageState extends State<CalendarPage> {
                                     _currentTabIndex = index;
                                     _isYearView = false;
                                     _isDayView = false;
+                                    _timelineReturnEvent = null;
                                     _focusedDay = now;
                                     _selectedDay = now;
                                   });
