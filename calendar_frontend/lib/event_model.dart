@@ -32,6 +32,7 @@ class DailyEvent {
   final bool isComplete;
   final bool isNotificationEnabled;
   final int notificationMinutesBefore;
+  final List<int> notificationTimes;
 
   DailyEvent({
     this.id,
@@ -67,7 +68,26 @@ class DailyEvent {
     this.isComplete = false,
     this.isNotificationEnabled = false,
     this.notificationMinutesBefore = 15,
-  });
+    List<int>? notificationTimes,
+  }) : notificationTimes = List.unmodifiable(
+         notificationTimes == null || notificationTimes.isEmpty
+             ? [notificationMinutesBefore]
+             : notificationTimes,
+       );
+
+  static List<int> _parseNotificationTimes(dynamic value, dynamic legacyValue) {
+    final legacyMinutes = legacyValue is num
+        ? legacyValue.toInt()
+        : int.tryParse(legacyValue?.toString() ?? '') ?? 15;
+    final parsed = value is List
+        ? value
+              .whereType<num>()
+              .map((minutes) => minutes.toInt())
+              .where((minutes) => minutes >= 0)
+              .toList()
+        : <int>[];
+    return parsed.isEmpty ? [legacyMinutes] : parsed;
+  }
 
   factory DailyEvent.fromJson(Map<String, dynamic> json) {
     final fallbackTz = json['timezone']?.toString() ?? 'UTC';
@@ -138,6 +158,10 @@ class DailyEvent {
                   json['notificationMinutesBefore']?.toString() ?? '',
                 ) ??
                 15),
+      notificationTimes: _parseNotificationTimes(
+        json['notificationTimes'],
+        json['notificationMinutesBefore'],
+      ),
     );
   }
 
@@ -266,5 +290,6 @@ class DailyEvent {
     'isComplete': isComplete,
     'isNotificationEnabled': isNotificationEnabled,
     'notificationMinutesBefore': notificationMinutesBefore,
+    'notificationTimes': notificationTimes,
   };
 }

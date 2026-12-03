@@ -25,6 +25,7 @@ class EventDetailPage extends StatefulWidget {
   final Function(String) onEventTypeChanged;
   final bool isJapanese;
   final String currency;
+  final http.Client? httpClient;
 
   const EventDetailPage({
     super.key,
@@ -38,6 +39,7 @@ class EventDetailPage extends StatefulWidget {
     required this.onEventTypeChanged,
     this.isJapanese = false,
     this.currency = 'USD',
+    this.httpClient,
   });
 
   @override
@@ -49,15 +51,9 @@ class _EventDetailPageState extends State<EventDetailPage> {
   late String _eventTitle;
   late String _eventDescription;
   late int? _jobId;
-  late int _breakMinutes;
-  late double _deductionAmount;
-  late String _allowanceType;
-  late double _allowanceAmount;
   late bool _isNotificationEnabled;
-  late int _notificationMinutesBefore;
-  late final TextEditingController _deductionController;
-  late final TextEditingController _allowanceController;
-  late final TextEditingController _shiftSalaryController;
+  late List<int?> _notificationSlots;
+  Future<PayrollJob?>? _linkedJobFuture;
   static const String _baseUrl = kBackendBaseUrl;
 
   AppThemePalette get _palette => AppThemePalette.of(context);
@@ -154,35 +150,28 @@ class _EventDetailPageState extends State<EventDetailPage> {
     _eventTitle = widget.event.title;
     _eventDescription = widget.event.description;
     _jobId = widget.event.jobId;
-    _breakMinutes = widget.event.breakMinutes;
-    _deductionAmount = widget.event.deductionAmount;
-    _allowanceType = widget.event.allowanceType;
-    _allowanceAmount = widget.event.allowanceAmount;
-    _deductionController = TextEditingController(
-      text: _formatPayrollAmount(_deductionAmount),
-    );
-    _allowanceController = TextEditingController(
-      text: _formatPayrollAmount(_allowanceAmount),
-    );
-    _shiftSalaryController = TextEditingController(
-      text: widget.event.shiftSalary == null
-          ? ''
-          : _formatPayrollAmount(widget.event.shiftSalary!),
-    );
     _isNotificationEnabled = widget.event.isNotificationEnabled;
-    _notificationMinutesBefore = widget.event.notificationMinutesBefore;
+    _notificationSlots = [
+      ...widget.event.notificationTimes.toSet().toList()..sort(),
+      null,
+    ];
+    if (_jobId != null) {
+      _linkedJobFuture = _loadLinkedJob(_jobId!);
+    }
   }
 
   @override
   void dispose() {
-    _deductionController.dispose();
-    _allowanceController.dispose();
-    _shiftSalaryController.dispose();
     super.dispose();
   }
 
-  String _formatPayrollAmount(double amount) =>
-      amount.toStringAsFixed(widget.currency == 'JPY' ? 0 : 2);
+  List<int> get _selectedNotificationTimes =>
+      _notificationSlots.whereType<int>().toList()..sort();
+
+  int get _primaryNotificationTime {
+    final times = _selectedNotificationTimes;
+    return times.isEmpty ? 15 : times.first;
+  }
 
   String _repeatSummary() {
     final event = widget.event;
@@ -437,23 +426,6 @@ class _EventDetailPageState extends State<EventDetailPage> {
   }
 
   Future<bool> _updateEventOnServer() async {
-    final shiftSalaryText = _shiftSalaryController.text.trim();
-    final shiftSalary = shiftSalaryText.isEmpty
-        ? null
-        : double.tryParse(shiftSalaryText);
-    if (_eventType == 'Job' &&
-        !widget.event.isTodo &&
-        _jobId == null &&
-        shiftSalaryText.isNotEmpty &&
-        (shiftSalary == null || !shiftSalary.isFinite || shiftSalary < 0)) {
-      _showShiftPayrollMessage(
-        widget.isJapanese
-            ? 'シフト給与額は0以上の数値を入力してください'
-            : 'Enter a valid non-negative shift salary.',
-      );
-      return false;
-    }
-
     var succeeded = false;
     await showLoadingIfNeeded(() async {
       try {
@@ -465,21 +437,16 @@ class _EventDetailPageState extends State<EventDetailPage> {
           'description': sanitizeInputText(_eventDescription),
           'eventType': _eventType,
           'jobId': _eventType == 'Job' ? _jobId : null,
-          'shiftSalary':
-              _eventType == 'Job' && !widget.event.isTodo && _jobId == null
-              ? shiftSalary
-              : null,
-          'breakMinutes': _eventType == 'Job' && !widget.event.isTodo
-              ? _breakMinutes
+          'shiftSalary': _eventType == 'Job' ? widget.event.shiftSalary : null,
+          'breakMinutes': _eventType == 'Job' ? widget.event.breakMinutes : 0,
+          'deductionAmount': _eventType == 'Job'
+              ? widget.event.deductionAmount
               : 0,
-          'deductionAmount': _eventType == 'Job' && !widget.event.isTodo
-              ? _deductionAmount
-              : 0,
-          'allowanceType': _eventType == 'Job' && !widget.event.isTodo
-              ? _allowanceType
+          'allowanceType': _eventType == 'Job'
+              ? widget.event.allowanceType
               : 'NONE',
-          'allowanceAmount': _eventType == 'Job' && !widget.event.isTodo
-              ? _allowanceAmount
+          'allowanceAmount': _eventType == 'Job'
+              ? widget.event.allowanceAmount
               : 0,
           'startTime': widget.event.isTodo
               ? null
@@ -508,13 +475,23 @@ class _EventDetailPageState extends State<EventDetailPage> {
           'isTodo': widget.event.isTodo,
           'isComplete': widget.event.isComplete,
           'isNotificationEnabled': _isNotificationEnabled,
-          'notificationMinutesBefore': _notificationMinutesBefore,
+          'notificationMinutesBefore': _primaryNotificationTime,
+          'notificationTimes': _selectedNotificationTimes.isEmpty
+              ? [_primaryNotificationTime]
+              : _selectedNotificationTimes,
         };
-        final response = await http.put(
-          Uri.parse('$_baseUrl/api/events/${widget.event.id}'),
-          headers: _headers(json: true),
-          body: jsonEncode(eventData),
-        );
+        final uri = Uri.parse('$_baseUrl/api/events/${widget.event.id}');
+        final response =
+            await (widget.httpClient?.put(
+                  uri,
+                  headers: _headers(json: true),
+                  body: jsonEncode(eventData),
+                ) ??
+                http.put(
+                  uri,
+                  headers: _headers(json: true),
+                  body: jsonEncode(eventData),
+                ));
         if (response.statusCode == 200 || response.statusCode == 204) {
           widget.onUpdate();
           succeeded = true;
@@ -549,58 +526,285 @@ class _EventDetailPageState extends State<EventDetailPage> {
     return succeeded;
   }
 
-  Future<void> _selectLinkedJob() async {
-    try {
-      final job = await showCalendarJobSelector(
-        context: context,
-        backendBaseUrl: _baseUrl,
-        authToken: widget.authToken,
-        currency: widget.currency,
-        isJapanese: widget.isJapanese,
-      );
-      if (job == null || !mounted) return;
-
-      final previousJobId = _jobId;
-      final previousTitle = _eventTitle;
-      final previousDescription = _eventDescription;
-      setState(() {
-        _jobId = job.id;
-        _eventTitle = job.title;
-        _eventDescription = job.place;
-      });
-      if (!await _updateEventOnServer() && mounted) {
-        setState(() {
-          _jobId = previousJobId;
-          _eventTitle = previousTitle;
-          _eventDescription = previousDescription;
-        });
-      }
-    } catch (error) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          behavior: SnackBarBehavior.floating,
-          content: Text(
-            widget.isJapanese
-                ? '勤務先を読み込めませんでした: $error'
-                : 'Could not load jobs: $error',
-          ),
-        ),
-      );
+  Future<PayrollJob?> _loadLinkedJob(int jobId) async {
+    final uri = Uri.parse('$_baseUrl/api/jobs');
+    final response =
+        await (widget.httpClient?.get(uri, headers: _headers()) ??
+            http.get(uri, headers: _headers()));
+    if (response.statusCode != 200) {
+      throw StateError('Could not load jobs (HTTP ${response.statusCode}).');
     }
+    final decoded = jsonDecode(response.body);
+    if (decoded is! List) {
+      throw const FormatException('Expected a list of jobs.');
+    }
+    for (final item in decoded) {
+      if (item is Map<String, dynamic>) {
+        final job = PayrollJob.fromJson(item);
+        if (job.id == jobId) return job;
+      }
+    }
+    throw StateError('Linked job $jobId was not found.');
   }
 
-  Future<void> _selectBreakMinutes() async {
-    final selected = await showCupertinoModalPopup<int>(
+  String _formatMoney(double amount) => NumberFormat.currency(
+    locale: widget.isJapanese ? 'ja_JP' : 'en_US',
+    name: widget.currency,
+    symbol: widget.currency == 'JPY' ? '¥' : '\$',
+    decimalDigits: widget.currency == 'JPY' ? 0 : 2,
+  ).format(amount);
+
+  double _estimatedShiftEarnings(PayrollJob? job) {
+    final event = widget.event;
+    final start = event.displayStartTime ?? event.displayEndTime;
+    final end = event.displayEndTime;
+    final shiftDurationMinutes =
+        DateTime.utc(end.year, end.month, end.day, end.hour, end.minute)
+            .difference(
+              DateTime.utc(
+                start.year,
+                start.month,
+                start.day,
+                start.hour,
+                start.minute,
+              ),
+            )
+            .inMinutes;
+    final durationMinutes = shiftDurationMinutes < 0 ? 0 : shiftDurationMinutes;
+    final paidMinutes =
+        durationMinutes - event.breakMinutes.clamp(0, durationMinutes);
+    final daysInMonth = DateTime(start.year, start.month + 1, 0).day;
+    final daysInYear = DateTime(
+      start.year + 1,
+      1,
+      1,
+    ).difference(DateTime(start.year, 1, 1)).inDays;
+    double salary;
+    if (job == null) {
+      salary = event.shiftSalary ?? 0;
+    } else {
+      salary = switch (job.salaryType) {
+        'YEARLY' => job.salaryAmount / daysInYear,
+        'MONTHLY' => job.salaryAmount / daysInMonth,
+        'DAILY' => job.salaryAmount,
+        _ => job.salaryAmount * paidMinutes / 60,
+      };
+    }
+    final transport = job == null
+        ? 0.0
+        : switch (job.transportType) {
+            'PER_SHIFT' => job.transportAmount,
+            'MONTHLY' => job.transportAmount / daysInMonth,
+            _ => 0.0,
+          };
+    final allowance = event.allowanceType == 'NONE'
+        ? 0.0
+        : event.allowanceAmount;
+    return salary + transport + allowance;
+  }
+
+  String _salaryTypeLabel(String salaryType) => switch (salaryType) {
+    'YEARLY' => widget.isJapanese ? '年給' : 'Yearly',
+    'MONTHLY' => widget.isJapanese ? '月給' : 'Monthly',
+    'DAILY' => widget.isJapanese ? '日給' : 'Daily',
+    _ => widget.isJapanese ? '時給' : 'Hourly',
+  };
+
+  String _transportAllowanceSummary(double transport, double allowance) =>
+      widget.isJapanese
+      ? '交通費 ${_formatMoney(transport)} • 手当 ${_formatMoney(allowance)}'
+      : 'Transport ${_formatMoney(transport)} • Allowance ${_formatMoney(allowance)}';
+
+  Widget _buildJobSummaryCard() {
+    Widget detail(String label, String value) => Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Text(label, style: TextStyle(color: _palette.text)),
+          ),
+          const SizedBox(width: 12),
+          Flexible(
+            child: Text(
+              value,
+              textAlign: TextAlign.right,
+              style: TextStyle(color: _appleSecondaryLabel),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    return Container(
+      decoration: BoxDecoration(
+        color: _palette.surface,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 13, 16, 4),
+            child: Text(
+              widget.isJapanese ? '勤務先の概要' : 'Job Summary',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: _appleSecondaryLabel,
+              ),
+            ),
+          ),
+          if (_jobId == null) ...[
+            detail(
+              widget.isJapanese ? '勤務先' : 'Workplace',
+              _eventDescription.isEmpty ? _eventTitle : _eventDescription,
+            ),
+            detail(
+              widget.isJapanese ? '給与' : 'Salary',
+              widget.event.shiftSalary == null
+                  ? (widget.isJapanese ? '未設定' : 'Not set')
+                  : _formatMoney(widget.event.shiftSalary!),
+            ),
+            detail(
+              widget.isJapanese ? '休憩時間' : 'Break Time',
+              widget.isJapanese
+                  ? '${widget.event.breakMinutes}分'
+                  : '${widget.event.breakMinutes} min',
+            ),
+            detail(
+              widget.isJapanese ? '交通費・手当' : 'Transportation & Allowances',
+              _transportAllowanceSummary(
+                0,
+                widget.event.allowanceType == 'NONE'
+                    ? 0
+                    : widget.event.allowanceAmount,
+              ),
+            ),
+            detail(
+              widget.isJapanese ? '当日の推定収入' : 'Estimated Earnings for the Day',
+              _formatMoney(_estimatedShiftEarnings(null)),
+            ),
+          ] else
+            FutureBuilder<PayrollJob?>(
+              future: _linkedJobFuture,
+              builder: (context, snapshot) {
+                if (snapshot.hasError) {
+                  return Padding(
+                    padding: const EdgeInsets.all(10),
+                    child: Text(
+                      widget.isJapanese
+                          ? '勤務先情報を読み込めませんでした: ${snapshot.error}'
+                          : 'Could not load job summary: ${snapshot.error}',
+                      style: TextStyle(color: _appleSecondaryLabel),
+                    ),
+                  );
+                }
+                if (!snapshot.hasData) {
+                  return const Padding(
+                    padding: EdgeInsets.all(16),
+                    child: Center(child: CupertinoActivityIndicator()),
+                  );
+                }
+                final job = snapshot.data!;
+                final salaryUnit = switch (job.salaryType) {
+                  'YEARLY' => widget.isJapanese ? '/年' : '/ yr',
+                  'MONTHLY' => widget.isJapanese ? '/月' : '/ mo',
+                  'DAILY' => widget.isJapanese ? '/日' : '/ day',
+                  _ => widget.isJapanese ? '/時間' : '/ hr',
+                };
+                final transport = switch (job.transportType) {
+                  'PER_SHIFT' => job.transportAmount,
+                  'MONTHLY' =>
+                    job.transportAmount /
+                        DateTime(
+                          widget.event.displayEffectiveTime.year,
+                          widget.event.displayEffectiveTime.month + 1,
+                          0,
+                        ).day,
+                  _ => 0.0,
+                };
+                final allowance = widget.event.allowanceType == 'NONE'
+                    ? 0.0
+                    : widget.event.allowanceAmount;
+                return Column(
+                  children: [
+                    detail(
+                      widget.isJapanese ? '勤務先' : 'Workplace',
+                      job.place.isEmpty
+                          ? job.title
+                          : '${job.title} • ${job.place}',
+                    ),
+                    detail(
+                      widget.isJapanese ? '給与' : 'Salary',
+                      '${_salaryTypeLabel(job.salaryType)} • ${_formatMoney(job.salaryAmount)} $salaryUnit',
+                    ),
+                    detail(
+                      widget.isJapanese ? '休憩時間' : 'Break Time',
+                      widget.isJapanese
+                          ? '${widget.event.breakMinutes}分'
+                          : '${widget.event.breakMinutes} min',
+                    ),
+                    detail(
+                      widget.isJapanese
+                          ? '交通費・手当'
+                          : 'Transportation & Allowances',
+                      _transportAllowanceSummary(transport, allowance),
+                    ),
+                    detail(
+                      widget.isJapanese
+                          ? '当日の推定収入'
+                          : 'Estimated Earnings for the Day',
+                      _formatMoney(_estimatedShiftEarnings(job)),
+                    ),
+                  ],
+                );
+              },
+            ),
+          const SizedBox(height: 4),
+        ],
+      ),
+    );
+  }
+
+  String _notificationLabel(int minutes) {
+    if (minutes == 0) {
+      return widget.isJapanese ? '予定の時刻' : 'At time of event';
+    }
+    if (minutes < 60) {
+      return widget.isJapanese ? '$minutes分前' : '$minutes min before';
+    }
+    if (minutes % 1440 == 0) {
+      final days = minutes ~/ 1440;
+      return widget.isJapanese
+          ? '$days日前'
+          : '$days day${days == 1 ? '' : 's'} before';
+    }
+    if (minutes % 60 == 0) {
+      final hours = minutes ~/ 60;
+      return widget.isJapanese
+          ? '$hours時間前'
+          : '$hours hour${hours == 1 ? '' : 's'} before';
+    }
+    return widget.isJapanese ? '$minutes分前' : '$minutes min before';
+  }
+
+  Future<void> _selectNotificationTime(int slotIndex) async {
+    const options = [0, 5, 10, 15, 30, 60, 120, 180, 360, 720, 1440];
+    final current = _notificationSlots[slotIndex];
+    final previous = [..._notificationSlots];
+    final selectedOption = await showCupertinoModalPopup<int>(
       context: context,
       builder: (sheetContext) => CupertinoActionSheet(
-        title: Text(widget.isJapanese ? '休憩時間' : 'Break Time'),
+        title: Text(widget.isJapanese ? '通知タイミング' : 'Notification Time'),
         actions: [
-          for (final minutes in [0, 15, 30, 45, 60, 90])
-            CupertinoActionSheetAction(
-              onPressed: () => Navigator.pop(sheetContext, minutes),
-              child: Text(widget.isJapanese ? '$minutes分' : '$minutes min'),
-            ),
+          for (final minutes in {...options, ?current}.toList()..sort())
+            if (minutes == current ||
+                !_selectedNotificationTimes.contains(minutes))
+              CupertinoActionSheetAction(
+                onPressed: () => Navigator.pop(sheetContext, minutes),
+                child: Text(_notificationLabel(minutes)),
+              ),
           CupertinoActionSheetAction(
             onPressed: () => Navigator.pop(sheetContext, -1),
             child: Text(widget.isJapanese ? 'カスタム...' : 'Custom...'),
@@ -613,21 +817,23 @@ class _EventDetailPageState extends State<EventDetailPage> {
         ),
       ),
     );
-    if (selected == null || !mounted) return;
-    var minutes = selected;
-    if (selected == -1) {
-      final controller = TextEditingController(text: _breakMinutes.toString());
+    if (selectedOption == null || !mounted) return;
+    var selected = selectedOption;
+    if (selectedOption == -1) {
+      final controller = TextEditingController();
       final entered = await showCupertinoDialog<String>(
         context: context,
         builder: (dialogContext) => CupertinoAlertDialog(
-          title: Text(widget.isJapanese ? '休憩時間を入力' : 'Custom Break Time'),
+          title: Text(
+            widget.isJapanese ? '何分前に通知しますか？' : 'Custom Notification Time',
+          ),
           content: Padding(
             padding: const EdgeInsets.only(top: 12),
             child: CupertinoTextField(
               controller: controller,
               autofocus: true,
               keyboardType: TextInputType.number,
-              placeholder: widget.isJapanese ? '分' : 'Minutes',
+              placeholder: widget.isJapanese ? '分前' : 'Minutes before',
             ),
           ),
           actions: [
@@ -636,7 +842,8 @@ class _EventDetailPageState extends State<EventDetailPage> {
               child: Text(widget.isJapanese ? 'キャンセル' : 'Cancel'),
             ),
             CupertinoDialogAction(
-              onPressed: () => Navigator.pop(dialogContext, controller.text),
+              onPressed: () =>
+                  Navigator.pop(dialogContext, controller.text.trim()),
               child: Text(widget.isJapanese ? '完了' : 'Done'),
             ),
           ],
@@ -644,119 +851,50 @@ class _EventDetailPageState extends State<EventDetailPage> {
       );
       controller.dispose();
       if (entered == null || !mounted) return;
-      final parsed = int.tryParse(entered.trim());
-      if (parsed == null || parsed < 0 || parsed > 1440) {
-        _showShiftPayrollMessage(
+      final parsed = int.tryParse(entered);
+      if (parsed == null || parsed < 0) {
+        _showNotificationMessage(
           widget.isJapanese
-              ? '0〜1440分の休憩時間を入力してください'
-              : 'Enter a break between 0 and 1440 minutes.',
+              ? '0以上の分数を入力してください'
+              : 'Enter a whole number of minutes, zero or greater.',
         );
         return;
       }
-      minutes = parsed;
+      selected = parsed;
     }
-    await _persistShiftPayrollDetails(breakMinutes: minutes);
-  }
-
-  Future<void> _selectAllowanceType() async {
-    final selected = await showCupertinoModalPopup<String>(
-      context: context,
-      builder: (sheetContext) => CupertinoActionSheet(
-        title: Text(widget.isJapanese ? '手当種類' : 'Allowance Type'),
-        actions: [
-          for (final type in ['NONE', 'MEAL', 'BONUS', 'OTHER'])
-            CupertinoActionSheetAction(
-              onPressed: () => Navigator.pop(sheetContext, type),
-              child: Text(_allowanceTypeLabel(type)),
-            ),
-        ],
-        cancelButton: CupertinoActionSheetAction(
-          isDefaultAction: true,
-          onPressed: () => Navigator.pop(sheetContext),
-          child: Text(widget.isJapanese ? 'キャンセル' : 'Cancel'),
-        ),
-      ),
-    );
-    if (selected == null || !mounted) return;
-    await _persistShiftPayrollDetails(allowanceType: selected);
-  }
-
-  String _allowanceTypeLabel(String type) => switch (type) {
-    'MEAL' => widget.isJapanese ? '賄い' : 'Meal',
-    'BONUS' => widget.isJapanese ? 'ボーナス' : 'Bonus',
-    'OTHER' => widget.isJapanese ? 'その他' : 'Other',
-    _ => widget.isJapanese ? 'なし' : 'None',
-  };
-
-  Future<void> _persistShiftPayrollDetails({
-    int? breakMinutes,
-    String? allowanceType,
-  }) async {
-    final deduction = double.tryParse(_deductionController.text.trim());
-    final allowance = double.tryParse(_allowanceController.text.trim());
-    final shiftSalaryText = _shiftSalaryController.text.trim();
-    final shiftSalary = shiftSalaryText.isEmpty
-        ? null
-        : double.tryParse(shiftSalaryText);
-    if (deduction == null ||
-        allowance == null ||
-        !deduction.isFinite ||
-        !allowance.isFinite ||
-        deduction < 0 ||
-        allowance < 0 ||
-        (_jobId == null &&
-            shiftSalaryText.isNotEmpty &&
-            (shiftSalary == null ||
-                !shiftSalary.isFinite ||
-                shiftSalary < 0))) {
-      _showShiftPayrollMessage(
+    final times = _selectedNotificationTimes;
+    if (current != null) times.remove(current);
+    if (times.contains(selected)) {
+      _showNotificationMessage(
         widget.isJapanese
-            ? '給与額、控除額、手当金額は0以上の数値を入力してください'
-            : 'Enter valid non-negative salary, deduction, and allowance amounts.',
+            ? '同じ通知タイミングは追加できません'
+            : 'That notification time is already selected.',
       );
       return;
     }
-
-    final previousBreakMinutes = _breakMinutes;
-    final previousDeductionAmount = _deductionAmount;
-    final previousAllowanceType = _allowanceType;
-    final previousAllowanceAmount = _allowanceAmount;
-    final previousShiftSalary = _shiftSalaryController.text;
-    final nextAllowanceType = allowanceType ?? _allowanceType;
-    final nextAllowanceAmount = nextAllowanceType == 'NONE' ? 0.0 : allowance;
-    setState(() {
-      _breakMinutes = breakMinutes ?? _breakMinutes;
-      _deductionAmount = deduction;
-      _allowanceType = nextAllowanceType;
-      _allowanceAmount = nextAllowanceAmount;
-      _shiftSalaryController.text = shiftSalary == null
-          ? ''
-          : _formatPayrollAmount(shiftSalary);
-      _deductionController.text = _formatPayrollAmount(_deductionAmount);
-      _allowanceController.text = _formatPayrollAmount(_allowanceAmount);
-    });
+    times.add(selected);
+    times.sort();
+    setState(() => _notificationSlots = [...times, null]);
     if (!await _updateEventOnServer() && mounted) {
-      setState(() {
-        _breakMinutes = previousBreakMinutes;
-        _deductionAmount = previousDeductionAmount;
-        _allowanceType = previousAllowanceType;
-        _allowanceAmount = previousAllowanceAmount;
-        _shiftSalaryController.text = previousShiftSalary;
-        _deductionController.text = _formatPayrollAmount(
-          previousDeductionAmount,
-        );
-        _allowanceController.text = _formatPayrollAmount(
-          previousAllowanceAmount,
-        );
-      });
+      setState(() => _notificationSlots = previous);
     }
   }
 
-  void _showShiftPayrollMessage(String message) {
+  void _showNotificationMessage(String message) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
     );
+  }
+
+  Future<void> _removeNotificationTime(int minutes) async {
+    final previous = _selectedNotificationTimes;
+    if (previous.length <= 1) return;
+    final next = [...previous]..remove(minutes);
+    setState(() => _notificationSlots = [...next, null]);
+    if (!await _updateEventOnServer() && mounted) {
+      setState(() => _notificationSlots = [...previous, null]);
+    }
   }
 
   Widget _buildTimelinePreviewCard() {
@@ -779,7 +917,11 @@ class _EventDetailPageState extends State<EventDetailPage> {
     // ---------------------------------------------------------------------
     final dayStart = DateTime(start.year, start.month, start.day);
     final startMinutes = start.difference(dayStart).inMinutes;
-    final endMinutes = end.difference(dayStart).inMinutes.clamp(0, 1440).toInt();
+    final endMinutes = end
+        .difference(dayStart)
+        .inMinutes
+        .clamp(0, 1440)
+        .toInt();
     final bool hasRange = !isAllDay && endMinutes > startMinutes;
     final int windowStartHour;
     final int windowEndHour;
@@ -807,8 +949,9 @@ class _EventDetailPageState extends State<EventDetailPage> {
       // overflows. Zero-duration timed events (and events ending exactly
       // at local midnight, where the visible end clamps to 24:00) render
       // a small fixed-height block at their start position.
-      final double maxBlockHeight =
-          (totalHeight - eventTop).clamp(0.0, totalHeight).toDouble();
+      final double maxBlockHeight = (totalHeight - eventTop)
+          .clamp(0.0, totalHeight)
+          .toDouble();
       final int durationMinutes = endMinutes - startMinutes;
       final double rawHeight = durationMinutes / 60 * hourHeight;
       eventHeight = durationMinutes > 0
@@ -819,15 +962,16 @@ class _EventDetailPageState extends State<EventDetailPage> {
     // Current time indicator: red line/dot for events on today's date,
     // shown only while "now" is inside the visible window.
     final now = DateTime.now();
-    final bool isToday = !isAllDay &&
+    final bool isToday =
+        !isAllDay &&
         start.year == now.year &&
         start.month == now.month &&
         start.day == now.day;
     double? currentIndicatorOffset;
     if (isToday) {
       final nowMinutes = now
-              .difference(DateTime(now.year, now.month, now.day))
-              .inMinutes
+          .difference(DateTime(now.year, now.month, now.day))
+          .inMinutes
           .toDouble();
       if (nowMinutes >= windowStartHour * 60 &&
           nowMinutes <= windowEndHour * 60) {
@@ -852,27 +996,6 @@ class _EventDetailPageState extends State<EventDetailPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Row(
-                  children: [
-                    Icon(CupertinoIcons.clock, size: 16, color: _appleRed),
-                    const SizedBox(width: 6),
-                    Text(
-                      isJa ? 'タイムラインプレビュー' : 'Timeline Preview',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: _appleSecondaryLabel,
-                      ),
-                    ),
-                  ],
-                ),
-                Icon(CupertinoIcons.chevron_right, size: 14, color: _appleSecondaryLabel),
-              ],
-            ),
-            const SizedBox(height: 12),
             // Timeline container
             Container(
               height: totalHeight,
@@ -893,7 +1016,10 @@ class _EventDetailPageState extends State<EventDetailPage> {
                             width: 40,
                             child: Text(
                               '${h.toString().padLeft(2, '0')}:00',
-                              style: TextStyle(fontSize: 12, color: _appleSecondaryLabel),
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: _appleSecondaryLabel,
+                              ),
                             ),
                           ),
                           const Expanded(
@@ -913,7 +1039,9 @@ class _EventDetailPageState extends State<EventDetailPage> {
                         decoration: BoxDecoration(
                           color: eventColor.withValues(alpha: 0.18),
                           borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: eventColor.withValues(alpha: 0.9)),
+                          border: Border.all(
+                            color: eventColor.withValues(alpha: 0.9),
+                          ),
                         ),
                         alignment: Alignment.center,
                         child: Row(
@@ -951,26 +1079,25 @@ class _EventDetailPageState extends State<EventDetailPage> {
                           borderRadius: BorderRadius.circular(4),
                           border: Border.all(color: eventColor, width: 1),
                         ),
-                        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 4,
+                          vertical: 2,
+                        ),
                         child: Row(
                           children: [
-                            Container(
-                              width: 4,
-                              color: eventColor,
-                            ),
-                            const SizedBox(width: 6),
+                            Container(width: 4, color: eventColor),
+                            const SizedBox(width: 8),
                             Expanded(
                               child: Text(
-                                _eventTitle,
+                                '${DateFormat('HH:mm').format(start)} – ${DateFormat('HH:mm').format(end)}',
+                                textAlign: TextAlign.right,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: _palette.text),
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: _appleSecondaryLabel,
+                                ),
                               ),
-                            ),
-                            const SizedBox(width: 4),
-                            Text(
-                              '${DateFormat('HH:mm').format(start)} – ${DateFormat('HH:mm').format(end)}',
-                              style: TextStyle(fontSize: 11, color: _appleSecondaryLabel),
                             ),
                           ],
                         ),
@@ -986,16 +1113,16 @@ class _EventDetailPageState extends State<EventDetailPage> {
                         children: [
                           const SizedBox(width: 40),
                           Expanded(
-                            child: Container(
-                              height: 1,
-                              color: Colors.red,
-                            ),
+                            child: Container(height: 1, color: Colors.red),
                           ),
                           const SizedBox(width: 4),
                           Container(
                             width: 6,
                             height: 6,
-                            decoration: const BoxDecoration(shape: BoxShape.circle, color: Colors.red),
+                            decoration: const BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: Colors.red,
+                            ),
                           ),
                         ],
                       ),
@@ -1003,149 +1130,8 @@ class _EventDetailPageState extends State<EventDetailPage> {
                 ],
               ),
             ),
-            const SizedBox(height: 8),
-            // Optional caption (kept from original for accessibility)
-            Row(
-              children: [
-                Text(
-                  isJa ? '(±1時間枠)' : '(±1h window)',
-                  style: TextStyle(fontSize: 11, color: _appleSecondaryLabel, fontStyle: FontStyle.italic),
-                ),
-              ],
-            ),
           ],
         ),
-      ),
-    );
-  }
-
-
-  Widget _buildShiftPayrollCard() {
-    Widget amountField(String label, TextEditingController controller) {
-      return Padding(
-        padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(label, style: TextStyle(fontSize: 13)),
-            const SizedBox(height: 7),
-            Row(
-              children: [
-                Text(
-                  widget.currency == 'JPY' ? '¥' : '\$',
-                  style: TextStyle(color: _appleSecondaryLabel),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: CupertinoTextField(
-                    controller: controller,
-                    textAlign: TextAlign.right,
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                    ),
-                    placeholder: '0',
-                    decoration: const BoxDecoration(),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
-      );
-    }
-
-    return Container(
-      decoration: BoxDecoration(
-        color: _palette.surface,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 13, 16, 8),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: Text(
-                widget.isJapanese ? 'シフト給与設定' : 'Shift Payroll',
-                style: TextStyle(
-                  fontSize: 12,
-                  color: _appleSecondaryLabel,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-          ),
-          if (_jobId == null) ...[
-            amountField(
-              widget.isJapanese ? 'このシフトの給与額' : 'Shift Salary',
-              _shiftSalaryController,
-            ),
-            Divider(height: 1, indent: 16, color: _appleHairline),
-          ],
-          CupertinoButton(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-            onPressed: _selectBreakMinutes,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  widget.isJapanese ? '休憩時間' : 'Break Time',
-                  style: TextStyle(color: _palette.text, fontSize: 15),
-                ),
-                Text(
-                  widget.isJapanese ? '$_breakMinutes分' : '$_breakMinutes min',
-                  style: TextStyle(
-                    color: _appleSecondaryLabel,
-                    fontSize: 15,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Divider(height: 1, indent: 16, color: _appleHairline),
-          amountField(
-            widget.isJapanese ? '天引き' : 'Deduction',
-            _deductionController,
-          ),
-          Divider(height: 1, indent: 16, color: _appleHairline),
-          CupertinoButton(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-            onPressed: _selectAllowanceType,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  widget.isJapanese ? '手当設定' : 'Allowance Type',
-                  style: TextStyle(color: _palette.text, fontSize: 15),
-                ),
-                Text(
-                  _allowanceTypeLabel(_allowanceType),
-                  style: TextStyle(
-                    color: _appleSecondaryLabel,
-                    fontSize: 15,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Divider(height: 1, indent: 16, color: _appleHairline),
-          amountField(
-            widget.isJapanese ? '手当金額' : 'Allowance Amount',
-            _allowanceController,
-          ),
-          CupertinoButton(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-            onPressed: _persistShiftPayrollDetails,
-            child: Text(
-              widget.isJapanese ? 'シフト給与を保存' : 'Save Shift Payroll',
-              style: TextStyle(
-                color: _appleRed,
-                fontSize: 15,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }
@@ -1268,9 +1254,7 @@ class _EventDetailPageState extends State<EventDetailPage> {
                                 const SizedBox(width: 2),
                                 Flexible(
                                   child: Text(
-                                    widget.isJapanese
-                                        ? 'カレンダー'
-                                        : 'Calendar',
+                                    widget.isJapanese ? 'カレンダー' : 'Calendar',
                                     maxLines: 1,
                                     softWrap: false,
                                     overflow: TextOverflow.ellipsis,
@@ -1373,9 +1357,6 @@ class _EventDetailPageState extends State<EventDetailPage> {
                                   ),
                                 ),
                               ],
-
-
-
                             ),
                             const SizedBox(height: 12),
                             for (int i = 0; i < timeLines.length; i++) ...[
@@ -1427,18 +1408,17 @@ class _EventDetailPageState extends State<EventDetailPage> {
                                     color: _appleRed,
                                   ),
                                   const SizedBox(width: 6),
-                                  Text(
-                                    _notificationMinutesBefore == 0
-                                        ? (widget.isJapanese
-                                              ? '予定の時刻に通知'
-                                              : 'Alert at time of event')
-                                        : (widget.isJapanese
-                                              ? '$_notificationMinutesBefore分前に通知'
-                                              : 'Alert $_notificationMinutesBefore min before'),
-                                    style: TextStyle(
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w500,
-                                      color: _appleRed,
+                                  Expanded(
+                                    child: Text(
+                                      _selectedNotificationTimes
+                                          .map(_notificationLabel)
+                                          .join(', '),
+                                      softWrap: true,
+                                      style: TextStyle(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w500,
+                                        color: _appleRed,
+                                      ),
                                     ),
                                   ),
                                 ],
@@ -1519,12 +1499,7 @@ class _EventDetailPageState extends State<EventDetailPage> {
                               final previousJobId = _jobId;
                               final previousTitle = _eventTitle;
                               final previousDescription = _eventDescription;
-                              final previousBreakMinutes = _breakMinutes;
-                              final previousDeductionAmount = _deductionAmount;
-                              final previousAllowanceType = _allowanceType;
-                              final previousAllowanceAmount = _allowanceAmount;
-                              final previousShiftSalary =
-                                  _shiftSalaryController.text;
+                              final previousJobFuture = _linkedJobFuture;
                               PayrollJob? selectedJob;
                               if (selected == 'Job') {
                                 try {
@@ -1560,15 +1535,10 @@ class _EventDetailPageState extends State<EventDetailPage> {
                                   _jobId = selectedJob!.id;
                                   _eventTitle = selectedJob.title;
                                   _eventDescription = selectedJob.place;
+                                  _linkedJobFuture = Future.value(selectedJob);
                                 } else {
                                   _jobId = null;
-                                  _breakMinutes = 0;
-                                  _deductionAmount = 0;
-                                  _allowanceType = 'NONE';
-                                  _allowanceAmount = 0;
-                                  _shiftSalaryController.clear();
-                                  _deductionController.text = '0';
-                                  _allowanceController.text = '0';
+                                  _linkedJobFuture = null;
                                 }
                               });
                               if (await _updateEventOnServer()) {
@@ -1579,20 +1549,7 @@ class _EventDetailPageState extends State<EventDetailPage> {
                                   _jobId = previousJobId;
                                   _eventTitle = previousTitle;
                                   _eventDescription = previousDescription;
-                                  _breakMinutes = previousBreakMinutes;
-                                  _deductionAmount = previousDeductionAmount;
-                                  _allowanceType = previousAllowanceType;
-                                  _allowanceAmount = previousAllowanceAmount;
-                                  _shiftSalaryController.text =
-                                      previousShiftSalary;
-                                  _deductionController.text =
-                                      _formatPayrollAmount(
-                                        previousDeductionAmount,
-                                      );
-                                  _allowanceController.text =
-                                      _formatPayrollAmount(
-                                        previousAllowanceAmount,
-                                      );
+                                  _linkedJobFuture = previousJobFuture;
                                 });
                               }
                             }
@@ -1647,55 +1604,7 @@ class _EventDetailPageState extends State<EventDetailPage> {
 
                       if (_eventType == 'Job') ...[
                         const SizedBox(height: 8),
-                        Container(
-                          decoration: BoxDecoration(
-                            color: _palette.surface,
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: InkWell(
-                            borderRadius: BorderRadius.circular(12),
-                            onTap: _selectLinkedJob,
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 16,
-                                vertical: 13,
-                              ),
-                              child: Row(
-                                children: [
-                                  Icon(
-                                    CupertinoIcons.briefcase_fill,
-                                    size: 18,
-                                    color: _appleRed,
-                                  ),
-                                  const SizedBox(width: 10),
-                                  Expanded(
-                                    child: Text(
-                                      _jobId == null
-                                          ? (widget.isJapanese
-                                                ? '勤務先を選択'
-                                                : 'Select Job')
-                                          : (_eventDescription.isEmpty
-                                                ? _eventTitle
-                                                : '$_eventTitle • $_eventDescription'),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(fontSize: 15),
-                                    ),
-                                  ),
-                                  Icon(
-                                    CupertinoIcons.chevron_up_chevron_down,
-                                    size: 16,
-                                    color: _appleSecondaryLabel,
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                      if (_eventType == 'Job' && !widget.event.isTodo) ...[
-                        const SizedBox(height: 8),
-                        _buildShiftPayrollCard(),
+                        _buildJobSummaryCard(),
                       ],
 
                       const SizedBox(height: 16),
@@ -1743,132 +1652,93 @@ class _EventDetailPageState extends State<EventDetailPage> {
                               ),
                             ),
                             if (_isNotificationEnabled) ...[
-                              Divider(
-                                height: 1,
-                                indent: 16,
-                                color: _appleHairline,
-                              ),
-                              CupertinoButton(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 16,
-                                  vertical: 12,
+                              for (
+                                var index = 0;
+                                index < _notificationSlots.length;
+                                index++
+                              ) ...[
+                                Divider(
+                                  height: 1,
+                                  indent: 16,
+                                  color: _appleHairline,
                                 ),
-                                onPressed: () async {
-                                  final previous = _notificationMinutesBefore;
-                                  final selected = await showCupertinoModalPopup<int>(
-                                    context: context,
-                                    builder: (ctx) => CupertinoActionSheet(
-                                      title: Text(
-                                        widget.isJapanese ? '通知タイミング' : 'Alert',
-                                      ),
-                                      actions: [0, 5, 10, 15, 30, 60, 1440].map((
-                                        minutes,
-                                      ) {
-                                        final label = minutes == 0
-                                            ? (widget.isJapanese
-                                                  ? '予定の時刻'
-                                                  : 'At time of event')
-                                            : minutes < 60
-                                            ? (widget.isJapanese
-                                                  ? '$minutes分前'
-                                                  : '$minutes min before')
-                                            : minutes == 60
-                                            ? (widget.isJapanese
-                                                  ? '1時間前'
-                                                  : '1 hour before')
-                                            : (widget.isJapanese
-                                                  ? '1日前'
-                                                  : '1 day before');
-                                        return CupertinoActionSheetAction(
-                                          onPressed: () =>
-                                              Navigator.of(ctx).pop(minutes),
-                                          child: Row(
-                                            mainAxisAlignment:
-                                                MainAxisAlignment.center,
-                                            children: [
-                                              Text(label),
-                                              if (minutes ==
-                                                  _notificationMinutesBefore) ...[
-                                                const SizedBox(width: 8),
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: CupertinoButton(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 16,
+                                          vertical: 12,
+                                        ),
+                                        onPressed: () =>
+                                            _selectNotificationTime(index),
+                                        child: Row(
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.spaceBetween,
+                                          children: [
+                                            Text(
+                                              index ==
+                                                      _notificationSlots
+                                                              .length -
+                                                          1
+                                                  ? (widget.isJapanese
+                                                        ? '通知を追加'
+                                                        : 'Add Notification')
+                                                  : (widget.isJapanese
+                                                        ? '通知タイミング'
+                                                        : 'Alert'),
+                                              style: TextStyle(
+                                                color: _palette.text,
+                                                fontSize: 15,
+                                              ),
+                                            ),
+                                            Row(
+                                              children: [
+                                                Text(
+                                                  _notificationSlots[index] ==
+                                                          null
+                                                      ? (widget.isJapanese
+                                                            ? '選択'
+                                                            : 'Select')
+                                                      : _notificationLabel(
+                                                          _notificationSlots[index]!,
+                                                        ),
+                                                  style: TextStyle(
+                                                    color: _appleSecondaryLabel,
+                                                  ),
+                                                ),
+                                                const SizedBox(width: 6),
                                                 Icon(
-                                                  CupertinoIcons.checkmark,
-                                                  color: _appleRed,
-                                                  size: 17,
+                                                  CupertinoIcons
+                                                      .chevron_up_chevron_down,
+                                                  color: _appleSecondaryLabel,
+                                                  size: 16,
                                                 ),
                                               ],
-                                            ],
-                                          ),
-                                        );
-                                      }).toList(),
-                                      cancelButton: CupertinoActionSheetAction(
-                                        isDefaultAction: true,
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                    if (_notificationSlots[index] != null &&
+                                        _selectedNotificationTimes.length > 1)
+                                      CupertinoButton(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 14,
+                                        ),
                                         onPressed: () =>
-                                            Navigator.of(ctx).pop(null),
-                                        child: Text(
-                                          widget.isJapanese
-                                              ? 'キャンセル'
-                                              : 'Cancel',
-                                        ),
-                                      ),
-                                    ),
-                                  );
-                                  if (selected == null || !mounted) return;
-                                  setState(
-                                    () => _notificationMinutesBefore = selected,
-                                  );
-                                  if (!await _updateEventOnServer() &&
-                                      mounted) {
-                                    setState(
-                                      () =>
-                                          _notificationMinutesBefore = previous,
-                                    );
-                                  }
-                                },
-                                child: Row(
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    Text(
-                                      widget.isJapanese ? '通知タイミング' : 'Alert',
-                                      style: TextStyle(
-                                        color: _palette.text,
-                                        fontSize: 15,
-                                      ),
-                                    ),
-                                    Row(
-                                      children: [
-                                        Text(
-                                          _notificationMinutesBefore == 0
-                                              ? (widget.isJapanese
-                                                    ? '予定の時刻'
-                                                    : 'At time of event')
-                                              : _notificationMinutesBefore < 60
-                                              ? (widget.isJapanese
-                                                    ? '$_notificationMinutesBefore分前'
-                                                    : '$_notificationMinutesBefore min before')
-                                              : _notificationMinutesBefore == 60
-                                              ? (widget.isJapanese
-                                                    ? '1時間前'
-                                                    : '1 hour before')
-                                              : (widget.isJapanese
-                                                    ? '1日前'
-                                                    : '1 day before'),
-                                          style: TextStyle(
-                                            color: _appleSecondaryLabel,
-                                          ),
-                                        ),
-                                        const SizedBox(width: 6),
-                                        Icon(
-                                          CupertinoIcons
-                                              .chevron_up_chevron_down,
+                                            _removeNotificationTime(
+                                              _notificationSlots[index]!,
+                                            ),
+                                        child: Icon(
+                                          CupertinoIcons.minus_circle,
                                           color: _appleSecondaryLabel,
-                                          size: 16,
+                                          size: 18,
                                         ),
-                                      ],
-                                    ),
+                                      ),
                                   ],
                                 ),
-                              ),
+                              ],
                             ],
                           ],
                         ),

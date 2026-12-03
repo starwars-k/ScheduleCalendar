@@ -55,6 +55,7 @@ class EventControllerCustomRepeatTest {
         request.setRepeatDays("MON,SUN");
         request.setEndOn(true);
         request.setRepeatEndOn(LocalDateTime.of(2026, 3, 8, 23, 59));
+        request.setNotificationTimes(List.of(0, 5, 15));
 
         ResponseEntity<?> response = controller.createEvent("Bearer token", request);
 
@@ -68,6 +69,9 @@ class EventControllerCustomRepeatTest {
                 occurrences.stream().map(event -> event.getStartTime().getDayOfWeek()).toList());
         assertEquals(List.of("SUN,MON", "SUN,MON"),
                 occurrences.stream().map(DailyEvent::getRepeatDays).toList());
+        assertEquals(
+                List.of(List.of(0, 5, 15), List.of(0, 5, 15)),
+                occurrences.stream().map(DailyEvent::getNotificationTimes).toList());
     }
 
     @Test

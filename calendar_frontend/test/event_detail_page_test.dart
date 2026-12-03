@@ -1,9 +1,13 @@
+import 'dart:convert';
+
 import 'package:calendar_frontend/EventDetailPage.dart';
 import 'package:calendar_frontend/app_theme.dart';
 import 'package:calendar_frontend/event_model.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 
 const _eventTypes = ['Task', 'Job', 'Class', 'Personal'];
 
@@ -14,6 +18,7 @@ Future<void> _openEventDetails(
   bool isJapanese = false,
   AppThemePreset themePreset = AppThemePreset.white,
   VoidCallback? onViewTimeline,
+  http.Client? httpClient,
 }) async {
   await tester.pumpWidget(
     MaterialApp(
@@ -47,6 +52,7 @@ Future<void> _openEventDetails(
                         allEventTypes: eventTypes,
                         onEventTypeChanged: (_) {},
                         isJapanese: isJapanese,
+                        httpClient: httpClient,
                       ),
                     ),
                   );
@@ -74,8 +80,10 @@ Future<void> _openEventDetails(
   );
   expect(
     find.text(isJapanese ? 'タイムラインプレビュー' : 'Timeline Preview'),
-    findsOneWidget,
+    findsNothing,
   );
+  expect(find.text('(±1h window)'), findsNothing);
+  expect(find.text('(±1時間枠)'), findsNothing);
 }
 
 Future<void> _closeEventDetails(WidgetTester tester) async {
@@ -305,37 +313,34 @@ void main() {
     await _closeEventDetails(tester);
   });
 
-  testWidgets(
-    'timeline preview renders the event window expanded by ±1 hour',
-    (tester) async {
-      // 09:30 → 12:15 on a fixed past date (never "now", so no red line).
-      final event = _timedEvent(
-        start: DateTime(2026, 6, 15, 9, 30),
-        end: DateTime(2026, 6, 15, 12, 15),
-      );
+  testWidgets('timeline preview renders the event window expanded by ±1 hour', (
+    tester,
+  ) async {
+    // 09:30 → 12:15 on a fixed past date (never "now", so no red line).
+    final event = _timedEvent(
+      start: DateTime(2026, 6, 15, 9, 30),
+      end: DateTime(2026, 6, 15, 12, 15),
+    );
 
-      await _openEventDetails(tester, event);
+    await _openEventDetails(tester, event);
 
-      expect(tester.takeException(), isNull);
-      // Window is 08:00–13:00; grid lines exist for interior hours only.
-      expect(find.text('09:00'), findsOneWidget);
-      expect(find.text('10:00'), findsOneWidget);
-      expect(find.text('11:00'), findsOneWidget);
-      expect(find.text('12:00'), findsOneWidget);
-      // Boundary hours are not drawn (first slot's label is the window top).
-      expect(find.text('08:00'), findsNothing);
-      expect(find.text('13:00'), findsNothing);
-      // No labels outside the window.
-      expect(find.text('07:00'), findsNothing);
-      expect(find.text('14:00'), findsNothing);
-      // Event title appears in the detail header and inside the event
-      // block; the block adds the event's own time range.
-      expect(find.text('Timeline test event'), findsNWidgets(2));
-      expect(find.text('09:30 – 12:15'), findsOneWidget);
-      expect(find.text('(±1h window)'), findsOneWidget);
-      await _closeEventDetails(tester);
-    },
-  );
+    expect(tester.takeException(), isNull);
+    // Window is 08:00–13:00; grid lines exist for interior hours only.
+    expect(find.text('09:00'), findsOneWidget);
+    expect(find.text('10:00'), findsOneWidget);
+    expect(find.text('11:00'), findsOneWidget);
+    expect(find.text('12:00'), findsOneWidget);
+    // Boundary hours are not drawn (first slot's label is the window top).
+    expect(find.text('08:00'), findsNothing);
+    expect(find.text('13:00'), findsNothing);
+    // No labels outside the window.
+    expect(find.text('07:00'), findsNothing);
+    expect(find.text('14:00'), findsNothing);
+    expect(find.text('Timeline test event'), findsOneWidget);
+    expect(find.text('09:30 – 12:15'), findsOneWidget);
+    expect(find.text('(±1h window)'), findsNothing);
+    await _closeEventDetails(tester);
+  });
 
   testWidgets(
     'timeline preview clamps the midnight-crossing window to the start day',
@@ -361,41 +366,38 @@ void main() {
     },
   );
 
-  testWidgets(
-    'timeline preview clamps an early-morning window to 00:00 and '
-    'single-hours zero-duration events',
-    (tester) async {
-      // 00:45 → 02:10: window −0:55–03:10 clamps to 00:00–03:00.
-      final early = _timedEvent(
-        start: DateTime(2026, 6, 15, 0, 45),
-        end: DateTime(2026, 6, 15, 2, 10),
-      );
+  testWidgets('timeline preview clamps an early-morning window to 00:00 and '
+      'single-hours zero-duration events', (tester) async {
+    // 00:45 → 02:10: window −0:55–03:10 clamps to 00:00–03:00.
+    final early = _timedEvent(
+      start: DateTime(2026, 6, 15, 0, 45),
+      end: DateTime(2026, 6, 15, 2, 10),
+    );
 
-      await _openEventDetails(tester, early);
-      expect(tester.takeException(), isNull);
-      expect(find.text('01:00'), findsOneWidget);
-      expect(find.text('02:00'), findsOneWidget);
-      // 00:00 is the window top: its grid line is intentionally omitted.
-      expect(find.text('00:00'), findsNothing);
-      expect(find.text('03:00'), findsNothing);
-      await _closeEventDetails(tester);
+    await _openEventDetails(tester, early);
+    expect(tester.takeException(), isNull);
+    expect(find.text('01:00'), findsOneWidget);
+    expect(find.text('02:00'), findsOneWidget);
+    // 00:00 is the window top: its grid line is intentionally omitted.
+    expect(find.text('00:00'), findsNothing);
+    expect(find.text('03:00'), findsNothing);
+    await _closeEventDetails(tester);
 
-      // Zero-duration timed event (start == end) renders the start hour.
-      final instant = _timedEvent(
-        start: DateTime(2026, 6, 15, 15),
-        end: DateTime(2026, 6, 15, 15),
-      );
-      await _openEventDetails(tester, instant);
-      expect(tester.takeException(), isNull);
-      // A 1-hour window has no interior grid lines, so no hour labels and
-      // the (zero-length) event block still present.
-      expect(find.text('15:00'), findsNothing);
-      expect(find.text('14:00'), findsNothing);
-      expect(find.text('16:00'), findsNothing);
-      expect(find.text('15:00 – 15:00'), findsOneWidget);
-      await _closeEventDetails(tester);
-    },
-  );
+    // Zero-duration timed event (start == end) renders the start hour.
+    final instant = _timedEvent(
+      start: DateTime(2026, 6, 15, 15),
+      end: DateTime(2026, 6, 15, 15),
+    );
+    await _openEventDetails(tester, instant);
+    expect(tester.takeException(), isNull);
+    // A 1-hour window has no interior grid lines, so no hour labels and
+    // the (zero-length) event block still present.
+    expect(find.text('15:00'), findsNothing);
+    expect(find.text('14:00'), findsNothing);
+    expect(find.text('16:00'), findsNothing);
+    expect(find.text('15:00 – 15:00'), findsOneWidget);
+    await _closeEventDetails(tester);
+  });
 
   testWidgets('timeline preview renders an all-day band', (tester) async {
     final event = DailyEvent(
@@ -418,59 +420,203 @@ void main() {
     await _closeEventDetails(tester);
   });
 
-  testWidgets(
-    'tapping the timeline preview card invokes onViewTimeline',
-    (tester) async {
-      var calls = 0;
-      final event = _timedEvent(
-        start: DateTime(2026, 6, 15, 14),
-        end: DateTime(2026, 6, 15, 15, 30),
-      );
+  testWidgets('tapping the timeline preview card invokes onViewTimeline', (
+    tester,
+  ) async {
+    var calls = 0;
+    final event = _timedEvent(
+      start: DateTime(2026, 6, 15, 14),
+      end: DateTime(2026, 6, 15, 15, 30),
+    );
 
-      await _openEventDetails(
-        tester,
-        event,
-        onViewTimeline: () => calls++,
-      );
+    await _openEventDetails(tester, event, onViewTimeline: () => calls++);
 
-      // Any point of the card (e.g. the preview title) opens the timeline.
-      await tester.tap(find.text('Timeline Preview'));
-      await tester.pumpAndSettle();
-      expect(calls, 1);
-      expect(tester.takeException(), isNull);
-      await _closeEventDetails(tester);
-    },
-  );
+    // Any point of the card (e.g. the preview title) opens the timeline.
+    await tester.tap(find.byKey(const ValueKey('event-detail-view-timeline')));
+    await tester.pumpAndSettle();
+    expect(calls, 1);
+    expect(tester.takeException(), isNull);
+    await _closeEventDetails(tester);
+  });
 
-  testWidgets(
-    'timeline preview renders without overflow across all themes and '
-    'localizations',
-    (tester) async {
-      final event = _timedEvent(
-        start: DateTime(2026, 6, 15, 9, 30),
-        end: DateTime(2026, 6, 15, 12, 15),
-      );
-      for (final preset in AppThemePreset.values) {
-        for (final isJa in const [false, true]) {
-          await _openEventDetails(
-            tester,
-            event,
-            themePreset: preset,
-            isJapanese: isJa,
-          );
-          expect(tester.takeException(), isNull);
-          expect(
-            find.text(isJa ? 'タイムラインプレビュー' : 'Timeline Preview'),
-            findsOneWidget,
-          );
-          expect(find.text('09:30 – 12:15'), findsOneWidget);
-          expect(
-            find.byKey(const ValueKey('event-detail-view-timeline')),
-            findsOneWidget,
-          );
-          await _closeEventDetails(tester);
-        }
+  testWidgets('timeline preview renders without overflow across all themes and '
+      'localizations', (tester) async {
+    final event = _timedEvent(
+      start: DateTime(2026, 6, 15, 9, 30),
+      end: DateTime(2026, 6, 15, 12, 15),
+    );
+    for (final preset in AppThemePreset.values) {
+      for (final isJa in const [false, true]) {
+        await _openEventDetails(
+          tester,
+          event,
+          themePreset: preset,
+          isJapanese: isJa,
+        );
+        expect(tester.takeException(), isNull);
+        expect(
+          find.text(isJa ? 'タイムラインプレビュー' : 'Timeline Preview'),
+          findsNothing,
+        );
+        expect(find.text('09:30 – 12:15'), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('event-detail-view-timeline')),
+          findsOneWidget,
+        );
+        await _closeEventDetails(tester);
       }
-    },
-  );
+    }
+  });
+
+  testWidgets('Job details are read-only and show the shift summary', (
+    tester,
+  ) async {
+    final event = DailyEvent(
+      title: 'Job shift',
+      description: 'Cafe',
+      startTime: DateTime.utc(2026, 3, 14, 9),
+      endTime: DateTime.utc(2026, 3, 14, 17),
+      eventType: 'Job',
+      repeatType: 'None',
+      isAllDay: false,
+      isRepeating: false,
+      breakMinutes: 30,
+      allowanceType: 'MEAL',
+      allowanceAmount: 8,
+      shiftSalary: 420.5,
+    );
+
+    await _openEventDetails(tester, event);
+    await tester.scrollUntilVisible(find.text('Job Summary'), 300);
+
+    expect(find.text('Job Summary'), findsOneWidget);
+    expect(find.text('Workplace'), findsOneWidget);
+    expect(find.text('Salary'), findsOneWidget);
+    expect(find.text('Break Time'), findsOneWidget);
+    expect(find.text('Transportation & Allowances'), findsOneWidget);
+    expect(find.text('Estimated Earnings for the Day'), findsOneWidget);
+    expect(find.text('Shift Payroll'), findsNothing);
+    expect(find.text('Save Shift Payroll'), findsNothing);
+    expect(find.byType(CupertinoTextField), findsNothing);
+    expect(tester.takeException(), isNull);
+    await _closeEventDetails(tester);
+  });
+
+  testWidgets('linked Job summary includes workplace and estimated pay', (
+    tester,
+  ) async {
+    final client = MockClient((request) async {
+      expect(request.url.path, '/api/jobs');
+      return http.Response(
+        jsonEncode([
+          {
+            'id': 42,
+            'title': 'Cafe',
+            'place': 'Uptown',
+            'salaryType': 'HOURLY',
+            'salaryAmount': 20,
+            'transportType': 'PER_SHIFT',
+            'transportAmount': 5,
+          },
+        ]),
+        200,
+      );
+    });
+    final event = DailyEvent(
+      title: 'Cafe shift',
+      description: 'Uptown',
+      startTime: DateTime.utc(2026, 3, 14, 9),
+      endTime: DateTime.utc(2026, 3, 14, 17),
+      eventType: 'Job',
+      repeatType: 'None',
+      isAllDay: false,
+      isRepeating: false,
+      jobId: 42,
+      breakMinutes: 30,
+      allowanceType: 'MEAL',
+      allowanceAmount: 8,
+    );
+
+    await _openEventDetails(tester, event, httpClient: client);
+    await tester.scrollUntilVisible(find.text('Job Summary'), 300);
+
+    expect(find.text('Cafe • Uptown'), findsOneWidget);
+    expect(find.text('Hourly • \$20.00 / hr'), findsOneWidget);
+    expect(find.text('Transport \$5.00 • Allowance \$8.00'), findsOneWidget);
+    expect(find.text('\$163.00'), findsOneWidget);
+    expect(find.byType(CupertinoTextField), findsNothing);
+    expect(tester.takeException(), isNull);
+
+    await _closeEventDetails(tester);
+    client.close();
+  });
+
+  testWidgets('selecting a notification appends and sorts another slot', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final requests = <http.Request>[];
+    final client = MockClient((request) async {
+      requests.add(request);
+      return http.Response('', 200);
+    });
+    final event = DailyEvent(
+      id: 17,
+      title: 'Reminders',
+      description: '',
+      startTime: DateTime.utc(2026, 6, 15, 14),
+      endTime: DateTime.utc(2026, 6, 15, 15),
+      eventType: 'Personal',
+      repeatType: 'None',
+      isAllDay: false,
+      isRepeating: false,
+      isNotificationEnabled: true,
+      notificationTimes: [15],
+    );
+
+    await _openEventDetails(tester, event, httpClient: client);
+    await tester.drag(find.byType(ListView).first, const Offset(0, -400));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add Notification'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('5 min before'));
+    await tester.pumpAndSettle();
+
+    expect(requests, hasLength(1));
+    final firstPayload =
+        jsonDecode(requests.single.body) as Map<String, dynamic>;
+    expect(firstPayload['notificationTimes'], [5, 15]);
+    expect(firstPayload['notificationMinutesBefore'], 5);
+    expect(
+      tester.getRect(find.text('5 min before')).top,
+      lessThan(tester.getRect(find.text('15 min before')).top),
+    );
+    expect(find.text('Add Notification'), findsOneWidget);
+
+    await tester.tap(find.text('Add Notification'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Custom...'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(CupertinoTextField), '42');
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+
+    expect(requests, hasLength(2));
+    final secondPayload =
+        jsonDecode(requests.last.body) as Map<String, dynamic>;
+    expect(secondPayload['notificationTimes'], [5, 15, 42]);
+    expect(
+      tester.getRect(find.text('15 min before')).top,
+      lessThan(tester.getRect(find.text('42 min before')).top),
+    );
+    expect(find.text('Add Notification'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await _closeEventDetails(tester);
+    client.close();
+  });
 }

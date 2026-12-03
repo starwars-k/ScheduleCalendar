@@ -2,6 +2,8 @@
 
 ## Recently Completed
  
+- **Refine `EventDetailPage` & Day Timeline navigation** ([Issue #80](https://github.com/starwars-k/ScheduleCalendar/issues/80)) — compacted the timeline preview, added return navigation and a read-only Job summary, and enabled unlimited persisted event notifications.
+
 - **Fix `Forgot Password` email delivery** ([Issue #78](https://github.com/starwars-k/ScheduleCalendar/issues/78)) — normalize provider configuration, fall back from Resend failures to configured SMTP, and cover provider/error paths with targeted auth tests.
 
 - **Local UI quick edits (initial setup, event inputs, bottom nav)** — added localized Welcome greeting and Theme Setting to `initialSetupPage.dart`, removed rectangle borders from event Title/Memo fields, and equalized bottom navigation spacing.
@@ -11,14 +13,6 @@
 - **Login page language toggle vertical spacing** ([PR #73](https://github.com/starwars-k/ScheduleCalendar/pull/73), [Issue #71](https://github.com/starwars-k/ScheduleCalendar/issues/71)) — moved `日本語 / English` toggle to `top: 52, right: 20`.
 
 ## Next Priorities (Copilot Cloud Agent Queue — 1 PR per Screen/Domain)
-
-1. **Refine `EventDetailPage` & Day Timeline navigation** (`calendar_frontend/lib/EventDetailPage.dart`, `calendar_frontend/lib/main.dart`):
-   - Keep `Title`, `Schedule`, `Event Type`, `Memo`, and `Delete Event` unchanged.
-   - Compact inline timeline preview: remove `"Timeline View"` and `"(±1h window)"` / `"(±1時間枠)"` labels so only `Event Start – Event End` is shown while preserving tap navigation (`ValueKey('event-detail-view-timeline')`).
-   - Add a top-left back button on the Day Timeline screen to return directly to `EventDetailPage`.
-   - When `eventType == Job`, show a read-only Job summary (Workplace, Salary, Break Time, Transportation & Allowances, Estimated Earnings for that day) and remove inline shift-payroll editing from `EventDetailPage`.
-   - Support unlimited notifications on `EventDetailPage`: selecting a time automatically appends a new slot below, sorted top-to-bottom by closest time before the event start.
-   - Verify with `flutter analyze --no-fatal-infos` and `flutter test test/event_detail_page_test.dart`. Update only `NEXT_STEPS.md`.
 
 2. **Refine Add / Edit Event Page UI & Job shift controls** (`calendar_frontend/lib/main.dart`, `calendar_frontend/lib/EventDetailPage.dart`, `calendar_frontend/lib/calendar_job_selector.dart`):
    - Show `isAllDay` toggle only when `isTodo` is OFF; use an Apple picker for `Repeat End Date` when `Repeat` and `Repeat End` are ON.
