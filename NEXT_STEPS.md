@@ -2,6 +2,7 @@
 
 ## Recently Completed
 
+- **Add To-Do completion undo toast** ([Issue #99](https://github.com/starwars-k/ScheduleCalendar/issues/99)) — show a localized bottom notification after completion with a Cancel action that reverts the task.
 
 - **Update To-Do due-date groups to Due, Tomorrow, Later** ([Issue #95](https://github.com/starwars-k/ScheduleCalendar/issues/95)) — group overdue and due-today tasks under localized Due/期限 before Tomorrow and Later.
 

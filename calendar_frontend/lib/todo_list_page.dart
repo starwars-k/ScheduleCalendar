@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:convert';
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -83,13 +85,21 @@ class _TodoListPageState extends State<TodoListPage> {
     }
   }
 
-  void _showMessage(String english, String japanese) {
+  void _showMessage(
+    String english,
+    String japanese, {
+    SnackBarAction? action,
+  }) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.clearSnackBars();
+    messenger.removeCurrentSnackBar();
+    messenger.showSnackBar(
       SnackBar(
         behavior: SnackBarBehavior.floating,
         margin: const EdgeInsets.fromLTRB(16, 0, 16, 100),
         content: Text(widget.isJapanese ? japanese : english),
+        action: action,
       ),
     );
   }
@@ -150,23 +160,24 @@ class _TodoListPageState extends State<TodoListPage> {
     if (todo.id == null) return;
     final bool nextComplete = !todo.isComplete;
     final int idx = _todos.indexWhere((t) => t.id == todo.id);
+    var updatedTodo = TodoItem(
+      id: todo.id,
+      title: todo.title,
+      description: todo.description,
+      category: todo.category,
+      priority: todo.priority,
+      isFavorite: todo.isFavorite,
+      isComplete: nextComplete,
+      dueTimeOn: todo.dueTimeOn,
+      dueDate: todo.dueDate,
+      dueTime: todo.dueTime,
+      reminder: todo.reminder,
+      timezone: todo.timezone,
+      linkedEventId: todo.linkedEventId,
+    );
     if (idx != -1) {
       setState(() {
-        _todos[idx] = TodoItem(
-          id: todo.id,
-          title: todo.title,
-          description: todo.description,
-          category: todo.category,
-          priority: todo.priority,
-          isFavorite: todo.isFavorite,
-          isComplete: nextComplete,
-          dueTimeOn: todo.dueTimeOn,
-          dueDate: todo.dueDate,
-          dueTime: todo.dueTime,
-          reminder: todo.reminder,
-          timezone: todo.timezone,
-          linkedEventId: todo.linkedEventId,
-        );
+        _todos[idx] = updatedTodo;
       });
     }
     try {
@@ -175,19 +186,7 @@ class _TodoListPageState extends State<TodoListPage> {
         headers: _headers(),
       );
       if (response.statusCode != 200) {
-        final fallbackPayload = TodoItem(
-          id: todo.id,
-          title: todo.title,
-          description: todo.description,
-          category: todo.category,
-          priority: todo.priority,
-          isFavorite: todo.isFavorite,
-          isComplete: nextComplete,
-          dueTimeOn: todo.dueTimeOn,
-          dueDate: todo.dueDate,
-          dueTime: todo.dueTime,
-          reminder: todo.reminder,
-        ).toJson();
+        final fallbackPayload = updatedTodo.toJson();
         response = await http.put(
           Uri.parse('${widget.backendBaseUrl}/api/todos/${todo.id}'),
           headers: _headers(json: true),
@@ -195,8 +194,8 @@ class _TodoListPageState extends State<TodoListPage> {
         );
       }
       if (response.statusCode == 200) {
-        if(response.body.isNotEmpty && mounted){
-          final updatedTodo = TodoItem.fromJson(
+        if (response.body.isNotEmpty && mounted) {
+          updatedTodo = TodoItem.fromJson(
             jsonDecode(response.body) as Map<String, dynamic>,
           );
           final currentIdx = _todos.indexWhere((t) => t.id == todo.id);
@@ -205,7 +204,19 @@ class _TodoListPageState extends State<TodoListPage> {
           }
         }
         await widget.onTodoChanged();
-      }else{
+        if (nextComplete && mounted) {
+          _showMessage(
+            'Todo Complete',
+            'タスクを完了しました',
+            action: SnackBarAction(
+              label: widget.isJapanese ? '取り消す' : 'Cancel',
+              onPressed: () {
+                unawaited(_undoCompletion(updatedTodo));
+              },
+            ),
+          );
+        }
+      } else {
         await _fetchTodos();
         if (mounted) {
           _showMessage(
@@ -221,6 +232,12 @@ class _TodoListPageState extends State<TodoListPage> {
         _showMessage('Network error updating task', '通信エラーでタスクを更新できませんでした');
       }
     }
+  }
+
+  Future<void> _undoCompletion(TodoItem todo) async {
+    final int idx = _todos.indexWhere((item) => item.id == todo.id);
+    if (idx == -1 || !_todos[idx].isComplete) return;
+    await _toggleComplete(_todos[idx]);
   }
 
   Future<void> _toggleFavorite(TodoItem todo) async {
