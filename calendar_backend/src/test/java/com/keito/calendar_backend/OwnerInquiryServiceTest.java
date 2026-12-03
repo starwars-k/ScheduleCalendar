@@ -61,7 +61,7 @@ class OwnerInquiryServiceTest {
                 ]
                 """);
         HttpClient httpClient = mock(HttpClient.class);
-        when(httpClient.send(any(), any())).thenReturn(githubResponse);
+        when(httpClient.<String>send(any(), any())).thenReturn(githubResponse);
 
         OwnerInquiryService inquiryService =
                 new OwnerInquiryService(objectMapper, repository, "github-token", httpClient);
@@ -107,7 +107,7 @@ class OwnerInquiryServiceTest {
                 {"number":504,"state":"open","labels":[{"name":"user-inquiry"},{"name":"copilot-auto-update"}]}
                 """);
         HttpClient httpClient = mock(HttpClient.class);
-        when(httpClient.send(any(), any())).thenReturn(initialIssue, labelUpdate, labelUpdate, updatedIssue);
+        when(httpClient.<String>send(any(), any())).thenReturn(initialIssue, labelUpdate, labelUpdate, updatedIssue);
 
         OwnerInquiryService service =
                 new OwnerInquiryService(objectMapper, repository, "github-token", httpClient);

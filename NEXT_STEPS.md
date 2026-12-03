@@ -2,6 +2,8 @@
 
 ## Recently Completed
 
+- **Fix Owner stats and inquiry persistence compilation** ([Issue #114](https://github.com/starwars-k/ScheduleCalendar/issues/114)) — add the missing Jackson `JsonNode` import and explicitly type mocked HTTP responses; backend test compilation and all 52 tests excluding the Neon-dependent context test pass.
+
 - **Fix Owner user statistics and persist inquiries** ([Issue #112](https://github.com/starwars-k/ScheduleCalendar/issues/112)) — count real `users` rows and include earlier signups, persist inquiries in PostgreSQL before GitHub submission, and merge saved records with live user-inquiry issues.
 
 - **Fix Owner bean wiring and triage settings initialization** ([Issue #109](https://github.com/starwars-k/ScheduleCalendar/issues/109)) — explicitly select Spring constructors, initialize PostgreSQL triage settings idempotently, and cover Owner bean wiring plus `custom_rules` serialization.

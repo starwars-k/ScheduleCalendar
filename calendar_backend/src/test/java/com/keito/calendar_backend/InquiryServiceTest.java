@@ -124,7 +124,7 @@ class InquiryServiceTest {
         HttpResponse<String> response = mock(HttpResponse.class);
         when(response.statusCode()).thenReturn(201);
         when(response.body()).thenReturn("{\"number\":321}");
-        when(httpClient.send(
+        when(httpClient.<String>send(
                 org.mockito.ArgumentMatchers.any(),
                 org.mockito.ArgumentMatchers.any())).thenReturn(response);
         when(inquiryRepository.saveAndFlush(org.mockito.ArgumentMatchers.any()))
