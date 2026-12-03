@@ -6,6 +6,8 @@
 
 - **Refine `EventDetailPage` & Day Timeline navigation** ([Issue #80](https://github.com/starwars-k/ScheduleCalendar/issues/80)) — compacted the timeline preview, added return navigation and a read-only Job summary, and enabled unlimited persisted event notifications.
 
+- **Refine To-Do List Page segments, due-date grouping, inline picker & notifications** ([Issue #83](https://github.com/starwars-k/ScheduleCalendar/issues/83)) — removed All, added Active due-date groups and an inline Apple date picker, and replaced Reminder controls with a Calendar-style notification offset. Flutter analysis remains unverified because the SDK is unavailable in this environment.
+
 - **Fix `Forgot Password` email delivery** ([Issue #78](https://github.com/starwars-k/ScheduleCalendar/issues/78)) — normalize provider configuration, fall back from Resend failures to configured SMTP, and cover provider/error paths with targeted auth tests.
 
 - **Local UI quick edits (initial setup, event inputs, bottom nav)** — added localized Welcome greeting and Theme Setting to `initialSetupPage.dart`, removed rectangle borders from event Title/Memo fields, and equalized bottom navigation spacing.
@@ -27,12 +29,6 @@
    - Set `"Welcome Calendar Event"` timezone to the user's selected timezone.
    - Show a small Toast / SnackBar notification when an event is deleted (matching Todo deletion).
    - Lock calendar height so scrolling the boundary between the calendar and event list does not resize the calendar, and refine Apple Year Calendar / inline date picker layout.
-   - Verify with `flutter analyze --no-fatal-infos`. Update only `NEXT_STEPS.md`.
-
-4. **Refine To-Do List Page segments, Due Date grouping, inline picker & unified notifications** (`calendar_frontend/lib/todo_list_page.dart`):
-   - Keep only `Active` (leftmost), `Favorite`, and `Completed` segments (remove `All`).
-   - In `Active` sorted by Due Date, group items top-to-bottom into `Today`, `Tomorrow`, and `Later` (`それ以降`).
-   - Replace standalone `Reminder` controls with unified `Notification` settings consistent with Calendar events, and switch Date Picker to an Apple inline layout picker.
    - Verify with `flutter analyze --no-fatal-infos`. Update only `NEXT_STEPS.md`.
 
 7. **Final Documentation Sync & Physical Device Icon Check**:
