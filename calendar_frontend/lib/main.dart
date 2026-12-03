@@ -1605,7 +1605,7 @@ class _CalendarPageState extends State<CalendarPage> {
                   currentDate.month,
                   currentDate.day,
                 ),
-                minimumDate: DateTime(2000, 1, 1),
+                minimumDate: DateTime(1920, 1, 1),
                 maximumDate: DateTime(2100, 12, 31),
                 onDateTimeChanged: onDateChanged,
               ),
@@ -4798,6 +4798,8 @@ class _CalendarPageState extends State<CalendarPage> {
                                   setState(() {
                                     _selectedDay = target;
                                     _focusedDay = target;
+                                    _isDayView = false;
+                                    _timelineReturnEvent = null;
                                   });
                                   if (yearChanged) {
                                     await fetchEventsFromJava(
@@ -5146,6 +5148,7 @@ class _CalendarPageState extends State<CalendarPage> {
           lastDay: DateTime(2100, 12, 31),
           focusedDay: _focusedDay,
           calendarFormat: CalendarFormat.month,
+          sixWeekMonthsEnforced: true,
           headerVisible: false,
           daysOfWeekHeight: 26,
           rowHeight: isCompact ? 46 : 52,

@@ -2,6 +2,8 @@
 
 ## Recently Completed
  
+- **Refine Calendar Page search, timezone, delete toast, fixed height & inline date picker** ([Issue #89](https://github.com/starwars-k/ScheduleCalendar/issues/89)) — fixed month-grid height, aligned the inline date-picker range with Year View, and returned search selections to the month agenda; existing title/type search, welcome-event timezone sync, and deletion SnackBar cover the other requested behaviors. Flutter checks remain unverified because the SDK is unavailable.
+
 - **Fix failed Flutter web deployment build** — corrected invalid Dart parameter syntax and removed an out-of-scope return that blocked compilation.
 
 - **Refine Add / Edit Event Page UI & Job shift controls** ([Issue #82](https://github.com/starwars-k/ScheduleCalendar/issues/82)) — limit Job shifts to registered workplaces or unlinked shifts, add named allowance entries and earnings preview, and support multiple sorted notifications; Flutter and Maven checks unavailable in this environment.
@@ -21,13 +23,6 @@
 - **Login page language toggle vertical spacing** ([PR #73](https://github.com/starwars-k/ScheduleCalendar/pull/73), [Issue #71](https://github.com/starwars-k/ScheduleCalendar/issues/71)) — moved `日本語 / English` toggle to `top: 52, right: 20`.
 
 ## Next Priorities (Copilot Cloud Agent Queue — 1 PR per Screen/Domain)
-
-3. **Refine Calendar Page search, timezone, delete toast, fixed height & inline date picker** (`calendar_frontend/lib/main.dart`):
-   - Support searching events by Title or Event Type using pull-down & pop-up button UI for Type selection.
-   - Set `"Welcome Calendar Event"` timezone to the user's selected timezone.
-   - Show a small Toast / SnackBar notification when an event is deleted (matching Todo deletion).
-   - Lock calendar height so scrolling the boundary between the calendar and event list does not resize the calendar, and refine Apple Year Calendar / inline date picker layout.
-   - Verify with `flutter analyze --no-fatal-infos`. Update only `NEXT_STEPS.md`.
 
 7. **Final Documentation Sync & Physical Device Icon Check**:
    - Batch-update `README.md`, `UI_FLOW.md`, and `PROGRESS.md` once all items above are merged.
