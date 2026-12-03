@@ -4,9 +4,10 @@ Last updated: 2026-12-02
 
 ## In Progress / Open Branches & Issues
 
-- **Active branches:** None (`main` synced with PR #73 and updated planning docs).
+- **Active branches:** `fix/delete-account-keyboard-layout` (Issue #74; implementation and verification complete, PR pending).
 - **Open Pull Requests:** None.
 - **Open issues:**
+  - [Issue #74](https://github.com/starwars-k/ScheduleCalendar/issues/74) — Delete Account keyboard-safe dialog; implementation, regression coverage, documentation, and verification are complete on the active branch.
   - [Issue #51](https://github.com/starwars-k/ScheduleCalendar/issues/51) — Curated themes and app icons; code, assets, fallback, and focused tests are verified. Physical iOS/Android launcher-icon runtime verification remains.
   - [Issue #64](https://github.com/starwars-k/ScheduleCalendar/issues/64) — Present Event Details as a full page and embed inline ±1h timeline preview card.
 
@@ -35,8 +36,7 @@ Last updated: 2026-12-02
 
 ## Next Planned Tasks
 
-1. **[TOP PRIORITY]** Fix viewport zoom-up / layout error when opening the keyboard in Delete Account (`calendar_frontend/lib/settings_page.dart`, `calendar_frontend/web/index.html`).
-2. Harden `User` entity and builders to prevent exposing non-user domain data (`DailyEvent`, `Todo`, `Payroll`) in `calendar_backend`.
-3. Fix `Forgot Password` email delivery failure (`POST /api/auth/forgot-password` in `calendar_backend`).
-4. Complete the remaining UI Model refinements (`EventDetailPage`, `Add / Edit Event Page`, `Calendar Page`, `To-Do List Page`, `Initial Settings / Settings`, and `Job Setting / Payroll`) tracked in `NEXT_STEPS.md`.
-5. Verify launcher-icon changes for all six styles on physical iOS and Android devices, then close [Issue #51](https://github.com/starwars-k/ScheduleCalendar/issues/51) if confirmed.
+1. Harden `User` entity and builders to prevent exposing non-user domain data (`DailyEvent`, `Todo`, `Payroll`) in `calendar_backend`.
+2. Fix `Forgot Password` email delivery failure (`POST /api/auth/forgot-password` in `calendar_backend`).
+3. Complete the remaining UI Model refinements (`EventDetailPage`, `Add / Edit Event Page`, `Calendar Page`, `To-Do List Page`, `Initial Settings / Settings`, and `Job Setting / Payroll`) tracked in `NEXT_STEPS.md`.
+4. Verify launcher-icon changes for all six styles on physical iOS and Android devices, then close [Issue #51](https://github.com/starwars-k/ScheduleCalendar/issues/51) if confirmed.

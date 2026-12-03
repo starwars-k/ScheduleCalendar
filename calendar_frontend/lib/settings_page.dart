@@ -733,84 +733,17 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   Future<void> _showDeleteAccountDialog() async {
-    final passwordCtrl = TextEditingController();
-    bool obscure = true;
-    String? step1Error;
-
     // Step 1: Apple UI Password Confirmation
     final enteredPassword = await showCupertinoDialog<String>(
       context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => CupertinoAlertDialog(
-          title: Text(_isJa ? 'アカウント削除の確認' : 'Delete Account'),
-          content: Padding(
-            padding: const EdgeInsets.only(top: 12),
-            child: Column(
-              children: [
-                Text(
-                  _isJa
-                      ? '本人確認のためパスワードを入力してください。'
-                      : 'Enter your password to verify your identity.',
-                ),
-                const SizedBox(height: 12),
-                CupertinoTextField(
-                  controller: passwordCtrl,
-                  obscureText: obscure,
-                  autofocus: true,
-                  placeholder: _isJa ? 'パスワード' : 'Password',
-                  style: TextStyle(color: _palette.text),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 8,
-                  ),
-                  suffix: GestureDetector(
-                    onTap: () => setDialogState(() => obscure = !obscure),
-                    child: Padding(
-                      padding: const EdgeInsets.only(right: 8),
-                      child: Icon(
-                        obscure ? CupertinoIcons.eye_slash : CupertinoIcons.eye,
-                        size: 18,
-                        color: appleSecondaryLabel,
-                      ),
-                    ),
-                  ),
-                ),
-                if (step1Error != null) ...[
-                  const SizedBox(height: 8),
-                  Text(
-                    step1Error!,
-                    style: TextStyle(color: appleRed, fontSize: 12),
-                  ),
-                ],
-              ],
-            ),
-          ),
-          actions: [
-            CupertinoDialogAction(
-              onPressed: () => Navigator.of(ctx).pop(null),
-              child: Text(_isJa ? 'キャンセル' : 'Cancel'),
-            ),
-            CupertinoDialogAction(
-              isDestructiveAction: true,
-              onPressed: () {
-                if (passwordCtrl.text.isEmpty) {
-                  setDialogState(() {
-                    step1Error = _isJa
-                        ? 'パスワードを入力してください。'
-                        : 'Please enter your password.';
-                  });
-                  return;
-                }
-                Navigator.of(ctx).pop(passwordCtrl.text);
-              },
-              child: Text(_isJa ? '次へ' : 'Continue'),
-            ),
-          ],
-        ),
+      builder: (ctx) => SettingsDeleteAccountPasswordDialog(
+        isJapanese: _isJa,
+        textColor: appleText,
+        secondaryLabelColor: appleSecondaryLabel,
+        accentColor: appleRed,
       ),
     );
 
-    passwordCtrl.dispose();
     if (enteredPassword == null || enteredPassword.isEmpty || !mounted) return;
 
     // Step 2: Apple UI Permanent Deletion ("Never Recover") Confirmation
@@ -1797,6 +1730,126 @@ class _SettingsPageState extends State<SettingsPage> {
                 ),
               ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class SettingsDeleteAccountPasswordDialog extends StatefulWidget {
+  final bool isJapanese;
+  final Color textColor;
+  final Color secondaryLabelColor;
+  final Color accentColor;
+
+  const SettingsDeleteAccountPasswordDialog({
+    super.key,
+    required this.isJapanese,
+    required this.textColor,
+    required this.secondaryLabelColor,
+    required this.accentColor,
+  });
+
+  @override
+  State<SettingsDeleteAccountPasswordDialog> createState() =>
+      _SettingsDeleteAccountPasswordDialogState();
+}
+
+class _SettingsDeleteAccountPasswordDialogState
+    extends State<SettingsDeleteAccountPasswordDialog> {
+  final _passwordController = TextEditingController();
+  bool _obscure = true;
+  String? _error;
+
+  @override
+  void dispose() {
+    _passwordController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isJapanese = widget.isJapanese;
+    return AnimatedPadding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      duration: const Duration(milliseconds: 180),
+      curve: Curves.easeOut,
+      child: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            child: CupertinoAlertDialog(
+              title: Text(isJapanese ? 'アカウント削除の確認' : 'Delete Account'),
+              content: Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: Column(
+                  children: [
+                    Text(
+                      isJapanese
+                          ? '本人確認のためパスワードを入力してください。'
+                          : 'Enter your password to verify your identity.',
+                    ),
+                    const SizedBox(height: 12),
+                    CupertinoTextField(
+                      key: const ValueKey('delete-account-password-input'),
+                      controller: _passwordController,
+                      obscureText: _obscure,
+                      autofocus: true,
+                      placeholder: isJapanese ? 'パスワード' : 'Password',
+                      style: TextStyle(color: widget.textColor, fontSize: 16),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 8,
+                      ),
+                      suffix: GestureDetector(
+                        onTap: () => setState(() => _obscure = !_obscure),
+                        child: Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: Icon(
+                            _obscure
+                                ? CupertinoIcons.eye_slash
+                                : CupertinoIcons.eye,
+                            size: 18,
+                            color: widget.secondaryLabelColor,
+                          ),
+                        ),
+                      ),
+                    ),
+                    if (_error != null) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        _error!,
+                        style: TextStyle(
+                          color: widget.accentColor,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              actions: [
+                CupertinoDialogAction(
+                  onPressed: () => Navigator.of(context).pop(null),
+                  child: Text(isJapanese ? 'キャンセル' : 'Cancel'),
+                ),
+                CupertinoDialogAction(
+                  isDestructiveAction: true,
+                  onPressed: () {
+                    if (_passwordController.text.isEmpty) {
+                      setState(() {
+                        _error = isJapanese
+                            ? 'パスワードを入力してください。'
+                            : 'Please enter your password.';
+                      });
+                      return;
+                    }
+                    Navigator.of(context).pop(_passwordController.text);
+                  },
+                  child: Text(isJapanese ? '次へ' : 'Continue'),
+                ),
+              ],
+            ),
           ),
         ),
       ),
