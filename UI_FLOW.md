@@ -32,7 +32,7 @@ The authenticated app opens on the Calendar tab. The bottom navigation bar displ
 
 1. Enable or disable this optional tab during initial setup or in Settings.
 2. The list opens on **Active** (leftmost) and offers **Active**, **Favorite**, and **Completed** segments only. The sort action switches between Due Date and Title (A–Z).
-3. Inside **Active**, sorting by Due Date groups and orders tasks top-to-bottom into **Today**, **Tomorrow**, and **Later** (`それ以降`).
+3. Inside **Active**, sorting by Due Date groups and orders tasks top-to-bottom into **Due** (overdue and due today; **期限** in Japanese), **Tomorrow** (**明日**), and **Later** (**それ以降**).
 4. Apple-style modals and inline layout Date Pickers create and edit task title, description, category, priority, due date/time, unified **Notification** settings (replacing separate Reminders), and favorite state.
 5. Deleting a task uses a confirmation dialog unified with the Delete Event confirmation UI. Tasks can be completed or favorited from the list and linked to calendar events (`isTodo`, `linkedEventId`).
 
