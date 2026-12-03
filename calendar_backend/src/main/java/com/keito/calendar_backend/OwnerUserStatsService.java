@@ -28,10 +28,17 @@ public class OwnerUserStatsService {
         List<String> labels = new ArrayList<>();
         List<Long> counts = new ArrayList<>();
         Map<LocalDate, Long> groupedCounts = readCounts(period, today);
+        LocalDate windowStart = "daily".equals(period)
+                ? today.minusDays(6)
+                : today.withDayOfMonth(1).minusMonths(5);
+        long earlierUsers = userRepository.countSignupsBeforeOrWithoutCreatedAt(windowStart);
+        if (earlierUsers > 0) {
+            labels.add("Earlier");
+            counts.add(earlierUsers);
+        }
         if ("daily".equals(period)) {
-            LocalDate startDate = today.minusDays(6);
             for (int i = 0; i < 7; i++) {
-                LocalDate date = startDate.plusDays(i);
+                LocalDate date = windowStart.plusDays(i);
                 labels.add(DAILY_LABEL.format(date));
                 counts.add(groupedCounts.getOrDefault(date, 0L));
             }

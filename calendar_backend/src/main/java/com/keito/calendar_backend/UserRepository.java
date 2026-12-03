@@ -30,4 +30,11 @@ public interface UserRepository extends JpaRepository<User, Long> {
             ORDER BY date_trunc('month', created_at)
             """, nativeQuery = true)
     List<Object[]> countSignupsByMonthSince(@Param("startDate") LocalDate startDate);
+
+    @Query(value = """
+            SELECT COUNT(*)
+            FROM users
+            WHERE created_at IS NULL OR created_at < :startDate
+            """, nativeQuery = true)
+    long countSignupsBeforeOrWithoutCreatedAt(@Param("startDate") LocalDate startDate);
 }
