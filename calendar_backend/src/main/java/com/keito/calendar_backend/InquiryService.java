@@ -12,6 +12,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
@@ -25,24 +26,33 @@ public class InquiryService {
     private final HttpClient httpClient;
     private final String githubToken;
     private final InquiryTriageService triageService;
+    private final UserInquiryRepository inquiryRepository;
 
     @Autowired
-    public InquiryService(ObjectMapper objectMapper, InquiryTriageService triageService) {
+    public InquiryService(
+            ObjectMapper objectMapper,
+            InquiryTriageService triageService,
+            UserInquiryRepository inquiryRepository,
+            @Value("${GITHUB_TOKEN:}") String githubToken
+    ) {
         this(
                 objectMapper,
                 triageService,
-                System.getenv("GITHUB_TOKEN"),
+                inquiryRepository,
+                githubToken,
                 HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build());
     }
 
     InquiryService(
             ObjectMapper objectMapper,
             InquiryTriageService triageService,
+            UserInquiryRepository inquiryRepository,
             String githubToken,
             HttpClient httpClient
     ) {
         this.objectMapper = objectMapper;
         this.triageService = triageService;
+        this.inquiryRepository = inquiryRepository;
         this.githubToken = githubToken;
         this.httpClient = httpClient;
     }
@@ -70,10 +80,6 @@ public class InquiryService {
                 || TextInputRules.length(description) > TextInputRules.INQUIRY_DETAILS_MAX) {
             throw new IllegalArgumentException("Details are required and must be 10000 characters or fewer");
         }
-        if (githubToken == null || githubToken.isBlank()) {
-            throw new InquiryServiceException(HttpStatus.SERVICE_UNAVAILABLE, "GitHub issue submission is not configured");
-        }
-
         AutoUpdateEligibility eligibility;
         try {
             InquiryTriageService.Decision decision =
@@ -84,6 +90,19 @@ public class InquiryService {
             throw new InquiryServiceException(
                     exception.getStatus(), "Inquiry triage is temporarily unavailable", exception);
         }
+        UserInquiry inquiry = new UserInquiry();
+        inquiry.setSubject(title);
+        inquiry.setDetails(description);
+        inquiry.setCategory(category);
+        inquiry.setTriageLabel(eligibility.eligible() ? "copilot-auto-update" : "needs-owner-approval");
+        inquiry.setTriageReason(eligibility.reason());
+        inquiry.setStatus("OPEN");
+        inquiryRepository.saveAndFlush(inquiry);
+
+        if (githubToken == null || githubToken.isBlank()) {
+            throw new InquiryServiceException(HttpStatus.SERVICE_UNAVAILABLE, "GitHub issue submission is not configured");
+        }
+
         List<String> labels = eligibility.eligible()
                 ? List.of("user-inquiry", "copilot-auto-update")
                 : List.of("user-inquiry", "needs-owner-approval");
@@ -111,6 +130,19 @@ public class InquiryService {
                         HttpStatus.BAD_GATEWAY,
                         "GitHub issue creation failed (HTTP " + response.statusCode() + ")");
             }
+            if (response.body() == null || response.body().isBlank()) {
+                throw new InquiryServiceException(HttpStatus.BAD_GATEWAY, "GitHub returned an invalid issue");
+            }
+            JsonNode createdIssue = objectMapper.readTree(response.body());
+            if (createdIssue == null || !createdIssue.path("number").canConvertToInt()) {
+                throw new InquiryServiceException(HttpStatus.BAD_GATEWAY, "GitHub returned an invalid issue number");
+            }
+            int issueNumber = createdIssue.path("number").asInt();
+            if (issueNumber < 1) {
+                throw new InquiryServiceException(HttpStatus.BAD_GATEWAY, "GitHub returned an invalid issue number");
+            }
+            inquiry.setGithubIssueNumber(issueNumber);
+            inquiryRepository.saveAndFlush(inquiry);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new InquiryServiceException(HttpStatus.BAD_GATEWAY, "GitHub issue submission was interrupted", e);

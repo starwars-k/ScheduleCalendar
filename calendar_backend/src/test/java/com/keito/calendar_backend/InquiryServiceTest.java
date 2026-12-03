@@ -5,20 +5,24 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.net.http.HttpClient;
+import java.net.http.HttpResponse;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpStatus;
 
 class InquiryServiceTest {
     private final ObjectMapper objectMapper = new ObjectMapper();
     private TriageSettings settings;
     private GeminiService geminiService;
     private InquiryService inquiryService;
+    private UserInquiryRepository inquiryRepository;
 
     @BeforeEach
     void setUp() {
@@ -30,8 +34,9 @@ class InquiryServiceTest {
         geminiService = mock(GeminiService.class);
         InquiryTriageService triageService =
                 new InquiryTriageService(settingsService, geminiService, objectMapper);
+        inquiryRepository = mock(UserInquiryRepository.class);
         inquiryService = new InquiryService(
-                objectMapper, triageService, "", HttpClient.newHttpClient());
+                objectMapper, triageService, inquiryRepository, "", HttpClient.newHttpClient());
     }
 
     @Test
@@ -89,6 +94,63 @@ class InquiryServiceTest {
                 "Valid subject",
                 "d".repeat(TextInputRules.INQUIRY_DETAILS_MAX + 1));
         assertThrows(IllegalArgumentException.class, () -> inquiryService.submit(request));
+    }
+
+    @Test
+    void persistsInquiryBeforeReportingMissingGithubConfiguration() {
+        when(inquiryRepository.saveAndFlush(org.mockito.ArgumentMatchers.any()))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        var exception = assertThrows(
+                InquiryService.InquiryServiceException.class,
+                () -> inquiryService.submit(new InquiryRequest(
+                        "GENERAL", "A calendar question", "How does the calendar setting work?")));
+
+        assertEquals(HttpStatus.SERVICE_UNAVAILABLE, exception.getStatus());
+        var inquiryCaptor = org.mockito.ArgumentCaptor.forClass(UserInquiry.class);
+        verify(inquiryRepository).saveAndFlush(inquiryCaptor.capture());
+        UserInquiry saved = inquiryCaptor.getValue();
+        assertEquals("A calendar question", saved.getSubject());
+        assertEquals("How does the calendar setting work?", saved.getDetails());
+        assertEquals("GENERAL", saved.getCategory());
+        assertEquals("needs-owner-approval", saved.getTriageLabel());
+        assertEquals("OPEN", saved.getStatus());
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void linksPersistedInquiryToCreatedUserInquiryIssue() throws Exception {
+        HttpClient httpClient = mock(HttpClient.class);
+        HttpResponse<String> response = mock(HttpResponse.class);
+        when(response.statusCode()).thenReturn(201);
+        when(response.body()).thenReturn("{\"number\":321}");
+        when(httpClient.send(
+                org.mockito.ArgumentMatchers.any(),
+                org.mockito.ArgumentMatchers.any())).thenReturn(response);
+        when(inquiryRepository.saveAndFlush(org.mockito.ArgumentMatchers.any()))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+        InquiryService service = new InquiryService(
+                objectMapper,
+                new InquiryTriageService(
+                        new TriageSettingsService(mockSettingsRepository(), objectMapper),
+                        geminiService,
+                        objectMapper),
+                inquiryRepository,
+                "github-token",
+                httpClient);
+
+        service.submit(new InquiryRequest(
+                "GENERAL", "A calendar question", "How does the calendar setting work?"));
+
+        var savedInquiries = org.mockito.ArgumentCaptor.forClass(UserInquiry.class);
+        verify(inquiryRepository, org.mockito.Mockito.times(2)).saveAndFlush(savedInquiries.capture());
+        assertEquals(321, savedInquiries.getAllValues().get(1).getGithubIssueNumber());
+        org.mockito.InOrder order = org.mockito.Mockito.inOrder(inquiryRepository, httpClient);
+        order.verify(inquiryRepository).saveAndFlush(org.mockito.ArgumentMatchers.any());
+        order.verify(httpClient).send(
+                org.mockito.ArgumentMatchers.any(),
+                org.mockito.ArgumentMatchers.any());
+        order.verify(inquiryRepository).saveAndFlush(org.mockito.ArgumentMatchers.any());
     }
 
     private InquiryTriageService.Decision evaluate(String category, String title, String description) {

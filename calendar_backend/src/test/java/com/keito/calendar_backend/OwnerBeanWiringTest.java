@@ -64,6 +64,11 @@ class OwnerBeanWiringTest {
         }
 
         @Bean
+        UserInquiryRepository userInquiryRepository() {
+            return mock(UserInquiryRepository.class);
+        }
+
+        @Bean
         InquiryTriageService inquiryTriageService() {
             return mock(InquiryTriageService.class);
         }

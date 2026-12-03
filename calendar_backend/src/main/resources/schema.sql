@@ -29,3 +29,15 @@ ALTER TABLE triage_settings
 
 INSERT INTO triage_settings (id) VALUES (1)
 ON CONFLICT (id) DO NOTHING;
+
+CREATE TABLE IF NOT EXISTS user_inquiries (
+    id BIGSERIAL PRIMARY KEY,
+    subject TEXT NOT NULL,
+    details TEXT NOT NULL,
+    category VARCHAR(50) NOT NULL,
+    triage_label VARCHAR(50) NOT NULL,
+    triage_reason TEXT NOT NULL,
+    github_issue_number INTEGER,
+    status VARCHAR(10) NOT NULL DEFAULT 'OPEN',
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
