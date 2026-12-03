@@ -1,10 +1,10 @@
 # Project Progress
 
-Last updated: 2026-12-01
+Last updated: 2026-12-02
 
 ## In Progress / Open Branches & Issues
 
-- **Active branches:** `feat/event-details-contextual-timeline`
+- **Active branches:** None (`main` synced with PR #73 and updated planning docs).
 - **Open Pull Requests:** None.
 - **Open issues:**
   - [Issue #51](https://github.com/starwars-k/ScheduleCalendar/issues/51) — Curated themes and app icons; code, assets, fallback, and focused tests are verified. Physical iOS/Android launcher-icon runtime verification remains.
@@ -14,11 +14,11 @@ Last updated: 2026-12-01
 
 | Date | PR / commits | Summary | Verification |
 | --- | --- | --- | --- |
+| 2026-12-02 | [PR #73](https://github.com/starwars-k/ScheduleCalendar/pull/73) | Lowered the `日本語 / English` language toggle position on `LoginPage` to `top: 52, right: 20` and added top Y coordinate (`>= 44.0`) widget regression coverage. Closes [Issue #71](https://github.com/starwars-k/ScheduleCalendar/issues/71). | `flutter analyze --no-fatal-infos` and `flutter test test/widget_test.dart` passed with zero errors. Backend compile not applicable. |
 | 2026-12-01 | [Issue #67](https://github.com/starwars-k/ScheduleCalendar/issues/67) | Replaced the standalone "View Day Timeline" button on `EventDetailPage` with a tappable inline ±1h timeline preview card (minute-based window math clamped to `[00:00, 24:00]`, midnight/overnight and zero-duration clamping, all-day band, red current-time line, all 6 themes, `en`/`ja`). | `flutter test test/event_detail_page_test.dart` 9/9 pass; full suite 32 pass + unchanged pre-existing `widget_test.dart` Directionality failure; `flutter analyze` no errors/warnings (pre-existing 60 info notices only). Backend compile not applicable. |
-
 | 2026-12-01 | [PR #63](https://github.com/starwars-k/ScheduleCalendar/pull/63) | Presented Event Details in a rounded safe-area sheet with a centered localized header; added geometry, theme, and language regression coverage. Closes [Issue #62](https://github.com/starwars-k/ScheduleCalendar/issues/62). | Focused Event Details tests and `flutter analyze --no-fatal-infos` pass. Strict `flutter analyze` reports 59 info-level diagnostics. Full `flutter test` has the existing unrelated `widget_test.dart` Directionality failure (26 tests passed, 1 failed). Backend compile is not applicable. |
 | 2026-11-30 | [PR #61](https://github.com/starwars-k/ScheduleCalendar/pull/61) | Prevented Event Details from failing on missing event types; added full-Navigator coverage for regular, Birthday/Holiday, Job, custom-repeat, unknown-timezone, and legacy metadata cases. Closes [Issue #60](https://github.com/starwars-k/ScheduleCalendar/issues/60). | Focused EventDetailPage tests pass. `flutter analyze --no-fatal-infos` passes with 59 info-level diagnostics; strict `flutter analyze` reports those infos. Full `flutter test` retains the unrelated `widget_test.dart` Directionality failure. Backend compile is not applicable. |
-| 2026-12-01 | — | **TextField/TextFormField contrast & readability fix for light themes** — Fixed Forgot Password modal background (dark container with dark text), added explicit style/cursorColor/hintStyle using palette colors across login, settings, todo, and event forms. Added global inputDecorationTheme for consistent hint/error/border styling. | `flutter analyze --no-fatal-infos` passes; full `flutter test` retains the existing unrelated `widget_test.dart` Directionality failure.
+| 2026-12-01 | — | **TextField/TextFormField contrast & readability fix for light themes** — Fixed Forgot Password modal background (dark container with dark text), added explicit style/cursorColor/hintStyle using palette colors across login, settings, todo, and event forms. Added global inputDecorationTheme for consistent hint/error/border styling. | `flutter analyze --no-fatal-infos` passes; full `flutter test` retains the existing unrelated `widget_test.dart` Directionality failure. |
 | 2026-11-30 | [PR #59](https://github.com/starwars-k/ScheduleCalendar/pull/59) | Standardized localized REST errors and hardened backend/frontend input sanitization and limits; added focused tests and documented limits/error payloads. Closes [Issue #58](https://github.com/starwars-k/ScheduleCalendar/issues/58). | Backend `./mvnw test-compile` and 11 focused tests passed. Flutter `--no-fatal-infos` passed; strict analysis has 59 existing info notices. Full `flutter test` passes new tests but retains the existing `widget_test.dart` Directionality failure. |
 | 2026-11-30 | [Issue #25](https://github.com/starwars-k/ScheduleCalendar/issues/25) | Verified and closed the stale checklist for Calendar job-shift payroll details already implemented in [PR #21](https://github.com/starwars-k/ScheduleCalendar/pull/21). | Focused Flutter event-model, payroll, and Event Details tests passed; `flutter analyze --no-fatal-infos` passed with 58 info notices; backend `./mvnw test-compile` passed. Full `flutter test` retains an unrelated existing `widget_test.dart` failure (missing `Directionality`). |
 | 2026-11-30 | [PR #54](https://github.com/starwars-k/ScheduleCalendar/pull/54) | Added custom interval recurrence with Apple-style month/day multi-select sheets; limited Timeline View entry to Event Details and removed Month/Day header buttons; added curated app themes and Settings app-icon selection. | Focused theme/icon tests passed. `flutter analyze` reports 58 info-level notices and no errors or warnings; full `flutter test` has an unrelated `widget_test.dart` failure (missing `Directionality`). Backend compile is not applicable to these frontend changes. Native runtime icon verification remains pending a device/build host. |
@@ -35,6 +35,8 @@ Last updated: 2026-12-01
 
 ## Next Planned Tasks
 
-1. Verify launcher-icon changes for all six styles on physical iOS and Android devices, then close [Issue #51](https://github.com/starwars-k/ScheduleCalendar/issues/51) if confirmed.
-2. No other feature is currently prioritized.
-
+1. **[TOP PRIORITY]** Fix viewport zoom-up / layout error when opening the keyboard in Delete Account (`calendar_frontend/lib/settings_page.dart`, `calendar_frontend/web/index.html`).
+2. Harden `User` entity and builders to prevent exposing non-user domain data (`DailyEvent`, `Todo`, `Payroll`) in `calendar_backend`.
+3. Fix `Forgot Password` email delivery failure (`POST /api/auth/forgot-password` in `calendar_backend`).
+4. Complete the remaining UI Model refinements (`EventDetailPage`, `Add / Edit Event Page`, `Calendar Page`, `To-Do List Page`, `Initial Settings / Settings`, and `Job Setting / Payroll`) tracked in `NEXT_STEPS.md`.
+5. Verify launcher-icon changes for all six styles on physical iOS and Android devices, then close [Issue #51](https://github.com/starwars-k/ScheduleCalendar/issues/51) if confirmed.
