@@ -1,8 +1,11 @@
 # Next Steps
 
 ## Recently Completed
-
+ 
 - **Fix `Forgot Password` email delivery** ([Issue #78](https://github.com/starwars-k/ScheduleCalendar/issues/78)) — normalize provider configuration, fall back from Resend failures to configured SMTP, and cover provider/error paths with targeted auth tests.
+
+- **Local UI quick edits (initial setup, event inputs, bottom nav)** — added localized Welcome greeting and Theme Setting to `initialSetupPage.dart`, removed rectangle borders from event Title/Memo fields, and equalized bottom navigation spacing.
+
 - **Harden `User` entity & response data isolation** ([PR #77](https://github.com/starwars-k/ScheduleCalendar/pull/77), [Issue #76](https://github.com/starwars-k/ScheduleCalendar/issues/76)) — added `@JsonIgnore` on `User.getPasswordHash()` and verified zero `DailyEvent`, `TodoItem`, `Job`, or `BonusPay` leakage in `User` builders and auth/settings JSON payloads (33 backend tests passed).
 - **Delete Account keyboard-safe confirmation** ([PR #75](https://github.com/starwars-k/ScheduleCalendar/pull/75), [Issue #74](https://github.com/starwars-k/ScheduleCalendar/issues/74)) — set 16px password input, scrollable keyboard-inset dialog, and device-width web viewport without disabling zoom.
 - **Login page language toggle vertical spacing** ([PR #73](https://github.com/starwars-k/ScheduleCalendar/pull/73), [Issue #71](https://github.com/starwars-k/ScheduleCalendar/issues/71)) — moved `日本語 / English` toggle to `top: 52, right: 20`.
@@ -46,8 +49,3 @@
    - Batch-update `README.md`, `UI_FLOW.md`, and `PROGRESS.md` once all items above are merged.
    - Verify all six launcher-icon styles on physical iOS and Android devices and close [Issue #51](https://github.com/starwars-k/ScheduleCalendar/issues/51).
 
-## Local Quick Edits (Use VS Code Unlimited Inline Completions — 0 Credits)
-
-- `calendar_frontend/lib/main.dart` & `EventDetailPage.dart`: Remove rectangle borders (`InputBorder.none`) from `Title` and `Memo` `TextField`s on Add/Edit Event.
-- `calendar_frontend/lib/initialSetupPage.dart`: Add `"Welcome"` user greeting header and `Theme Setting` selector on Initial Settings Page.
-- `calendar_frontend/lib/main.dart`: Equalize horizontal spacing across bottom navigation buttons (`Calendar`, `Todo`, `Payroll`, `Settings`).
