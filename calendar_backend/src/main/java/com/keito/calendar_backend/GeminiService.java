@@ -9,6 +9,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -22,6 +23,7 @@ public class GeminiService {
     private final String apiKey;
     private final HttpClient httpClient;
 
+    @Autowired
     public GeminiService(ObjectMapper objectMapper, @Value("${GEMINI_API_KEY:}") String apiKey) {
         this(
                 objectMapper,

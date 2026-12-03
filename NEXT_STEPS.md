@@ -2,6 +2,8 @@
 
 ## Recently Completed
 
+- **Fix Owner bean wiring and triage settings initialization** ([Issue #109](https://github.com/starwars-k/ScheduleCalendar/issues/109)) — explicitly select Spring constructors, initialize PostgreSQL triage settings idempotently, and cover Owner bean wiring plus `custom_rules` serialization.
+
 - **Implement owner admin API and Gemini triage settings** ([Issue #107](https://github.com/starwars-k/ScheduleCalendar/issues/107)) — added owner-token-protected stats, inquiry approval, persistent triage settings, and non-persisting Gemini rule analysis; 47 backend tests pass, while the full suite's database-context test requires Neon datasource configuration.
 
 - **Add To-Do completion undo toast** ([Issue #99](https://github.com/starwars-k/ScheduleCalendar/issues/99)) — show a localized bottom notification after completion with a Cancel action that reverts the task.
