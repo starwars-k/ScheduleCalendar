@@ -5,9 +5,11 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.verify;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.Optional;
+import org.mockito.ArgumentCaptor;
 import org.junit.jupiter.api.Test;
 
 class TriageSettingsServiceTest {
@@ -21,7 +23,7 @@ class TriageSettingsServiceTest {
                 .thenAnswer(invocation -> invocation.getArgument(0));
         TriageSettingsService service = new TriageSettingsService(repository, objectMapper);
 
-        var response = service.update(objectMapper.readTree("""
+        var input = objectMapper.readTree("""
                 {
                   "auto_update_enabled": true,
                   "target_categories": ["Bug Report", "UI / Design Improvement"],
@@ -31,8 +33,10 @@ class TriageSettingsServiceTest {
                   "min_details_length": 30,
                   "custom_rules": [{"id":"r1","instruction":"Hold calendar deletion","enabled":true,"action":"needs-owner-approval"}]
                 }
-                """));
+                """);
+        var response = service.update(input);
 
+        assertEquals(1, response.get("id"));
         assertEquals(true, response.get("allow_bug_report"));
         assertEquals(true, response.get("allow_ui_change"));
         assertEquals(false, response.get("allow_feature_request"));
@@ -40,6 +44,9 @@ class TriageSettingsServiceTest {
         assertEquals(false, response.get("exclude_account_support"));
         assertEquals(8, response.get("min_subject_length"));
         assertEquals(1, ((java.util.List<?>) response.get("custom_rules")).size());
+        ArgumentCaptor<TriageSettings> savedSettings = ArgumentCaptor.forClass(TriageSettings.class);
+        verify(repository, org.mockito.Mockito.atLeastOnce()).save(savedSettings.capture());
+        assertEquals(input.get("custom_rules"), objectMapper.readTree(savedSettings.getValue().getCustomRules()));
     }
 
     @Test
