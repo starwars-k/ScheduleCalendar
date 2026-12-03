@@ -4,10 +4,12 @@ Last updated: 2026-12-03
 
 ## In Progress / Open Branches & Issues
 
-- **Active branch:** `docs/final-documentation-sync` (Issue #91).
+- **Active branch:** `inline-apple-date-picker` (Issue #97).
 - **Open issues:**
   - [Issue #82](https://github.com/starwars-k/ScheduleCalendar/issues/82), [Issue #83](https://github.com/starwars-k/ScheduleCalendar/issues/83), [Issue #84](https://github.com/starwars-k/ScheduleCalendar/issues/84), and [Issue #89](https://github.com/starwars-k/ScheduleCalendar/issues/89) — implementation PRs are merged; issue checklists remain open.
   - [Issue #91](https://github.com/starwars-k/ScheduleCalendar/issues/91) — final documentation sync.
+  - [Issue #97](https://github.com/starwars-k/ScheduleCalendar/issues/97) — inline Apple-style date picker update.
+- **In progress:** Issue #97 replaces date wheels/dialogs across event, To-Do, Bonus Pay, and birthday forms with a localized inline Apple-style calendar grid.
 - **Outstanding device check:** Issue #51 is closed, but physical iOS/Android runtime verification of all six launcher-icon styles remains unconfirmed.
 
 ## Recently Completed Features & PRs

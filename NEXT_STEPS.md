@@ -2,6 +2,8 @@
 
 ## Recently Completed
 
+- **Replace modal date pickers with inline Apple-style calendar** ([Issue #97](https://github.com/starwars-k/ScheduleCalendar/issues/97)) — added expandable, localized calendar grids across event, To-Do, Bonus Pay, and birthday forms with theme-aware styling and date bounds; Flutter build verification remains pending because the SDK is unavailable in this environment.
+
 - **Final Documentation Sync** ([Issue #91](https://github.com/starwars-k/ScheduleCalendar/issues/91)) — synchronized `README.md`, `UI_FLOW.md`, and `PROGRESS.md` with the merged app behavior and current project status; physical-device verification of all six launcher-icon styles remains unconfirmed.
 
 - **Refine Calendar Page search, timezone, delete toast, fixed height & inline date picker** ([Issue #89](https://github.com/starwars-k/ScheduleCalendar/issues/89)) — fixed month-grid height, aligned the inline date-picker range with Year View, and returned search selections to the month agenda; existing title/type search, welcome-event timezone sync, and deletion SnackBar cover the other requested behaviors. Flutter checks remain unverified because the SDK is unavailable.

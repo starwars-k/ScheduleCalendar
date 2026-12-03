@@ -35,13 +35,14 @@ A full-stack schedule, task, and part-time income management application built w
 * **Browser & In-App Notifications:** Events support multiple distinct reminder offsets, ordered from closest to the event start, with browser notification permissions and duplicate-alert prevention.
 
 ### Apple-Style Hybrid Time Picker & Smart Defaults
-* **Hybrid Time Selection:** Event and To-Do time fields use a custom picker supporting direct 24-hour keypad entry and quick minute presets (`:00`, `:15`, `:30`, `:45`). Date selection uses Apple-style Cupertino pickers.
+* **Hybrid Time Selection:** Event and To-Do time fields use a custom picker supporting direct 24-hour keypad entry and quick minute presets (`:00`, `:15`, `:30`, `:45`).
+* **Inline Calendar Date Picker:** Date fields in event creation/editing, To-Do forms, birthday settings, and Bonus Pay forms expand a localized month grid in place instead of opening a date dialog or wheel. The calendar includes month navigation, a selected-day circle, a distinct today outline, date bounds where applicable, and layouts styled for all six themes on mobile and desktop.
 * **Smart Default Times:** Defaults to the current hour at `:00` when creating a new event, `now + 1 hour` at `:00` when creating a new To-Do, and the previously saved time when editing existing items.
 * **Duration Preservation:** Automatically shifts an event's end time to preserve its previous duration whenever the start time is updated.
 
 ### Integrated To-Do List
 * **Optional Module:** Enable or disable the To-Do List during initial setup or anytime in Settings.
-* **Tabs, Sorting & Editing:** The list opens to Active tasks and provides Active, Favorite, and Completed segments. Sort by due date or title (A–Z); Active tasks sorted by due date are grouped into Today, Tomorrow, and Later. Create and edit tasks with Apple-style Cupertino sheets and pickers.
+* **Tabs, Sorting & Editing:** The list opens to Active tasks and provides Active, Favorite, and Completed segments. Sort by due date or title (A–Z); Active tasks sorted by due date are grouped into Today, Tomorrow, and Later. Create and edit tasks with Apple-style Cupertino sheets and an inline calendar date picker.
 * **Task & Calendar Sync:** Track tasks with categories, priorities (`LOW`, `MEDIUM`, `HIGH`), favorites, a unified notification setting, and optional due times, with two-way linking to calendar events (`isTodo`, `linkedEventId`).
 
 ### Payroll

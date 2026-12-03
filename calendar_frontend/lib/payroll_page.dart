@@ -7,6 +7,7 @@ import 'package:calendar_frontend/job_setting_page.dart';
 import 'package:calendar_frontend/payroll_models.dart';
 import 'package:calendar_frontend/app_theme.dart';
 import 'package:calendar_frontend/input_limits.dart';
+import 'package:calendar_frontend/inline_calendar_date_picker.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -1037,6 +1038,7 @@ class PayrollPageState extends State<PayrollPage> {
     );
     final memoController = TextEditingController(text: bonus?.memo ?? '');
     var bonusDate = bonus?.bonusDate ?? DateTime.now();
+    var bonusDatePickerExpanded = false;
     int? selectedJobId = bonus?.jobId;
     var isSaving = false;
     String? errorText;
@@ -1233,14 +1235,17 @@ class PayrollPageState extends State<PayrollPage> {
                         _buildSelectorRow(
                           label: _isJapanese ? '支給日' : 'Bonus Date',
                           value: dateLabel,
-                          onTap: () async {
-                            final selected = await _showBonusDatePicker(
-                              bonusDate,
-                            );
-                            if (selected != null) {
-                              setSheetState(() => bonusDate = selected);
-                            }
-                          },
+                          onTap: () => setSheetState(
+                            () => bonusDatePickerExpanded =
+                                !bonusDatePickerExpanded,
+                          ),
+                        ),
+                        InlineCalendarDatePicker(
+                          selectedDate: bonusDate,
+                          isJapanese: _isJapanese,
+                          expanded: bonusDatePickerExpanded,
+                          onDateChanged: (date) =>
+                              setSheetState(() => bonusDate = date),
                         ),
                         const SizedBox(height: 12),
                         _buildSelectorRow(
@@ -1317,47 +1322,6 @@ class PayrollPageState extends State<PayrollPage> {
     amountController.dispose();
     memoController.dispose();
     if (didSave == true) await _loadBonuses();
-  }
-
-  Future<DateTime?> _showBonusDatePicker(DateTime initialDate) {
-    var selectedDate = initialDate;
-    return showCupertinoModalPopup<DateTime>(
-      context: context,
-      builder: (context) => Container(
-        height: 320,
-        color: _palette.surface,
-        child: SafeArea(
-          top: false,
-          child: Column(
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  CupertinoButton(
-                    onPressed: () => Navigator.pop(context),
-                    child: Text(_isJapanese ? 'キャンセル' : 'Cancel'),
-                  ),
-                  CupertinoButton(
-                    onPressed: () => Navigator.pop(context, selectedDate),
-                    child: Text(
-                      _isJapanese ? '完了' : 'Done',
-                      style: TextStyle(color: _appleRed),
-                    ),
-                  ),
-                ],
-              ),
-              Expanded(
-                child: CupertinoDatePicker(
-                  mode: CupertinoDatePickerMode.date,
-                  initialDateTime: initialDate,
-                  onDateTimeChanged: (value) => selectedDate = value,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
   }
 
   Future<void> _deleteBonus(PayrollBonus bonus) async {

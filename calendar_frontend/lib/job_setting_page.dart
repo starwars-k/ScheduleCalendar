@@ -4,6 +4,7 @@ import 'package:calendar_frontend/initialSetupPage.dart';
 import 'package:calendar_frontend/payroll_models.dart';
 import 'package:calendar_frontend/app_theme.dart';
 import 'package:calendar_frontend/input_limits.dart';
+import 'package:calendar_frontend/inline_calendar_date_picker.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -378,6 +379,7 @@ class _JobSettingPageState extends State<JobSettingPage> {
     );
     final memo = TextEditingController(text: bonus?.memo ?? '');
     var date = bonus?.bonusDate ?? DateTime.now();
+    var datePickerExpanded = false;
     int? jobId = bonus?.jobId;
     var saving = false;
     String? error;
@@ -471,10 +473,15 @@ class _JobSettingPageState extends State<JobSettingPage> {
               _ja
                   ? DateFormat('yyyy年M月d日', 'ja').format(date)
                   : DateFormat('MMM d, yyyy').format(date),
-              () async {
-                final picked = await _pickDate(date);
-                if (picked != null) setSheetState(() => date = picked);
-              },
+              () => setSheetState(
+                () => datePickerExpanded = !datePickerExpanded,
+              ),
+            ),
+            InlineCalendarDatePicker(
+              selectedDate: date,
+              isJapanese: _ja,
+              expanded: datePickerExpanded,
+              onDateChanged: (picked) => setSheetState(() => date = picked),
             ),
             _selector(
               _ja ? '勤務先（任意）' : 'Job (Optional)',
@@ -521,44 +528,6 @@ class _JobSettingPageState extends State<JobSettingPage> {
         );
       }
     }
-  }
-
-  Future<DateTime?> _pickDate(DateTime initial) {
-    var selected = initial;
-    return showCupertinoModalPopup<DateTime>(
-      context: context,
-      builder: (context) => SafeArea(
-        top: false,
-        child: Container(
-          height: 280,
-          color: _palette.surface,
-          child: Column(
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  CupertinoButton(
-                    onPressed: () => Navigator.pop(context),
-                    child: Text(_ja ? 'キャンセル' : 'Cancel'),
-                  ),
-                  CupertinoButton(
-                    onPressed: () => Navigator.pop(context, selected),
-                    child: Text(_ja ? '完了' : 'Done'),
-                  ),
-                ],
-              ),
-              Expanded(
-                child: CupertinoDatePicker(
-                  mode: CupertinoDatePickerMode.date,
-                  initialDateTime: initial,
-                  onDateTimeChanged: (value) => selected = value,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
   }
 
   Future<void> _loadJobsOnly() async {

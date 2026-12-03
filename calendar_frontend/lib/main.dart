@@ -11,6 +11,7 @@ import 'package:calendar_frontend/notification_service.dart';
 import 'package:calendar_frontend/custom_repeat_multi_select_sheet.dart';
 import 'package:calendar_frontend/app_theme.dart';
 import 'package:calendar_frontend/input_limits.dart';
+import 'package:calendar_frontend/inline_calendar_date_picker.dart';
 
 import 'package:table_calendar/table_calendar.dart';
 import 'package:http/http.dart' as http;
@@ -1590,25 +1591,22 @@ class _CalendarPageState extends State<CalendarPage> {
             );
           }
 
-          Widget buildInlineWheelDatePicker({
+          Widget buildInlineDatePicker({
             required String pickerKey,
             required DateTime currentDate,
+            required bool expanded,
             required void Function(DateTime picked) onDateChanged,
+            DateTime? minimumDate,
+            DateTime? maximumDate,
           }) {
-            return SizedBox(
-              height: 180,
-              child: CupertinoDatePicker(
-                key: ValueKey(pickerKey),
-                mode: CupertinoDatePickerMode.date,
-                initialDateTime: DateTime(
-                  currentDate.year,
-                  currentDate.month,
-                  currentDate.day,
-                ),
-                minimumDate: DateTime(1920, 1, 1),
-                maximumDate: DateTime(2100, 12, 31),
-                onDateTimeChanged: onDateChanged,
-              ),
+            return InlineCalendarDatePicker(
+              key: ValueKey(pickerKey),
+              selectedDate: currentDate,
+              onDateChanged: onDateChanged,
+              isJapanese: isJapanese,
+              expanded: expanded,
+              minimumDate: minimumDate ?? DateTime(1920, 1, 1),
+              maximumDate: maximumDate ?? DateTime(2100, 12, 31),
             );
           }
 
@@ -2118,36 +2116,36 @@ class _CalendarPageState extends State<CalendarPage> {
                                         ),
                                       ],
                                     ),
-                                    if (activePicker == 'startDate')
-                                      buildInlineWheelDatePicker(
-                                        pickerKey: 'startDate',
-                                        currentDate: _startTime,
-                                        onDateChanged: (picked) {
-                                          setDialogState(() {
-                                            _startTime = DateTime(
-                                              picked.year,
-                                              picked.month,
-                                              picked.day,
-                                              _isAllDay ? 0 : _startTime.hour,
-                                              _isAllDay ? 0 : _startTime.minute,
-                                            );
-                                            if (_endTime.isBefore(_startTime)) {
-                                              _endTime = _isAllDay
-                                                  ? DateTime(
-                                                      picked.year,
-                                                      picked.month,
-                                                      picked.day,
-                                                      23,
-                                                      59,
-                                                      59,
-                                                    )
-                                                  : _startTime.add(
-                                                      const Duration(hours: 1),
-                                                    );
-                                            }
-                                          });
-                                        },
-                                      ),
+                                    buildInlineDatePicker(
+                                      pickerKey: 'startDate',
+                                      currentDate: _startTime,
+                                      expanded: activePicker == 'startDate',
+                                      onDateChanged: (picked) {
+                                        setDialogState(() {
+                                          _startTime = DateTime(
+                                            picked.year,
+                                            picked.month,
+                                            picked.day,
+                                            _isAllDay ? 0 : _startTime.hour,
+                                            _isAllDay ? 0 : _startTime.minute,
+                                          );
+                                          if (_endTime.isBefore(_startTime)) {
+                                            _endTime = _isAllDay
+                                                ? DateTime(
+                                                    picked.year,
+                                                    picked.month,
+                                                    picked.day,
+                                                    23,
+                                                    59,
+                                                    59,
+                                                  )
+                                                : _startTime.add(
+                                                    const Duration(hours: 1),
+                                                  );
+                                          }
+                                        });
+                                      },
+                                    ),
                                     // Start Timezone Picker
                                     if (activePicker == 'startTz')
                                       buildInlineWheelTimezonePicker(
@@ -2228,41 +2226,41 @@ class _CalendarPageState extends State<CalendarPage> {
                                       ),
                                     ],
                                   ),
-                                  if (activePicker == 'endDate')
-                                    buildInlineWheelDatePicker(
-                                      pickerKey: 'endDate',
-                                      currentDate: _endTime,
-                                      onDateChanged: (picked) {
-                                        setDialogState(() {
-                                          final bool keepAllDay = _isTodo
-                                              ? !_setDueTime
-                                              : _isAllDay;
-                                          _endTime = DateTime(
-                                            picked.year,
-                                            picked.month,
-                                            picked.day,
-                                            keepAllDay ? 23 : _endTime.hour,
-                                            keepAllDay ? 59 : _endTime.minute,
-                                            keepAllDay ? 59 : 0,
-                                          );
-                                          if (!_isTodo &&
-                                              _startTime.isAfter(_endTime)) {
-                                            _startTime = keepAllDay
-                                                ? DateTime(
-                                                    picked.year,
-                                                    picked.month,
-                                                    picked.day,
-                                                    0,
-                                                    0,
-                                                    0,
-                                                  )
-                                                : _endTime.subtract(
-                                                    const Duration(hours: 1),
-                                                  );
-                                          }
-                                        });
-                                      },
-                                    ),
+                                  buildInlineDatePicker(
+                                    pickerKey: 'endDate',
+                                    currentDate: _endTime,
+                                    expanded: activePicker == 'endDate',
+                                    onDateChanged: (picked) {
+                                      setDialogState(() {
+                                        final bool keepAllDay = _isTodo
+                                            ? !_setDueTime
+                                            : _isAllDay;
+                                        _endTime = DateTime(
+                                          picked.year,
+                                          picked.month,
+                                          picked.day,
+                                          keepAllDay ? 23 : _endTime.hour,
+                                          keepAllDay ? 59 : _endTime.minute,
+                                          keepAllDay ? 59 : 0,
+                                        );
+                                        if (!_isTodo &&
+                                            _startTime.isAfter(_endTime)) {
+                                          _startTime = keepAllDay
+                                              ? DateTime(
+                                                  picked.year,
+                                                  picked.month,
+                                                  picked.day,
+                                                  0,
+                                                  0,
+                                                  0,
+                                                )
+                                              : _endTime.subtract(
+                                                  const Duration(hours: 1),
+                                                );
+                                        }
+                                      });
+                                    },
+                                  ),
                                   // End / Due Timezone Picker
                                   if (activePicker == 'endTz')
                                     buildInlineWheelTimezonePicker(
@@ -3140,16 +3138,18 @@ class _CalendarPageState extends State<CalendarPage> {
                                             ),
                                           ],
                                         ),
-                                        if (activePicker == 'repeatEnd')
-                                          buildInlineWheelDatePicker(
-                                            pickerKey: 'repeatEnd',
-                                            currentDate: _repeatEndDate,
-                                            onDateChanged: (picked) {
-                                              setDialogState(() {
-                                                _repeatEndDate = picked;
-                                              });
-                                            },
-                                          ),
+                                        buildInlineDatePicker(
+                                          pickerKey: 'repeatEnd',
+                                          currentDate: _repeatEndDate,
+                                          expanded:
+                                              activePicker == 'repeatEnd',
+                                          minimumDate: _startTime,
+                                          onDateChanged: (picked) {
+                                            setDialogState(() {
+                                              _repeatEndDate = picked;
+                                            });
+                                          },
+                                        ),
                                       ],
                                     ],
                                   ]),
