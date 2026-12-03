@@ -1,69 +1,56 @@
 # Next Steps
 
-## In Progress
-
-- **User/auth data isolation** — Issue #76 implementation, regression coverage, documentation, and verification are complete on `fix/user-response-data-isolation`; [PR #77](https://github.com/starwars-k/ScheduleCalendar/pull/77) is ready to merge.
-- **UI Model Alignment & Priority Bug/Security Queue** — Remaining UI Model refinements and backend security/password-reset fixes are tracked below.
-
 ## Recently Completed
 
-- **Delete Account keyboard-safe confirmation** ([PR #75](https://github.com/starwars-k/ScheduleCalendar/pull/75), [Issue #74](https://github.com/starwars-k/ScheduleCalendar/issues/74)) — added a 16px password input, scrollable dialog positioned above keyboard insets, device-width viewport metadata, and regression coverage.
-- **Login page language toggle vertical spacing** ([PR #73](https://github.com/starwars-k/ScheduleCalendar/pull/73), [Issue #71](https://github.com/starwars-k/ScheduleCalendar/issues/71)) — moved the `日本語 / English` toggle down to `top: 52, right: 20` on `LoginPage` so it sits comfortably below the top edge on both Web and mobile viewports, with widget coordinate regression coverage.
-- **Inline timeline preview card on Event Details** ([Issue #67](https://github.com/starwars-k/ScheduleCalendar/issues/67)) — replaced the standalone "View Day Timeline" button with a tappable inline ±1h timeline preview card supporting midnight clamping, overnight events, `isAllDay`, zero-duration events, all 6 themes, and `en`/`ja`.
-- **Event Details full-page navigation & removal of Day/Time Log** ([Issue #64](https://github.com/starwars-k/ScheduleCalendar/issues/64)) — opened `EventDetailPage` as a full page (`MaterialPageRoute`) and removed the obsolete `"Day/Time Log"` section label.
-- **Event Details header layout** ([PR #63](https://github.com/starwars-k/ScheduleCalendar/pull/63), [Issue #62](https://github.com/starwars-k/ScheduleCalendar/issues/62)) — safe-area-inset rounded sheet and centered localized title, with English/Japanese and light/dark regression tests.
-- **Event Details blank-screen fix** ([PR #61](https://github.com/starwars-k/ScheduleCalendar/pull/61), [Issue #60](https://github.com/starwars-k/ScheduleCalendar/issues/60)) — safe fallback for missing event categories and Navigator regression coverage.
+- **Harden `User` entity & response data isolation** ([PR #77](https://github.com/starwars-k/ScheduleCalendar/pull/77), [Issue #76](https://github.com/starwars-k/ScheduleCalendar/issues/76)) — added `@JsonIgnore` on `User.getPasswordHash()` and verified zero `DailyEvent`, `TodoItem`, `Job`, or `BonusPay` leakage in `User` builders and auth/settings JSON payloads (33 backend tests passed).
+- **Delete Account keyboard-safe confirmation** ([PR #75](https://github.com/starwars-k/ScheduleCalendar/pull/75), [Issue #74](https://github.com/starwars-k/ScheduleCalendar/issues/74)) — set 16px password input, scrollable keyboard-inset dialog, and device-width web viewport without disabling zoom.
+- **Login page language toggle vertical spacing** ([PR #73](https://github.com/starwars-k/ScheduleCalendar/pull/73), [Issue #71](https://github.com/starwars-k/ScheduleCalendar/issues/71)) — moved `日本語 / English` toggle to `top: 52, right: 20`.
 
-## Next Priorities
+## Next Priorities (Copilot Cloud Agent Queue — 1 PR per Screen/Domain)
 
-1. **Fix `Forgot Password` email delivery failure** (`calendar_backend/src/main/java/com/keito/calendar_backend/AuthController.java`, `AuthService.java`, `pom.xml`, and `calendar_frontend/lib/login_page.dart` if needed):
-   - Diagnose and fix why `POST /api/auth/forgot-password` fails to send the password reset code email (verify Resend HTTPS API / SMTP configuration handling, `MAIL_FROM` / `RESEND_API_KEY` environment variable resolution, HTTP client/exception handling, and silent failure paths so reset emails reliably dispatch).
-   - Add backend tests mocking/verifying password-reset email dispatch and localized error/success handling without exposing reset codes in API responses, then run `./mvnw test-compile` and `./mvnw test`.
+1. **Fix `Forgot Password` email delivery failure** (`calendar_backend/src/main/java/com/keito/calendar_backend/AuthController.java`, `AuthService.java`):
+   - Diagnose and fix why `POST /api/auth/forgot-password` fails to send the password reset code email (check Resend HTTPS API / SMTP config resolution, `MAIL_FROM` / `RESEND_API_KEY` handling, HTTP client error handling, and silent failure paths).
+   - Verify with `./mvnw test-compile` and targeted auth tests (`./mvnw test -Dtest=AuthControllerTest`). Update only `NEXT_STEPS.md`.
 
-2. **Refine `EventDetailPage` layout, compact timeline preview, Timeline View back button, read-only Job summary, and sorted multi-notifications** (`calendar_frontend/lib/EventDetailPage.dart`, `calendar_frontend/lib/main.dart`, and backend event model/API if needed):
-   - **Keep existing core sections unchanged:** Keep `Title`, `Schedule`, `Event Type`, `Memo`, and `Delete Event` in their current layout and behavior.
-   - **Compact Timeline Preview (`Event Start – Event End` only):**
-     - Remove the `"Timeline View"` header text and `"(±1h window)"` / `"(±1時間枠)"` caption text from the inline timeline preview card on `EventDetailPage`.
-     - Display only the `Event Start – Event End` time range inside the preview card while keeping tap navigation (`ValueKey('event-detail-view-timeline')`) to the full Day Timeline view across all 6 themes and `en`/`ja`.
-   - **Top-left Back Button on Timeline View:**
-     - Add a top-left back button inside the Timeline View screen so users can navigate directly back to `EventDetailPage`.
-   - **Read-Only Job Section on `EventDetailPage` (when `eventType == Job`):**
-     - Display a read-only Job summary section showing Workplace, Salary, Break Time, Transportation & Allowances, and Estimated Earnings for that day.
-     - Remove inline editing controls for Shift Payroll, Break Time, Deduction, etc. from `EventDetailPage` (allow editing only on the Add/Edit Event page).
-   - **Unlimited & Sorted Notifications on `EventDetailPage`:**
-     - Allow adding any number of notification reminders: once a notification time is selected, automatically append a new notification slot below it.
-     - Automatically sort configured notifications top-to-bottom in ascending order of proximity to the event start time (closest to event start first), persisted across frontend and backend event updates.
-   - **Tests & Docs:** Update `calendar_frontend/test/event_detail_page_test.dart` (and backend tests if notification payload fields change), run `flutter analyze --no-fatal-infos` and `flutter test`, and update `README.md`, `UI_FLOW.md`, `PROGRESS.md`, and `NEXT_STEPS.md`.
+2. **Refine `EventDetailPage` & Day Timeline navigation** (`calendar_frontend/lib/EventDetailPage.dart`, `calendar_frontend/lib/main.dart`):
+   - Keep `Title`, `Schedule`, `Event Type`, `Memo`, and `Delete Event` unchanged.
+   - Compact inline timeline preview: remove `"Timeline View"` and `"(±1h window)"` / `"(±1時間枠)"` labels so only `Event Start – Event End` is shown while preserving tap navigation (`ValueKey('event-detail-view-timeline')`).
+   - Add a top-left back button on the Day Timeline screen to return directly to `EventDetailPage`.
+   - When `eventType == Job`, show a read-only Job summary (Workplace, Salary, Break Time, Transportation & Allowances, Estimated Earnings for that day) and remove inline shift-payroll editing from `EventDetailPage`.
+   - Support unlimited notifications on `EventDetailPage`: selecting a time automatically appends a new slot below, sorted top-to-bottom by closest time before the event start.
+   - Verify with `flutter analyze --no-fatal-infos` and `flutter test test/event_detail_page_test.dart`. Update only `NEXT_STEPS.md`.
 
-3. **Refine Add / Edit Event Page UI (borderless inputs, Job shift controls, and sorted multi-notifications)** (`calendar_frontend/lib/main.dart`, `calendar_frontend/lib/EventDetailPage.dart`, `calendar_frontend/lib/calendar_job_selector.dart`):
-   - Keep page title centered; remove rectangle borders (`OutlineInputBorder` / box frames) from `Title` and `Memo` input fields.
-   - Show `isAllDay` toggle only when `isTodo` is OFF; refine `Repeat End Date` Apple picker UI when `Repeat` is ON and `Repeat End` is ON.
-   - When `eventType == Job`:
-     - Restrict `workPlace` selection to registered workplaces plus single/unlinked shift (`単発`), disabling inline `+ New Job` creation from this screen.
-     - Include break time (`休憩時間`), an item-by-item allowance builder (add custom allowance entries one by one with name and amount), and a total shift earnings (`合計給与`) summary.
-   - Support unlimited notifications with automatic addition of a new slot below when a time is set, sorted top-to-bottom by closest time before the event.
+3. **Refine Add / Edit Event Page UI & Job shift controls** (`calendar_frontend/lib/main.dart`, `calendar_frontend/lib/EventDetailPage.dart`, `calendar_frontend/lib/calendar_job_selector.dart`):
+   - Show `isAllDay` toggle only when `isTodo` is OFF; use an Apple picker for `Repeat End Date` when `Repeat` and `Repeat End` are ON.
+   - When `eventType == Job`, restrict `workPlace` selection to registered workplaces plus single/unlinked shift (`単発`) without inline `+ New Job`, and provide break time (`休憩時間`), item-by-item custom allowance entries (name + amount), and a total shift earnings (`合計給与`) preview.
+   - Support unlimited notifications with automatic slot addition below and closest-to-start sorting.
+   - Verify with `flutter analyze --no-fatal-infos`. Update only `NEXT_STEPS.md`.
 
-4. **Refine Calendar Page search UI, Welcome Event timezone, delete toast, fixed calendar height, and inline date picker** (`calendar_frontend/lib/main.dart`):
+4. **Refine Calendar Page search, timezone, delete toast, fixed height & inline date picker** (`calendar_frontend/lib/main.dart`):
    - Support searching events by Title or Event Type using pull-down & pop-up button UI for Type selection.
    - Set `"Welcome Calendar Event"` timezone to the user's selected timezone.
-   - Display a small notification (Toast / SnackBar) when an event is deleted, matching Todo deletion.
-   - Remove dynamic calendar resizing when scrolling the boundary between the calendar and the event list.
-   - Adjust inline layout of the Apple Year Calendar / date pickers.
+   - Show a small Toast / SnackBar notification when an event is deleted (matching Todo deletion).
+   - Lock calendar height so scrolling the boundary between the calendar and event list does not resize the calendar, and refine Apple Year Calendar / inline date picker layout.
+   - Verify with `flutter analyze --no-fatal-infos`. Update only `NEXT_STEPS.md`.
 
-5. **Refine To-Do List Page segments, Due Date grouping, inline Apple Date Picker, and unified Notifications** (`calendar_frontend/lib/todo_list_page.dart`):
+5. **Refine To-Do List Page segments, Due Date grouping, inline picker & unified notifications** (`calendar_frontend/lib/todo_list_page.dart`):
    - Keep only `Active` (leftmost), `Favorite`, and `Completed` segments (remove `All`).
-   - Inside `Active` when sorted by Due Date, group and sort items top-to-bottom into `Today`, `Tomorrow`, and `Later` (`それ以降`).
-   - Replace standalone `Reminder` controls with unified `Notification` settings consistent with Calendar events.
-   - Switch the Date Picker to an Apple UI inline layout picker.
+   - In `Active` sorted by Due Date, group items top-to-bottom into `Today`, `Tomorrow`, and `Later` (`それ以降`).
+   - Replace standalone `Reminder` controls with unified `Notification` settings consistent with Calendar events, and switch Date Picker to an Apple inline layout picker.
+   - Verify with `flutter analyze --no-fatal-infos`. Update only `NEXT_STEPS.md`.
 
-6. **Refine Initial Settings Page, Settings Birthday dropdown, and bottom navigation spacing** (`calendar_frontend/lib/initialSetupPage.dart`, `calendar_frontend/lib/settings_page.dart`, `calendar_frontend/lib/main.dart`):
-   - On Initial Settings Page, include `"Welcome"` user greeting header and `Theme Setting` alongside `Language`, `Timezone`, `Todo List`, and `Payroll`.
-   - On Settings Page, tapping the Birthday row opens a drop-down toggle to switch Birthday Age Display (`ON` / `OFF`).
-   - Equalize horizontal spacing across the bottom navigation bar buttons (`Calendar`, `Todo`, `Payroll`, `Settings`).
+6. **Fix Job Setting Page layout, per-workplace settings, Target mode, cold-start retry & Birthday dropdown** (`calendar_frontend/lib/job_setting_page.dart`, `calendar_frontend/lib/payroll_page.dart`, `calendar_frontend/lib/payroll_models.dart`, `calendar_frontend/lib/settings_page.dart`):
+   - Align `JobSettingPage` top header styling with `Payroll` / `Calendar` / `Todo` (fix top blur/clipping), fix `addNewWorkPlace` bottom button layout so it is always tappable, and add loading/retry handling for Render cold-start lag (`/api/jobs`, `/api/bonuses`, `/api/user/settings`).
+   - Support per-workplace settings (`Title`, `Place`, `Yearly`/`Monthly`/`Daily`/`Hourly` salary type, salary per period, transportation allowance, income tax `%`) and `Monthly & Yearly Target` mode/amount selection.
+   - On `SettingsPage`, tapping the Birthday row opens a drop-down toggle to switch Birthday Age Display (`ON` / `OFF`).
+   - Verify with `flutter analyze --no-fatal-infos`. Update only `NEXT_STEPS.md`.
 
-7. **Fix Job Setting Page header/sheet layout, per-workplace settings, Monthly/Yearly Target selection, and cold-start resilience** (`calendar_frontend/lib/job_setting_page.dart`, `calendar_frontend/lib/payroll_page.dart`, `calendar_frontend/lib/payroll_models.dart`):
-   - Align `JobSettingPage` top header styling with the unified `Payroll` / `Calendar` / `Todo` page header format (fix top blur/clipping).
-   - Fix `addNewWorkPlace` bottom button layout so it is always tappable, and improve loading UI during Render cold-start lag (with automatic retry for `/api/jobs`, `/api/bonuses`, `/api/user/settings`).
-   - Support per-workplace configuration (`Title`, `Place`, `Yearly` / `Monthly` / `Daily` / `Hourly` salary type, salary per period, transportation allowance, and income tax percentage) and `Monthly & Yearly Target` mode/amount selection.
+7. **Final Documentation Sync & Physical Device Icon Check**:
+   - Batch-update `README.md`, `UI_FLOW.md`, and `PROGRESS.md` once all items above are merged.
+   - Verify all six launcher-icon styles on physical iOS and Android devices and close [Issue #51](https://github.com/starwars-k/ScheduleCalendar/issues/51).
 
-8. **Verify physical iOS and Android launcher icons** — test all six icon styles on physical iOS and Android devices and close [Issue #51](https://github.com/starwars-k/ScheduleCalendar/issues/51) once confirmed. Web/PWA icons remain static.
+## Local Quick Edits (Use VS Code Unlimited Inline Completions — 0 Credits)
+
+- `calendar_frontend/lib/main.dart` & `EventDetailPage.dart`: Remove rectangle borders (`InputBorder.none`) from `Title` and `Memo` `TextField`s on Add/Edit Event.
+- `calendar_frontend/lib/initialSetupPage.dart`: Add `"Welcome"` user greeting header and `Theme Setting` selector on Initial Settings Page.
+- `calendar_frontend/lib/main.dart`: Equalize horizontal spacing across bottom navigation buttons (`Calendar`, `Todo`, `Payroll`, `Settings`).
