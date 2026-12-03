@@ -16,6 +16,7 @@ public class WebConfig {
         config.setAllowedOriginPatterns(List.of(
                 "http://localhost:*",
                 "http://127.0.0.1:*",
+                "https://starwars-k.github.io",
                 "https://*.pages.dev",
                 "https://*.vercel.app",
                 "https://*.github.io"

@@ -1,0 +1,52 @@
+package com.keito.calendar_backend;
+
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
+import org.springframework.web.filter.OncePerRequestFilter;
+
+@Component
+public class OwnerAuthFilter extends OncePerRequestFilter {
+    private final String ownerToken;
+
+    public OwnerAuthFilter(@Value("${OWNER_AUTH_TOKEN:}") String ownerToken) {
+        this.ownerToken = ownerToken == null ? "" : ownerToken.trim();
+    }
+
+    @Override
+    protected boolean shouldNotFilter(HttpServletRequest request) {
+        String contextPath = request.getContextPath();
+        String path = request.getRequestURI().substring(contextPath.length());
+        return "OPTIONS".equalsIgnoreCase(request.getMethod())
+                || !(path.equals("/api/owner") || path.startsWith("/api/owner/"));
+    }
+
+    @Override
+    protected void doFilterInternal(
+            HttpServletRequest request,
+            HttpServletResponse response,
+            FilterChain filterChain
+    ) throws ServletException, IOException {
+        String authorization = request.getHeader("Authorization");
+        String providedToken = authorization != null && authorization.startsWith("Bearer ")
+                ? authorization.substring(7).trim()
+                : "";
+        if (ownerToken.isEmpty() || providedToken.isEmpty()
+                || !MessageDigest.isEqual(
+                        ownerToken.getBytes(StandardCharsets.UTF_8),
+                        providedToken.getBytes(StandardCharsets.UTF_8))) {
+            response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+            response.setContentType("application/json");
+            response.setCharacterEncoding(StandardCharsets.UTF_8.name());
+            response.getWriter().write("{\"error\":\"Unauthorized\"}");
+            return;
+        }
+        filterChain.doFilter(request, response);
+    }
+}
