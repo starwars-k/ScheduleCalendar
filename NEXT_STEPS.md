@@ -2,6 +2,7 @@
 
 ## Recently Completed
 
+- **Fix Flutter web deployment artifact lookup** — deploy GitHub Pages from a dependent job after the build job uploads its artifact, avoiding an immediate artifact-metadata lookup race.
 
 - **Update To-Do due-date groups to Due, Tomorrow, Later** ([Issue #95](https://github.com/starwars-k/ScheduleCalendar/issues/95)) — group overdue and due-today tasks under localized Due/期限 before Tomorrow and Later.
 
