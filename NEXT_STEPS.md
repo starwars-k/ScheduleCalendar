@@ -1,7 +1,9 @@
 # Next Steps
 
 ## Recently Completed
- 
+
+- **Fix Job Setting Page layout, per-workplace settings, Target mode, cold-start retry & Birthday dropdown** ([Issue #84](https://github.com/starwars-k/ScheduleCalendar/issues/84)) — fixed header/add-workplace access, added per-workplace income tax and monthly/yearly target settings, cold-start retries, and birthday-age controls; backend targeted tests pass (Flutter analysis unavailable: SDK not installed).
+
 - **Refine `EventDetailPage` & Day Timeline navigation** ([Issue #80](https://github.com/starwars-k/ScheduleCalendar/issues/80)) — compacted the timeline preview, added return navigation and a read-only Job summary, and enabled unlimited persisted event notifications.
 
 - **Refine To-Do List Page segments, due-date grouping, inline picker & notifications** ([Issue #83](https://github.com/starwars-k/ScheduleCalendar/issues/83)) — removed All, added Active due-date groups and an inline Apple date picker, and replaced Reminder controls with a Calendar-style notification offset. Flutter analysis remains unverified because the SDK is unavailable in this environment.
@@ -27,12 +29,6 @@
    - Set `"Welcome Calendar Event"` timezone to the user's selected timezone.
    - Show a small Toast / SnackBar notification when an event is deleted (matching Todo deletion).
    - Lock calendar height so scrolling the boundary between the calendar and event list does not resize the calendar, and refine Apple Year Calendar / inline date picker layout.
-   - Verify with `flutter analyze --no-fatal-infos`. Update only `NEXT_STEPS.md`.
-
-5. **Fix Job Setting Page layout, per-workplace settings, Target mode, cold-start retry & Birthday dropdown** (`calendar_frontend/lib/job_setting_page.dart`, `calendar_frontend/lib/payroll_page.dart`, `calendar_frontend/lib/payroll_models.dart`, `calendar_frontend/lib/settings_page.dart`):
-   - Align `JobSettingPage` top header styling with `Payroll` / `Calendar` / `Todo` (fix top blur/clipping), fix `addNewWorkPlace` bottom button layout so it is always tappable, and add loading/retry handling for Render cold-start lag (`/api/jobs`, `/api/bonuses`, `/api/user/settings`).
-   - Support per-workplace settings (`Title`, `Place`, `Yearly`/`Monthly`/`Daily`/`Hourly` salary type, salary per period, transportation allowance, income tax `%`) and `Monthly & Yearly Target` mode/amount selection.
-   - On `SettingsPage`, tapping the Birthday row opens a drop-down toggle to switch Birthday Age Display (`ON` / `OFF`).
    - Verify with `flutter analyze --no-fatal-infos`. Update only `NEXT_STEPS.md`.
 
 7. **Final Documentation Sync & Physical Device Icon Check**:

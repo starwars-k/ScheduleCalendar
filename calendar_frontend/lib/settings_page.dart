@@ -45,6 +45,7 @@ class _SettingsPageState extends State<SettingsPage> {
   late bool _enablePayroll;
   late bool _enableNotification;
   late bool _showBirthdayAge;
+  bool _birthdayAgeExpanded = false;
   late AppThemePreset _themePreset;
   AppIconStyle _appIconStyle = AppIconStyle.classic;
   late String _savedUsername;
@@ -1224,30 +1225,94 @@ class _SettingsPageState extends State<SettingsPage> {
                       ),
                     ),
                     Divider(height: 1, indent: 54, color: appleHairline),
-                    ListTile(
-                      leading: Icon(CupertinoIcons.gift, color: appleRed),
-                      title: Text(_isJa ? '誕生日' : 'Birthday'),
-                      trailing: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            _formatBirthday(_birthday),
-                            style: TextStyle(
-                              color: appleSecondaryLabel,
-                              fontSize: 14,
+                    Column(
+                      children: [
+                        ListTile(
+                          leading: Icon(CupertinoIcons.gift, color: appleRed),
+                          title: Text(_isJa ? '誕生日' : 'Birthday'),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                _formatBirthday(_birthday),
+                                style: TextStyle(
+                                  color: appleSecondaryLabel,
+                                  fontSize: 14,
+                                ),
+                              ),
+                              const SizedBox(width: 4),
+                              Icon(
+                                _birthdayAgeExpanded
+                                    ? CupertinoIcons.chevron_down
+                                    : CupertinoIcons.chevron_forward,
+                                size: 16,
+                                color: appleSecondaryLabel,
+                              ),
+                            ],
+                          ),
+                          onTap: () => setState(
+                            () => _birthdayAgeExpanded = !_birthdayAgeExpanded,
+                          ),
+                        ),
+                        if (_birthdayAgeExpanded)
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(54, 0, 16, 12),
+                            child: Column(
+                              children: [
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        _isJa
+                                            ? '誕生日イベントの年齢表示'
+                                            : 'Show Age on Birthday Events',
+                                      ),
+                                    ),
+                                    Text(
+                                      _showBirthdayAge ? 'ON' : 'OFF',
+                                      style: TextStyle(
+                                        color: appleSecondaryLabel,
+                                        fontSize: 12,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    CupertinoSwitch(
+                                      activeTrackColor: appleRed,
+                                      value: _showBirthdayAge,
+                                      onChanged: (value) async {
+                                        final previous = _showBirthdayAge;
+                                        setState(
+                                          () => _showBirthdayAge = value,
+                                        );
+                                        final ok = await _autoSaveSettings(
+                                          showBirthdayAgeOverride: value,
+                                        );
+                                        if (!ok && mounted) {
+                                          setState(
+                                            () => _showBirthdayAge = previous,
+                                          );
+                                        }
+                                      },
+                                    ),
+                                  ],
+                                ),
+                                if (_birthday == null)
+                                  Align(
+                                    alignment: Alignment.centerLeft,
+                                    child: CupertinoButton(
+                                      padding: EdgeInsets.zero,
+                                      onPressed: _pickBirthday,
+                                      child: Text(
+                                        _isJa
+                                            ? '誕生日を設定'
+                                            : 'Set Birthday',
+                                      ),
+                                    ),
+                                  ),
+                              ],
                             ),
                           ),
-                          if (_birthday == null) ...[
-                            const SizedBox(width: 4),
-                            Icon(
-                              CupertinoIcons.chevron_forward,
-                              size: 16,
-                              color: appleSecondaryLabel,
-                            ),
-                          ],
-                        ],
-                      ),
-                      onTap: _birthday == null ? _pickBirthday : null,
+                      ],
                     ),
                   ],
                 ),
@@ -1405,28 +1470,6 @@ class _SettingsPageState extends State<SettingsPage> {
                     ),
                     Divider(height: 1, indent: 54, color: appleHairline),
 
-                    // Birthday event display
-                    ListTile(
-                      leading: Icon(CupertinoIcons.gift, color: appleRed),
-                      title: Text(
-                        _isJa ? '誕生日イベントの年齢表示' : 'Show Age on Birthday Events',
-                      ),
-                      trailing: CupertinoSwitch(
-                        activeTrackColor: appleRed,
-                        value: _showBirthdayAge,
-                        onChanged: (value) async {
-                          final previous = _showBirthdayAge;
-                          setState(() => _showBirthdayAge = value);
-                          final ok = await _autoSaveSettings(
-                            showBirthdayAgeOverride: value,
-                          );
-                          if (!ok && mounted) {
-                            setState(() => _showBirthdayAge = previous);
-                          }
-                        },
-                      ),
-                    ),
-                    Divider(height: 1, indent: 54, color: appleHairline),
                     ListTile(
                       leading: Icon(
                         CupertinoIcons.checkmark_circle,

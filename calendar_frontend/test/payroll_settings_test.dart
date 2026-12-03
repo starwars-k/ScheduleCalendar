@@ -32,5 +32,19 @@ void main() {
         expect(customized.payrollTargetAmount, 1200);
       },
     );
+
+    test('preserves the selected payroll target period', () {
+      final yearly = UserAppSettings.fromJson({
+        'payrollTargetAmount': 5000,
+        'payrollTargetPeriod': 'YEARLY',
+      });
+
+      expect(yearly.payrollTargetPeriod, 'YEARLY');
+      expect(yearly.toJson()['payrollTargetPeriod'], 'YEARLY');
+      expect(
+        yearly.copyWith(payrollTargetPeriod: 'MONTHLY').payrollTargetPeriod,
+        'MONTHLY',
+      );
+    });
   });
 }

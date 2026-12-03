@@ -30,6 +30,7 @@ class UserAppSettings {
   final double taxRatePercent;
   final double fixedMonthlyDeduction;
   final double payrollTargetAmount;
+  final String payrollTargetPeriod;
   final bool setupComplete;
 
   const UserAppSettings({
@@ -46,6 +47,7 @@ class UserAppSettings {
     this.taxRatePercent = 0,
     this.fixedMonthlyDeduction = 0,
     this.payrollTargetAmount = 1000,
+    this.payrollTargetPeriod = 'MONTHLY',
     this.setupComplete = false,
   });
 
@@ -65,6 +67,10 @@ class UserAppSettings {
       taxRatePercent: (json['taxRatePercent'] as num?)?.toDouble() ?? (currency == 'JPY' ? 10.21 : 0),
       fixedMonthlyDeduction: (json['fixedMonthlyDeduction'] as num?)?.toDouble() ?? 0,
       payrollTargetAmount: (json['payrollTargetAmount'] as num?)?.toDouble() ?? (currency == 'JPY' ? 50000 : 1000),
+      payrollTargetPeriod:
+          json['payrollTargetPeriod']?.toString() == 'YEARLY'
+              ? 'YEARLY'
+              : 'MONTHLY',
       setupComplete: json['setupComplete'] is bool ? json['setupComplete'] as bool : false,
     );
   }
@@ -83,6 +89,7 @@ class UserAppSettings {
     'taxRatePercent': taxRatePercent,
     'fixedMonthlyDeduction': fixedMonthlyDeduction,
     'payrollTargetAmount': payrollTargetAmount,
+    'payrollTargetPeriod': payrollTargetPeriod,
     'setupComplete': setupComplete,
   };
 
@@ -100,6 +107,7 @@ class UserAppSettings {
     double? taxRatePercent,
     double? fixedMonthlyDeduction,
     double? payrollTargetAmount,
+    String? payrollTargetPeriod,
     bool? setupComplete,
   }) {
     final nextCurrency = currency ?? this.currency;
@@ -128,6 +136,7 @@ class UserAppSettings {
       taxRatePercent: nextTaxRate,
       fixedMonthlyDeduction: fixedMonthlyDeduction ?? this.fixedMonthlyDeduction,
       payrollTargetAmount: nextTarget,
+      payrollTargetPeriod: payrollTargetPeriod ?? this.payrollTargetPeriod,
       setupComplete: setupComplete ?? this.setupComplete,
     );
   }

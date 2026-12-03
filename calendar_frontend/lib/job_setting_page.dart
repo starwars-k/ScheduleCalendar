@@ -42,6 +42,7 @@ class _JobSettingPageState extends State<JobSettingPage> {
   bool _isLoading = true;
   bool _taxEnabled = true;
   bool _isSavingTax = false;
+  String _targetPeriod = 'MONTHLY';
   String? _loadError;
 
   bool get _ja => widget.isJapanese;
@@ -74,15 +75,15 @@ class _JobSettingPageState extends State<JobSettingPage> {
     });
     try {
       final responses = await Future.wait([
-        http.get(
+        getPayrollResourceWithRetry(
           Uri.parse('${widget.backendBaseUrl}/api/jobs'),
           headers: _headers,
         ),
-        http.get(
+        getPayrollResourceWithRetry(
           Uri.parse('${widget.backendBaseUrl}/api/bonuses'),
           headers: _headers,
         ),
-        http.get(
+        getPayrollResourceWithRetry(
           Uri.parse('${widget.backendBaseUrl}/api/user/settings'),
           headers: {
             'Authorization': 'Bearer ${widget.authToken}',
@@ -110,12 +111,14 @@ class _JobSettingPageState extends State<JobSettingPage> {
         _jobs = jobs;
         _bonuses = bonuses;
         _taxEnabled = settings.taxEnabled;
+        _targetPeriod = settings.payrollTargetPeriod;
         _taxRateController.text = settings.taxRatePercent.toStringAsFixed(2);
         _deductionController.text = settings.fixedMonthlyDeduction
             .toStringAsFixed(_yen ? 0 : 2);
-        _targetController.text = settings.payrollTargetAmount.toStringAsFixed(
-          _yen ? 0 : 2,
-        );
+        _targetController.text = (settings.payrollTargetPeriod == 'YEARLY'
+                ? settings.payrollTargetAmount * 12
+                : settings.payrollTargetAmount)
+            .toStringAsFixed(_yen ? 0 : 2);
         _isLoading = false;
       });
     } catch (error) {
@@ -189,6 +192,10 @@ class _JobSettingPageState extends State<JobSettingPage> {
     final transport = TextEditingController(
       text: job?.transportAmount.toStringAsFixed(_yen ? 0 : 2) ?? '0',
     );
+    final taxRate = TextEditingController(
+      text: job?.taxRatePercent?.toStringAsFixed(2) ??
+          _taxRateController.text,
+    );
     var salaryType = job?.salaryType ?? 'HOURLY';
     var transportType = job?.transportType ?? 'NONE';
     var saving = false;
@@ -208,6 +215,7 @@ class _JobSettingPageState extends State<JobSettingPage> {
           onSave: () async {
             final amount = double.tryParse(salary.text.trim());
             final transportAmount = double.tryParse(transport.text.trim());
+            final parsedTaxRate = double.tryParse(taxRate.text.trim());
             if (title.text.trim().isEmpty ||
                 !isWithinInputLimit(title.text, jobTitleMaxLength) ||
                 !isWithinInputLimit(place.text, jobPlaceMaxLength) ||
@@ -216,11 +224,15 @@ class _JobSettingPageState extends State<JobSettingPage> {
                 amount < 0 ||
                 transportAmount == null ||
                 !transportAmount.isFinite ||
-                transportAmount < 0) {
+                transportAmount < 0 ||
+                parsedTaxRate == null ||
+                !parsedTaxRate.isFinite ||
+                parsedTaxRate < 0 ||
+                parsedTaxRate > 100) {
               setSheetState(() {
                 error = _ja
-                    ? 'タイトルと有効な金額を入力してください'
-                    : 'Enter a title and valid amounts';
+                    ? 'タイトルと有効な金額、0〜100%の税率を入力してください'
+                    : 'Enter a title, valid amounts, and a tax rate from 0 to 100%';
               });
               return;
             }
@@ -240,6 +252,7 @@ class _JobSettingPageState extends State<JobSettingPage> {
                         'salaryAmount': amount,
                         'transportType': transportType,
                         'transportAmount': transportAmount,
+                        'taxRatePercent': parsedTaxRate,
                       }),
                     )
                   : await http.put(
@@ -252,6 +265,7 @@ class _JobSettingPageState extends State<JobSettingPage> {
                         'salaryAmount': amount,
                         'transportType': transportType,
                         'transportAmount': transportAmount,
+                        'taxRatePercent': parsedTaxRate,
                       }),
                     );
               if (response.statusCode != 200 && response.statusCode != 201) {
@@ -328,6 +342,13 @@ class _JobSettingPageState extends State<JobSettingPage> {
                   decimal: true,
                 ),
               ),
+            _input(
+              taxRate,
+              _ja ? '所得税率（%）' : 'Income Tax (%)',
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+            ),
           ],
         ),
       ),
@@ -336,6 +357,7 @@ class _JobSettingPageState extends State<JobSettingPage> {
     place.dispose();
     salary.dispose();
     transport.dispose();
+    taxRate.dispose();
     if (saved == true) {
       try {
         await _loadJobsOnly();
@@ -540,7 +562,7 @@ class _JobSettingPageState extends State<JobSettingPage> {
   }
 
   Future<void> _loadJobsOnly() async {
-    final response = await http.get(
+    final response = await getPayrollResourceWithRetry(
       Uri.parse('${widget.backendBaseUrl}/api/jobs'),
       headers: _headers,
     );
@@ -556,7 +578,7 @@ class _JobSettingPageState extends State<JobSettingPage> {
   }
 
   Future<void> _loadBonusesOnly() async {
-    final response = await http.get(
+    final response = await getPayrollResourceWithRetry(
       Uri.parse('${widget.backendBaseUrl}/api/bonuses'),
       headers: _headers,
     );
@@ -601,7 +623,8 @@ class _JobSettingPageState extends State<JobSettingPage> {
           'taxEnabled': _taxEnabled,
           'taxRatePercent': taxRate,
           'fixedMonthlyDeduction': deduction,
-          'payrollTargetAmount': target,
+          'payrollTargetAmount': _targetPeriod == 'YEARLY' ? target / 12 : target,
+          'payrollTargetPeriod': _targetPeriod,
         }),
       );
       if (response.statusCode != 200) {
@@ -610,6 +633,11 @@ class _JobSettingPageState extends State<JobSettingPage> {
       await UserAppSettings.fromJson(
         jsonDecode(response.body) as Map<String, dynamic>,
       ).saveToCache();
+      if (mounted) {
+        setState(() {
+          _targetController.text = target.toStringAsFixed(_yen ? 0 : 2);
+        });
+      }
       _showMessage(_ja ? '税金・給与設定を保存しました。' : 'Payroll settings saved.');
     } catch (e) {
       _showMessage(_ja ? '設定を保存できませんでした: $e' : 'Could not save settings: $e');
@@ -845,7 +873,7 @@ class _JobSettingPageState extends State<JobSettingPage> {
     );
   }
 
-  Widget _sectionTitle(String title, String action, VoidCallback onAction) {
+  Widget _sectionTitle(String title, String? action, VoidCallback onAction) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(4, 20, 2, 8),
       child: Row(
@@ -861,15 +889,16 @@ class _JobSettingPageState extends State<JobSettingPage> {
               ),
             ),
           ),
-          CupertinoButton(
-            padding: EdgeInsets.zero,
-            minimumSize: Size.zero,
-            onPressed: onAction,
-            child: Text(
-              action,
-              style: TextStyle(color: _red, fontSize: 14),
+          if (action != null)
+            CupertinoButton(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              minimumSize: const Size(44, 44),
+              onPressed: onAction,
+              child: Text(
+                action,
+                style: TextStyle(color: _red, fontSize: 14),
+              ),
             ),
-          ),
         ],
       ),
     );
@@ -906,7 +935,9 @@ class _JobSettingPageState extends State<JobSettingPage> {
               Text(
                 '${_salaryLabel(job.salaryType)} • ${_money(job.salaryAmount)}'
                 ' • ${_transportLabel(job.transportType)}'
-                '${job.transportType == 'NONE' ? '' : ' ${_money(job.transportAmount)}'}',
+                '${job.transportType == 'NONE' ? '' : ' ${_money(job.transportAmount)}'}'
+                ' • ${_ja ? '税率' : 'Tax'} '
+                '${(job.taxRatePercent ?? (double.tryParse(_taxRateController.text) ?? 0)).toStringAsFixed(2)}%',
                 style: TextStyle(color: _secondary, fontSize: 12),
               ),
             ],
@@ -982,7 +1013,23 @@ class _JobSettingPageState extends State<JobSettingPage> {
         backgroundColor: _palette.surface,
         foregroundColor: _palette.text,
         elevation: 0,
+        scrolledUnderElevation: 0,
+        surfaceTintColor: Colors.transparent,
+        centerTitle: true,
       ),
+      bottomNavigationBar: _isLoading || _loadError != null
+          ? null
+          : SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                child: CupertinoButton.filled(
+                  onPressed: () => _showJobForm(),
+                  child: Text(
+                    _ja ? '+ 新規勤務先を追加' : '+ Add New Job',
+                  ),
+                ),
+              ),
+            ),
       body: _isLoading
           ? const Center(child: CupertinoActivityIndicator())
           : _loadError != null
@@ -1010,8 +1057,8 @@ class _JobSettingPageState extends State<JobSettingPage> {
               children: [
                 _sectionTitle(
                   _ja ? '勤務先設定' : 'Jobs',
-                  _ja ? '+ 新規勤務先を追加' : '+ Add New Job',
-                  () => _showJobForm(),
+                  null,
+                  () {},
                 ),
                 _card(
                   _jobs.isEmpty
@@ -1097,11 +1144,43 @@ class _JobSettingPageState extends State<JobSettingPage> {
                         const SizedBox(height: 10),
                         _input(
                           _targetController,
-                          _ja ? '給与目標額' : 'Payroll Target',
+                          _targetPeriod == 'YEARLY'
+                              ? (_ja ? '年間給与目標額' : 'Yearly Payroll Target')
+                              : (_ja ? '月間給与目標額' : 'Monthly Payroll Target'),
                           prefix: _symbol,
                           keyboardType: const TextInputType.numberWithOptions(
                             decimal: true,
                           ),
+                        ),
+                        const SizedBox(height: 10),
+                        _selector(
+                          _ja ? '目標期間' : 'Target Period',
+                          _targetPeriod == 'YEARLY'
+                              ? (_ja ? '年次' : 'Yearly')
+                              : (_ja ? '月次' : 'Monthly'),
+                          () async {
+                            final selected = await _pickOption(
+                              _ja ? '目標期間' : 'Target Period',
+                              [
+                                ('MONTHLY', _ja ? '月次' : 'Monthly'),
+                                ('YEARLY', _ja ? '年次' : 'Yearly'),
+                              ],
+                            );
+                            if (selected == null || selected == _targetPeriod) {
+                              return;
+                            }
+                            final currentAmount =
+                                double.tryParse(_targetController.text.trim()) ??
+                                0;
+                            setState(() {
+                              _targetPeriod = selected;
+                              _targetController.text =
+                                  (selected == 'YEARLY'
+                                          ? currentAmount * 12
+                                          : currentAmount / 12)
+                                      .toStringAsFixed(_yen ? 0 : 2);
+                            });
+                          },
                         ),
                         const SizedBox(height: 8),
                         Align(

@@ -85,6 +85,7 @@ class UserDataIsolationTest {
                 "taxRatePercent",
                 "fixedMonthlyDeduction",
                 "payrollTargetAmount",
+                "payrollTargetPeriod",
                 "setupComplete"), body.keySet());
         assertEquals("user1", body.get("username"));
         assertEquals("user1@example.com", body.get("email"));
