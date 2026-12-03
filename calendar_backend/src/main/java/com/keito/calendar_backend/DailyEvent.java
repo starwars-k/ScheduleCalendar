@@ -63,6 +63,12 @@ public class DailyEvent {
     private String allowanceType = "NONE";
     @Column(name = "allowance_amount", columnDefinition = "double precision default 0")
     private Double allowanceAmount = 0.0;
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(
+            name = "daily_event_allowances",
+            joinColumns = @JoinColumn(name = "event_id"))
+    @OrderColumn(name = "allowance_order")
+    private List<DailyEventAllowance> allowanceEntries = new ArrayList<>();
     @Column(name = "shift_salary")
     private Double shiftSalary;
     @JsonProperty("isTodo")
@@ -173,6 +179,16 @@ public class DailyEvent {
 
     public Double getAllowanceAmount() { return allowanceAmount != null ? allowanceAmount : 0.0; }
     public void setAllowanceAmount(Double allowanceAmount) { this.allowanceAmount = allowanceAmount != null ? allowanceAmount : 0.0; }
+
+    public List<DailyEventAllowance> getAllowanceEntries() {
+        return allowanceEntries == null ? List.of() : new ArrayList<>(allowanceEntries);
+    }
+
+    public void setAllowanceEntries(List<DailyEventAllowance> allowanceEntries) {
+        this.allowanceEntries = allowanceEntries == null
+                ? new ArrayList<>()
+                : new ArrayList<>(allowanceEntries);
+    }
 
     public Double getShiftSalary() { return shiftSalary; }
     public void setShiftSalary(Double shiftSalary) { this.shiftSalary = shiftSalary; }

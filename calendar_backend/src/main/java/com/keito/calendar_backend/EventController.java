@@ -540,6 +540,7 @@ public class EventController {
         target.setDeductionAmount(source.getDeductionAmount());
         target.setAllowanceType(source.getAllowanceType());
         target.setAllowanceAmount(source.getAllowanceAmount());
+        target.setAllowanceEntries(source.getAllowanceEntries());
         target.setShiftSalary(source.getShiftSalary());
     }
 
@@ -552,6 +553,14 @@ public class EventController {
                 && Set.of("NONE", "MEAL", "BONUS", "OTHER").contains(event.getAllowanceType())
                 && Double.isFinite(event.getAllowanceAmount())
                 && event.getAllowanceAmount() >= 0
+                && event.getAllowanceEntries().stream().allMatch(entry ->
+                        entry != null
+                                && entry.getName() != null
+                                && !entry.getName().isBlank()
+                                && entry.getName().length() <= 80
+                                && entry.getAmount() != null
+                                && Double.isFinite(entry.getAmount())
+                                && entry.getAmount() >= 0)
                 && (shiftSalary == null || (Double.isFinite(shiftSalary) && shiftSalary >= 0));
     }
 
@@ -563,6 +572,13 @@ public class EventController {
     private boolean sanitizeAndValidateText(DailyEvent event) {
         event.setTitle(TextInputRules.sanitize(event.getTitle()));
         event.setDescription(TextInputRules.sanitize(event.getDescription()));
+        List<DailyEventAllowance> allowances = event.getAllowanceEntries();
+        for (DailyEventAllowance allowance : allowances) {
+            if (allowance != null) {
+                allowance.setName(TextInputRules.sanitize(allowance.getName()));
+            }
+        }
+        event.setAllowanceEntries(allowances);
         return TextInputRules.length(event.getTitle()) <= TextInputRules.EVENT_TITLE_MAX
                 && TextInputRules.length(event.getDescription()) <= TextInputRules.EVENT_NOTES_MAX;
     }
