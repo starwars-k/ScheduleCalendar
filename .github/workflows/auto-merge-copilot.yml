@@ -13,9 +13,13 @@ permissions:
 jobs:
   build-and-merge:
     if: >-
-      startsWith(github.head_ref, 'copilot/') ||
-      github.event.pull_request.user.login == 'Copilot' ||
-      github.event.pull_request.user.login == 'copilot-swe-agent[bot]'
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      (
+        startsWith(github.head_ref, 'copilot/') ||
+        startsWith(github.head_ref, 'issue-') ||
+        github.event.pull_request.user.login == 'Copilot' ||
+        github.event.pull_request.user.login == 'copilot-swe-agent[bot]'
+      )
     runs-on: ubuntu-latest
 
     steps:
