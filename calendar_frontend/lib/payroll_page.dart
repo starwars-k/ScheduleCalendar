@@ -151,7 +151,7 @@ class PayrollPageState extends State<PayrollPage> {
 
   Future<void> _loadPayrollSettings() async {
     try {
-      final response = await http.get(
+      final response = await getPayrollResourceWithRetry(
         Uri.parse('${widget.backendBaseUrl}/api/user/settings'),
         headers: {
           'Authorization': 'Bearer ${widget.authToken}',
@@ -171,7 +171,10 @@ class PayrollPageState extends State<PayrollPage> {
         _taxRatePercent = settings.taxRatePercent;
         _fixedMonthlyDeduction = settings.fixedMonthlyDeduction;
         _payrollTargetAmount = settings.payrollTargetAmount;
-        _targetController.text = _formatRateInput(settings.payrollTargetAmount);
+        _periodType = settings.payrollTargetPeriod.toLowerCase();
+        _targetController.text = _formatRateInput(
+          settings.payrollTargetAmount,
+        );
       });
     } catch (error) {
       if (!mounted) return;
@@ -220,7 +223,7 @@ class PayrollPageState extends State<PayrollPage> {
       });
     }
     try {
-      final response = await http.get(
+      final response = await getPayrollResourceWithRetry(
         Uri.parse('${widget.backendBaseUrl}/api/jobs'),
         headers: _authHeaders,
       );
@@ -255,7 +258,7 @@ class PayrollPageState extends State<PayrollPage> {
       });
     }
     try {
-      final response = await http.get(
+      final response = await getPayrollResourceWithRetry(
         Uri.parse('${widget.backendBaseUrl}/api/bonuses'),
         headers: _authHeaders,
       );
@@ -547,6 +550,14 @@ class PayrollPageState extends State<PayrollPage> {
       _shiftAllowancesForPeriod +
       _bonusPayForPeriod;
 
+  double _jobGrossForPeriod(PayrollJob job) =>
+      _jobPayForPeriod(job) +
+      _jobTransportPay(job, _shiftsForPeriod(jobId: job.id)) +
+      _allowancesForShifts(_allShiftsForPeriod().where(
+        (event) => event.jobId == job.id,
+      )) +
+      _bonusPayForJob(job);
+
   double get _fixedDeductionForPeriod => switch (_periodType) {
     'yearly' => _fixedMonthlyDeduction * 12,
     'daily' =>
@@ -557,19 +568,71 @@ class PayrollPageState extends State<PayrollPage> {
   double get _deductionsForPeriod =>
       _fixedDeductionForPeriod + _shiftDeductionsForPeriod;
 
-  double get _taxForPeriod => calculatePayrollTaxAmount(
-    grossPay: _grossPayForPeriod,
-    deductions: _deductionsForPeriod,
-    taxRatePercent: _taxRatePercent,
-    taxEnabled: _taxEnabled,
+  double _taxByJob({
+    required double gross,
+    required double fixedDeduction,
+    required Map<int, double> grossByJob,
+    required Map<int, double> shiftDeductionsByJob,
+    required double unlinkedShiftDeductions,
+  }) {
+    if (!_taxEnabled || gross <= 0) return 0;
+    final totalLinkedGross = grossByJob.values.fold(0.0, (a, b) => a + b);
+    final unlinkedGross = math.max(0, gross - totalLinkedGross).toDouble();
+    var tax = 0.0;
+    for (final job in _jobs) {
+      final jobGross = grossByJob[job.id] ?? 0;
+      if (jobGross <= 0) continue;
+      final allocatedFixedDeduction = fixedDeduction * jobGross / gross;
+      tax += calculatePayrollTaxAmount(
+        grossPay: jobGross,
+        deductions:
+            (shiftDeductionsByJob[job.id] ?? 0) + allocatedFixedDeduction,
+        taxRatePercent: job.taxRatePercent ?? _taxRatePercent,
+        taxEnabled: true,
+      );
+    }
+    if (unlinkedGross > 0) {
+      tax += calculatePayrollTaxAmount(
+        grossPay: unlinkedGross,
+        deductions:
+            unlinkedShiftDeductions + fixedDeduction * unlinkedGross / gross,
+        taxRatePercent: _taxRatePercent,
+        taxEnabled: true,
+      );
+    }
+    return tax;
+  }
+
+  Map<int, double> _shiftDeductionsByJob(Iterable<DailyEvent> shifts) {
+    final result = <int, double>{};
+    for (final shift in shifts) {
+      final jobId = shift.jobId;
+      if (jobId != null && _findJob(jobId) != null) {
+        result.update(
+          jobId,
+          (amount) => amount + calculateShiftDeduction(shift),
+          ifAbsent: () => calculateShiftDeduction(shift),
+        );
+      }
+    }
+    return result;
+  }
+
+  double get _unlinkedShiftDeductions => _allShiftsForPeriod()
+      .where((shift) => shift.jobId == null || _findJob(shift.jobId) == null)
+      .fold(0.0, (total, shift) => total + calculateShiftDeduction(shift));
+
+  double get _taxForPeriod => _taxByJob(
+    gross: _grossPayForPeriod,
+    fixedDeduction: _fixedDeductionForPeriod,
+    grossByJob: {for (final job in _jobs) job.id: _jobGrossForPeriod(job)},
+    shiftDeductionsByJob: _shiftDeductionsByJob(_allShiftsForPeriod()),
+    unlinkedShiftDeductions: _unlinkedShiftDeductions,
   );
 
-  double get _netPayForPeriod => calculatePayrollTakeHomePay(
-    grossPay: _grossPayForPeriod,
-    deductions: _deductionsForPeriod,
-    taxRatePercent: _taxRatePercent,
-    taxEnabled: _taxEnabled,
-  );
+  double get _netPayForPeriod =>
+      math.max(0, _grossPayForPeriod - _deductionsForPeriod).toDouble() -
+      _taxForPeriod;
 
   double get _displayPayForPeriod =>
       _withTax ? _netPayForPeriod : _grossPayForPeriod;
@@ -676,14 +739,31 @@ class PayrollPageState extends State<PayrollPage> {
       _fixedDeductionForPeriod * _earnedFractionForPeriod +
       _deductionsForShifts(_pastAllShiftsForPeriod());
 
-  double get _earnedToDatePay => _withTax
-      ? calculatePayrollTakeHomePay(
-          grossPay: _earnedToDateGross,
-          deductions: _earnedToDateDeduction,
-          taxRatePercent: _taxRatePercent,
-          taxEnabled: _taxEnabled,
-        )
-      : _earnedToDateGross;
+  double get _earnedToDatePay {
+    if (!_withTax) return _earnedToDateGross;
+    final shifts = _pastAllShiftsForPeriod();
+    final grossByJob = {
+      for (final job in _jobs)
+        job.id:
+            _earnedJobPay(job) +
+            _earnedTransportPay(job) +
+            _allowancesForShifts(shifts.where((shift) => shift.jobId == job.id)) +
+            _bonusPayForJob(job, earned: true),
+    };
+    final gross = _earnedToDateGross;
+    final earnedFixedDeduction =
+        _fixedDeductionForPeriod * _earnedFractionForPeriod;
+    final tax = _taxByJob(
+      gross: gross,
+      fixedDeduction: earnedFixedDeduction,
+      grossByJob: grossByJob,
+      shiftDeductionsByJob: _shiftDeductionsByJob(shifts),
+      unlinkedShiftDeductions: shifts
+          .where((shift) => shift.jobId == null || _findJob(shift.jobId) == null)
+          .fold(0.0, (total, shift) => total + calculateShiftDeduction(shift)),
+    );
+    return math.max(0, gross - _earnedToDateDeduction).toDouble() - tax;
+  }
 
   PayrollJob? _findJob(int? id) {
     if (id == null) return null;
@@ -803,6 +883,8 @@ class PayrollPageState extends State<PayrollPage> {
                                               job?.transportType ?? 'NONE',
                                           'transportAmount':
                                               job?.transportAmount ?? 0,
+                                          'taxRatePercent':
+                                              job?.taxRatePercent ?? 0,
                                         });
                                         final response = job == null
                                             ? await http.post(
@@ -1537,7 +1619,10 @@ class PayrollPageState extends State<PayrollPage> {
       final response = await http.put(
         Uri.parse('${widget.backendBaseUrl}/api/user/settings'),
         headers: _authHeaders,
-        body: jsonEncode({'payrollTargetAmount': monthlyTarget}),
+        body: jsonEncode({
+          'payrollTargetAmount': monthlyTarget,
+          'payrollTargetPeriod': _periodType == 'yearly' ? 'YEARLY' : 'MONTHLY',
+        }),
       );
       if (response.statusCode != 200) {
         throw Exception('HTTP ${response.statusCode}: ${response.body}');
@@ -1547,7 +1632,10 @@ class PayrollPageState extends State<PayrollPage> {
       );
       await settings.saveToCache();
       if (!mounted) return;
-      setState(() => _payrollTargetAmount = settings.payrollTargetAmount);
+      setState(() {
+        _payrollTargetAmount = settings.payrollTargetAmount;
+        _periodType = settings.payrollTargetPeriod.toLowerCase();
+      });
     } catch (error) {
       _showPayrollMessage(
         _isJapanese
