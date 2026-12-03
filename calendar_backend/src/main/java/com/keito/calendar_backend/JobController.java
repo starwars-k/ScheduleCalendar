@@ -72,6 +72,12 @@ public class JobController {
         if (transportAmount != null && transportAmount.signum() < 0) {
             return "Transport amount must be zero or greater";
         }
+        BigDecimal taxRatePercent = request.getTaxRatePercent();
+        if (taxRatePercent != null
+                && (taxRatePercent.signum() < 0
+                || taxRatePercent.compareTo(BigDecimal.valueOf(100)) > 0)) {
+            return "Tax rate must be a number from 0 to 100";
+        }
         return null;
     }
 
@@ -177,5 +183,6 @@ public class JobController {
                 ? "NONE"
                 : source.getTransportType().trim().toUpperCase());
         target.setTransportAmount(source.getTransportAmount());
+        target.setTaxRatePercent(source.getTaxRatePercent());
     }
 }

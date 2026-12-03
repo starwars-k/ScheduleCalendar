@@ -14,6 +14,7 @@ import java.time.ZonedDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 @RestController
 @RequestMapping("/api/user")
@@ -58,6 +59,7 @@ public class UserController {
         res.put("taxRatePercent", user.getTaxRatePercent());
         res.put("fixedMonthlyDeduction", user.getFixedMonthlyDeduction());
         res.put("payrollTargetAmount", user.getPayrollTargetAmount());
+        res.put("payrollTargetPeriod", user.getPayrollTargetPeriod());
         res.put("setupComplete", user.isSetupComplete());
         return res;
     }
@@ -148,6 +150,16 @@ public class UserController {
         }
         if (payrollTargetAmount != null) {
             user.setPayrollTargetAmount(payrollTargetAmount);
+        }
+        if (request.containsKey("payrollTargetPeriod")) {
+            String payrollTargetPeriod = request.get("payrollTargetPeriod") instanceof String value
+                    ? value.trim().toUpperCase()
+                    : "";
+            if (!Set.of("MONTHLY", "YEARLY").contains(payrollTargetPeriod)) {
+                return ResponseEntity.badRequest().body(Map.of(
+                        "error", "payrollTargetPeriod must be MONTHLY or YEARLY"));
+            }
+            user.setPayrollTargetPeriod(payrollTargetPeriod);
         }
 
         user.setSetupComplete(true);

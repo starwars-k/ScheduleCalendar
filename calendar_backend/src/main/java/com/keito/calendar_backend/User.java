@@ -58,6 +58,10 @@ public class User {
     @Column(name = "payroll_target_amount")
     private Double payrollTargetAmount = 1000.0;
 
+    @Column(name = "payroll_target_period", nullable = false, length = 10,
+            columnDefinition = "varchar(10) default 'MONTHLY'")
+    private String payrollTargetPeriod = "MONTHLY";
+
     @Column(nullable = false, columnDefinition = "boolean default false")
     private Boolean setupComplete = false;
 
@@ -144,6 +148,13 @@ public class User {
     }
     public void setPayrollTargetAmount(double payrollTargetAmount) {
         this.payrollTargetAmount = payrollTargetAmount;
+    }
+
+    public String getPayrollTargetPeriod() {
+        return payrollTargetPeriod == null ? "MONTHLY" : payrollTargetPeriod;
+    }
+    public void setPayrollTargetPeriod(String payrollTargetPeriod) {
+        this.payrollTargetPeriod = payrollTargetPeriod;
     }
 
     public boolean isSetupComplete() {return Boolean.TRUE.equals(setupComplete);}

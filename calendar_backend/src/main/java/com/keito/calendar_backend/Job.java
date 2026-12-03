@@ -39,6 +39,9 @@ public class Job {
             columnDefinition = "numeric(19,4) default 0")
     private BigDecimal transportAmount = BigDecimal.ZERO;
 
+    @Column(name = "tax_rate_percent", precision = 5, scale = 2)
+    private BigDecimal taxRatePercent;
+
     @Column(nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
@@ -67,6 +70,10 @@ public class Job {
         return transportAmount == null ? BigDecimal.ZERO : transportAmount;
     }
     public void setTransportAmount(BigDecimal transportAmount) { this.transportAmount = transportAmount; }
+    public BigDecimal getTaxRatePercent() {
+        return taxRatePercent;
+    }
+    public void setTaxRatePercent(BigDecimal taxRatePercent) { this.taxRatePercent = taxRatePercent; }
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
 }

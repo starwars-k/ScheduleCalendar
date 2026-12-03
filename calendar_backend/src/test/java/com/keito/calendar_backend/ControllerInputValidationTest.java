@@ -39,6 +39,31 @@ class ControllerInputValidationTest {
     }
 
     @Test
+    void rejectsJobTaxRatesAboveOneHundredPercent() {
+        User user = authenticatedUser();
+        AuthService authService = authenticatedAuthService(user);
+        UserRepository userRepository = mock(UserRepository.class);
+        when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+        JobRepository jobRepository = mock(JobRepository.class);
+        JobController controller = new JobController(
+                jobRepository,
+                mock(EventRepository.class),
+                mock(BonusPayRepository.class),
+                userRepository,
+                authService);
+        Job request = new Job();
+        request.setTitle("Job");
+        request.setSalaryType("HOURLY");
+        request.setSalaryAmount(BigDecimal.ONE);
+        request.setTaxRatePercent(BigDecimal.valueOf(100.01));
+
+        var response = controller.createJob("Bearer token", request);
+
+        assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
+        verify(jobRepository, never()).save(any(Job.class));
+    }
+
+    @Test
     void rejectsOverlongBonusNotesBeforePersistence() {
         User user = authenticatedUser();
         AuthService authService = authenticatedAuthService(user);

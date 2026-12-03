@@ -26,6 +26,7 @@ class UserFeatureDefaultsTest {
         assertTrue(user.getEnableNotification());
         assertTrue(user.isEnableNotifications());
         assertTrue(user.isShowBirthdayAge());
+        assertTrue(user.getPayrollTargetPeriod().equals("MONTHLY"));
     }
 
     @Test
