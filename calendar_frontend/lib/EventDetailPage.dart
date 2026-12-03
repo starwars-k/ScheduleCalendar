@@ -448,6 +448,11 @@ class _EventDetailPageState extends State<EventDetailPage> {
           'allowanceAmount': _eventType == 'Job'
               ? widget.event.allowanceAmount
               : 0,
+          'allowanceEntries': _eventType == 'Job'
+              ? widget.event.allowanceEntries
+                    .map((entry) => entry.toJson())
+                    .toList()
+              : <Map<String, dynamic>>[],
           'startTime': widget.event.isTodo
               ? null
               : widget.event.displayStartTime?.toIso8601String(),
@@ -672,6 +677,8 @@ class _EventDetailPageState extends State<EventDetailPage> {
                   ? '${widget.event.breakMinutes}分'
                   : '${widget.event.breakMinutes} min',
             ),
+            for (final entry in widget.event.allowanceEntries)
+              detail(entry.name, _formatMoney(entry.amount)),
             detail(
               widget.isJapanese ? '交通費・手当' : 'Transportation & Allowances',
               _transportAllowanceSummary(
@@ -745,6 +752,8 @@ class _EventDetailPageState extends State<EventDetailPage> {
                           ? '${widget.event.breakMinutes}分'
                           : '${widget.event.breakMinutes} min',
                     ),
+                    for (final entry in widget.event.allowanceEntries)
+                      detail(entry.name, _formatMoney(entry.amount)),
                     detail(
                       widget.isJapanese
                           ? '交通費・手当'
@@ -1503,13 +1512,18 @@ class _EventDetailPageState extends State<EventDetailPage> {
                               PayrollJob? selectedJob;
                               if (selected == 'Job') {
                                 try {
-                                  selectedJob = await showCalendarJobSelector(
+                                  final selection =
+                                      await showCalendarJobSelector(
                                     context: context,
                                     backendBaseUrl: _baseUrl,
                                     authToken: widget.authToken,
                                     currency: widget.currency,
                                     isJapanese: widget.isJapanese,
                                   );
+                                  if (selection == null || !context.mounted) {
+                                    return;
+                                  }
+                                  selectedJob = selection.job;
                                 } catch (error) {
                                   if (context.mounted) {
                                     ScaffoldMessenger.of(context).showSnackBar(
@@ -1525,17 +1539,19 @@ class _EventDetailPageState extends State<EventDetailPage> {
                                   }
                                   return;
                                 }
-                                if (selectedJob == null || !context.mounted) {
-                                  return;
-                                }
+                                if (!context.mounted) return;
                               }
                               setState(() {
                                 _eventType = selected;
                                 if (selected == 'Job') {
-                                  _jobId = selectedJob!.id;
-                                  _eventTitle = selectedJob.title;
-                                  _eventDescription = selectedJob.place;
-                                  _linkedJobFuture = Future.value(selectedJob);
+                                  _jobId = selectedJob?.id;
+                                  if (selectedJob != null) {
+                                    _eventTitle = selectedJob.title;
+                                    _eventDescription = selectedJob.place;
+                                    _linkedJobFuture = Future.value(selectedJob);
+                                  } else {
+                                    _linkedJobFuture = null;
+                                  }
                                 } else {
                                   _jobId = null;
                                   _linkedJobFuture = null;

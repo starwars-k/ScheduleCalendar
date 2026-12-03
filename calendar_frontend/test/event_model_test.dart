@@ -53,6 +53,35 @@ void main() {
       'shiftSalary': 420.5,
     });
 
+    test('round-trips named shift allowance entries', () {
+      final event = DailyEvent.fromJson({
+        'title': 'Shift',
+        'endTime': '2026-10-29T17:00:00Z',
+        'eventType': 'Job',
+        'allowanceType': 'OTHER',
+        'allowanceAmount': 23.5,
+        'allowanceEntries': [
+          {'name': 'Meal', 'amount': 8.5},
+          {'name': 'Travel', 'amount': 15},
+        ],
+      });
+
+      expect(
+        event.allowanceEntries.map((entry) => entry.toJson()).toList(),
+        [
+          {'name': 'Meal', 'amount': 8.5},
+          {'name': 'Travel', 'amount': 15.0},
+        ],
+      );
+      expect(
+        event.toJson(),
+        containsPair('allowanceEntries', [
+          {'name': 'Meal', 'amount': 8.5},
+          {'name': 'Travel', 'amount': 15.0},
+        ]),
+      );
+    });
+
     expect(event.breakMinutes, 30);
     expect(event.deductionAmount, 12.5);
     expect(event.allowanceType, 'MEAL');

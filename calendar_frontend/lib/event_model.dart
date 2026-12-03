@@ -1,3 +1,20 @@
+class ShiftAllowanceEntry {
+  final String name;
+  final double amount;
+
+  const ShiftAllowanceEntry({required this.name, required this.amount});
+
+  factory ShiftAllowanceEntry.fromJson(Map<String, dynamic> json) =>
+      ShiftAllowanceEntry(
+        name: json['name']?.toString() ?? '',
+        amount: json['amount'] is num
+            ? (json['amount'] as num).toDouble()
+            : double.tryParse(json['amount']?.toString() ?? '') ?? 0,
+      );
+
+  Map<String, dynamic> toJson() => {'name': name, 'amount': amount};
+}
+
 class DailyEvent {
   final int? id;
   final String title;
@@ -26,6 +43,7 @@ class DailyEvent {
   final double deductionAmount;
   final String allowanceType;
   final double allowanceAmount;
+  final List<ShiftAllowanceEntry> allowanceEntries;
   final double? shiftSalary;
   final bool isTodo;
   final int? linkedTodoId;
@@ -62,6 +80,7 @@ class DailyEvent {
     this.deductionAmount = 0,
     this.allowanceType = 'NONE',
     this.allowanceAmount = 0,
+    List<ShiftAllowanceEntry> allowanceEntries = const [],
     this.shiftSalary,
     this.isTodo = false,
     this.linkedTodoId,
@@ -73,7 +92,8 @@ class DailyEvent {
          notificationTimes == null || notificationTimes.isEmpty
              ? [notificationMinutesBefore]
              : notificationTimes,
-       );
+       ),
+       allowanceEntries = List.unmodifiable(allowanceEntries);
 
   static List<int> _parseNotificationTimes(dynamic value, dynamic legacyValue) {
     final legacyMinutes = legacyValue is num
@@ -143,6 +163,16 @@ class DailyEvent {
       allowanceAmount: json['allowanceAmount'] is num
           ? (json['allowanceAmount'] as num).toDouble()
           : (double.tryParse(json['allowanceAmount']?.toString() ?? '') ?? 0),
+      allowanceEntries: json['allowanceEntries'] is List
+          ? (json['allowanceEntries'] as List)
+                .whereType<Map>()
+                .map(
+                  (entry) => ShiftAllowanceEntry.fromJson(
+                    Map<String, dynamic>.from(entry),
+                  ),
+                )
+                .toList()
+          : const [],
       shiftSalary: json['shiftSalary'] is num
           ? (json['shiftSalary'] as num).toDouble()
           : double.tryParse(json['shiftSalary']?.toString() ?? ''),
@@ -284,6 +314,9 @@ class DailyEvent {
     'deductionAmount': deductionAmount,
     'allowanceType': allowanceType,
     'allowanceAmount': allowanceAmount,
+    'allowanceEntries': allowanceEntries
+        .map((entry) => entry.toJson())
+        .toList(),
     'shiftSalary': shiftSalary,
     'isTodo': isTodo,
     'linkedTodoId': linkedTodoId,

@@ -2,6 +2,8 @@
 
 ## Recently Completed
  
+- **Refine Add / Edit Event Page UI & Job shift controls** ([Issue #82](https://github.com/starwars-k/ScheduleCalendar/issues/82)) — limit Job shifts to registered workplaces or unlinked shifts, add named allowance entries and earnings preview, and support multiple sorted notifications; Flutter and Maven checks unavailable in this environment.
+
 - **Refine `EventDetailPage` & Day Timeline navigation** ([Issue #80](https://github.com/starwars-k/ScheduleCalendar/issues/80)) — compacted the timeline preview, added return navigation and a read-only Job summary, and enabled unlimited persisted event notifications.
 
 - **Fix `Forgot Password` email delivery** ([Issue #78](https://github.com/starwars-k/ScheduleCalendar/issues/78)) — normalize provider configuration, fall back from Resend failures to configured SMTP, and cover provider/error paths with targeted auth tests.
@@ -13,12 +15,6 @@
 - **Login page language toggle vertical spacing** ([PR #73](https://github.com/starwars-k/ScheduleCalendar/pull/73), [Issue #71](https://github.com/starwars-k/ScheduleCalendar/issues/71)) — moved `日本語 / English` toggle to `top: 52, right: 20`.
 
 ## Next Priorities (Copilot Cloud Agent Queue — 1 PR per Screen/Domain)
-
-2. **Refine Add / Edit Event Page UI & Job shift controls** (`calendar_frontend/lib/main.dart`, `calendar_frontend/lib/EventDetailPage.dart`, `calendar_frontend/lib/calendar_job_selector.dart`):
-   - Show `isAllDay` toggle only when `isTodo` is OFF; use an Apple picker for `Repeat End Date` when `Repeat` and `Repeat End` are ON.
-   - When `eventType == Job`, restrict `workPlace` selection to registered workplaces plus single/unlinked shift (`単発`) without inline `+ New Job`, and provide break time (`休憩時間`), item-by-item custom allowance entries (name + amount), and a total shift earnings (`合計給与`) preview.
-   - Support unlimited notifications with automatic slot addition below and closest-to-start sorting.
-   - Verify with `flutter analyze --no-fatal-infos`. Update only `NEXT_STEPS.md`.
 
 3. **Refine Calendar Page search, timezone, delete toast, fixed height & inline date picker** (`calendar_frontend/lib/main.dart`):
    - Support searching events by Title or Event Type using pull-down & pop-up button UI for Type selection.

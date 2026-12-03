@@ -107,8 +107,11 @@ class EventControllerCustomRepeatTest {
         request.setEndTimezone("America/New_York");
         request.setEventType("Job");
         request.setBreakMinutes(30);
-        request.setAllowanceType("MEAL");
-        request.setAllowanceAmount(8.0);
+        request.setAllowanceType("OTHER");
+        request.setAllowanceAmount(23.0);
+        request.setAllowanceEntries(List.of(
+                new DailyEventAllowance("Meal", 8.0),
+                new DailyEventAllowance("Travel", 15.0)));
         request.setShiftSalary(100.0);
 
         ResponseEntity<?> response = controller.createEvent("Bearer token", request);
@@ -127,7 +130,13 @@ class EventControllerCustomRepeatTest {
         assertTrue(occurrences.stream().allMatch(DailyEvent::getIsAllDay));
         assertTrue(occurrences.stream().allMatch(event -> !event.getIsTodo()));
         assertTrue(occurrences.stream().allMatch(event -> event.getBreakMinutes() == 30));
-        assertTrue(occurrences.stream().allMatch(event -> "MEAL".equals(event.getAllowanceType())));
+        assertTrue(occurrences.stream().allMatch(event -> "OTHER".equals(event.getAllowanceType())));
+        assertTrue(occurrences.stream().allMatch(event -> event.getAllowanceEntries().size() == 2));
+        assertEquals(
+                List.of("Meal", "Travel"),
+                occurrences.get(0).getAllowanceEntries().stream()
+                        .map(DailyEventAllowance::getName)
+                        .toList());
         assertTrue(occurrences.stream().allMatch(event -> event.getShiftSalary() == 100.0));
         assertTrue(occurrences.stream().allMatch(event -> "America/New_York".equals(event.getStartTimezone())));
         assertEquals("MONTHLY", occurrences.get(1).getCustomRepeatFrequency());
