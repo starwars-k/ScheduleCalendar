@@ -1,20 +1,20 @@
 # Project Progress
 
-Last updated: 2026-12-02
+Last updated: 2026-12-03
 
 ## In Progress / Open Branches & Issues
 
-- **Active branches:** `fix/user-response-data-isolation` (Issue #76; implementation, documentation, and verification complete).
-- **Open Pull Requests:** [PR #77](https://github.com/starwars-k/ScheduleCalendar/pull/77) — Harden User entity and response data isolation.
+- **Active branch:** `docs/final-documentation-sync` (Issue #91).
 - **Open issues:**
-  - [Issue #76](https://github.com/starwars-k/ScheduleCalendar/issues/76) — Harden User entity serialization and auth/settings response payloads; checklist complete, closes when PR #77 merges.
-  - [Issue #51](https://github.com/starwars-k/ScheduleCalendar/issues/51) — Curated themes and app icons; code, assets, fallback, and focused tests are verified. Physical iOS/Android launcher-icon runtime verification remains.
-  - [Issue #64](https://github.com/starwars-k/ScheduleCalendar/issues/64) — Present Event Details as a full page and embed inline ±1h timeline preview card.
+  - [Issue #82](https://github.com/starwars-k/ScheduleCalendar/issues/82), [Issue #83](https://github.com/starwars-k/ScheduleCalendar/issues/83), [Issue #84](https://github.com/starwars-k/ScheduleCalendar/issues/84), and [Issue #89](https://github.com/starwars-k/ScheduleCalendar/issues/89) — implementation PRs are merged; issue checklists remain open.
+  - [Issue #91](https://github.com/starwars-k/ScheduleCalendar/issues/91) — final documentation sync.
+- **Outstanding device check:** Issue #51 is closed, but physical iOS/Android runtime verification of all six launcher-icon styles remains unconfirmed.
 
 ## Recently Completed Features & PRs
 
 | Date | PR / commits | Summary | Verification |
 | --- | --- | --- | --- |
+| 2026-12-03 | [PR #77](https://github.com/starwars-k/ScheduleCalendar/pull/77), [PR #79](https://github.com/starwars-k/ScheduleCalendar/pull/79), [PR #81](https://github.com/starwars-k/ScheduleCalendar/pull/81), [PR #85](https://github.com/starwars-k/ScheduleCalendar/pull/85)–[PR #90](https://github.com/starwars-k/ScheduleCalendar/pull/90) | Hardened user response data isolation and password-reset delivery; refined Event Details and timeline navigation, To-Do filters and notifications, Job Settings and shift controls, Calendar search/timezone/layout, and fixed the Flutter web deployment build. | Backend targeted tests passed for Job Settings and password-reset work. Flutter checks for recent UI tasks remain unverified where the Flutter SDK was unavailable; see the linked PRs and `NEXT_STEPS.md`. |
 | 2026-12-03 | [PR #75](https://github.com/starwars-k/ScheduleCalendar/pull/75), [Issue #74](https://github.com/starwars-k/ScheduleCalendar/issues/74) | Made the Delete Account confirmation keyboard-safe with a 16px password field, scrollable inset-aware dialog, and device-width web viewport. | `flutter analyze --no-fatal-infos` passed with informational diagnostics only; `flutter test` passed (33 tests). Backend compile not applicable. |
 | 2026-12-02 | [PR #73](https://github.com/starwars-k/ScheduleCalendar/pull/73) | Lowered the `日本語 / English` language toggle position on `LoginPage` to `top: 52, right: 20` and added top Y coordinate (`>= 44.0`) widget regression coverage. Closes [Issue #71](https://github.com/starwars-k/ScheduleCalendar/issues/71). | `flutter analyze --no-fatal-infos` and `flutter test test/widget_test.dart` passed with zero errors. Backend compile not applicable. |
 | 2026-12-01 | [Issue #67](https://github.com/starwars-k/ScheduleCalendar/issues/67) | Replaced the standalone "View Day Timeline" button on `EventDetailPage` with a tappable inline ±1h timeline preview card (minute-based window math clamped to `[00:00, 24:00]`, midnight/overnight and zero-duration clamping, all-day band, red current-time line, all 6 themes, `en`/`ja`). | `flutter test test/event_detail_page_test.dart` 9/9 pass; full suite 32 pass + unchanged pre-existing `widget_test.dart` Directionality failure; `flutter analyze` no errors/warnings (pre-existing 60 info notices only). Backend compile not applicable. |
@@ -37,6 +37,5 @@ Last updated: 2026-12-02
 
 ## Next Planned Tasks
 
-1. Fix `Forgot Password` email delivery failure (`POST /api/auth/forgot-password` in `calendar_backend`).
-2. Complete the remaining UI Model refinements (`EventDetailPage`, `Add / Edit Event Page`, `Calendar Page`, `To-Do List Page`, `Initial Settings / Settings`, and `Job Setting / Payroll`) tracked in `NEXT_STEPS.md`.
-3. Verify launcher-icon changes for all six styles on physical iOS and Android devices, then close [Issue #51](https://github.com/starwars-k/ScheduleCalendar/issues/51) if confirmed.
+1. Verify all six launcher-icon styles on physical iOS and Android devices. The code and assets are present, but runtime verification is unconfirmed; [Issue #51](https://github.com/starwars-k/ScheduleCalendar/issues/51) is already closed.
+2. Reconcile the remaining open implementation checklists for Issues #82, #83, #84, and #89 with their merged PRs.
