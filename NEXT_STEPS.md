@@ -2,7 +2,7 @@
 
 ## In Progress
 
-- **Delete Account keyboard-safe confirmation** — Issue #74 implementation, regression coverage, documentation, and verification are complete on `fix/delete-account-keyboard-layout`; PR is pending.
+- **Delete Account keyboard-safe confirmation** — Issue #74 implementation, regression coverage, documentation, and verification are complete on `fix/delete-account-keyboard-layout`; [PR #75](https://github.com/starwars-k/ScheduleCalendar/pull/75) is ready to merge.
 - **UI Model Alignment & Priority Bug/Security Queue** — Remaining UI Model refinements and backend security/password-reset fixes are tracked below.
 
 ## Recently Completed

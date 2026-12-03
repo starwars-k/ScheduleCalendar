@@ -4,10 +4,10 @@ Last updated: 2026-12-02
 
 ## In Progress / Open Branches & Issues
 
-- **Active branches:** `fix/delete-account-keyboard-layout` (Issue #74; implementation and verification complete, PR pending).
-- **Open Pull Requests:** None.
+- **Active branches:** `fix/delete-account-keyboard-layout` (Issue #74; implementation and verification complete).
+- **Open Pull Requests:** [PR #75](https://github.com/starwars-k/ScheduleCalendar/pull/75) — Delete Account keyboard zoom and layout fix.
 - **Open issues:**
-  - [Issue #74](https://github.com/starwars-k/ScheduleCalendar/issues/74) — Delete Account keyboard-safe dialog; implementation, regression coverage, documentation, and verification are complete on the active branch.
+  - [Issue #74](https://github.com/starwars-k/ScheduleCalendar/issues/74) — Delete Account keyboard-safe dialog; checklist complete, closes when PR #75 merges.
   - [Issue #51](https://github.com/starwars-k/ScheduleCalendar/issues/51) — Curated themes and app icons; code, assets, fallback, and focused tests are verified. Physical iOS/Android launcher-icon runtime verification remains.
   - [Issue #64](https://github.com/starwars-k/ScheduleCalendar/issues/64) — Present Event Details as a full page and embed inline ±1h timeline preview card.
 
