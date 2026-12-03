@@ -125,6 +125,26 @@ class _TodoListPageState extends State<TodoListPage> {
     }
   }
 
+  String _notificationLabel(int minutes) {
+    if (minutes == 0) {
+      return widget.isJapanese ? '期限時刻' : 'At due time';
+    }
+    if (minutes < 60) {
+      return widget.isJapanese ? '$minutes分前' : '$minutes min before';
+    }
+    if (minutes % 1440 == 0) {
+      final days = minutes ~/ 1440;
+      return widget.isJapanese ? '$days日前' : '$days day${days == 1 ? '' : 's'} before';
+    }
+    if (minutes % 60 == 0) {
+      final hours = minutes ~/ 60;
+      return widget.isJapanese
+          ? '$hours時間前'
+          : '$hours hour${hours == 1 ? '' : 's'} before';
+    }
+    return widget.isJapanese ? '$minutes分前' : '$minutes min before';
+  }
+
   Future<void> _toggleComplete(TodoItem todo) async {
     if (todo.id == null) return;
     final bool nextComplete = !todo.isComplete;
@@ -273,9 +293,9 @@ class _TodoListPageState extends State<TodoListPage> {
   List<TodoItem> get _filteredTodos {
     final todos = switch (_filter) {
       'Active' => _todos.where((t) => !t.isComplete).toList(),
-      'Favorites' => _todos.where((t) => t.isFavorite).toList(),
+      'Favorite' => _todos.where((t) => t.isFavorite).toList(),
       'Completed' => _todos.where((t) => t.isComplete).toList(),
-      _ => List<TodoItem>.of(_todos),
+      _ => _todos.where((t) => !t.isComplete).toList(),
     };
     todos.sort((a, b) {
       if (_sortBy == 'Title (A-Z)') {
@@ -546,11 +566,18 @@ class _TodoListPageState extends State<TodoListPage> {
     bool dueTimeOn = isEditing ? existing.dueTimeOn : false;
     TimeOfDay dueTime = previousDueTime ?? TimeOfDay.fromDateTime(defaultNewDue);
     bool hasUserPickedDueTime = false;
-    bool reminderOn = isEditing && existing.reminder != null;
-    DateTime reminderDateTime = isEditing && existing.reminder != null
-        ? existing.reminder!
-        : DateTime(dueDate.year, dueDate.month, dueDate.day, 9, 0);
-    String? activePicker;
+    bool notificationOn = isEditing && existing.reminder != null;
+    final notificationAnchor = DateTime(
+      dueDate.year,
+      dueDate.month,
+      dueDate.day,
+      dueTimeOn ? dueTime.hour : 9,
+      dueTimeOn ? dueTime.minute : 0,
+    );
+    int notificationMinutesBefore = isEditing && existing.reminder != null
+        ? notificationAnchor.difference(existing.reminder!).inMinutes
+        : 15;
+    if (notificationMinutesBefore < 0) notificationMinutesBefore = 0;
     final appleRed = _palette.accent;
     final appleGroupedBg = _palette.groupedBackground;
     final appleHairline = _palette.hairline;
@@ -563,8 +590,81 @@ class _TodoListPageState extends State<TodoListPage> {
       constraints: const BoxConstraints(maxWidth:600),
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setModalState) {
-          void togglePicker(String key) {
-            setModalState(() => activePicker = (activePicker == key) ? null : key);
+          Future<void> selectNotificationOffset() async {
+            const options = [0, 5, 10, 15, 30, 60, 120, 180, 360, 720, 1440];
+            final selectedOption = await showCupertinoModalPopup<int>(
+              context: ctx,
+              builder: (sheetContext) => CupertinoActionSheet(
+                title: Text(
+                  widget.isJapanese ? '通知タイミング' : 'Notification Time',
+                ),
+                actions: [
+                  for (final minutes in {...options, notificationMinutesBefore}.toList()
+                    ..sort())
+                    CupertinoActionSheetAction(
+                      onPressed: () => Navigator.pop(sheetContext, minutes),
+                      child: Text(_notificationLabel(minutes)),
+                    ),
+                  CupertinoActionSheetAction(
+                    onPressed: () => Navigator.pop(sheetContext, -1),
+                    child: Text(widget.isJapanese ? 'カスタム...' : 'Custom...'),
+                  ),
+                ],
+                cancelButton: CupertinoActionSheetAction(
+                  isDefaultAction: true,
+                  onPressed: () => Navigator.pop(sheetContext),
+                  child: Text(widget.isJapanese ? 'キャンセル' : 'Cancel'),
+                ),
+              ),
+            );
+            if (selectedOption == null || !ctx.mounted) return;
+
+            var selected = selectedOption;
+            if (selectedOption == -1) {
+              final controller = TextEditingController();
+              final entered = await showCupertinoDialog<String>(
+                context: ctx,
+                builder: (dialogContext) => CupertinoAlertDialog(
+                  title: Text(
+                    widget.isJapanese
+                        ? '何分前に通知しますか？'
+                        : 'Custom Notification Time',
+                  ),
+                  content: Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: CupertinoTextField(
+                      controller: controller,
+                      autofocus: true,
+                      keyboardType: TextInputType.number,
+                      placeholder: widget.isJapanese ? '分前' : 'Minutes before',
+                    ),
+                  ),
+                  actions: [
+                    CupertinoDialogAction(
+                      onPressed: () => Navigator.pop(dialogContext),
+                      child: Text(widget.isJapanese ? 'キャンセル' : 'Cancel'),
+                    ),
+                    CupertinoDialogAction(
+                      onPressed: () =>
+                          Navigator.pop(dialogContext, controller.text.trim()),
+                      child: Text(widget.isJapanese ? '完了' : 'Done'),
+                    ),
+                  ],
+                ),
+              );
+              controller.dispose();
+              if (entered == null || !ctx.mounted) return;
+              final parsed = int.tryParse(entered);
+              if (parsed == null || parsed < 0) {
+                _showMessage(
+                  'Enter a whole number of minutes, zero or greater.',
+                  '0以上の分数を入力してください',
+                );
+                return;
+              }
+              selected = parsed;
+            }
+            setModalState(() => notificationMinutesBefore = selected);
           }
 
           Widget buildGroupedCard(List<Widget> children) {
@@ -627,6 +727,13 @@ class _TodoListPageState extends State<TodoListPage> {
             }
             final formattedDueTime =
                 '${dueTime.hour.toString().padLeft(2, '0')}:${dueTime.minute.toString().padLeft(2, '0')}';
+            final reminderAnchor = DateTime(
+              dueDate.year,
+              dueDate.month,
+              dueDate.day,
+              dueTimeOn ? dueTime.hour : 9,
+              dueTimeOn ? dueTime.minute : 0,
+            );
             final payload = TodoItem(
               id: existing?.id,
               title: sanitizeInputText(titleCtrl.text),
@@ -638,7 +745,11 @@ class _TodoListPageState extends State<TodoListPage> {
               dueTimeOn: dueTimeOn,
               dueDate: dueDate,
               dueTime: dueTimeOn ? formattedDueTime : null,
-              reminder: reminderOn ? reminderDateTime : null,
+              reminder: notificationOn
+                  ? reminderAnchor.subtract(
+                      Duration(minutes: notificationMinutesBefore),
+                    )
+                  : null,
             ).toJson();
 
             try {
@@ -801,7 +912,6 @@ class _TodoListPageState extends State<TodoListPage> {
                               GestureDetector(
                                 behavior: HitTestBehavior.opaque,
                                 onTap: () async {
-                                  setModalState(() => activePicker = null);
                                   final selected = await showCupertinoModalPopup<String>(
                                     context: ctx,
                                     builder: (sheetCtx) => CupertinoActionSheet(
@@ -891,7 +1001,6 @@ class _TodoListPageState extends State<TodoListPage> {
                               GestureDetector(
                                 behavior: HitTestBehavior.opaque,
                                 onTap: () async {
-                                  setModalState(() => activePicker = null);
                                   final selected = await showCupertinoModalPopup<String>(
                                     context: ctx,
                                     builder: (sheetCtx) => CupertinoActionSheet(
@@ -978,23 +1087,25 @@ class _TodoListPageState extends State<TodoListPage> {
                                       widget.isJapanese ? '期限日' : 'Due Date',
                                       style: TextStyle(fontSize: 15),
                                     ),
-                                    buildApplePill(
-                                      label: DateFormat(dateFmt).format(dueDate),
-                                      isActive: activePicker == 'dueDate',
-                                      onTap: () => togglePicker('dueDate'),
+                                    Text(
+                                      DateFormat(dateFmt).format(dueDate),
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        color: appleSecondaryLabel,
+                                      ),
                                     ),
                                   ],
                                 ),
                               ),
-                              if (activePicker == 'dueDate')
-                                SizedBox(
-                                  height: 170,
-                                  child: CupertinoDatePicker(
-                                    mode: CupertinoDatePickerMode.date,
-                                    initialDateTime: dueDate,
-                                    onDateTimeChanged: (d) => setModalState(() => dueDate = d),
-                                  ),
+                              SizedBox(
+                                height: 170,
+                                child: CupertinoDatePicker(
+                                  mode: CupertinoDatePickerMode.date,
+                                  initialDateTime: dueDate,
+                                  onDateTimeChanged: (d) =>
+                                      setModalState(() => dueDate = d),
                                 ),
+                              ),
                               Padding(
                                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                                 child: Row(
@@ -1013,7 +1124,6 @@ class _TodoListPageState extends State<TodoListPage> {
                                                 '${dueTime.hour.toString().padLeft(2, '0')}:${dueTime.minute.toString().padLeft(2, '0')}',
                                             isActive: false,
                                             onTap: () async {
-                                              setModalState(() => activePicker = null);
                                               final picked = await showAppleHybridTimePicker(
                                                 context: ctx,
                                                 initialTime: dueTime,
@@ -1034,7 +1144,6 @@ class _TodoListPageState extends State<TodoListPage> {
                                           activeTrackColor: appleRed,
                                           onChanged: (val) => setModalState(() {
                                             dueTimeOn = val;
-                                            if (!val && activePicker == 'dueTime') activePicker = null;
                                             if (val && !hasUserPickedDueTime) {
                                               final target = DateTime.now().add(const Duration(hours: 1));
                                               dueTime = previousDueTime ??
@@ -1053,79 +1162,45 @@ class _TodoListPageState extends State<TodoListPage> {
                                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                   children: [
                                     Text(
-                                      widget.isJapanese ? 'リマインダー' : 'Reminder',
+                                      widget.isJapanese ? '通知' : 'Notification',
                                       style: TextStyle(fontSize: 15),
                                     ),
                                     CupertinoSwitch(
-                                      value: reminderOn,
+                                      value: notificationOn,
                                       activeTrackColor: appleRed,
-                                      onChanged: (val) => setModalState(() {
-                                        reminderOn = val;
-                                        if (!val &&
-                                            (activePicker == 'reminderDate' || activePicker == 'reminderTime')) {
-                                          activePicker = null;
-                                        }
-                                      }),
+                                      onChanged: (val) => setModalState(
+                                        () => notificationOn = val,
+                                      ),
                                     ),
                                   ],
                                 ),
                               ),
-                              if (reminderOn) ...[
+                              if (notificationOn)
                                 Padding(
-                                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 16,
+                                    vertical: 10,
+                                  ),
                                   child: Row(
-                                    mainAxisAlignment: MainAxisAlignment.end,
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.spaceBetween,
                                     children: [
-                                      buildApplePill(
-                                        label: DateFormat(dateFmt).format(reminderDateTime),
-                                        isActive: activePicker == 'reminderDate',
-                                        onTap: () => togglePicker('reminderDate'),
+                                      Text(
+                                        widget.isJapanese
+                                            ? '通知タイミング'
+                                            : 'Notification Time',
+                                        style: TextStyle(fontSize: 15),
                                       ),
-                                      const SizedBox(width: 8),
                                       buildApplePill(
-                                        label: DateFormat('HH:mm').format(reminderDateTime),
+                                        label: _notificationLabel(
+                                          notificationMinutesBefore,
+                                        ),
                                         isActive: false,
-                                        onTap: () async {
-                                          setModalState(() => activePicker = null);
-                                          final picked = await showAppleHybridTimePicker(
-                                            context: ctx,
-                                            initialTime: TimeOfDay.fromDateTime(reminderDateTime),
-                                            isJa: widget.isJapanese,
-                                          );
-                                          if (picked != null && ctx.mounted) {
-                                            setModalState(() {
-                                              reminderDateTime = DateTime(
-                                                reminderDateTime.year,
-                                                reminderDateTime.month,
-                                                reminderDateTime.day,
-                                                picked.hour,
-                                                picked.minute,
-                                              );
-                                            });
-                                          }
-                                        },
+                                        onTap: selectNotificationOffset,
                                       ),
                                     ],
                                   ),
                                 ),
-                                if (activePicker == 'reminderDate')
-                                  SizedBox(
-                                    height: 170,
-                                    child: CupertinoDatePicker(
-                                      mode: CupertinoDatePickerMode.date,
-                                      initialDateTime: reminderDateTime,
-                                      onDateTimeChanged: (d) => setModalState(() {
-                                        reminderDateTime = DateTime(
-                                          d.year,
-                                          d.month,
-                                          d.day,
-                                          reminderDateTime.hour,
-                                          reminderDateTime.minute,
-                                        );
-                                      }),
-                                    ),
-                                  ),
-                              ],
                             ]),
                           ],
                         ),
@@ -1148,19 +1223,42 @@ class _TodoListPageState extends State<TodoListPage> {
     final appleHairline = _palette.hairline;
     final appleSecondaryLabel = _palette.secondaryText;
     final visibleTodos = _filteredTodos;
+    final groupByDueDate = _filter == 'Active' && _sortBy == 'Due Date';
+    final today = DateUtils.dateOnly(DateTime.now());
+
+    int dueDateGroup(DateTime date) {
+      final day = DateUtils.dateOnly(date);
+      if (!day.isAfter(today)) return 0;
+      if (day.isAtSameMomentAs(today.add(const Duration(days: 1)))) return 1;
+      return 2;
+    }
+
+    String dueDateGroupLabel(int group) {
+      if (widget.isJapanese) {
+        return switch (group) {
+          0 => '今日',
+          1 => '明日',
+          _ => 'それ以降',
+        };
+      }
+      return switch (group) {
+        0 => 'Today',
+        1 => 'Tomorrow',
+        _ => 'Later',
+      };
+    }
 
     String filterLabel(String key) {
       if (!widget.isJapanese) return key;
       switch (key) {
         case 'Active':
           return '未完了';
-        case 'Favorites':
+        case 'Favorite':
           return '重要';
         case 'Completed':
           return '完了';
-        case 'All':
         default:
-          return 'すべて';
+          return key;
       }
     }
 
@@ -1176,7 +1274,7 @@ class _TodoListPageState extends State<TodoListPage> {
                   child: CupertinoSlidingSegmentedControl<String>(
                     groupValue: _filter,
                     children: {
-                      for (final key in ['Active', 'All', 'Favorites', 'Completed'])
+                      for (final key in ['Active', 'Favorite', 'Completed'])
                         key: Padding(
                           padding: const EdgeInsets.symmetric(vertical: 6),
                           child: Text(
@@ -1324,6 +1422,31 @@ class _TodoListPageState extends State<TodoListPage> {
                             child: Column(
                               children: [
                                 for (int index = 0; index < visibleTodos.length; index++) ...[
+                                if (groupByDueDate &&
+                                    (index == 0 ||
+                                        dueDateGroup(visibleTodos[index - 1].dueDate) !=
+                                            dueDateGroup(visibleTodos[index].dueDate)))
+                                  Padding(
+                                    padding: EdgeInsets.fromLTRB(
+                                      16,
+                                      index == 0 ? 14 : 12,
+                                      16,
+                                      6,
+                                    ),
+                                    child: Align(
+                                      alignment: Alignment.centerLeft,
+                                      child: Text(
+                                        dueDateGroupLabel(
+                                          dueDateGroup(visibleTodos[index].dueDate),
+                                        ),
+                                        style: TextStyle(
+                                          color: appleSecondaryLabel,
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
                                   Builder(
                                     builder: (context) {
                                       final todo = visibleTodos[index];
@@ -1474,7 +1597,12 @@ class _TodoListPageState extends State<TodoListPage> {
                                       );
                                     },
                                   ),
-                                  if (index < visibleTodos.length - 1)
+                                  if (index < visibleTodos.length - 1 &&
+                                      (!groupByDueDate ||
+                                          dueDateGroup(visibleTodos[index].dueDate) ==
+                                              dueDateGroup(
+                                                visibleTodos[index + 1].dueDate,
+                                              )))
                                     Divider(
                                       height: 1,
                                       thickness: 0.5,
