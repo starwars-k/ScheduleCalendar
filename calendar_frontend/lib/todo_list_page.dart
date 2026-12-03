@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 import 'package:calendar_frontend/todo_model.dart';
 import 'package:calendar_frontend/app_theme.dart';
 import 'package:calendar_frontend/input_limits.dart';
+import 'package:calendar_frontend/inline_calendar_date_picker.dart';
 
 class TodoListPage extends StatefulWidget {
   final String backendBaseUrl;
@@ -563,6 +564,7 @@ class _TodoListPageState extends State<TodoListPage> {
       0,
     );
     DateTime dueDate = isEditing ? existing.dueDate : defaultNewDue;
+    var dueDatePickerExpanded = false;
     bool dueTimeOn = isEditing ? existing.dueTimeOn : false;
     TimeOfDay dueTime = previousDueTime ?? TimeOfDay.fromDateTime(defaultNewDue);
     bool hasUserPickedDueTime = false;
@@ -1078,32 +1080,56 @@ class _TodoListPageState extends State<TodoListPage> {
                             ]),
                             const SizedBox(height: 16),
                             buildGroupedCard([
-                              Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                                child: Row(
-                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    Text(
-                                      widget.isJapanese ? '期限日' : 'Due Date',
-                                      style: TextStyle(fontSize: 15),
-                                    ),
-                                    Text(
-                                      DateFormat(dateFmt).format(dueDate),
-                                      style: TextStyle(
-                                        fontSize: 13,
-                                        color: appleSecondaryLabel,
+                              InkWell(
+                                onTap: () => setModalState(
+                                  () => dueDatePickerExpanded =
+                                      !dueDatePickerExpanded,
+                                ),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 16,
+                                    vertical: 10,
+                                  ),
+                                  child: Row(
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      Text(
+                                        widget.isJapanese ? '期限日' : 'Due Date',
+                                        style: TextStyle(fontSize: 15),
                                       ),
-                                    ),
-                                  ],
+                                      Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Text(
+                                            DateFormat(
+                                              dateFmt,
+                                            ).format(dueDate),
+                                            style: TextStyle(
+                                              fontSize: 13,
+                                              color: appleSecondaryLabel,
+                                            ),
+                                          ),
+                                          const SizedBox(width: 4),
+                                          Icon(
+                                            dueDatePickerExpanded
+                                                ? Icons.expand_less
+                                                : Icons.expand_more,
+                                            color: appleSecondaryLabel,
+                                            size: 20,
+                                          ),
+                                        ],
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               ),
-                              SizedBox(
-                                height: 170,
-                                child: CupertinoDatePicker(
-                                  mode: CupertinoDatePickerMode.date,
-                                  initialDateTime: dueDate,
-                                  onDateTimeChanged: (d) =>
-                                      setModalState(() => dueDate = d),
+                              InlineCalendarDatePicker(
+                                selectedDate: dueDate,
+                                isJapanese: widget.isJapanese,
+                                expanded: dueDatePickerExpanded,
+                                onDateChanged: (date) => setModalState(
+                                  () => dueDate = date,
                                 ),
                               ),
                               Padding(

@@ -10,6 +10,7 @@ import 'package:calendar_frontend/notification_service.dart';
 import 'package:calendar_frontend/app_theme.dart';
 import 'package:calendar_frontend/input_limits.dart';
 import 'package:calendar_frontend/app_icon_service.dart';
+import 'package:calendar_frontend/inline_calendar_date_picker.dart';
 
 class SettingsPage extends StatefulWidget {
   final String backendBaseUrl;
@@ -46,6 +47,8 @@ class _SettingsPageState extends State<SettingsPage> {
   late bool _enableNotification;
   late bool _showBirthdayAge;
   bool _birthdayAgeExpanded = false;
+  bool _birthdayPickerExpanded = false;
+  late DateTime _birthdayDraft;
   late AppThemePreset _themePreset;
   AppIconStyle _appIconStyle = AppIconStyle.classic;
   late String _savedUsername;
@@ -78,6 +81,7 @@ class _SettingsPageState extends State<SettingsPage> {
     if (widget.initialSettings.birthday.isNotEmpty) {
       _birthday = DateTime.tryParse(widget.initialSettings.birthday);
     }
+    _birthdayDraft = _birthday ?? DateTime.now();
     unawaited(_loadAppIconPreference());
   }
 
@@ -439,49 +443,17 @@ class _SettingsPageState extends State<SettingsPage> {
     }
   }
 
-  Future<void> _pickBirthday() async {
+  void _pickBirthday() {
     if (_birthday != null) return;
-    final now = DateTime.now();
-    final prev = _birthday;
-    DateTime selectedDate = _birthday ?? DateTime(2000, 1, 1);
-    final picked = await showCupertinoModalPopup<DateTime>(
-      context: context,
-      builder: (ctx) => SafeArea(
-        top: false,
-        child: Container(
-          height: 280,
-          color: CupertinoColors.systemBackground.resolveFrom(ctx),
-          child: Column(
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  CupertinoButton(
-                    onPressed: () => Navigator.of(ctx).pop(),
-                    child: Text(_isJa ? 'キャンセル' : 'Cancel'),
-                  ),
-                  CupertinoButton(
-                    onPressed: () => Navigator.of(ctx).pop(selectedDate),
-                    child: Text(_isJa ? '完了' : 'Done'),
-                  ),
-                ],
-              ),
-              Expanded(
-                child: CupertinoDatePicker(
-                  mode: CupertinoDatePickerMode.date,
-                  initialDateTime: selectedDate,
-                  minimumDate: DateTime(1920, 1, 1),
-                  maximumDate: now,
-                  onDateTimeChanged: (date) => selectedDate = date,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-    if (picked == null || !mounted) return;
+    setState(() {
+      _birthdayPickerExpanded = !_birthdayPickerExpanded;
+    });
+  }
 
+  Future<void> _confirmBirthday() async {
+    if (_birthday != null) return;
+    final picked = _birthdayDraft;
+    final prev = _birthday;
     final formatted = _formatBirthday(picked);
     final confirmed = await showCupertinoDialog<bool>(
       context: context,
@@ -514,6 +486,8 @@ class _SettingsPageState extends State<SettingsPage> {
       final ok = await _autoSaveSettings(birthdayOverride: picked);
       if (!ok && mounted) {
         setState(() => _birthday = prev);
+      } else if (mounted) {
+        setState(() => _birthdayPickerExpanded = false);
       }
     }
   }
@@ -1297,17 +1271,52 @@ class _SettingsPageState extends State<SettingsPage> {
                                   ],
                                 ),
                                 if (_birthday == null)
-                                  Align(
-                                    alignment: Alignment.centerLeft,
-                                    child: CupertinoButton(
-                                      padding: EdgeInsets.zero,
-                                      onPressed: _pickBirthday,
-                                      child: Text(
-                                        _isJa
-                                            ? '誕生日を設定'
-                                            : 'Set Birthday',
+                                  Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Align(
+                                        alignment: Alignment.centerLeft,
+                                        child: CupertinoButton(
+                                          padding: EdgeInsets.zero,
+                                          onPressed: _pickBirthday,
+                                          child: Text(
+                                            _birthdayPickerExpanded
+                                                ? (_isJa
+                                                      ? 'カレンダーを閉じる'
+                                                      : 'Close Calendar')
+                                                : (_isJa
+                                                      ? '誕生日を設定'
+                                                      : 'Set Birthday'),
+                                          ),
+                                        ),
                                       ),
-                                    ),
+                                      InlineCalendarDatePicker(
+                                        selectedDate: _birthdayDraft,
+                                        isJapanese: _isJa,
+                                        expanded: _birthdayPickerExpanded,
+                                        minimumDate: DateTime(1920, 1, 1),
+                                        maximumDate: DateTime.now(),
+                                        onDateChanged: (date) => setState(
+                                          () => _birthdayDraft = date,
+                                        ),
+                                      ),
+                                      if (_birthdayPickerExpanded)
+                                        Align(
+                                          alignment: Alignment.centerRight,
+                                          child: CupertinoButton(
+                                            padding: EdgeInsets.zero,
+                                            onPressed: _confirmBirthday,
+                                            child: Text(
+                                              _isJa ? '誕生日を確定' : 'Confirm Birthday',
+                                              style: TextStyle(
+                                                color: appleRed,
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                    ],
                                   ),
                               ],
                             ),
