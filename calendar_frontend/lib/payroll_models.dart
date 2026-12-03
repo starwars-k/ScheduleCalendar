@@ -35,9 +35,9 @@ class PayrollJob {
 }
 
 Future<http.Response> getPayrollResourceWithRetry(
-  Uri uri,
-  {required Map<String, String> headers},
-) async {
+  Uri uri, {
+  required Map<String, String> headers,
+}) async {
   const retryDelays = [
     Duration(seconds: 2),
     Duration(seconds: 5),

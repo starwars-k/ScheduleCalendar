@@ -2,6 +2,8 @@
 
 ## Recently Completed
  
+- **Fix failed Flutter web deployment build** — corrected invalid Dart parameter syntax and removed an out-of-scope return that blocked compilation.
+
 - **Refine Add / Edit Event Page UI & Job shift controls** ([Issue #82](https://github.com/starwars-k/ScheduleCalendar/issues/82)) — limit Job shifts to registered workplaces or unlinked shifts, add named allowance entries and earnings preview, and support multiple sorted notifications; Flutter and Maven checks unavailable in this environment.
 
 - **Fix Job Setting Page layout, per-workplace settings, Target mode, cold-start retry & Birthday dropdown** ([Issue #84](https://github.com/starwars-k/ScheduleCalendar/issues/84)) — fixed header/add-workplace access, added per-workplace income tax and monthly/yearly target settings, cold-start retries, and birthday-age controls; backend targeted tests pass (Flutter analysis unavailable: SDK not installed).
@@ -30,4 +32,3 @@
 7. **Final Documentation Sync & Physical Device Icon Check**:
    - Batch-update `README.md`, `UI_FLOW.md`, and `PROGRESS.md` once all items above are merged.
    - Verify all six launcher-icon styles on physical iOS and Android devices and close [Issue #51](https://github.com/starwars-k/ScheduleCalendar/issues/51).
-
