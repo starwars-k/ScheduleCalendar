@@ -2,89 +2,105 @@ package com.keito.calendar_backend;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.net.http.HttpClient;
+import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 class InquiryServiceTest {
+    private final ObjectMapper objectMapper = new ObjectMapper();
+    private TriageSettings settings;
+    private GeminiService geminiService;
     private InquiryService inquiryService;
 
     @BeforeEach
     void setUp() {
-        inquiryService = new InquiryService(new ObjectMapper(), "", HttpClient.newHttpClient());
+        settings = new TriageSettings();
+        settings.setId(1);
+        TriageSettingsRepository repository = mock(TriageSettingsRepository.class);
+        when(repository.findById(1)).thenReturn(Optional.of(settings));
+        TriageSettingsService settingsService = new TriageSettingsService(repository, objectMapper);
+        geminiService = mock(GeminiService.class);
+        InquiryTriageService triageService =
+                new InquiryTriageService(settingsService, geminiService, objectMapper);
+        inquiryService = new InquiryService(
+                objectMapper, triageService, "", HttpClient.newHttpClient());
     }
 
     @Test
-    void uiAndBugRequestsQualifyAfterPassingMinimumChecks() {
-        var ui = evaluate("UI", "Improve layout", "Move the header controls.");
-        var bug = evaluate("BUG", "Fix button", "Clicking this closes the dialog.");
+    void bugReportMustMeetLengthAndEnabledScopeRules() {
+        var eligible = evaluate("BUG", "Fix calendar display", "Calendar events show the wrong date.");
+        assertTrue(eligible.eligible());
 
-        assertTrue(ui.eligible());
-        assertEquals("EXISTING_UI_OR_FIX", ui.ruleCategory());
-        assertTrue(bug.eligible());
-        assertEquals("EXISTING_UI_OR_FIX", bug.ruleCategory());
+        settings.setScopeCalendar(false);
+        var disabledScope = evaluate("BUG", "Fix calendar display", "Calendar events show the wrong date.");
+        assertFalse(disabledScope.eligible());
+        assertEquals("NEEDS_APPROVAL", disabledScope.ruleCategory());
     }
 
     @Test
-    void coreDomainFeaturesQualifyForCalendarTodoAndPayroll() {
-        var calendar = evaluate("CALENDAR", "Add MONTH view", "Show it in the calendar.");
-        var todo = evaluate("FEATURE", "Add task priority", "Tasks need a priority selector.");
-        var payroll = evaluate("FEATURE", "Add hourly wage", "Show hourly wages in payroll.");
-        var japanese = evaluate("FEATURE", "給与の表示", "月給の見込みを表示したいです。");
+    void categoryFlagsAndAccountSupportExclusionAreApplied() {
+        var disabledUi = evaluate("UI", "Improve calendar colors", "The calendar color contrast is too low.");
+        assertFalse(disabledUi.eligible());
 
-        assertTrue(calendar.eligible());
-        assertTrue(todo.eligible());
-        assertTrue(payroll.eligible());
-        assertTrue(japanese.eligible());
-        assertEquals("CORE_DOMAIN_NEW_FEATURE", calendar.ruleCategory());
+        settings.setAllowUiChange(true);
+        assertTrue(evaluate("UI", "Improve calendar colors", "The calendar color contrast is too low.").eligible());
+        assertFalse(evaluate("BUG", "Calendar login issue", "I forgot password and cannot sign in.").eligible());
+
+        settings.setExcludeAccountSupport(false);
+        assertTrue(evaluate("BUG", "Calendar login issue", "I forgot password and cannot sign in.").eligible());
     }
 
     @Test
-    void otherAndGeneralFeatureRequestsNeedOwnerApproval() {
-        var unrelatedFeature = evaluate("FEATURE", "Add a theme", "Support a new color theme.");
-        var generalCalendarQuestion = evaluate("GENERAL", "Calendar help", "How do I add an event?");
+    void automationAndConfiguredLengthsRequireOwnerApprovalWhenTheyFail() {
+        assertFalse(evaluate("BUG", "Fix", "Calendar events show the wrong date.").eligible());
+        assertFalse(evaluate("BUG", "Fix calendar display", "Wrong date.").eligible());
 
-        assertFalse(unrelatedFeature.eligible());
-        assertEquals("NEEDS_APPROVAL", unrelatedFeature.ruleCategory());
-        assertFalse(generalCalendarQuestion.eligible());
+        settings.setAutoUpdateEnabled(false);
+        assertFalse(evaluate("BUG", "Fix calendar display", "Calendar events show the wrong date.").eligible());
     }
 
     @Test
-    void minimumSpecificityAndPersonalSupportAreRequired() {
-        var shortTitle = evaluate("BUG", "Fix", "The event notification does not appear.");
-        var shortDescription = evaluate("UI", "Improve layout", "Looks bad");
-        var minimumSpecificity = evaluate("UI", "Test", "1234567890");
-        var passwordRequest = evaluate("UI", "Improve login", "I forgot password and cannot log in.");
-        var japaneseAccountRequest = evaluate("BUG", "アカウント削除", "退会したいので対応してください。");
+    void enabledCustomRulesAreEvaluatedWithGeminiAfterDefaultConditions() {
+        settings.setCustomRules("[{\"instruction\":\"Review all event deletion requests\",\"enabled\":true,\"action\":\"needs-owner-approval\"}]");
+        ObjectNode response = objectMapper.createObjectNode()
+                .put("decision", "needs-owner-approval")
+                .put("reason", "The inquiry matches an owner review rule.");
+        when(geminiService.generateJson(org.mockito.ArgumentMatchers.anyString())).thenReturn(response);
 
-        assertFalse(shortTitle.eligible());
-        assertFalse(shortDescription.eligible());
-        assertTrue(minimumSpecificity.eligible());
-        assertFalse(passwordRequest.eligible());
-        assertFalse(japaneseAccountRequest.eligible());
-        assertEquals("NEEDS_APPROVAL", passwordRequest.ruleCategory());
+        var result = evaluate("BUG", "Fix calendar display", "Calendar events show the wrong date.");
+
+        assertFalse(result.eligible());
+        assertEquals("CUSTOM_RULES", result.ruleCategory());
+        assertEquals("The inquiry matches an owner review rule.", result.reason());
     }
 
     @Test
-    void rejectsOverlongInquiryFieldsBeforeSubmissionConfigurationIsChecked() {
+    void rejectsOverlongInquiryFieldsBeforeTriage() {
         InquiryRequest request = new InquiryRequest(
                 "BUG",
                 "Valid subject",
                 "d".repeat(TextInputRules.INQUIRY_DETAILS_MAX + 1));
-
         assertThrows(IllegalArgumentException.class, () -> inquiryService.submit(request));
     }
 
-    private InquiryService.AutoUpdateEligibility evaluate(
-            String category,
-            String title,
-            String description
-    ) {
-        return inquiryService.evaluateAutoUpdateEligibility(
-                new InquiryRequest(category, title, description));
+    private InquiryTriageService.Decision evaluate(String category, String title, String description) {
+        return new InquiryTriageService(
+                new TriageSettingsService(mockSettingsRepository(), objectMapper),
+                geminiService,
+                objectMapper).evaluate(new InquiryRequest(category, title, description));
+    }
+
+    private TriageSettingsRepository mockSettingsRepository() {
+        TriageSettingsRepository repository = mock(TriageSettingsRepository.class);
+        when(repository.findById(1)).thenReturn(Optional.of(settings));
+        return repository;
     }
 }
