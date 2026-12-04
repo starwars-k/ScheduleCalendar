@@ -1,4 +1,6 @@
 import 'dart:convert';
+import 'dart:math' as math;
+import 'dart:ui';
 
 import 'package:calendar_frontend/initialSetupPage.dart';
 import 'package:calendar_frontend/payroll_models.dart';
@@ -116,8 +118,10 @@ class _JobSettingPageState extends State<JobSettingPage> {
         _taxRateController.text = settings.taxRatePercent.toStringAsFixed(2);
         _deductionController.text = settings.fixedMonthlyDeduction
             .toStringAsFixed(_yen ? 0 : 2);
-        _monthlyTargetController.text = settings.monthlyPayrollTarget.toStringAsFixed(_yen ? 0 : 2);
-        _yearlyTargetController.text = settings.yearlyPayrollTarget.toStringAsFixed(_yen ? 0 : 2);
+        _monthlyTargetController.text = settings.monthlyPayrollTarget
+            .toStringAsFixed(_yen ? 0 : 2);
+        _yearlyTargetController.text = settings.yearlyPayrollTarget
+            .toStringAsFixed(_yen ? 0 : 2);
         _isLoading = false;
       });
     } catch (error) {
@@ -192,8 +196,7 @@ class _JobSettingPageState extends State<JobSettingPage> {
       text: job?.transportAmount.toStringAsFixed(_yen ? 0 : 2) ?? '0',
     );
     final taxRate = TextEditingController(
-      text: job?.taxRatePercent?.toStringAsFixed(2) ??
-          _taxRateController.text,
+      text: job?.taxRatePercent?.toStringAsFixed(2) ?? _taxRateController.text,
     );
     var salaryType = job?.salaryType ?? 'HOURLY';
     var transportType = job?.transportType ?? 'NONE';
@@ -471,9 +474,8 @@ class _JobSettingPageState extends State<JobSettingPage> {
               _ja
                   ? DateFormat('yyyy年M月d日', 'ja').format(date)
                   : DateFormat('MMM d, yyyy').format(date),
-              () => setSheetState(
-                () => datePickerExpanded = !datePickerExpanded,
-              ),
+              () =>
+                  setSheetState(() => datePickerExpanded = !datePickerExpanded),
             ),
             InlineCalendarDatePicker(
               selectedDate: date,
@@ -565,8 +567,12 @@ class _JobSettingPageState extends State<JobSettingPage> {
     final deduction = double.tryParse(_deductionController.text.trim());
     final monthlyText = _monthlyTargetController.text.trim();
     final yearlyText = _yearlyTargetController.text.trim();
-    final parsedMonthly = monthlyText.isEmpty ? null : double.tryParse(monthlyText);
-    final parsedYearly = yearlyText.isEmpty ? null : double.tryParse(yearlyText);
+    final parsedMonthly = monthlyText.isEmpty
+        ? null
+        : double.tryParse(monthlyText);
+    final parsedYearly = yearlyText.isEmpty
+        ? null
+        : double.tryParse(yearlyText);
     if (taxRate == null ||
         !taxRate.isFinite ||
         taxRate < 0 ||
@@ -575,8 +581,14 @@ class _JobSettingPageState extends State<JobSettingPage> {
         !deduction.isFinite ||
         deduction < 0 ||
         (monthlyText.isEmpty && yearlyText.isEmpty) ||
-        (monthlyText.isNotEmpty && (parsedMonthly == null || !parsedMonthly.isFinite || parsedMonthly < 0)) ||
-        (yearlyText.isNotEmpty && (parsedYearly == null || !parsedYearly.isFinite || parsedYearly < 0))) {
+        (monthlyText.isNotEmpty &&
+            (parsedMonthly == null ||
+                !parsedMonthly.isFinite ||
+                parsedMonthly < 0)) ||
+        (yearlyText.isNotEmpty &&
+            (parsedYearly == null ||
+                !parsedYearly.isFinite ||
+                parsedYearly < 0))) {
       _showMessage(
         _ja
             ? '税率は0〜100%、控除額と目標額は0以上で入力してください。'
@@ -609,8 +621,12 @@ class _JobSettingPageState extends State<JobSettingPage> {
       ).saveToCache();
       if (mounted) {
         setState(() {
-          _monthlyTargetController.text = monthlyTarget.toStringAsFixed(_yen ? 0 : 2);
-          _yearlyTargetController.text = yearlyTarget.toStringAsFixed(_yen ? 0 : 2);
+          _monthlyTargetController.text = monthlyTarget.toStringAsFixed(
+            _yen ? 0 : 2,
+          );
+          _yearlyTargetController.text = yearlyTarget.toStringAsFixed(
+            _yen ? 0 : 2,
+          );
         });
       }
       _showMessage(_ja ? '税金・給与設定を保存しました。' : 'Payroll settings saved.');
@@ -770,10 +786,7 @@ class _JobSettingPageState extends State<JobSettingPage> {
                   ],
                   if (error != null) ...[
                     const SizedBox(height: 10),
-                    Text(
-                      error,
-                      style: TextStyle(color: _red, fontSize: 13),
-                    ),
+                    Text(error, style: TextStyle(color: _red, fontSize: 13)),
                   ],
                 ],
               ),
@@ -870,10 +883,7 @@ class _JobSettingPageState extends State<JobSettingPage> {
               padding: const EdgeInsets.symmetric(horizontal: 8),
               minimumSize: const Size(44, 44),
               onPressed: onAction,
-              child: Text(
-                action,
-                style: TextStyle(color: _red, fontSize: 14),
-              ),
+              child: Text(action, style: TextStyle(color: _red, fontSize: 14)),
             ),
         ],
       ),
@@ -898,10 +908,7 @@ class _JobSettingPageState extends State<JobSettingPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                job.title,
-                style: TextStyle(fontWeight: FontWeight.w600),
-              ),
+              Text(job.title, style: TextStyle(fontWeight: FontWeight.w600)),
               if (job.place.isNotEmpty)
                 Text(
                   job.place,
@@ -943,10 +950,7 @@ class _JobSettingPageState extends State<JobSettingPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                bonus.title,
-                style: TextStyle(fontWeight: FontWeight.w600),
-              ),
+              Text(bonus.title, style: TextStyle(fontWeight: FontWeight.w600)),
               Text(
                 '${_ja ? DateFormat('yyyy年M月d日', 'ja').format(bonus.bonusDate) : DateFormat('MMM d, yyyy').format(bonus.bonusDate)}'
                 '${bonus.jobId == null ? '' : ' • ${_jobs.where((job) => job.id == bonus.jobId).map((job) => job.title).firstOrNull ?? ''}'}',
@@ -982,197 +986,337 @@ class _JobSettingPageState extends State<JobSettingPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: _grouped,
-      appBar: AppBar(
-        title: Text(_ja ? '勤務先設定' : 'Job Settings'),
-        backgroundColor: _grouped,
-        foregroundColor: _palette.text,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        surfaceTintColor: Colors.transparent,
-        centerTitle: true,
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(1),
-          child: Container(
-            color: _palette.hairline,
-            height: 1,
-          ),
-        ),
-      ),
-      bottomNavigationBar: _isLoading || _loadError != null
-          ? null
-          : Material(
-              color: _grouped,
-              child: SafeArea(
-                top: false,
-                minimum: const EdgeInsets.fromLTRB(16, 8, 16, 20),
-                child: SizedBox(
-                  width: double.infinity,
-                  child: CupertinoButton(
-                    color: _red,
-                    borderRadius: BorderRadius.circular(12),
-                    onPressed: () => _showJobForm(),
-                    child: Text(
-                      _ja ? '+ 新規勤務先を追加' : '+ Add New Job',
-                      style: TextStyle(
-                        color: _palette.onAccent,
-                        fontWeight: FontWeight.w600,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final bool isPhone = constraints.maxWidth < 600;
+        final bool isCompact = constraints.maxWidth < 400;
+        final double safeTop = math.max(
+          MediaQuery.paddingOf(context).top,
+          isPhone ? 16.0 : 0,
+        );
+        final double headerHeight =
+            safeTop + (isPhone ? 10.0 : 6.0) + 8.0 + 72.0;
+
+        return Scaffold(
+          backgroundColor: _grouped,
+          bottomNavigationBar: _isLoading || _loadError != null
+              ? null
+              : Material(
+                  color: _grouped,
+                  child: SafeArea(
+                    top: false,
+                    minimum: const EdgeInsets.fromLTRB(16, 8, 16, 20),
+                    child: SizedBox(
+                      width: double.infinity,
+                      child: CupertinoButton(
+                        color: _red,
+                        borderRadius: BorderRadius.circular(12),
+                        onPressed: () => _showJobForm(),
+                        child: Text(
+                          _ja ? '+ 新規勤務先を追加' : '+ Add New Job',
+                          style: TextStyle(
+                            color: _palette.onAccent,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+          body: Stack(
+            children: [
+              Positioned.fill(
+                child: Padding(
+                  padding: EdgeInsets.only(top: headerHeight),
+                  child: _isLoading
+                      ? const Center(child: CupertinoActivityIndicator())
+                      : _loadError != null
+                      ? Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(24),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  _ja
+                                      ? '設定を読み込めませんでした: $_loadError'
+                                      : 'Could not load settings: $_loadError',
+                                ),
+                                CupertinoButton(
+                                  onPressed: _loadAll,
+                                  child: Text(_ja ? '再試行' : 'Retry'),
+                                ),
+                              ],
+                            ),
+                          ),
+                        )
+                      : ListView(
+                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+                          children: [
+                            _sectionTitle(_ja ? '勤務先設定' : 'Jobs', null, () {}),
+                            _card(
+                              _jobs.isEmpty
+                                  ? Padding(
+                                      padding: const EdgeInsets.all(16),
+                                      child: Text(
+                                        _ja ? '勤務先がありません。' : 'No saved jobs.',
+                                        style: TextStyle(color: _secondary),
+                                      ),
+                                    )
+                                  : Column(
+                                      children: [
+                                        for (
+                                          var i = 0;
+                                          i < _jobs.length;
+                                          i++
+                                        ) ...[
+                                          _jobTile(_jobs[i]),
+                                          if (i < _jobs.length - 1)
+                                            Divider(height: 1, indent: 44),
+                                        ],
+                                      ],
+                                    ),
+                            ),
+                            _sectionTitle(
+                              _ja ? 'ボーナス給与' : 'Bonus Pay',
+                              _ja ? '+ 追加' : '+ Add',
+                              () => _showBonusForm(),
+                            ),
+                            _card(
+                              _bonuses.isEmpty
+                                  ? Padding(
+                                      padding: const EdgeInsets.all(16),
+                                      child: Text(
+                                        _ja
+                                            ? 'ボーナス給与がありません。'
+                                            : 'No bonus pay records.',
+                                        style: TextStyle(color: _secondary),
+                                      ),
+                                    )
+                                  : Column(
+                                      children: [
+                                        for (
+                                          var i = 0;
+                                          i < _bonuses.length;
+                                          i++
+                                        ) ...[
+                                          _bonusTile(_bonuses[i]),
+                                          if (i < _bonuses.length - 1)
+                                            Divider(height: 1, indent: 44),
+                                        ],
+                                      ],
+                                    ),
+                            ),
+                            _sectionTitle(
+                              _ja ? '税金・源泉徴収設定' : 'Tax Settings',
+                              '',
+                              () {},
+                            ),
+                            _card(
+                              Padding(
+                                padding: const EdgeInsets.all(16),
+                                child: Column(
+                                  children: [
+                                    Row(
+                                      children: [
+                                        Expanded(
+                                          child: Text(
+                                            _ja
+                                                ? '税金計算を有効にする'
+                                                : 'Enable tax calculation',
+                                          ),
+                                        ),
+                                        CupertinoSwitch(
+                                          value: _taxEnabled,
+                                          activeTrackColor: _red,
+                                          onChanged: (value) => setState(
+                                            () => _taxEnabled = value,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 10),
+                                    _input(
+                                      _taxRateController,
+                                      _ja ? '税率（%）' : 'Tax Rate (%)',
+                                      keyboardType:
+                                          const TextInputType.numberWithOptions(
+                                            decimal: true,
+                                          ),
+                                    ),
+                                    const SizedBox(height: 10),
+                                    _input(
+                                      _deductionController,
+                                      _ja
+                                          ? '固定月額控除'
+                                          : 'Fixed Monthly Deduction',
+                                      prefix: _symbol,
+                                      keyboardType:
+                                          const TextInputType.numberWithOptions(
+                                            decimal: true,
+                                          ),
+                                    ),
+                                    const SizedBox(height: 10),
+                                    _input(
+                                      _monthlyTargetController,
+                                      _ja
+                                          ? '月間給与目標額'
+                                          : 'Monthly Payroll Target',
+                                      prefix: _symbol,
+                                      keyboardType:
+                                          const TextInputType.numberWithOptions(
+                                            decimal: true,
+                                          ),
+                                    ),
+                                    const SizedBox(height: 10),
+                                    _input(
+                                      _yearlyTargetController,
+                                      _ja ? '年間給与目標額' : 'Yearly Payroll Target',
+                                      prefix: _symbol,
+                                      keyboardType:
+                                          const TextInputType.numberWithOptions(
+                                            decimal: true,
+                                          ),
+                                    ),
+                                    const SizedBox(height: 8),
+                                    Align(
+                                      alignment: Alignment.centerRight,
+                                      child: CupertinoButton(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 12,
+                                        ),
+                                        onPressed: _isSavingTax
+                                            ? null
+                                            : _saveTaxSettings,
+                                        child: _isSavingTax
+                                            ? const CupertinoActivityIndicator()
+                                            : Text(
+                                                _ja ? '保存' : 'Save',
+                                                style: TextStyle(color: _red),
+                                              ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                ),
+              ),
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                child: ClipRect(
+                  child: BackdropFilter(
+                    filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: _palette.surface.withOpacity(0.92),
+                        border: Border(
+                          bottom: BorderSide(
+                            color: _palette.hairline,
+                            width: 0.5,
+                          ),
+                        ),
+                      ),
+                      child: SafeArea(
+                        bottom: false,
+                        minimum: EdgeInsets.only(top: isPhone ? 16 : 0),
+                        child: Padding(
+                          padding: EdgeInsets.fromLTRB(
+                            isCompact ? 12 : 16,
+                            isPhone ? 10 : 6,
+                            isCompact ? 8 : 12,
+                            8,
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 6),
+                                child: Row(
+                                  children: [
+                                    Icon(
+                                      CupertinoIcons.calendar,
+                                      size: 16,
+                                      color: _red,
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Text(
+                                      'Schedule Calendar',
+                                      style: TextStyle(
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w700,
+                                        letterSpacing: 0.2,
+                                        color: _palette.text,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              Row(
+                                crossAxisAlignment: CrossAxisAlignment.center,
+                                children: [
+                                  GestureDetector(
+                                    behavior: HitTestBehavior.opaque,
+                                    onTap: () => Navigator.maybePop(context),
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        vertical: 6,
+                                        horizontal: 2,
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Icon(
+                                            CupertinoIcons.chevron_left,
+                                            size: 15,
+                                            color: _red,
+                                          ),
+                                          const SizedBox(width: 2),
+                                          Text(
+                                            _ja ? '給与計算' : 'Payroll',
+                                            style: TextStyle(
+                                              fontSize: 16,
+                                              fontWeight: FontWeight.w600,
+                                              color: _red,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                  SizedBox(width: isCompact ? 6 : 10),
+                                  Expanded(
+                                    child: Text(
+                                      _ja ? '勤務先設定' : 'Job Settings',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: isCompact ? 22 : 28,
+                                        fontWeight: FontWeight.w700,
+                                        letterSpacing: -0.6,
+                                        color: _palette.text,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
                     ),
                   ),
                 ),
               ),
-            ),
-      body: _isLoading
-          ? const Center(child: CupertinoActivityIndicator())
-          : _loadError != null
-          ? Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      _ja
-                          ? '設定を読み込めませんでした: $_loadError'
-                          : 'Could not load settings: $_loadError',
-                    ),
-                    CupertinoButton(
-                      onPressed: _loadAll,
-                      child: Text(_ja ? '再試行' : 'Retry'),
-                    ),
-                  ],
-                ),
-              ),
-            )
-          : ListView(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
-              children: [
-                _sectionTitle(
-                  _ja ? '勤務先設定' : 'Jobs',
-                  null,
-                  () {},
-                ),
-                _card(
-                  _jobs.isEmpty
-                      ? Padding(
-                          padding: const EdgeInsets.all(16),
-                          child: Text(
-                            _ja ? '勤務先がありません。' : 'No saved jobs.',
-                            style: TextStyle(color: _secondary),
-                          ),
-                        )
-                      : Column(
-                          children: [
-                            for (var i = 0; i < _jobs.length; i++) ...[
-                              _jobTile(_jobs[i]),
-                              if (i < _jobs.length - 1)
-                                Divider(height: 1, indent: 44),
-                            ],
-                          ],
-                        ),
-                ),
-                _sectionTitle(
-                  _ja ? 'ボーナス給与' : 'Bonus Pay',
-                  _ja ? '+ 追加' : '+ Add',
-                  () => _showBonusForm(),
-                ),
-                _card(
-                  _bonuses.isEmpty
-                      ? Padding(
-                          padding: const EdgeInsets.all(16),
-                          child: Text(
-                            _ja ? 'ボーナス給与がありません。' : 'No bonus pay records.',
-                            style: TextStyle(color: _secondary),
-                          ),
-                        )
-                      : Column(
-                          children: [
-                            for (var i = 0; i < _bonuses.length; i++) ...[
-                              _bonusTile(_bonuses[i]),
-                              if (i < _bonuses.length - 1)
-                                Divider(height: 1, indent: 44),
-                            ],
-                          ],
-                        ),
-                ),
-                _sectionTitle(_ja ? '税金・源泉徴収設定' : 'Tax Settings', '', () {}),
-                _card(
-                  Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                _ja ? '税金計算を有効にする' : 'Enable tax calculation',
-                              ),
-                            ),
-                            CupertinoSwitch(
-                              value: _taxEnabled,
-                              activeTrackColor: _red,
-                              onChanged: (value) =>
-                                  setState(() => _taxEnabled = value),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 10),
-                        _input(
-                          _taxRateController,
-                          _ja ? '税率（%）' : 'Tax Rate (%)',
-                          keyboardType: const TextInputType.numberWithOptions(
-                            decimal: true,
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        _input(
-                          _deductionController,
-                          _ja ? '固定月額控除' : 'Fixed Monthly Deduction',
-                          prefix: _symbol,
-                          keyboardType: const TextInputType.numberWithOptions(
-                            decimal: true,
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        _input(
-                          _monthlyTargetController,
-                          _ja ? '月間給与目標額' : 'Monthly Payroll Target',
-                          prefix: _symbol,
-                          keyboardType: const TextInputType.numberWithOptions(
-                            decimal: true,
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        _input(
-                          _yearlyTargetController,
-                          _ja ? '年間給与目標額' : 'Yearly Payroll Target',
-                          prefix: _symbol,
-                          keyboardType: const TextInputType.numberWithOptions(
-                            decimal: true,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Align(
-                          alignment: Alignment.centerRight,
-                          child: CupertinoButton(
-                            padding: const EdgeInsets.symmetric(horizontal: 12),
-                            onPressed: _isSavingTax ? null : _saveTaxSettings,
-                            child: _isSavingTax
-                                ? const CupertinoActivityIndicator()
-                                : Text(
-                                    _ja ? '保存' : 'Save',
-                                    style: TextStyle(color: _red),
-                                  ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
+            ],
+          ),
+        );
+      },
     );
   }
 }
