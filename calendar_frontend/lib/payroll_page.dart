@@ -52,6 +52,10 @@ double calculatePaidWorkShiftHours(
   double? linkedJobSalaryAmount,
 }) {
   if (!event.isPaidJob) return 0;
+  final salaryAmount = event.jobId == null
+      ? event.shiftSalary ?? 0
+      : linkedJobSalaryAmount ?? 0;
+  if (!salaryAmount.isFinite || salaryAmount <= 0) return 0;
   return calculateWorkShiftHours(event);
 }
 

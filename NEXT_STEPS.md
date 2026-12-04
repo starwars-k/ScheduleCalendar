@@ -2,7 +2,9 @@
 
 ## Recently Completed
 
-- **Reduce Owner Settings to Copilot Auto-Update** ([Issue #125](https://github.com/starwars-k/ScheduleCalendar/issues/125)) — remove condition editing and AI rule analysis; retain one auto-update switch and fixed inquiry triage rules.
+- **Fix `event_model_test.dart` nested `test()` call** — closed the previous `test(...)` block correctly before `test('round-trips named shift allowance entries', ...)` and verified all unit tests pass.
+
+## Next Priorities (Copilot Cloud Agent Queue — 1 PR per Screen/Domain)
 
 - **Implement inquiry auto-fix pipeline and manual resolution tracking** ([Issue #123](https://github.com/starwars-k/ScheduleCalendar/issues/123)) — enable actionable performance/UI triage, dispatch Copilot assignment, sync live pipeline status, and add owner-controlled Unupdated-to-Updated tracking; all 58 backend tests pass.
 
