@@ -66,13 +66,10 @@ void main() {
         ],
       });
 
-      expect(
-        event.allowanceEntries.map((entry) => entry.toJson()).toList(),
-        [
-          {'name': 'Meal', 'amount': 8.5},
-          {'name': 'Travel', 'amount': 15.0},
-        ],
-      );
+      expect(event.allowanceEntries.map((entry) => entry.toJson()).toList(), [
+        {'name': 'Meal', 'amount': 8.5},
+        {'name': 'Travel', 'amount': 15.0},
+      ]);
       expect(
         event.toJson(),
         containsPair('allowanceEntries', [

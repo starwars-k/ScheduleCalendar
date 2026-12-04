@@ -326,23 +326,6 @@ class PayrollPageState extends State<PayrollPage> {
 
   String _formatTime(DateTime date) => DateFormat('HH:mm').format(date);
 
-  String _salaryTypeLabel(String salaryType) {
-    if (_isJapanese) {
-      return switch (salaryType) {
-        'YEARLY' => '年俸',
-        'MONTHLY' => '月給',
-        'DAILY' => '日給',
-        _ => '時給',
-      };
-    }
-    return switch (salaryType) {
-      'YEARLY' => 'Yearly',
-      'MONTHLY' => 'Monthly',
-      'DAILY' => 'Daily',
-      _ => 'Hourly',
-    };
-  }
-
   Future<void> _changeMonth(int offset) async {
     final nextMonth = switch (_periodType) {
       'yearly' => _dateInMonth(_month.year + offset, _month.month, _month.day),
@@ -1470,6 +1453,23 @@ class PayrollPageState extends State<PayrollPage> {
     final grossTotal = earned ? _earnedToDateGross : _grossPayForPeriod;
     final netTotal = earned ? _earnedToDatePay : _netPayForPeriod;
     return grossTotal <= 0 ? 0 : grossAmount * netTotal / grossTotal;
+  }
+
+  String _jobSalarySummary(PayrollJob job) {
+    final suffix = _isJapanese
+        ? switch (job.salaryType) {
+            'YEARLY' => '/年',
+            'MONTHLY' => '/月',
+            'DAILY' => '/日',
+            _ => '/時',
+          }
+        : switch (job.salaryType) {
+            'YEARLY' => '/yr',
+            'MONTHLY' => '/mo',
+            'DAILY' => '/d',
+            _ => '/h',
+          };
+    return '${_formatMoney(job.salaryAmount)}$suffix';
   }
 
   Widget _buildPayrollTable() {
