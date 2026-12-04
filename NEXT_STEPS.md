@@ -2,6 +2,8 @@
 
 ## Recently Completed
 
+- **Assign Copilot on `copilot-auto-update` label** ([Issue #116](https://github.com/starwars-k/ScheduleCalendar/issues/116)) — assign the Copilot coding agent to labeled issues and keep draft PRs out of the auto-merge workflow until they are ready and the web build passes.
+
 - **Fix Owner stats and inquiry persistence compilation** ([Issue #114](https://github.com/starwars-k/ScheduleCalendar/issues/114)) — add the missing Jackson `JsonNode` import and explicitly type mocked HTTP responses; backend test compilation and all 52 tests excluding the Neon-dependent context test pass.
 
 - **Fix Owner user statistics and persist inquiries** ([Issue #112](https://github.com/starwars-k/ScheduleCalendar/issues/112)) — count real `users` rows and include earlier signups, persist inquiries in PostgreSQL before GitHub submission, and merge saved records with live user-inquiry issues.
