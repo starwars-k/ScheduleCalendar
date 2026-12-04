@@ -285,6 +285,24 @@ class DailyEvent {
   DateTime get displayEndTime => convertUtcToTimezone(endTime, endTimezone);
   DateTime get displayEffectiveTime =>
       isTodo ? displayEndTime : (displayStartTime ?? displayEndTime);
+  
+  bool matchesDeletedEvent(
+    DailyEvent deletedEvent, {
+      bool includeFuture = false,
+  }) {
+    if (deletedEvent.id != null && id != null && deletedEvent.id == id) {
+      return true;
+    }
+    if (!includeFuture) return false;
+    final deletedSeriesId = deletedEvent.seriesId;
+    if (deletedSeriesId == null ||
+        deletedSeriesId.isEmpty ||
+        seriesId != deletedSeriesId) {
+      return false;
+    }
+    return !displayEffectiveTime.isBefore(deletedEvent.displayEffectiveTime);
+  }
+  
 
   Map<String, dynamic> toJson() => {
     'id': id,

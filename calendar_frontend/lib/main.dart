@@ -886,6 +886,25 @@ class _CalendarPageState extends State<CalendarPage> {
           isJapanese: isJapanese,
           currency: _activeSettings.currency,
           onDelete: (id) => _deleteEvent(id),
+          onDeleteOptimistic: (deletedEvent, {required bool includeFuture}) {
+            setState(() {
+              _events.removeWhere(
+                (e) => e.matchesDeletedEvent(
+                  deletedEvent,
+                  includeFuture: includeFuture,
+                ),
+              );
+            });
+            unawaited(_saveCachedEvents(_focusedDay.year, _events));
+          },
+          onDeleteFailed: () {
+            unawaited(
+              fetchEventsFromJava(
+                targetYear: _focusedDay.year,
+                silent: true,
+              ),
+            );
+          },
           onUpdate: () => fetchEventsFromJava(),
           onViewTimeline: () {
             final eventDate = event.isTodo
@@ -6180,11 +6199,6 @@ class _CalendarPageState extends State<CalendarPage> {
                           final birthdayAgeChanged =
                               updated.showBirthdayAge !=
                               _activeSettings.showBirthdayAge;
-                          final featureEnabled = 
-                            (updated.enableTodoList && 
-                              !_activeSettings.enableTodoList) ||
-                            (updated.enablePayroll &&
-                              !_activeSettings.enablePayroll);
                           setState(() {
                             _activeSettings = updated;
                             if (kSupportedTimezones.contains(
@@ -6211,13 +6225,6 @@ class _CalendarPageState extends State<CalendarPage> {
                               fetchEventsFromJava(
                                 targetYear: _focusedDay.year,
                                 silent: true,
-                              ),
-                            );
-                          }
-                          if (featureEnabled) {
-                            unawaited(
-                              fetchEventsFromJava(
-                                targetYear: _focusedDay.year,
                               ),
                             );
                           }

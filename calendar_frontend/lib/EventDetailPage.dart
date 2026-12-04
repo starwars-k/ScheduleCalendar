@@ -19,6 +19,8 @@ class EventDetailPage extends StatefulWidget {
   final String authToken;
   final Function() onUpdate;
   final Function(int) onDelete;
+  final void Function(DailyEvent event, {required bool includeFuture})? onDeleteOptimistic;
+  final VoidCallback? onDeleteFailed;
   final Function(String) onEdit;
   final VoidCallback onViewTimeline;
   final List<String> allEventTypes;
@@ -32,6 +34,8 @@ class EventDetailPage extends StatefulWidget {
     required this.event,
     required this.authToken,
     required this.onDelete,
+    this.onDeleteOptimistic,
+    this.onDeleteFailed,
     required this.onUpdate,
     required this.onEdit,
     required this.onViewTimeline,
@@ -54,6 +58,8 @@ class _EventDetailPageState extends State<EventDetailPage> {
   late bool _isNotificationEnabled;
   late List<int?> _notificationSlots;
   Future<PayrollJob?>? _linkedJobFuture;
+  bool _isLoading = false;
+  bool _isDeleting = false;
   static const String _baseUrl = kBackendBaseUrl;
 
   AppThemePalette get _palette => AppThemePalette.of(context);
@@ -324,39 +330,52 @@ class _EventDetailPageState extends State<EventDetailPage> {
     '12月',
   ];
 
-  Future<void> _deleteSingleEvent() async {
+  Future<void> _performOptimisticDelete({required bool includeFuture}) async {
+    final eventId = widget.event.id;
+    if (eventId == null || _isDeleting) return;
+    _isDeleting = true;
+
+    if (widget.onDeleteOptimistic != null) {
+      widget.onDeleteOptimistic!(widget.event, includeFuture: includeFuture);
+    } else {
+      widget.onDelete(eventId);
+    }
+    if (mounted) {
+      Navigator.pop(context);
+    }
+
+    final uri = includeFuture
+        ? Uri.parse('$_baseUrl/api/events/future/$eventId')
+        : Uri.parse('$_baseUrl/api/events/$eventId');
     try {
-      final response = await http.delete(
-        Uri.parse('$_baseUrl/api/events/${widget.event.id}'),
-        headers: _headers(),
-      );
-      if (response.statusCode == 200 || response.statusCode == 204) {
-        widget.onDelete(widget.event.id!);
-        if (mounted) Navigator.pop(context);
-      } else {
-        debugPrint("Failed to delete event: ${response.statusCode}");
+      final response =
+          await (widget.httpClient?.delete(uri, headers: _headers()) ??
+              http.delete(uri, headers: _headers()));
+      if (response.statusCode != 200 && response.statusCode != 204) {
+        debugPrint(
+          'Failed to delete ${includeFuture ? 'future events' : 'event'}: ${response.statusCode}',
+        );
+        if (widget.onDeleteFailed != null) {
+          widget.onDeleteFailed!();
+        } else {
+          widget.onUpdate();
+        }
       }
     } catch (e) {
-      debugPrint("Connection Error: $e");
+      debugPrint('Connection Error: $e');
+      if (widget.onDeleteFailed != null) {
+        widget.onDeleteFailed!();
+      } else {
+        widget.onUpdate();
+      }
     }
   }
 
-  Future<void> _deleteFutureEvents() async {
-    try {
-      final response = await http.delete(
-        Uri.parse('$_baseUrl/api/events/future/${widget.event.id}'),
-        headers: _headers(),
-      );
-      if (response.statusCode == 200 || response.statusCode == 204) {
-        widget.onDelete(widget.event.id!);
-        if (mounted) Navigator.pop(context);
-      } else {
-        debugPrint("Failed to delete future events: ${response.statusCode}");
-      }
-    } catch (e) {
-      debugPrint("Connection Error: $e");
-    }
-  }
+  Future<void> _deleteSingleEvent() =>
+      _performOptimisticDelete(includeFuture: false);
+
+  Future<void> _deleteFutureEvents() =>
+      _performOptimisticDelete(includeFuture: true);
 
   void _onDeleteButtonPressed() {
     final bool isSeriesEvent =
@@ -1221,7 +1240,7 @@ class _EventDetailPageState extends State<EventDetailPage> {
     return PopScope(
       canPop: true,
       onPopInvokedWithResult: (bool didPop, dynamic result) {
-        if (didPop) {
+        if (didPop && !_isDeleting) {
           _saveOnExit();
         }
       },
