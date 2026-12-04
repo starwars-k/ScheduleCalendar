@@ -2,6 +2,8 @@
 
 ## Recently Completed
 
+- **Use dedicated token to assign Copilot to inquiry issues** ([Issue #119](https://github.com/starwars-k/ScheduleCalendar/issues/119)) — consolidate the duplicate issue-assignment workflow and require `COPILOT_ASSIGN_TOKEN` for `gh issue edit`.
+
 - **Assign Copilot on `copilot-auto-update` label** ([Issue #116](https://github.com/starwars-k/ScheduleCalendar/issues/116)) — assign the Copilot coding agent to labeled issues and keep draft PRs out of the auto-merge workflow until they are ready and the web build passes.
 
 - **Fix Owner stats and inquiry persistence compilation** ([Issue #114](https://github.com/starwars-k/ScheduleCalendar/issues/114)) — add the missing Jackson `JsonNode` import and explicitly type mocked HTTP responses; backend test compilation and all 52 tests excluding the Neon-dependent context test pass.
