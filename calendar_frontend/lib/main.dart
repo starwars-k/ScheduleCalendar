@@ -346,6 +346,7 @@ class _CalendarPageState extends State<CalendarPage> {
   Timer? _dayTimelineTimer;
   List<DailyEvent> _events = [];
   Set<int> _highPriorityTodoEventIds = {};
+  DailyEvent? _lastDeletedTodoEvent;
 
   Map<String, String> _authHeaders({bool json = false}) {
     final headers = <String, String>{
@@ -3959,6 +3960,48 @@ class _CalendarPageState extends State<CalendarPage> {
     }
   }
 
+  void _applyTodoCompletionLocally(int? linkedEventId, bool isComplete) {
+    if (linkedEventId == null || !mounted) return;
+    final index = _events.indexWhere((event) => event.id == linkedEventId);
+    if (index == -1) return;
+    final updatedEvent = DailyEvent.fromJson({
+      ..._events[index].toJson(),
+      'isComplete': isComplete,
+    });
+    setState(() {
+      _events[index] = updatedEvent;
+    });
+    unawaited(_saveCachedEvents(_focusedDay.year, _events));
+  }
+
+  DailyEvent? _removeTodoEventLocally(int? linkedEventId) {
+    if (linkedEventId == null || !mounted) return null;
+    final index = _events.indexWhere((event) => event.id == linkedEventId);
+    if (index == -1) return null;
+    final removed = _events[index];
+    setState(() {
+      _events.removeAt(index);
+      _highPriorityTodoEventIds.remove(linkedEventId);
+    });
+    unawaited(_saveCachedEvents(_focusedDay.year, _events));
+    return removed;
+  }
+
+  void _restoreTodoEventLocally(
+    DailyEvent? event, {
+    bool isHighPriority = false,
+  }) {
+    if (event == null || !mounted) return;
+    if (_events.any((existing) => existing.id == event.id)) return;
+    setState(() {
+      _events.add(event);
+      if (isHighPriority && event.id != null) {
+        _highPriorityTodoEventIds.add(event.id!);
+      }
+    });
+    unawaited(_saveCachedEvents(_focusedDay.year, _events));
+  }
+
   Future<void> _deleteEvent(int id) async {
     await showLoadingIfNeeded(() async {
       try {
@@ -6179,6 +6222,19 @@ class _CalendarPageState extends State<CalendarPage> {
                         defaultTimezone: _defaultUserTimezone(),
                         isJapanese: isJapanese,
                         onTodoChanged: () => fetchEventsFromJava(),
+                        onTodoCompletionToggled: (todo) {
+                          _applyTodoCompletionLocally(
+                            todo.linkedEventId,
+                            todo.isComplete,
+                          );
+                        },
+                        onTodoDeleted: (todo) {
+                          _lastDeletedTodoEvent = _removeTodoEventLocally(todo.linkedEventId);
+                        },
+                        onTodoRestored: (todo) {
+                          _restoreTodoEventLocally(_lastDeletedTodoEvent, isHighPriority: todo.priority.toUpperCase() == 'HIGH');
+                          _lastDeletedTodoEvent = null;
+                        },
                       )
                     : activeTab == 'payroll'
                     ? PayrollPage(

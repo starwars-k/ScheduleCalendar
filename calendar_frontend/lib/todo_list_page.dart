@@ -16,6 +16,9 @@ class TodoListPage extends StatefulWidget {
   final String authToken;
   final String defaultTimezone;
   final Future<void> Function() onTodoChanged;
+  final void Function(TodoItem todo)? onTodoCompletionToggled;
+  final void Function(TodoItem todo)? onTodoDeleted;
+  final void Function(TodoItem todo)? onTodoRestored;
   final bool isJapanese;
 
   const TodoListPage({
@@ -24,6 +27,9 @@ class TodoListPage extends StatefulWidget {
     required this.authToken,
     required this.defaultTimezone,
     required this.onTodoChanged,
+    this.onTodoCompletionToggled,
+    this.onTodoDeleted,
+    this.onTodoRestored,
     this.isJapanese = false,
   });
 
@@ -160,6 +166,7 @@ class _TodoListPageState extends State<TodoListPage> {
     if (todo.id == null) return;
     final bool nextComplete = !todo.isComplete;
     final int idx = _todos.indexWhere((t) => t.id == todo.id);
+    final TodoItem? prevTodo = idx != -1 ? _todos[idx] : null;
     var updatedTodo = TodoItem(
       id: todo.id,
       title: todo.title,
@@ -179,6 +186,19 @@ class _TodoListPageState extends State<TodoListPage> {
       setState(() {
         _todos[idx] = updatedTodo;
       });
+    }
+    widget.onTodoCompletionToggled?.call(updatedTodo);
+    if (nextComplete && mounted) {
+      _showMessage(
+        'Todo Complete',
+        'タスクを完了しました',
+        action: SnackBarAction(
+          label: widget.isJapanese ? '取り消す' : 'Cancel',
+          onPressed: () {
+            unawaited(_undoCompletion(updatedTodo));
+          },
+        ),
+      );
     }
     try {
       http.Response response = await http.put(
@@ -202,22 +222,16 @@ class _TodoListPageState extends State<TodoListPage> {
           if (currentIdx != -1) {
             setState(() => _todos[currentIdx] = updatedTodo);
           }
-        }
-        await widget.onTodoChanged();
-        if (nextComplete && mounted) {
-          _showMessage(
-            'Todo Complete',
-            'タスクを完了しました',
-            action: SnackBarAction(
-              label: widget.isJapanese ? '取り消す' : 'Cancel',
-              onPressed: () {
-                unawaited(_undoCompletion(updatedTodo));
-              },
-            ),
-          );
+          widget.onTodoCompletionToggled?.call(updatedTodo);
         }
       } else {
-        await _fetchTodos();
+        if (prevTodo != null && mounted) {
+          final rollbackIdx = _todos.indexWhere((t) => t.id == todo.id);
+          if (rollbackIdx != -1) {
+            setState(() => _todos[rollbackIdx] = prevTodo);
+          }
+          widget.onTodoCompletionToggled?.call(prevTodo);
+        }
         if (mounted) {
           _showMessage(
             'Could not update task (${response.statusCode})',
@@ -227,7 +241,13 @@ class _TodoListPageState extends State<TodoListPage> {
       }
     } catch (e) {
       debugPrint('Error toggling todo complete: $e');
-      await _fetchTodos();
+      if (prevTodo != null && mounted) {
+        final rollbackIdx = _todos.indexWhere((t) => t.id == todo.id);
+        if (rollbackIdx != -1) {
+          setState(() => _todos[rollbackIdx] = prevTodo);
+        }
+        widget.onTodoCompletionToggled?.call(prevTodo);
+      }
       if (mounted) {
         _showMessage('Network error updating task', '通信エラーでタスクを更新できませんでした');
       }
@@ -287,16 +307,30 @@ class _TodoListPageState extends State<TodoListPage> {
       ),
     );
     if (confirmed != true) return;
+    final int removeIdx = _todos.indexWhere((t) => t.id == todo.id);
+    final TodoItem? removedTodo = removeIdx != -1 ? _todos[removeIdx] : null;
+    if (removeIdx != -1) {
+      setState(() {
+        _todos.removeAt(removeIdx);
+      });
+    }
+    widget.onTodoDeleted?.call(todo);
+    _showMessage('Todo deleted', 'タスクを削除しました');
     try {
       final response = await http.delete(
         Uri.parse('${widget.backendBaseUrl}/api/todos/${todo.id}'),
         headers: _headers(),
       );
       if (response.statusCode == 200 || response.statusCode == 204) {
-        await _fetchTodos();
-        await widget.onTodoChanged();
-        _showMessage('To-Do deleted', 'タスクを削除しました');
-      } else if (mounted) {
+        return;
+      }
+      if (removedTodo != null && mounted) {
+        setState(() {
+          _todos.insert(removeIdx.clamp(0, _todos.length), removedTodo);
+        });
+        widget.onTodoRestored?.call(removedTodo);
+      }
+      if (mounted) {
         _showMessage(
           'Failed to delete To-Do (${response.statusCode})',
           'タスクを削除できませんでした (${response.statusCode})',
@@ -304,6 +338,12 @@ class _TodoListPageState extends State<TodoListPage> {
       }
     } catch (e) {
       debugPrint('Error deleting todo: $e');
+      if (removedTodo != null && mounted) {
+        setState(() {
+          _todos.insert(removeIdx.clamp(0, _todos.length), removedTodo);
+        });
+        widget.onTodoRestored?.call(removedTodo);
+      }
       _showMessage('Network error deleting To-Do', '通信エラーでタスクを削除できませんでした');
     }
   }
