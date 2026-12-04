@@ -1784,8 +1784,7 @@ class PayrollPageState extends State<PayrollPage> {
     String hoursLabel(double hours) =>
         '${hours.toStringAsFixed(1)}${_isJapanese ? '時間' : 'h'}';
 
-    final unlinkedShifts = _shiftsForPeriod();
-    final earnedUnlinkedShifts = _pastShiftsForPeriod();
+    final unpaidShifts = _shiftsForPeriod().where((event) => !event.isPaidJob).toList();
     final rows = <Widget>[
       tableRow(
         _isJapanese ? '勤務先' : 'Job',
@@ -1822,13 +1821,14 @@ class PayrollPageState extends State<PayrollPage> {
         ),
         Divider(height: 1, color: _appleHairline),
       ],
-      if (unlinkedShifts.isNotEmpty) ...[
+      if (unpaidShifts.isNotEmpty) ...[
         tableRow(
           _isJapanese ? '無給の予定' : 'Unpaid Job',
           hoursLabel(
-            unlinkedShifts
-            .where((event) => !event.isPaidJob)
-            .fold(0.0, (total, event) => total + calculateShiftHours(event)),
+            unpaidShifts.fold(
+              0.0,
+              (total, event) => total + calculateWorkShiftHours(event),
+            ),
           ),
           _formatMoney(0),
           _formatMoney(0),
