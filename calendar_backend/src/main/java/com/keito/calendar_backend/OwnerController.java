@@ -2,7 +2,6 @@ package com.keito.calendar_backend;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import java.util.Map;
-import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -18,18 +17,15 @@ public class OwnerController {
     private final OwnerUserStatsService userStatsService;
     private final OwnerInquiryService inquiryService;
     private final TriageSettingsService settingsService;
-    private final OwnerTriageAiService triageAiService;
 
     public OwnerController(
             OwnerUserStatsService userStatsService,
             OwnerInquiryService inquiryService,
-            TriageSettingsService settingsService,
-            OwnerTriageAiService triageAiService
+            TriageSettingsService settingsService
     ) {
         this.userStatsService = userStatsService;
         this.inquiryService = inquiryService;
         this.settingsService = settingsService;
-        this.triageAiService = triageAiService;
     }
 
     @GetMapping("/users/stats")
@@ -60,14 +56,5 @@ public class OwnerController {
     @PutMapping("/triage-settings")
     public Map<String, Object> updateTriageSettings(@RequestBody JsonNode settings) {
         return settingsService.update(settings);
-    }
-
-    @PostMapping("/triage-settings/ai-analyze")
-    public ResponseEntity<Map<String, Object>> analyzeTriageSettings(@RequestBody JsonNode request) {
-        JsonNode instruction = request == null ? null : request.get("instruction");
-        if (instruction == null || !instruction.isTextual()) {
-            throw new IllegalArgumentException("instruction is required");
-        }
-        return ResponseEntity.ok(triageAiService.analyze(instruction.asText()));
     }
 }

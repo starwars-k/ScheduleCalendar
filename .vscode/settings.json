@@ -5,5 +5,6 @@
     "/.*/": true
   },
   "chat.agent.maxRequests": 100,
-  "cline.mcpMarketplace.enabled": false
+  "cline.mcpMarketplace.enabled": false,
+  "java.compile.nullAnalysis.mode": "automatic"
 }

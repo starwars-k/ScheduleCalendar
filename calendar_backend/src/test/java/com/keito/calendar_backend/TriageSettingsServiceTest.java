@@ -3,69 +3,71 @@ package com.keito.calendar_backend;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.Optional;
-import org.mockito.ArgumentCaptor;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 
 class TriageSettingsServiceTest {
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     @Test
-    void newTriageSettingsAllowActionableUiAndGeneralInquiriesByDefault() {
+    void defaultSettingsUseIdOneAndEnableAutomaticUpdates() {
         TriageSettings settings = new TriageSettings();
 
-        assertEquals(true, settings.isAllowUiChange());
-        assertEquals(true, settings.isAllowGeneralInquiry());
+        assertEquals(1, settings.getId());
+        assertTrue(settings.isAutoUpdateEnabled());
     }
 
     @Test
-    void updateMapsOwnerFrontendCheckboxesToPersistedFlags() throws Exception {
+    void updateChangesOnlyAutoUpdateSwitchAndReturnsOnlyActiveSettings() throws Exception {
         TriageSettingsRepository repository = mock(TriageSettingsRepository.class);
         when(repository.findById(1)).thenReturn(Optional.empty());
         when(repository.save(org.mockito.ArgumentMatchers.any(TriageSettings.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
-        TriageSettingsService service = new TriageSettingsService(repository, objectMapper);
+        TriageSettingsService service = new TriageSettingsService(repository);
 
-        var input = objectMapper.readTree("""
+        var response = service.update(objectMapper.readTree("""
                 {
-                  "auto_update_enabled": true,
-                  "target_categories": ["Bug Report", "UI / Design Improvement"],
-                  "target_feature_scopes": ["Calendar", "Payroll"],
-                  "exclude_personal_account_support": false,
-                  "min_subject_length": 8,
-                  "min_details_length": 30,
-                  "custom_rules": [{"id":"r1","instruction":"Hold calendar deletion","enabled":true,"action":"needs-owner-approval"}]
+                  "autoUpdateEnabled": false,
+          "allow_bug_report": true
                 }
-                """);
-        var response = service.update(input);
+                """));
 
         assertEquals(1, response.get("id"));
-        assertEquals(true, response.get("allow_bug_report"));
-        assertEquals(true, response.get("allow_ui_change"));
-        assertEquals(false, response.get("allow_feature_request"));
-        assertEquals(false, response.get("scope_todo"));
-        assertEquals(false, response.get("exclude_account_support"));
-        assertEquals(8, response.get("min_subject_length"));
-        assertEquals(1, ((java.util.List<?>) response.get("custom_rules")).size());
+        assertEquals(false, response.get("autoUpdateEnabled"));
+        assertEquals(2, response.size());
         ArgumentCaptor<TriageSettings> savedSettings = ArgumentCaptor.forClass(TriageSettings.class);
         verify(repository, org.mockito.Mockito.atLeastOnce()).save(savedSettings.capture());
-        assertEquals(input.get("custom_rules"), objectMapper.readTree(savedSettings.getValue().getCustomRules()));
+        assertFalse(savedSettings.getValue().isAutoUpdateEnabled());
     }
 
     @Test
-    void invalidLengthsAndRulesAreRejected() throws Exception {
+    void legacyColumnNameForSwitchRemainsAccepted() throws Exception {
         TriageSettingsRepository repository = mock(TriageSettingsRepository.class);
-        when(repository.findById(1)).thenReturn(Optional.of(new TriageSettings()));
-        TriageSettingsService service = new TriageSettingsService(repository, objectMapper);
+        TriageSettings settings = new TriageSettings();
+        when(repository.findById(1)).thenReturn(Optional.of(settings));
+        when(repository.save(org.mockito.ArgumentMatchers.any(TriageSettings.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+        TriageSettingsService service = new TriageSettingsService(repository);
 
+        var response = service.update(objectMapper.readTree("{\"auto_update_enabled\":false}"));
+
+        assertEquals(false, response.get("autoUpdateEnabled"));
+        assertFalse(settings.isAutoUpdateEnabled());
+    }
+
+    @Test
+    void invalidPayloadsAndSwitchValuesAreRejected() throws Exception {
+        TriageSettingsService service = new TriageSettingsService(mock(TriageSettingsRepository.class));
+
+        assertThrows(IllegalArgumentException.class, () -> service.update(null));
         assertThrows(IllegalArgumentException.class, () -> service.update(
-                objectMapper.readTree("{\"min_subject_length\":0}")));
-        assertThrows(IllegalArgumentException.class, () -> service.update(
-                objectMapper.readTree("{\"custom_rules\":[{\"instruction\":\"\",\"enabled\":true}]}")));
+                objectMapper.readTree("{\"autoUpdateEnabled\":\"false\"}")));
     }
 }

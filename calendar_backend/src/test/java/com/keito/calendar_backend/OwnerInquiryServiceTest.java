@@ -69,8 +69,7 @@ class OwnerInquiryServiceTest {
         OwnerController controller = new OwnerController(
                 mock(OwnerUserStatsService.class),
                 inquiryService,
-                mock(TriageSettingsService.class),
-                mock(OwnerTriageAiService.class));
+                mock(TriageSettingsService.class));
         MockMvc mockMvc = MockMvcBuilders.standaloneSetup(controller)
                 .addFilters(new OwnerAuthFilter("owner-token"))
                 .build();
@@ -200,8 +199,7 @@ class OwnerInquiryServiceTest {
         OwnerController controller = new OwnerController(
                 mock(OwnerUserStatsService.class),
                 inquiryService,
-                mock(TriageSettingsService.class),
-                mock(OwnerTriageAiService.class));
+                mock(TriageSettingsService.class));
         MockMvc mockMvc = MockMvcBuilders.standaloneSetup(controller)
                 .addFilters(new OwnerAuthFilter("owner-token"))
                 .build();

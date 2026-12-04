@@ -2,6 +2,8 @@
 
 ## Recently Completed
 
+- **Reduce Owner Settings to Copilot Auto-Update** ([Issue #125](https://github.com/starwars-k/ScheduleCalendar/issues/125)) — remove condition editing and AI rule analysis; retain one auto-update switch and fixed inquiry triage rules.
+
 - **Implement inquiry auto-fix pipeline and manual resolution tracking** ([Issue #123](https://github.com/starwars-k/ScheduleCalendar/issues/123)) — enable actionable performance/UI triage, dispatch Copilot assignment, sync live pipeline status, and add owner-controlled Unupdated-to-Updated tracking; all 58 backend tests pass.
 
 - **Make Copilot issue assignment reliable and manually testable** ([Issue #121](https://github.com/starwars-k/ScheduleCalendar/issues/121)) — add manual dispatch, simplify label/assignee checks, and use a GraphQL fallback for Copilot assignment.
@@ -14,9 +16,9 @@
 
 - **Fix Owner user statistics and persist inquiries** ([Issue #112](https://github.com/starwars-k/ScheduleCalendar/issues/112)) — count real `users` rows and include earlier signups, persist inquiries in PostgreSQL before GitHub submission, and merge saved records with live user-inquiry issues.
 
-- **Fix Owner bean wiring and triage settings initialization** ([Issue #109](https://github.com/starwars-k/ScheduleCalendar/issues/109)) — explicitly select Spring constructors, initialize PostgreSQL triage settings idempotently, and cover Owner bean wiring plus `custom_rules` serialization.
+- **Fix Owner bean wiring and triage settings initialization** ([Issue #109](https://github.com/starwars-k/ScheduleCalendar/issues/109)) — explicitly select Spring constructors and initialize PostgreSQL triage settings idempotently.
 
-- **Implement owner admin API and Gemini triage settings** ([Issue #107](https://github.com/starwars-k/ScheduleCalendar/issues/107)) — added owner-token-protected stats, inquiry approval, persistent triage settings, and non-persisting Gemini rule analysis; 47 backend tests pass, while the full suite's database-context test requires Neon datasource configuration.
+- **Implement owner admin API and triage settings** ([Issue #107](https://github.com/starwars-k/ScheduleCalendar/issues/107)) — added owner-token-protected stats, inquiry approval, and persistent triage settings; 47 backend tests pass, while the database-context test requires Neon datasource configuration.
 
 - **Add To-Do completion undo toast** ([Issue #99](https://github.com/starwars-k/ScheduleCalendar/issues/99)) — show a localized bottom notification after completion with a Cancel action that reverts the task.
 

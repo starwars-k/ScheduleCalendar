@@ -63,6 +63,6 @@ The authenticated app opens on the Calendar tab. The bottom navigation bar displ
 
 ## Inquiry Triage (Internal)
 
-1. UI changes and bug fixes qualify for automatic triage when the text meets minimum lengths and is not personal account support.
-2. Feature requests qualify only when their content relates to Calendar, To-Do List, or Payroll. General inquiries, personal account support, and overly short requests wait for owner approval.
-3. Eligible issues receive `user-inquiry` and `copilot-auto-update`; the GitHub Actions workflow assigns them to Copilot. Other submissions receive `user-inquiry` and `needs-owner-approval` and remain open for owner review. The issue body retains the internal rule category and reason.
+1. The Owner Settings API exposes only `autoUpdateEnabled` (default `true`). When it is `false`, every new inquiry receives `user-inquiry`, `needs-owner-approval`, and `Unupdated`.
+2. With automatic updates enabled, fixed backend rules route clear bugs, targeted performance improvements (including “Todo page too slow”), and minor UI improvements to `copilot-auto-update`. Database schema, authentication/security, billing/payment, and ambiguous requests require owner approval.
+3. Eligible issues receive `user-inquiry` and `copilot-auto-update`; the backend dispatches `assign-copilot-on-label.yml` with `workflow_dispatch`. Other submissions receive `user-inquiry`, `needs-owner-approval`, and `Unupdated` and remain open for owner review.

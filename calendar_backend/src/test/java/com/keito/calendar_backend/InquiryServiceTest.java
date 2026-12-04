@@ -9,9 +9,9 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.net.http.HttpClient;
 import java.net.http.HttpResponse;
+import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -20,7 +20,6 @@ import org.springframework.http.HttpStatus;
 class InquiryServiceTest {
     private final ObjectMapper objectMapper = new ObjectMapper();
     private TriageSettings settings;
-    private GeminiService geminiService;
     private InquiryService inquiryService;
     private UserInquiryRepository inquiryRepository;
 
@@ -30,73 +29,42 @@ class InquiryServiceTest {
         settings.setId(1);
         TriageSettingsRepository repository = mock(TriageSettingsRepository.class);
         when(repository.findById(1)).thenReturn(Optional.of(settings));
-        TriageSettingsService settingsService = new TriageSettingsService(repository, objectMapper);
-        geminiService = mock(GeminiService.class);
-        InquiryTriageService triageService =
-                new InquiryTriageService(settingsService, geminiService, objectMapper);
+        TriageSettingsService settingsService = new TriageSettingsService(repository);
+        InquiryTriageService triageService = new InquiryTriageService(settingsService);
         inquiryRepository = mock(UserInquiryRepository.class);
         inquiryService = new InquiryService(
                 objectMapper, triageService, inquiryRepository, "", HttpClient.newHttpClient());
     }
 
     @Test
-    void bugReportMustMeetLengthAndEnabledScopeRules() {
-        var eligible = evaluate("BUG", "Fix calendar display", "Calendar events show the wrong date.");
-        assertTrue(eligible.eligible());
-
-        settings.setScopeCalendar(false);
-        var disabledScope = evaluate("BUG", "Fix calendar display", "Calendar events show the wrong date.");
-        assertFalse(disabledScope.eligible());
-        assertEquals("NEEDS_APPROVAL", disabledScope.ruleCategory());
-    }
-
-    @Test
-    void categoryFlagsAndAccountSupportExclusionAreApplied() {
-        settings.setAllowUiChange(false);
-        var disabledUi = evaluate("UI", "Improve calendar colors", "The calendar color contrast is too low.");
-        assertFalse(disabledUi.eligible());
-
-        settings.setAllowUiChange(true);
-        assertTrue(evaluate("UI", "Improve calendar colors", "The calendar color contrast is too low.").eligible());
-        assertFalse(evaluate("BUG", "Calendar login issue", "I forgot password and cannot sign in.").eligible());
-
-        settings.setExcludeAccountSupport(false);
-        assertTrue(evaluate("BUG", "Calendar login issue", "I forgot password and cannot sign in.").eligible());
-    }
-
-    @Test
-    void actionableGeneralTodoPerformanceInquiryIsEligibleByDefault() {
+    void builtInRulesApproveClearBugsTargetedPerformanceAndMinorUiImprovements() {
+        assertTrue(evaluate("BUG", "Calendar events crash", "Fix the event view crash.").eligible());
         var result = evaluate(
                 "GENERAL",
                 "Todo page too slow",
                 "The task list takes too long to open and respond.");
-
         assertTrue(result.eligible());
-        assertEquals("DEFAULT_RULES", result.ruleCategory());
+        assertEquals("BUILT_IN_RULES", result.ruleCategory());
+        assertTrue(evaluate("UI", "Improve button spacing", "The button layout needs better spacing.").eligible());
     }
 
     @Test
-    void automationAndConfiguredLengthsRequireOwnerApprovalWhenTheyFail() {
-        assertFalse(evaluate("BUG", "Fix", "Calendar events show the wrong date.").eligible());
-        assertFalse(evaluate("BUG", "Fix calendar display", "Wrong date.").eligible());
-
+    void builtInRulesRequireApprovalForDisabledAutomationHighRiskAndAmbiguousRequests() {
         settings.setAutoUpdateEnabled(false);
         assertFalse(evaluate("BUG", "Fix calendar display", "Calendar events show the wrong date.").eligible());
+        settings.setAutoUpdateEnabled(true);
+        assertFalse(evaluate("FEATURE", "Change database schema", "Add a new schema migration.").eligible());
+        assertFalse(evaluate("GENERAL", "Update authentication", "Change the login security flow.").eligible());
+        assertFalse(evaluate("GENERAL", "Add payment support", "Change billing and payment logic.").eligible());
+        assertFalse(evaluate("GENERAL", "Please improve it", "Make the app better.").eligible());
     }
 
     @Test
-    void enabledCustomRulesAreEvaluatedWithGeminiAfterDefaultConditions() {
-        settings.setCustomRules("[{\"instruction\":\"Review all event deletion requests\",\"enabled\":true,\"action\":\"needs-owner-approval\"}]");
-        ObjectNode response = objectMapper.createObjectNode()
-                .put("decision", "needs-owner-approval")
-                .put("reason", "The inquiry matches an owner review rule.");
-        when(geminiService.generateJson(org.mockito.ArgumentMatchers.anyString())).thenReturn(response);
-
-        var result = evaluate("BUG", "Fix calendar display", "Calendar events show the wrong date.");
-
-        assertFalse(result.eligible());
-        assertEquals("CUSTOM_RULES", result.ruleCategory());
-        assertEquals("The inquiry matches an owner review rule.", result.reason());
+    void issueLabelsReflectCopilotEligibilityOrOwnerApproval() {
+        assertEquals(List.of("user-inquiry", "copilot-auto-update"), InquiryService.issueLabels(true));
+        assertEquals(
+                List.of("user-inquiry", "needs-owner-approval", "Unupdated"),
+                InquiryService.issueLabels(false));
     }
 
     @Test
@@ -110,20 +78,21 @@ class InquiryServiceTest {
 
     @Test
     void persistsInquiryBeforeReportingMissingGithubConfiguration() {
+        settings.setAutoUpdateEnabled(false);
         when(inquiryRepository.saveAndFlush(org.mockito.ArgumentMatchers.any()))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
         var exception = assertThrows(
                 InquiryService.InquiryServiceException.class,
                 () -> inquiryService.submit(new InquiryRequest(
-                        "GENERAL", "A calendar question", "How does the calendar setting work?")));
+                        "GENERAL", "Todo page too slow", "The task list takes too long to open and respond.")));
 
         assertEquals(HttpStatus.SERVICE_UNAVAILABLE, exception.getStatus());
         var inquiryCaptor = org.mockito.ArgumentCaptor.forClass(UserInquiry.class);
         verify(inquiryRepository).saveAndFlush(inquiryCaptor.capture());
         UserInquiry saved = inquiryCaptor.getValue();
-        assertEquals("A calendar question", saved.getSubject());
-        assertEquals("How does the calendar setting work?", saved.getDetails());
+        assertEquals("Todo page too slow", saved.getSubject());
+        assertEquals("The task list takes too long to open and respond.", saved.getDetails());
         assertEquals("GENERAL", saved.getCategory());
         assertEquals("needs-owner-approval", saved.getTriageLabel());
         assertEquals("OPEN", saved.getStatus());
@@ -145,10 +114,7 @@ class InquiryServiceTest {
         GitHubWorkflowDispatcher workflowDispatcher = mock(GitHubWorkflowDispatcher.class);
         InquiryService service = new InquiryService(
                 objectMapper,
-                new InquiryTriageService(
-                        new TriageSettingsService(mockSettingsRepository(), objectMapper),
-                        geminiService,
-                        objectMapper),
+                new InquiryTriageService(new TriageSettingsService(mockSettingsRepository())),
                 inquiryRepository,
                 "github-token",
                 httpClient,
@@ -160,6 +126,8 @@ class InquiryServiceTest {
         var savedInquiries = org.mockito.ArgumentCaptor.forClass(UserInquiry.class);
         verify(inquiryRepository, org.mockito.Mockito.times(2)).saveAndFlush(savedInquiries.capture());
         assertEquals(321, savedInquiries.getAllValues().get(1).getGithubIssueNumber());
+        assertEquals("copilot-auto-update", savedInquiries.getAllValues().get(0).getTriageLabel());
+        assertEquals("AUTO_PENDING", savedInquiries.getAllValues().get(0).getManualStatus());
         verify(workflowDispatcher).dispatchAssignCopilot(321);
         org.mockito.InOrder order = org.mockito.Mockito.inOrder(inquiryRepository, httpClient);
         order.verify(inquiryRepository).saveAndFlush(org.mockito.ArgumentMatchers.any());
@@ -171,9 +139,8 @@ class InquiryServiceTest {
 
     private InquiryTriageService.Decision evaluate(String category, String title, String description) {
         return new InquiryTriageService(
-                new TriageSettingsService(mockSettingsRepository(), objectMapper),
-                geminiService,
-                objectMapper).evaluate(new InquiryRequest(category, title, description));
+                new TriageSettingsService(mockSettingsRepository()))
+                .evaluate(new InquiryRequest(category, title, description));
     }
 
     private TriageSettingsRepository mockSettingsRepository() {
