@@ -14,7 +14,7 @@ import org.springframework.context.annotation.Import;
 class OwnerBeanWiringTest {
     private final ApplicationContextRunner contextRunner = new ApplicationContextRunner()
             .withUserConfiguration(OwnerBeanConfiguration.class)
-            .withPropertyValues("GITHUB_TOKEN=", "GEMINI_API_KEY=", "OWNER_AUTH_TOKEN=");
+            .withPropertyValues("GITHUB_TOKEN=", "OWNER_AUTH_TOKEN=");
 
     @Test
     void ownerBeansInstantiateWithTheirSpringConstructors() {
@@ -23,11 +23,9 @@ class OwnerBeanWiringTest {
             assertThat(context).hasSingleBean(OwnerController.class);
             assertThat(context).hasSingleBean(OwnerInquiryService.class);
             assertThat(context).hasSingleBean(GitHubWorkflowDispatcher.class);
-            assertThat(context).hasSingleBean(OwnerTriageAiService.class);
             assertThat(context).hasSingleBean(OwnerAuthFilter.class);
             assertThat(context).hasSingleBean(TriageSettingsService.class);
             assertThat(context).hasSingleBean(OwnerUserStatsService.class);
-            assertThat(context).hasSingleBean(GeminiService.class);
             assertThat(context).hasSingleBean(InquiryService.class);
         });
     }
@@ -37,11 +35,9 @@ class OwnerBeanWiringTest {
         OwnerController.class,
         OwnerInquiryService.class,
         GitHubWorkflowDispatcher.class,
-        OwnerTriageAiService.class,
         OwnerAuthFilter.class,
         OwnerUserStatsService.class,
         TriageSettingsService.class,
-        GeminiService.class,
         InquiryService.class
     })
     static class OwnerBeanConfiguration {

@@ -4,7 +4,7 @@ Last updated: 2026-12-03
 
 ## In Progress / Open Branches & Issues
 
-- **Active branch:** `inline-apple-date-picker` (Issue #97).
+- **Active branch:** `fix/remove-legacy-owner-settings-125` ([Issue #125](https://github.com/starwars-k/ScheduleCalendar/issues/125)).
 - **Open issues:**
   - [Issue #82](https://github.com/starwars-k/ScheduleCalendar/issues/82), [Issue #83](https://github.com/starwars-k/ScheduleCalendar/issues/83), [Issue #84](https://github.com/starwars-k/ScheduleCalendar/issues/84), and [Issue #89](https://github.com/starwars-k/ScheduleCalendar/issues/89) — implementation PRs are merged; issue checklists remain open.
   - [Issue #91](https://github.com/starwars-k/ScheduleCalendar/issues/91) — final documentation sync.
@@ -16,6 +16,7 @@ Last updated: 2026-12-03
 
 | Date | PR / commits | Summary | Verification |
 | --- | --- | --- | --- |
+| 2026-12-03 | [Issue #125](https://github.com/starwars-k/ScheduleCalendar/issues/125) | Reduced Owner Settings to the single `autoUpdateEnabled` toggle; removed condition editing, AI rule-diff endpoints/services, and obsolete tests while keeping fixed low-risk inquiry triage rules. | Backend `./mvnw test '-Dtest=*,!CalendarBackendApplicationTests'` passed (56 tests, 0 failures/errors). |
 | 2026-12-03 | [PR #77](https://github.com/starwars-k/ScheduleCalendar/pull/77), [PR #79](https://github.com/starwars-k/ScheduleCalendar/pull/79), [PR #81](https://github.com/starwars-k/ScheduleCalendar/pull/81), [PR #85](https://github.com/starwars-k/ScheduleCalendar/pull/85)–[PR #90](https://github.com/starwars-k/ScheduleCalendar/pull/90) | Hardened user response data isolation and password-reset delivery; refined Event Details and timeline navigation, To-Do filters and notifications, Job Settings and shift controls, Calendar search/timezone/layout, and fixed the Flutter web deployment build. | Backend targeted tests passed for Job Settings and password-reset work. Flutter checks for recent UI tasks remain unverified where the Flutter SDK was unavailable; see the linked PRs and `NEXT_STEPS.md`. |
 | 2026-12-03 | [PR #75](https://github.com/starwars-k/ScheduleCalendar/pull/75), [Issue #74](https://github.com/starwars-k/ScheduleCalendar/issues/74) | Made the Delete Account confirmation keyboard-safe with a 16px password field, scrollable inset-aware dialog, and device-width web viewport. | `flutter analyze --no-fatal-infos` passed with informational diagnostics only; `flutter test` passed (33 tests). Backend compile not applicable. |
 | 2026-12-02 | [PR #73](https://github.com/starwars-k/ScheduleCalendar/pull/73) | Lowered the `日本語 / English` language toggle position on `LoginPage` to `top: 52, right: 20` and added top Y coordinate (`>= 44.0`) widget regression coverage. Closes [Issue #71](https://github.com/starwars-k/ScheduleCalendar/issues/71). | `flutter analyze --no-fatal-infos` and `flutter test test/widget_test.dart` passed with zero errors. Backend compile not applicable. |

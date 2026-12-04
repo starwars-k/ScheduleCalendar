@@ -1,13 +1,17 @@
 package com.keito.calendar_backend;
 
+import static org.springframework.http.MediaType.APPLICATION_JSON;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -24,8 +28,7 @@ class OwnerControllerTest {
         OwnerController controller = new OwnerController(
                 statsService,
                 mock(OwnerInquiryService.class),
-                mock(TriageSettingsService.class),
-                mock(OwnerTriageAiService.class));
+                mock(TriageSettingsService.class));
         MockMvc mockMvc = MockMvcBuilders.standaloneSetup(controller)
                 .addFilters(new OwnerAuthFilter("owner-token"))
                 .build();
@@ -40,5 +43,45 @@ class OwnerControllerTest {
                 .andExpect(jsonPath("$.recent_growth").value(6))
                 .andExpect(jsonPath("$.labels[0]").value("Jun"))
                 .andExpect(jsonPath("$.counts[1]").value(6));
+    }
+
+    @Test
+    void ownerCanReadAndToggleOnlyTheAutoUpdateSetting() throws Exception {
+        TriageSettingsRepository repository = mock(TriageSettingsRepository.class);
+        AtomicReference<TriageSettings> savedSettings = new AtomicReference<>();
+        when(repository.findById(1)).thenAnswer(invocation -> Optional.ofNullable(savedSettings.get()));
+        when(repository.save(org.mockito.ArgumentMatchers.any(TriageSettings.class)))
+                .thenAnswer(invocation -> {
+                    TriageSettings settings = invocation.getArgument(0);
+                    savedSettings.set(settings);
+                    return settings;
+                });
+        TriageSettingsService settingsService = new TriageSettingsService(repository);
+        OwnerController controller = new OwnerController(
+                mock(OwnerUserStatsService.class),
+                mock(OwnerInquiryService.class),
+                settingsService);
+        MockMvc mockMvc = MockMvcBuilders.standaloneSetup(controller)
+                .addFilters(new OwnerAuthFilter("owner-token"))
+                .build();
+        String ownerAuth = "Bearer owner-token";
+
+        mockMvc.perform(get("/api/owner/triage-settings").header("Authorization", ownerAuth))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(1))
+                .andExpect(jsonPath("$.autoUpdateEnabled").value(true))
+                .andExpect(jsonPath("$.allow_ui_change").doesNotExist());
+        mockMvc.perform(put("/api/owner/triage-settings")
+                        .header("Authorization", ownerAuth)
+                        .contentType(APPLICATION_JSON)
+                        .content("{\"autoUpdateEnabled\":false}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.autoUpdateEnabled").value(false));
+        mockMvc.perform(put("/api/owner/triage-settings")
+                        .header("Authorization", ownerAuth)
+                        .contentType(APPLICATION_JSON)
+                        .content("{\"autoUpdateEnabled\":true}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.autoUpdateEnabled").value(true));
     }
 }

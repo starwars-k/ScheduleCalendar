@@ -51,14 +51,6 @@ public class ApiErrorAdvice implements ResponseBodyAdvice<Object> {
         return errorResponse(status, request.getHeader(HttpHeaders.ACCEPT_LANGUAGE));
     }
 
-    @ExceptionHandler(GeminiService.GeminiServiceException.class)
-    public ResponseEntity<ApiErrorResponse> handleGeminiFailure(
-            GeminiService.GeminiServiceException exception,
-            HttpServletRequest request
-    ) {
-        return errorResponse(exception.getStatus(), request.getHeader(HttpHeaders.ACCEPT_LANGUAGE));
-    }
-
     @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
     public ResponseEntity<ApiErrorResponse> handleUnsupportedMethod(
             HttpServletRequest request

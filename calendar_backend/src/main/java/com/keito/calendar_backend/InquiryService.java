@@ -102,16 +102,10 @@ public class InquiryService {
                 || TextInputRules.length(description) > TextInputRules.INQUIRY_DETAILS_MAX) {
             throw new IllegalArgumentException("Details are required and must be 10000 characters or fewer");
         }
-        AutoUpdateEligibility eligibility;
-        try {
-            InquiryTriageService.Decision decision =
-                    triageService.evaluate(new InquiryRequest(category, title, description));
-            eligibility = new AutoUpdateEligibility(
-                    decision.eligible(), decision.ruleCategory(), decision.reason());
-        } catch (GeminiService.GeminiServiceException exception) {
-            throw new InquiryServiceException(
-                    exception.getStatus(), "Inquiry triage is temporarily unavailable", exception);
-        }
+        InquiryTriageService.Decision decision =
+                triageService.evaluate(new InquiryRequest(category, title, description));
+        AutoUpdateEligibility eligibility = new AutoUpdateEligibility(
+                decision.eligible(), decision.ruleCategory(), decision.reason());
         UserInquiry inquiry = new UserInquiry();
         inquiry.setSubject(title);
         inquiry.setDetails(description);
@@ -126,9 +120,7 @@ public class InquiryService {
             throw new InquiryServiceException(HttpStatus.SERVICE_UNAVAILABLE, "GitHub issue submission is not configured");
         }
 
-        List<String> labels = eligibility.eligible()
-                ? List.of("user-inquiry", "copilot-auto-update")
-                : List.of("user-inquiry", "needs-owner-approval", "Unupdated");
+        List<String> labels = issueLabels(eligibility.eligible());
         String issueTitle = "[User Inquiry][" + category + "] " + title;
         String issueBody = formatIssueBody(category, title, description, eligibility);
 
@@ -180,6 +172,12 @@ public class InquiryService {
     public AutoUpdateEligibility evaluateAutoUpdateEligibility(InquiryRequest request) {
         InquiryTriageService.Decision decision = triageService.evaluate(request);
         return new AutoUpdateEligibility(decision.eligible(), decision.ruleCategory(), decision.reason());
+    }
+
+    static List<String> issueLabels(boolean eligible) {
+        return eligible
+                ? List.of("user-inquiry", "copilot-auto-update")
+                : List.of("user-inquiry", "needs-owner-approval", "Unupdated");
     }
 
     private String formatIssueBody(
