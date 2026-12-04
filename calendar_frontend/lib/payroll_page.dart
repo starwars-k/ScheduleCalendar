@@ -50,6 +50,7 @@ double calculatePaidWorkShiftHours(
   DailyEvent event, {
   double? linkedJobSalaryAmount,
 }) {
+  if (!event.isPaidJob) return 0;
   final salaryAmount = event.jobId == null
       ? event.shiftSalary ?? 0
       : linkedJobSalaryAmount ?? 0;
@@ -124,6 +125,8 @@ class PayrollPageState extends State<PayrollPage> {
   double _taxRatePercent = 0;
   double _fixedMonthlyDeduction = 0;
   double _payrollTargetAmount = 1000;
+  double _monthlyPayrollTarget = 1000;
+  double _yearlyPayrollTarget = 12000;
   List<PayrollJob> _jobs = [];
   bool _isLoadingJobs = true;
   String? _jobsError;
@@ -182,11 +185,11 @@ class PayrollPageState extends State<PayrollPage> {
         _taxEnabled = settings.taxEnabled;
         _taxRatePercent = settings.taxRatePercent;
         _fixedMonthlyDeduction = settings.fixedMonthlyDeduction;
-        _payrollTargetAmount = settings.payrollTargetAmount;
+        _monthlyPayrollTarget = settings.monthlyPayrollTarget;
+        _yearlyPayrollTarget = settings.yearlyPayrollTarget;
+        _payrollTargetAmount = settings.monthlyPayrollTarget;
         _periodType = _normalizePeriodType(settings.payrollTargetPeriod);
-        _targetController.text = _formatRateInput(
-          settings.payrollTargetAmount,
-        );
+        _targetController.text = _formatRateInput(_targetForPeriod);
         _isLoadingSettings = false;
       });
     } catch (error) {
@@ -209,6 +212,8 @@ class PayrollPageState extends State<PayrollPage> {
   void initState() {
     super.initState();
     _payrollTargetAmount = _isYen ? 50000 : 1000;
+    _monthlyPayrollTarget = _payrollTargetAmount;
+    _yearlyPayrollTarget = _payrollTargetAmount * 12;
     _targetController.text = _formatRateInput(_payrollTargetAmount);
     _loadJobs();
     _loadBonuses();
@@ -508,7 +513,7 @@ class PayrollPageState extends State<PayrollPage> {
 
   double get _unlinkedPayForPeriod => _shiftsForPeriod().fold(
     0.0,
-    (total, event) => total + (event.shiftSalary ?? 0),
+    (total, event) => total + (event.isPaidJob ? (event.shiftSalary ?? 0) : 0),
   );
 
   double get _basePayForPeriod =>
@@ -663,10 +668,10 @@ class PayrollPageState extends State<PayrollPage> {
       _withTax ? _netPayForPeriod : _grossPayForPeriod;
 
   double get _targetForPeriod => switch (_periodType) {
-    'yearly' => _payrollTargetAmount * 12,
+    'yearly' => _yearlyPayrollTarget,
     'daily' =>
-      _payrollTargetAmount / DateTime(_month.year, _month.month + 1, 0).day,
-    _ => _payrollTargetAmount,
+      _monthlyPayrollTarget / DateTime(_month.year, _month.month + 1, 0).day,
+    _ => _monthlyPayrollTarget,
   };
 
   double get _earnedFractionForPeriod {
@@ -733,7 +738,7 @@ class PayrollPageState extends State<PayrollPage> {
     final unlinkedShifts = _pastShiftsForPeriod();
     final unlinkedPay = unlinkedShifts.fold(
       0.0,
-      (total, event) => total + (event.shiftSalary ?? 0),
+      (total, event) => total + (event.isPaidJob ? (event.shiftSalary ?? 0) : 0),
     );
     final earnedShifts = _pastAllShiftsForPeriod();
     final allowancePay = _allowancesForShifts(earnedShifts);
@@ -1598,17 +1603,22 @@ class PayrollPageState extends State<PayrollPage> {
       );
       return;
     }
-    final monthlyTarget = switch (_periodType) {
-      'yearly' => enteredTarget / 12,
-      'daily' => enteredTarget * DateTime(_month.year, _month.month + 1, 0).day,
-      _ => enteredTarget,
-    };
+    final updatedMonthly = _periodType == 'yearly'
+        ? _monthlyPayrollTarget
+        : (_periodTitle == 'daily'
+            ? enteredTarget * DateTime(_month.year, _month.month + 1, 0).day
+            : enteredTarget);
+    final updatedYearly = _periodType == 'yearly'
+        ? enteredTarget
+        : _yearlyPayrollTarget; // Keep the yearly target unchanged if not editing yearly
     try {
       final response = await http.put(
         Uri.parse('${widget.backendBaseUrl}/api/user/settings'),
         headers: _authHeaders,
         body: jsonEncode({
-          'payrollTargetAmount': monthlyTarget,
+          'payrollTargetAmount': updatedMonthly,
+          'monthlyPayrollTarget': updatedMonthly,
+          'yearlyPayrollTarget': updatedYearly,
           'payrollTargetPeriod': _periodType == 'yearly' ? 'YEARLY' : 'MONTHLY',
         }),
       );
@@ -1621,7 +1631,9 @@ class PayrollPageState extends State<PayrollPage> {
       await settings.saveToCache();
       if (!mounted) return;
       setState(() {
-        _payrollTargetAmount = settings.payrollTargetAmount;
+        _monthlyPayrollTarget = settings.monthlyPayrollTarget;
+        _yearlyPayrollTarget = settings.yearlyPayrollTarget;
+        _payrollTargetAmount = settings.monthlyPayrollTarget;
         _periodType = _normalizePeriodType(settings.payrollTargetPeriod);
       });
     } catch (error) {
@@ -1813,26 +1825,13 @@ class PayrollPageState extends State<PayrollPage> {
       if (unlinkedShifts.isNotEmpty) ...[
         tableRow(
           _isJapanese ? '無給の予定' : 'Unpaid Job',
-          hoursLabel(_hours(unlinkedShifts)),
-          _formatMoney(
-            _tablePay(
-              _unlinkedPayForPeriod +
-                  _allowancesForShifts(unlinkedShifts) -
-                  _deductionsForShifts(unlinkedShifts),
-              earned: false,
-            ),
+          hoursLabel(
+            unlinkedShifts
+            .where((event) => !event.isPaidJob)
+            .fold(0.0, (total, event) => total + calculateShiftHours(event)),
           ),
-          _formatMoney(
-            _tablePay(
-              earnedUnlinkedShifts.fold(
-                    0.0,
-                    (total, event) => total + (event.shiftSalary ?? 0),
-                  ) +
-                  _allowancesForShifts(earnedUnlinkedShifts) -
-                  _deductionsForShifts(earnedUnlinkedShifts),
-              earned: true,
-            ),
-          ),
+          _formatMoney(0),
+          _formatMoney(0),
         ),
         Divider(height: 1, color: _appleHairline),
       ],
@@ -2064,7 +2063,7 @@ class PayrollPageState extends State<PayrollPage> {
 
   @override
   Widget build(BuildContext context) {
-    final unlinkedShifts = _shiftsForPeriod();
+    final unlinkedShifts = _shiftsForPeriod().where((event) => !event.isPaidJob).toList();
 
     return Container(
       color: _appleGroupedBg,
