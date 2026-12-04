@@ -52,6 +52,7 @@ class InquiryServiceTest {
 
     @Test
     void categoryFlagsAndAccountSupportExclusionAreApplied() {
+        settings.setAllowUiChange(false);
         var disabledUi = evaluate("UI", "Improve calendar colors", "The calendar color contrast is too low.");
         assertFalse(disabledUi.eligible());
 
@@ -61,6 +62,17 @@ class InquiryServiceTest {
 
         settings.setExcludeAccountSupport(false);
         assertTrue(evaluate("BUG", "Calendar login issue", "I forgot password and cannot sign in.").eligible());
+    }
+
+    @Test
+    void actionableGeneralTodoPerformanceInquiryIsEligibleByDefault() {
+        var result = evaluate(
+                "GENERAL",
+                "Todo page too slow",
+                "The task list takes too long to open and respond.");
+
+        assertTrue(result.eligible());
+        assertEquals("DEFAULT_RULES", result.ruleCategory());
     }
 
     @Test
@@ -115,6 +127,7 @@ class InquiryServiceTest {
         assertEquals("GENERAL", saved.getCategory());
         assertEquals("needs-owner-approval", saved.getTriageLabel());
         assertEquals("OPEN", saved.getStatus());
+        assertEquals("UNUPDATED", saved.getManualStatus());
     }
 
     @Test
@@ -129,6 +142,7 @@ class InquiryServiceTest {
                 org.mockito.ArgumentMatchers.any())).thenReturn(response);
         when(inquiryRepository.saveAndFlush(org.mockito.ArgumentMatchers.any()))
                 .thenAnswer(invocation -> invocation.getArgument(0));
+        GitHubWorkflowDispatcher workflowDispatcher = mock(GitHubWorkflowDispatcher.class);
         InquiryService service = new InquiryService(
                 objectMapper,
                 new InquiryTriageService(
@@ -137,14 +151,16 @@ class InquiryServiceTest {
                         objectMapper),
                 inquiryRepository,
                 "github-token",
-                httpClient);
+                httpClient,
+                workflowDispatcher);
 
         service.submit(new InquiryRequest(
-                "GENERAL", "A calendar question", "How does the calendar setting work?"));
+                "GENERAL", "Calendar page too slow", "The calendar events take too long to render."));
 
         var savedInquiries = org.mockito.ArgumentCaptor.forClass(UserInquiry.class);
         verify(inquiryRepository, org.mockito.Mockito.times(2)).saveAndFlush(savedInquiries.capture());
         assertEquals(321, savedInquiries.getAllValues().get(1).getGithubIssueNumber());
+        verify(workflowDispatcher).dispatchAssignCopilot(321);
         org.mockito.InOrder order = org.mockito.Mockito.inOrder(inquiryRepository, httpClient);
         order.verify(inquiryRepository).saveAndFlush(org.mockito.ArgumentMatchers.any());
         order.verify(httpClient).send(

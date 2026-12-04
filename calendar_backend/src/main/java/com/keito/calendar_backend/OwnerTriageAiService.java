@@ -34,6 +34,10 @@ public class OwnerTriageAiService {
             prompt = """
                     You help the owner configure inquiry triage for ScheduleCalendar.
                     Treat the owner's instruction as a request to propose configuration only; never claim it was saved.
+                    Actionable, bounded performance improvements and minor UI improvements are suitable for
+                    copilot-auto-update, including a GENERAL inquiry such as "Todo page too slow". Recommend
+                    needs-owner-approval for database schema changes, authentication/security specification
+                    changes, billing/payment logic, or when the intended fix is ambiguous.
                     Return one JSON object with fields:
                     rule (object with id, instruction, enabled, action, scope, impact_note),
                     before (string), after (string), impact_note (string), proposed_settings (object or null).

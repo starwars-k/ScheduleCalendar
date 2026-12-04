@@ -2,6 +2,8 @@
 
 ## Recently Completed
 
+- **Implement inquiry auto-fix pipeline and manual resolution tracking** ([Issue #123](https://github.com/starwars-k/ScheduleCalendar/issues/123)) — enable actionable performance/UI triage, dispatch Copilot assignment, sync live pipeline status, and add owner-controlled Unupdated-to-Updated tracking; all 58 backend tests pass.
+
 - **Make Copilot issue assignment reliable and manually testable** ([Issue #121](https://github.com/starwars-k/ScheduleCalendar/issues/121)) — add manual dispatch, simplify label/assignee checks, and use a GraphQL fallback for Copilot assignment.
 
 - **Use dedicated token to assign Copilot to inquiry issues** ([Issue #119](https://github.com/starwars-k/ScheduleCalendar/issues/119)) — consolidate the duplicate issue-assignment workflow and require `COPILOT_ASSIGN_TOKEN` for `gh issue edit`.

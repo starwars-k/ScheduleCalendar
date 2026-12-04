@@ -15,12 +15,12 @@ public class TriageSettings {
     private boolean autoUpdateEnabled = true;
     @Column(name = "allow_bug_report", nullable = false, columnDefinition = "boolean default true")
     private boolean allowBugReport = true;
-    @Column(name = "allow_ui_change", nullable = false, columnDefinition = "boolean default false")
-    private boolean allowUiChange;
+    @Column(name = "allow_ui_change", nullable = false, columnDefinition = "boolean default true")
+    private boolean allowUiChange = true;
     @Column(name = "allow_feature_request", nullable = false, columnDefinition = "boolean default false")
     private boolean allowFeatureRequest;
-    @Column(name = "allow_general_inquiry", nullable = false, columnDefinition = "boolean default false")
-    private boolean allowGeneralInquiry;
+    @Column(name = "allow_general_inquiry", nullable = false, columnDefinition = "boolean default true")
+    private boolean allowGeneralInquiry = true;
     @Column(name = "scope_calendar", nullable = false, columnDefinition = "boolean default true")
     private boolean scopeCalendar = true;
     @Column(name = "scope_todo", nullable = false, columnDefinition = "boolean default true")

@@ -37,6 +37,10 @@ public class UserInquiry {
     @Column(nullable = false, length = 10, columnDefinition = "varchar(10) default 'OPEN'")
     private String status = "OPEN";
 
+    @Column(name = "manual_status", nullable = false, length = 20,
+            columnDefinition = "varchar(20) default 'AUTO_PENDING'")
+    private String manualStatus = "AUTO_PENDING";
+
     @Column(name = "created_at", nullable = false, updatable = false,
             columnDefinition = "timestamp default CURRENT_TIMESTAMP")
     private LocalDateTime createdAt;
@@ -64,6 +68,8 @@ public class UserInquiry {
     public void setGithubIssueNumber(Integer githubIssueNumber) { this.githubIssueNumber = githubIssueNumber; }
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
+    public String getManualStatus() { return manualStatus; }
+    public void setManualStatus(String manualStatus) { this.manualStatus = manualStatus; }
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
 }

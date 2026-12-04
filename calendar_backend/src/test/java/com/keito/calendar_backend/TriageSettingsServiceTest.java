@@ -16,6 +16,14 @@ class TriageSettingsServiceTest {
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     @Test
+    void newTriageSettingsAllowActionableUiAndGeneralInquiriesByDefault() {
+        TriageSettings settings = new TriageSettings();
+
+        assertEquals(true, settings.isAllowUiChange());
+        assertEquals(true, settings.isAllowGeneralInquiry());
+    }
+
+    @Test
     void updateMapsOwnerFrontendCheckboxesToPersistedFlags() throws Exception {
         TriageSettingsRepository repository = mock(TriageSettingsRepository.class);
         when(repository.findById(1)).thenReturn(Optional.empty());
