@@ -28,20 +28,23 @@ public class InquiryService {
     private final String githubToken;
     private final InquiryTriageService triageService;
     private final UserInquiryRepository inquiryRepository;
+    private final GitHubWorkflowDispatcher workflowDispatcher;
 
     @Autowired
     public InquiryService(
             ObjectMapper objectMapper,
             InquiryTriageService triageService,
             UserInquiryRepository inquiryRepository,
-            @Value("${GITHUB_TOKEN:}") String githubToken
+            @Value("${GITHUB_TOKEN:}") String githubToken,
+            GitHubWorkflowDispatcher workflowDispatcher
     ) {
         this(
                 objectMapper,
                 triageService,
                 inquiryRepository,
                 githubToken,
-                HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build());
+                HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build(),
+                workflowDispatcher);
     }
 
     InquiryService(
@@ -51,11 +54,29 @@ public class InquiryService {
             String githubToken,
             HttpClient httpClient
     ) {
+        this(
+                objectMapper,
+                triageService,
+                inquiryRepository,
+                githubToken,
+                httpClient,
+                new GitHubWorkflowDispatcher(objectMapper, githubToken, httpClient));
+    }
+
+    InquiryService(
+            ObjectMapper objectMapper,
+            InquiryTriageService triageService,
+            UserInquiryRepository inquiryRepository,
+            String githubToken,
+            HttpClient httpClient,
+            GitHubWorkflowDispatcher workflowDispatcher
+    ) {
         this.objectMapper = objectMapper;
         this.triageService = triageService;
         this.inquiryRepository = inquiryRepository;
         this.githubToken = githubToken;
         this.httpClient = httpClient;
+        this.workflowDispatcher = workflowDispatcher;
     }
 
     public void submit(InquiryRequest request) {
@@ -98,6 +119,7 @@ public class InquiryService {
         inquiry.setTriageLabel(eligibility.eligible() ? "copilot-auto-update" : "needs-owner-approval");
         inquiry.setTriageReason(eligibility.reason());
         inquiry.setStatus("OPEN");
+        inquiry.setManualStatus(eligibility.eligible() ? "AUTO_PENDING" : "UNUPDATED");
         inquiryRepository.saveAndFlush(inquiry);
 
         if (githubToken == null || githubToken.isBlank()) {
@@ -106,7 +128,7 @@ public class InquiryService {
 
         List<String> labels = eligibility.eligible()
                 ? List.of("user-inquiry", "copilot-auto-update")
-                : List.of("user-inquiry", "needs-owner-approval");
+                : List.of("user-inquiry", "needs-owner-approval", "Unupdated");
         String issueTitle = "[User Inquiry][" + category + "] " + title;
         String issueBody = formatIssueBody(category, title, description, eligibility);
 
@@ -144,6 +166,9 @@ public class InquiryService {
             }
             inquiry.setGithubIssueNumber(issueNumber);
             inquiryRepository.saveAndFlush(inquiry);
+            if (eligibility.eligible()) {
+                workflowDispatcher.dispatchAssignCopilot(issueNumber);
+            }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new InquiryServiceException(HttpStatus.BAD_GATEWAY, "GitHub issue submission was interrupted", e);

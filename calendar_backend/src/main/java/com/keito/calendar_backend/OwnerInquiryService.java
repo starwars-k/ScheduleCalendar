@@ -32,18 +32,21 @@ public class OwnerInquiryService {
     private final String githubToken;
     private final HttpClient httpClient;
     private final UserInquiryRepository inquiryRepository;
+    private final GitHubWorkflowDispatcher workflowDispatcher;
 
     @Autowired
     public OwnerInquiryService(
             ObjectMapper objectMapper,
             UserInquiryRepository inquiryRepository,
-            @Value("${GITHUB_TOKEN:}") String githubToken
+            @Value("${GITHUB_TOKEN:}") String githubToken,
+            GitHubWorkflowDispatcher workflowDispatcher
     ) {
         this(
                 objectMapper,
                 inquiryRepository,
                 githubToken,
-                HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build());
+                HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build(),
+                workflowDispatcher);
     }
 
     OwnerInquiryService(
@@ -52,20 +55,38 @@ public class OwnerInquiryService {
             String githubToken,
             HttpClient httpClient
     ) {
+        this(
+                objectMapper,
+                inquiryRepository,
+                githubToken,
+                httpClient,
+                new GitHubWorkflowDispatcher(objectMapper, githubToken, httpClient));
+    }
+
+    OwnerInquiryService(
+            ObjectMapper objectMapper,
+            UserInquiryRepository inquiryRepository,
+            String githubToken,
+            HttpClient httpClient,
+            GitHubWorkflowDispatcher workflowDispatcher
+    ) {
         this.objectMapper = objectMapper;
         this.inquiryRepository = inquiryRepository;
         this.githubToken = githubToken == null ? "" : githubToken.trim();
         this.httpClient = httpClient;
+        this.workflowDispatcher = workflowDispatcher;
     }
 
     public List<Map<String, Object>> listInquiries() {
         List<Map<String, Object>> inquiries = new ArrayList<>();
         Map<Integer, Map<String, Object>> byIssueNumber = new HashMap<>();
+        Map<Integer, UserInquiry> persistedByIssueNumber = new HashMap<>();
         for (UserInquiry record : inquiryRepository.findAllByOrderByCreatedAtDesc()) {
             Map<String, Object> inquiry = toInquiry(record);
             inquiries.add(inquiry);
             if (record.getGithubIssueNumber() != null) {
                 byIssueNumber.put(record.getGithubIssueNumber(), inquiry);
+                persistedByIssueNumber.put(record.getGithubIssueNumber(), record);
             }
         }
         for (int page = 1; ; page++) {
@@ -79,10 +100,12 @@ public class OwnerInquiryService {
                 int issueNumber = issue.path("number").asInt();
                 Map<String, Object> record = byIssueNumber.get(issueNumber);
                 if (record == null) {
-                    inquiries.add(toInquiry(issue));
+                    record = toInquiry(issue);
+                    inquiries.add(record);
                 } else {
                     mergeLiveIssue(record, issue);
                 }
+                synchronizeCopilotPipeline(issue, persistedByIssueNumber.get(issueNumber), record);
             }
             if (issues.size() < 100) {
                 inquiries.sort(Comparator.comparing(
@@ -108,14 +131,17 @@ public class OwnerInquiryService {
                     "POST", objectMapper.createObjectNode().putArray("labels").add("copilot-auto-update"));
         }
         if (hasLabel(issue, "needs-owner-approval")) {
-            String encodedLabel = URLEncoder.encode("needs-owner-approval", StandardCharsets.UTF_8);
-            requestJson(URI.create(ISSUES_ENDPOINT + "/" + issueNumber + "/labels/" + encodedLabel),
-                    "DELETE", null);
+            removeLabel(issueNumber, "needs-owner-approval");
+        }
+        if (hasLabel(issue, "Unupdated")) {
+            removeLabel(issueNumber, "Unupdated");
         }
         inquiryRepository.findByGithubIssueNumber(issueNumber).ifPresent(record -> {
             record.setTriageLabel("copilot-auto-update");
+            record.setManualStatus("AUTO_PENDING");
             inquiryRepository.saveAndFlush(record);
         });
+        workflowDispatcher.dispatchAssignCopilot(issueNumber);
         JsonNode updated = requestJson(URI.create(ISSUES_ENDPOINT + "/" + issueNumber), "GET", null);
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("success", true);
@@ -124,11 +150,72 @@ public class OwnerInquiryService {
         return result;
     }
 
+    public Map<String, Object> markUpdated(String idOrIssueNumber) {
+        long value;
+        try {
+            value = Long.parseLong(idOrIssueNumber);
+        } catch (NumberFormatException exception) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Inquiry id or issue number must be numeric");
+        }
+        if (value < 1) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Inquiry id or issue number must be positive");
+        }
+
+        UserInquiry record = value <= Integer.MAX_VALUE
+                ? inquiryRepository.findByGithubIssueNumber((int) value)
+                        .orElseGet(() -> inquiryRepository.findById(value).orElse(null))
+                : inquiryRepository.findById(value).orElse(null);
+        if (record == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "User inquiry was not found");
+        }
+
+        JsonNode issue = null;
+        Integer issueNumber = record.getGithubIssueNumber();
+        if (issueNumber != null) {
+            issue = requestJson(URI.create(ISSUES_ENDPOINT + "/" + issueNumber), "GET", null);
+            if (hasLabel(issue, "Unupdated")) removeLabel(issueNumber, "Unupdated");
+            if (hasLabel(issue, "needs-owner-approval")) removeLabel(issueNumber, "needs-owner-approval");
+            if (!hasLabel(issue, "Updated")) {
+                requestJson(
+                        URI.create(ISSUES_ENDPOINT + "/" + issueNumber + "/labels"),
+                        "POST",
+                        objectMapper.createObjectNode().putArray("labels").add("Updated"));
+            }
+            if (!"closed".equalsIgnoreCase(issue.path("state").asText())) {
+                requestJson(
+                        URI.create(ISSUES_ENDPOINT + "/" + issueNumber),
+                        "PATCH",
+                        objectMapper.createObjectNode().put("state", "closed"));
+            }
+        }
+
+        record.setManualStatus("UPDATED");
+        record.setStatus("CLOSED");
+        inquiryRepository.saveAndFlush(record);
+
+        Map<String, Object> result = toInquiry(record);
+        result.put("success", true);
+        List<String> labels = issue == null
+                ? new ArrayList<>()
+                : labelNames(issue);
+        labels.remove("Unupdated");
+        labels.remove("needs-owner-approval");
+        if (!labels.contains("Updated")) labels.add("Updated");
+        result.put("labels", labels);
+        result.put("label", "Updated");
+        result.put("state", "closed");
+        return result;
+    }
+
     private static Map<String, Object> toInquiry(UserInquiry record) {
         String createdAt = record.getCreatedAt() == null
                 ? ""
                 : record.getCreatedAt().format(DateTimeFormatter.ISO_LOCAL_DATE_TIME);
-        List<String> labels = new ArrayList<>(List.of("user-inquiry", record.getTriageLabel()));
+        List<String> labels = new ArrayList<>(List.of("user-inquiry"));
+        String triageLabel = "UPDATED".equals(record.getManualStatus()) ? null : record.getTriageLabel();
+        if (triageLabel != null) labels.add(triageLabel);
+        if ("UNUPDATED".equals(record.getManualStatus())) labels.add("Unupdated");
+        if ("UPDATED".equals(record.getManualStatus())) labels.add("Updated");
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("number", record.getGithubIssueNumber());
         result.put("github_issue_number", record.getGithubIssueNumber());
@@ -138,14 +225,16 @@ public class OwnerInquiryService {
         result.put("description", record.getDetails());
         result.put("body", record.getDetails());
         result.put("category", displayCategory(record.getCategory()));
-        result.put("triage_label", record.getTriageLabel());
+        result.put("triage_label", triageLabel);
         result.put("triage_reason", record.getTriageReason());
         result.put("status", record.getStatus());
         result.put("state", record.getStatus().toLowerCase(java.util.Locale.ROOT));
+        result.put("manual_status", record.getManualStatus());
+        result.put("pipeline_status", record.getManualStatus());
         result.put("created_at", createdAt);
         result.put("updated_at", createdAt);
         result.put("labels", labels);
-        result.put("label", record.getTriageLabel());
+        result.put("label", "UPDATED".equals(record.getManualStatus()) ? "Updated" : record.getTriageLabel());
         return result;
     }
 
@@ -161,7 +250,103 @@ public class OwnerInquiryService {
         record.put("body", issue.path("body").asText(""));
         record.put("labels", labels);
         record.put("label", triageLabel);
-        if (triageLabel != null) record.put("triage_label", triageLabel);
+        record.put("triage_label", triageLabel);
+        String manualStatus = manualStatusFromLabels(labels);
+        if (manualStatus != null) {
+            record.put("manual_status", manualStatus);
+            record.put("pipeline_status", manualStatus);
+        }
+    }
+
+    private void synchronizeCopilotPipeline(
+            JsonNode issue,
+            UserInquiry persisted,
+            Map<String, Object> response
+    ) {
+        if (!hasLabel(issue, "copilot-auto-update")) return;
+        int issueNumber = issue.path("number").asInt();
+        String pipelineStatus;
+        if (hasLabel(issue, "Updated")) {
+            pipelineStatus = "UPDATED";
+        } else if (hasMergedPrIntoMain(issueNumber)) {
+            pipelineStatus = "UPDATED";
+            if (hasLabel(issue, "Unupdated")) removeLabel(issueNumber, "Unupdated");
+            if (hasLabel(issue, "needs-owner-approval")) removeLabel(issueNumber, "needs-owner-approval");
+            if (!hasLabel(issue, "Updated")) {
+                requestJson(
+                        URI.create(ISSUES_ENDPOINT + "/" + issueNumber + "/labels"),
+                        "POST",
+                        objectMapper.createObjectNode().putArray("labels").add("Updated"));
+            }
+            response.put("labels", mergedLabels(issue));
+            response.put("label", "Updated");
+        } else if (hasCopilotAssignee(issue)) {
+            pipelineStatus = "AI_UPDATING";
+        } else {
+            pipelineStatus = "AUTO_PENDING";
+        }
+
+        if (persisted != null && !pipelineStatus.equals(persisted.getManualStatus())) {
+            persisted.setManualStatus(pipelineStatus);
+            inquiryRepository.saveAndFlush(persisted);
+        }
+        response.put("manual_status", pipelineStatus);
+        response.put("pipeline_status", pipelineStatus);
+    }
+
+    private boolean hasMergedPrIntoMain(int issueNumber) {
+        JsonNode timeline = requestJson(
+                URI.create(ISSUES_ENDPOINT + "/" + issueNumber + "/timeline"), "GET", null);
+        if (!timeline.isArray()) {
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "GitHub returned an invalid issue timeline");
+        }
+        for (JsonNode event : timeline) {
+            JsonNode sourceIssue = event.path("source").path("issue");
+            if (!sourceIssue.has("pull_request")) continue;
+            int pullRequestNumber = sourceIssue.path("number").asInt();
+            if (pullRequestNumber < 1) continue;
+            JsonNode pullRequest = requestJson(
+                    URI.create("https://api.github.com/repos/starwars-k/ScheduleCalendar/pulls/"
+                            + pullRequestNumber),
+                    "GET",
+                    null);
+            if (pullRequest.path("merged").asBoolean()
+                    && "main".equals(pullRequest.path("base").path("ref").asText())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean hasCopilotAssignee(JsonNode issue) {
+        for (JsonNode assignee : issue.path("assignees")) {
+            String login = assignee.path("login").asText("").toLowerCase(java.util.Locale.ROOT);
+            if ("copilot-swe-agent[bot]".equals(login) || login.contains("copilot")) return true;
+        }
+        return false;
+    }
+
+    private static String manualStatusFromLabels(List<String> labels) {
+        if (labels.contains("Updated")) return "UPDATED";
+        if (labels.contains("Unupdated") || labels.contains("needs-owner-approval")) return "UNUPDATED";
+        if (labels.contains("copilot-auto-update")) return "AUTO_PENDING";
+        return null;
+    }
+
+    private static List<String> mergedLabels(JsonNode issue) {
+        List<String> labels = labelNames(issue);
+        labels.remove("Unupdated");
+        labels.remove("needs-owner-approval");
+        if (!labels.contains("Updated")) labels.add("Updated");
+        return labels;
+    }
+
+    private void removeLabel(int issueNumber, String label) {
+        String encodedLabel = URLEncoder.encode(label, StandardCharsets.UTF_8);
+        requestJson(
+                URI.create(ISSUES_ENDPOINT + "/" + issueNumber + "/labels/" + encodedLabel),
+                "DELETE",
+                null);
     }
 
     private JsonNode requestJson(URI uri, String method, JsonNode payload) {
@@ -181,6 +366,8 @@ public class OwnerInquiryService {
                 builder.GET();
             } else if ("DELETE".equals(method)) {
                 builder.DELETE();
+            } else if ("PATCH".equals(method)) {
+                builder.method("PATCH", HttpRequest.BodyPublishers.ofString(objectMapper.writeValueAsString(payload)));
             } else {
                 builder.POST(HttpRequest.BodyPublishers.ofString(objectMapper.writeValueAsString(payload)));
             }
@@ -236,6 +423,11 @@ public class OwnerInquiryService {
         result.put("updated_at", issue.path("updated_at").asText(""));
         result.put("labels", labels);
         result.put("label", primaryLabel);
+        String manualStatus = manualStatusFromLabels(labels);
+        if (manualStatus != null) {
+            result.put("manual_status", manualStatus);
+            result.put("pipeline_status", manualStatus);
+        }
         return result;
     }
 

@@ -42,9 +42,14 @@ public class OwnerController {
         return Map.of("inquiries", inquiryService.listInquiries());
     }
 
-    @PostMapping("/inquiries/{issueNumber}/approve")
-    public Map<String, Object> approveInquiry(@PathVariable int issueNumber) {
-        return inquiryService.approve(issueNumber);
+    @PostMapping("/inquiries/{idOrIssueNumber}/approve")
+    public Map<String, Object> approveInquiry(@PathVariable int idOrIssueNumber) {
+        return inquiryService.approve(idOrIssueNumber);
+    }
+
+    @PostMapping("/inquiries/{idOrIssueNumber}/mark-updated")
+    public Map<String, Object> markInquiryUpdated(@PathVariable String idOrIssueNumber) {
+        return inquiryService.markUpdated(idOrIssueNumber);
     }
 
     @GetMapping("/triage-settings")
