@@ -1,0 +1,66 @@
+name: Assign Copilot on issue label
+
+on:
+  issues:
+    types: [labeled, opened]
+
+permissions:
+  issues: write
+  contents: read
+
+jobs:
+  assign-copilot:
+    if: >-
+      (
+        (github.event.action == 'labeled' && github.event.label.name == 'copilot-auto-update') ||
+        (github.event.action == 'opened' && contains(github.event.issue.labels.*.name, 'copilot-auto-update'))
+      ) &&
+      !contains(github.event.issue.assignees.*.login, 'copilot-swe-agent[bot]') &&
+      !contains(github.event.issue.assignees.*.login, 'Copilot')
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.COPILOT_ASSIGN_TOKEN || secrets.GITHUB_TOKEN }}
+      OWNER: ${{ github.repository_owner }}
+      REPOSITORY: ${{ github.event.repository.name }}
+      ISSUE_NUMBER: ${{ github.event.issue.number }}
+    steps:
+      - name: Assign Copilot coding agent
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          if response="$(gh api graphql \
+            -f query='query($owner: String!, $name: String!, $issue_number: Int!) {
+              repository(owner: $owner, name: $name) {
+                issue(number: $issue_number) { id }
+                suggestedActors(capabilities: [CAN_BE_ASSIGNED], first: 100) {
+                  nodes {
+                    login
+                    ... on User { id }
+                    ... on Bot { id }
+                  }
+                }
+              }
+            }' \
+            -F owner="$OWNER" \
+            -F name="$REPOSITORY" \
+            -F issue_number="$ISSUE_NUMBER")"; then
+            issue_id="$(jq -r '.data.repository.issue.id // empty' <<<"$response")"
+            actor_id="$(jq -r '[.data.repository.suggestedActors.nodes[] | select(.login == "copilot-swe-agent" or .login == "copilot-swe-agent[bot]")][0].id // empty' <<<"$response")"
+
+            if [[ -n "$issue_id" && -n "$actor_id" ]] &&
+              gh api graphql \
+                -f query='mutation($issue_id: ID!, $actor_ids: [ID!]!) {
+                  addAssigneesToAssignable(input: {assignableId: $issue_id, assigneeIds: $actor_ids}) {
+                    clientMutationId
+                  }
+                }' \
+                -F issue_id="$issue_id" \
+                -F "actor_ids[]=$actor_id"; then
+              exit 0
+            fi
+          fi
+
+          echo "GraphQL assignment unavailable; falling back to the REST assignee endpoint." >&2
+          gh api "repos/$OWNER/$REPOSITORY/issues/$ISSUE_NUMBER/assignees" \
+            -f "assignees[]=copilot-swe-agent[bot]"

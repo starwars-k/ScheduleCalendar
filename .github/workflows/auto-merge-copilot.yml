@@ -2,7 +2,7 @@ name: Build and auto-merge Copilot pull requests
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened]
+    types: [opened, synchronize, reopened, ready_for_review]
     branches:
       - main
 
@@ -13,6 +13,7 @@ permissions:
 jobs:
   build-and-merge:
     if: >-
+      github.event.pull_request.draft == false &&
       github.event.pull_request.head.repo.full_name == github.repository &&
       (
         startsWith(github.head_ref, 'copilot/') ||
@@ -40,17 +41,15 @@ jobs:
         working-directory: calendar_frontend
         run: flutter build web --release --base-href "/ScheduleCalendar/"
 
-      - name: Mark draft as ready
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          PR_URL: ${{ github.event.pull_request.html_url }}
-        run: |
-          if gh pr view "$PR_URL" --json isDraft --jq '.isDraft' | grep -q true; then
-            gh pr ready "$PR_URL"
-          fi
-
       - name: Merge pull request
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR_URL: ${{ github.event.pull_request.html_url }}
-        run: gh pr merge "$PR_URL" --squash --delete-branch
+        run: |
+          set -euo pipefail
+          is_draft="$(gh pr view "$PR_URL" --json isDraft --jq '.isDraft')"
+          if [[ "$is_draft" != "false" ]]; then
+            echo "Refusing to merge a draft pull request." >&2
+            exit 1
+          fi
+          gh pr merge "$PR_URL" --squash --delete-branch
