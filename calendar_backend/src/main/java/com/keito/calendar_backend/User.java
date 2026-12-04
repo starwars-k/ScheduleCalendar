@@ -58,6 +58,12 @@ public class User {
     @Column(name = "payroll_target_amount")
     private Double payrollTargetAmount = 1000.0;
 
+    @Column(name = "monthly_payroll_target")
+    private Double monthlyPayrollTarget;
+
+    @Column(name = "yearly_payroll_target")
+    private Double yearlyPayrollTarget;
+
     @Column(name = "payroll_target_period", nullable = false, length = 10,
             columnDefinition = "varchar(10) default 'MONTHLY'")
     private String payrollTargetPeriod = "MONTHLY";
@@ -148,6 +154,24 @@ public class User {
     }
     public void setPayrollTargetAmount(double payrollTargetAmount) {
         this.payrollTargetAmount = payrollTargetAmount;
+    }
+
+    public double getMonthlyPayrollTarget() {
+        return monthlyPayrollTarget != null
+                ? monthlyPayrollTarget
+                : getPayrollTargetAmount();
+    }
+    public void setMonthlyPayrollTarget(double monthlyPayrollTarget) {
+        this.monthlyPayrollTarget = monthlyPayrollTarget;
+    }
+
+    public double getYearlyPayrollTarget() {
+        return yearlyPayrollTarget != null
+                ? yearlyPayrollTarget
+                : getMonthlyPayrollTarget() * 12.0;
+    }
+    public void setYearlyPayrollTarget(double yearlyPayrollTarget) {
+        this.yearlyPayrollTarget = yearlyPayrollTarget;
     }
 
     public String getPayrollTargetPeriod() {

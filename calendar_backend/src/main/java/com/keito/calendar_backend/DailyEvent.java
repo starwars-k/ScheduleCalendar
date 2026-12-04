@@ -64,6 +64,9 @@ public class DailyEvent {
     private String seriesId;
     @Column(name = "job_id")
     private Long jobId;
+    @JsonProperty ("isPaidJob")
+    @Column(name = "is_paid_job", nullable = false, columnDefinition = "boolean default true")
+    private boolean isPaidJob = true;
     @Column(name = "break_minutes", columnDefinition = "integer default 0")
     private Integer breakMinutes = 0;
     @Column(name = "deduction_amount", columnDefinition = "double precision default 0")
@@ -178,6 +181,9 @@ public class DailyEvent {
 
     public Long getJobId() { return jobId; }
     public void setJobId(Long jobId) { this.jobId = jobId; }
+
+    public boolean getIsPaidJob() { return isPaidJob; }
+    public void setIsPaidJob(boolean isPaidJob) { this.isPaidJob = isPaidJob; }
 
     public Integer getBreakMinutes() { return breakMinutes != null ? breakMinutes : 0; }
     public void setBreakMinutes(Integer breakMinutes) { this.breakMinutes = breakMinutes != null ? breakMinutes : 0; }

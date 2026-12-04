@@ -203,6 +203,7 @@ public class EventController {
                 occurrence.setRepeatEndOn(latest.getRepeatEndOn());
                 occurrence.setSeriesId(entry.getKey());
                 occurrence.setJobId(latest.getJobId());
+                occurrence.setIsPaidJob(latest.getIsPaidJob());
                 copyShiftPayrollFields(latest, occurrence);
                 occurrence.setIsNotificationEnabled(latest.getIsNotificationEnabled());
                 occurrence.setNotificationMinutesBefore(latest.getNotificationMinutesBefore());
@@ -586,9 +587,18 @@ public class EventController {
     }
 
     private void normalizeShiftSalary(DailyEvent event) {
-        if (!"Job".equals(event.getEventType())
-                || event.getJobId() != null
-                || event.getIsTodo()) {
+        if (!"Job".equals(event.getEventType()) || event.getIsTodo()) {
+            event.setIsPaidJob(false);
+            event.setJobId(null);
+            event.setShiftSalary(null);
+            return;
+        }
+        if (!event.getIsPaidJob()) {
+            event.setJobId(null);
+            event.setShiftSalary(null);
+            return;
+        }
+        if (event.getJobId() != null) {
             event.setShiftSalary(null);
         }
     }
@@ -722,6 +732,7 @@ public class EventController {
             occurrence.setRepeatEndOn(toUtc(event.getRepeatEndOn(), startZone));
             occurrence.setSeriesId(seriesId);
             occurrence.setJobId(event.getJobId());
+            occurrence.setIsPaidJob(event.getIsPaidJob());
             copyShiftPayrollFields(event, occurrence);
             occurrence.setIsNotificationEnabled(Boolean.TRUE.equals(event.getIsNotificationEnabled()));
             occurrence.setNotificationMinutesBefore(event.getNotificationMinutesBefore());
@@ -803,6 +814,7 @@ public class EventController {
         existing.setRepeatDays(updatedEvent.getRepeatDays());
         copyCustomRepeatFields(updatedEvent, existing);
         existing.setJobId(updatedEvent.getJobId());
+        existing.setIsPaidJob(updatedEvent.getIsPaidJob());
         copyShiftPayrollFields(updatedEvent, existing);
 
         if (Boolean.TRUE.equals(updatedEvent.getIsTodo())) {
@@ -935,6 +947,7 @@ public class EventController {
             occurrence.setRepeatEndOn(toUtc(updatedEvent.getRepeatEndOn(), startZone));
             occurrence.setSeriesId(seriesId);
             occurrence.setJobId(updatedEvent.getJobId());
+            occurrence.setIsPaidJob(updatedEvent.getIsPaidJob());
             copyShiftPayrollFields(updatedEvent, occurrence);
             occurrence.setIsNotificationEnabled(Boolean.TRUE.equals(updatedEvent.getIsNotificationEnabled()));
             occurrence.setNotificationMinutesBefore(updatedEvent.getNotificationMinutesBefore());

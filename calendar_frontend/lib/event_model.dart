@@ -38,6 +38,7 @@ class DailyEvent {
   final bool? endOn;
   final DateTime? repeatEndOn;
   final String? seriesId;
+  final bool isPaidJob;
   final int? jobId;
   final int breakMinutes;
   final double deductionAmount;
@@ -75,6 +76,7 @@ class DailyEvent {
     this.repeatEndOn,
     this.endOn,
     this.seriesId,
+    this.isPaidJob = true,
     this.jobId,
     this.breakMinutes = 0,
     this.deductionAmount = 0,
@@ -150,6 +152,7 @@ class DailyEvent {
           : null,
       endOn: json['endOn'] ?? false,
       seriesId: json['seriesId']?.toString(),
+      isPaidJob: json['isPaidJob'] is bool ? json['isPaidJob'] as bool : true,
       jobId: json['jobId'] is int
           ? json['jobId'] as int
           : int.tryParse(json['jobId']?.toString() ?? ''),
@@ -327,6 +330,7 @@ class DailyEvent {
     'repeatEndOn': repeatEndOn?.toIso8601String(),
     'endOn': endOn,
     'seriesId': seriesId,
+    'isPaidJob': isPaidJob,
     'jobId': jobId,
     'breakMinutes': breakMinutes,
     'deductionAmount': deductionAmount,

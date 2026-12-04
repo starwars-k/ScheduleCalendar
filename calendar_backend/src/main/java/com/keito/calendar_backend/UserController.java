@@ -60,6 +60,8 @@ public class UserController {
         res.put("fixedMonthlyDeduction", user.getFixedMonthlyDeduction());
         res.put("payrollTargetAmount", user.getPayrollTargetAmount());
         res.put("payrollTargetPeriod", user.getPayrollTargetPeriod());
+        res.put("monthlyPayrollTarget", user.getMonthlyPayrollTarget());
+        res.put("yearlyPayrollTarget", user.getYearlyPayrollTarget());
         res.put("setupComplete", user.isSetupComplete());
         return res;
     }
@@ -150,6 +152,30 @@ public class UserController {
         }
         if (payrollTargetAmount != null) {
             user.setPayrollTargetAmount(payrollTargetAmount);
+        }
+        boolean hasMonthlyKey = request.containsKey("monthlyPayrollTarget");
+        boolean hasYearlyKey = request.containsKey("yearlyPayrollTarget");
+        Double monthlyTarget = readNonNegativeNumber(request, "monthlyPayrollTarget");
+        Double yearlyTarget = readNonNegativeNumber(request, "yearlyPayrollTarget");
+        if (hasMonthlyKey && request.get("monthlyPayrollTarget") != null && monthlyTarget == null) {
+            return ResponseEntity.badRequest().body(Map.of("error", "monthlyPayrollTarget must be zero or greater"));
+        }
+        if (hasYearlyKey && request.get("yearlyPayrollTarget") != null && yearlyTarget == null) {
+            return ResponseEntity.badRequest().body(Map.of("error", "yearlyPayrollTarget must be zero or greater"));
+        }
+        if (hasMonthlyKey || hasYearlyKey) {
+            if (monthlyTarget != null && yearlyTarget == null) {
+                yearlyTarget = monthlyTarget * 12.0;
+            } else if (yearlyTarget != null && monthlyTarget == null) {
+                monthlyTarget = yearlyTarget / 12.0;
+            }
+            if (monthlyTarget != null) {
+                user.setMonthlyPayrollTarget(monthlyTarget);
+                user.setPayrollTargetAmount(monthlyTarget);
+            }
+            if (yearlyTarget != null) {
+                user.setYearlyPayrollTarget(yearlyTarget);
+            }
         }
         if (request.containsKey("payrollTargetPeriod")) {
             String payrollTargetPeriod = request.get("payrollTargetPeriod") instanceof String value

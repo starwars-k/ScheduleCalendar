@@ -30,6 +30,8 @@ class UserAppSettings {
   final double taxRatePercent;
   final double fixedMonthlyDeduction;
   final double payrollTargetAmount;
+  final double monthlyPayrollTarget;
+  final double yearlyPayrollTarget;
   final String payrollTargetPeriod;
   final bool setupComplete;
 
@@ -47,12 +49,17 @@ class UserAppSettings {
     this.taxRatePercent = 0,
     this.fixedMonthlyDeduction = 0,
     this.payrollTargetAmount = 1000,
+    this.monthlyPayrollTarget = 1000,
+    this.yearlyPayrollTarget = 12000,
     this.payrollTargetPeriod = 'MONTHLY',
     this.setupComplete = false,
   });
 
   factory UserAppSettings.fromJson(Map<String, dynamic> json) {
     final currency = (json['currency'] as String?)?.isNotEmpty == true ? json['currency'] as String : 'USD';
+    final legacyTarget = (json['payrollTargetAmount'] as num?)?.toDouble() ?? (currency == 'JPY' ? 50000 : 1000);
+    final monthlyTarget = (json['monthlyPayrollTarget'] as num?)?.toDouble()?? legacyTarget;
+    final yearlyTarget = (json['yearlyPayrollTarget'] as num?)?.toDouble() ?? (monthlyTarget * 12);
     return UserAppSettings(
       timezone: json['timezone']?.toString() ?? 'America/Chicago',
       language: json['language']?.toString() ?? 'en',
@@ -66,7 +73,9 @@ class UserAppSettings {
       taxEnabled: json['taxEnabled'] as bool? ?? true,
       taxRatePercent: (json['taxRatePercent'] as num?)?.toDouble() ?? (currency == 'JPY' ? 10.21 : 0),
       fixedMonthlyDeduction: (json['fixedMonthlyDeduction'] as num?)?.toDouble() ?? 0,
-      payrollTargetAmount: (json['payrollTargetAmount'] as num?)?.toDouble() ?? (currency == 'JPY' ? 50000 : 1000),
+      payrollTargetAmount: legacyTarget,
+      monthlyPayrollTarget: monthlyTarget,
+      yearlyPayrollTarget: yearlyTarget,
       payrollTargetPeriod:
           json['payrollTargetPeriod']?.toString() == 'YEARLY'
               ? 'YEARLY'
@@ -89,6 +98,8 @@ class UserAppSettings {
     'taxRatePercent': taxRatePercent,
     'fixedMonthlyDeduction': fixedMonthlyDeduction,
     'payrollTargetAmount': payrollTargetAmount,
+    'monthlyPayrollTarget': monthlyPayrollTarget,
+    'yearlyPayrollTarget': yearlyPayrollTarget,
     'payrollTargetPeriod': payrollTargetPeriod,
     'setupComplete': setupComplete,
   };
@@ -107,6 +118,8 @@ class UserAppSettings {
     double? taxRatePercent,
     double? fixedMonthlyDeduction,
     double? payrollTargetAmount,
+    double? monthlyPayrollTarget,
+    double? yearlyPayrollTarget,
     String? payrollTargetPeriod,
     bool? setupComplete,
   }) {
@@ -122,6 +135,16 @@ class UserAppSettings {
         (currencyChanged && this.payrollTargetAmount == (this.currency == 'JPY' ? 50000 : 1000)
             ? (nextCurrency == 'JPY' ? 50000 : 1000)
             : this.payrollTargetAmount);
+    final nextMonthlyTarget =
+        monthlyPayrollTarget ??
+        (currencyChanged && this.monthlyPayrollTarget == (this.currency == 'JPY' ? 50000 : 1000)
+            ? (nextCurrency == 'JPY' ? 50000 : 1000)
+            : this.monthlyPayrollTarget);
+    final nextYearlyTarget =
+        yearlyPayrollTarget ??
+        (currencyChanged && this.yearlyPayrollTarget == (this.currency == 'JPY' ? 600000 : 12000)
+            ? (nextCurrency == 'JPY' ? 600000 : 12000)
+            : this.yearlyPayrollTarget);
     return UserAppSettings(
       timezone: timezone ?? this.timezone,
       language: language ?? this.language,
@@ -136,6 +159,8 @@ class UserAppSettings {
       taxRatePercent: nextTaxRate,
       fixedMonthlyDeduction: fixedMonthlyDeduction ?? this.fixedMonthlyDeduction,
       payrollTargetAmount: nextTarget,
+      monthlyPayrollTarget: nextMonthlyTarget,
+      yearlyPayrollTarget: nextYearlyTarget,
       payrollTargetPeriod: payrollTargetPeriod ?? this.payrollTargetPeriod,
       setupComplete: setupComplete ?? this.setupComplete,
     );

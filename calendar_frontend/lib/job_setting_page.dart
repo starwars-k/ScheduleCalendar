@@ -37,13 +37,13 @@ class _JobSettingPageState extends State<JobSettingPage> {
 
   final _taxRateController = TextEditingController();
   final _deductionController = TextEditingController();
-  final _targetController = TextEditingController();
+  final _monthlyTargetController = TextEditingController();
+  final _yearlyTargetController = TextEditingController();
   List<PayrollJob> _jobs = [];
   List<PayrollBonus> _bonuses = [];
   bool _isLoading = true;
   bool _taxEnabled = true;
   bool _isSavingTax = false;
-  String _targetPeriod = 'MONTHLY';
   String? _loadError;
 
   bool get _ja => widget.isJapanese;
@@ -65,7 +65,8 @@ class _JobSettingPageState extends State<JobSettingPage> {
   void dispose() {
     _taxRateController.dispose();
     _deductionController.dispose();
-    _targetController.dispose();
+    _monthlyTargetController.dispose();
+    _yearlyTargetController.dispose();
     super.dispose();
   }
 
@@ -112,14 +113,11 @@ class _JobSettingPageState extends State<JobSettingPage> {
         _jobs = jobs;
         _bonuses = bonuses;
         _taxEnabled = settings.taxEnabled;
-        _targetPeriod = settings.payrollTargetPeriod;
         _taxRateController.text = settings.taxRatePercent.toStringAsFixed(2);
         _deductionController.text = settings.fixedMonthlyDeduction
             .toStringAsFixed(_yen ? 0 : 2);
-        _targetController.text = (settings.payrollTargetPeriod == 'YEARLY'
-                ? settings.payrollTargetAmount * 12
-                : settings.payrollTargetAmount)
-            .toStringAsFixed(_yen ? 0 : 2);
+        _monthlyTargetController.text = settings.monthlyPayrollTarget.toStringAsFixed(_yen ? 0 : 2);
+        _yearlyTargetController.text = settings.yearlyPayrollTarget.toStringAsFixed(_yen ? 0 : 2);
         _isLoading = false;
       });
     } catch (error) {
@@ -565,7 +563,10 @@ class _JobSettingPageState extends State<JobSettingPage> {
   Future<void> _saveTaxSettings() async {
     final taxRate = double.tryParse(_taxRateController.text.trim());
     final deduction = double.tryParse(_deductionController.text.trim());
-    final target = double.tryParse(_targetController.text.trim());
+    final monthlyText = _monthlyTargetController.text.trim();
+    final yearlyText = _yearlyTargetController.text.trim();
+    final parsedMonthly = monthlyText.isEmpty ? null : double.tryParse(monthlyText);
+    final parsedYearly = yearlyText.isEmpty ? null : double.tryParse(yearlyText);
     if (taxRate == null ||
         !taxRate.isFinite ||
         taxRate < 0 ||
@@ -573,16 +574,18 @@ class _JobSettingPageState extends State<JobSettingPage> {
         deduction == null ||
         !deduction.isFinite ||
         deduction < 0 ||
-        target == null ||
-        !target.isFinite ||
-        target < 0) {
+        (monthlyText.isEmpty && yearlyText.isEmpty) ||
+        (monthlyText.isNotEmpty && (parsedMonthly == null || !parsedMonthly.isFinite || parsedMonthly < 0)) ||
+        (yearlyText.isNotEmpty && (parsedYearly == null || !parsedYearly.isFinite || parsedYearly < 0))) {
       _showMessage(
         _ja
             ? '税率は0〜100%、控除額と目標額は0以上で入力してください。'
-            : 'Enter a tax rate from 0–100% and non-negative deduction and target amounts.',
+            : 'Enter a tax rate from 0-100% and non-negative deduction and target amounts.',
       );
       return;
     }
+    final double monthlyTarget = parsedMonthly ?? (parsedYearly! / 12);
+    final double yearlyTarget = parsedYearly ?? (parsedMonthly! * 12);
     setState(() => _isSavingTax = true);
     try {
       final response = await http.put(
@@ -592,8 +595,10 @@ class _JobSettingPageState extends State<JobSettingPage> {
           'taxEnabled': _taxEnabled,
           'taxRatePercent': taxRate,
           'fixedMonthlyDeduction': deduction,
-          'payrollTargetAmount': _targetPeriod == 'YEARLY' ? target / 12 : target,
-          'payrollTargetPeriod': _targetPeriod,
+          'monthlyPayrollTarget': monthlyTarget,
+          'yearlyPayrollTarget': yearlyTarget,
+          'payrollTargetAmount': monthlyTarget,
+          'payrollTargetPeriod': 'MONTHLY',
         }),
       );
       if (response.statusCode != 200) {
@@ -604,7 +609,8 @@ class _JobSettingPageState extends State<JobSettingPage> {
       ).saveToCache();
       if (mounted) {
         setState(() {
-          _targetController.text = target.toStringAsFixed(_yen ? 0 : 2);
+          _monthlyTargetController.text = monthlyTarget.toStringAsFixed(_yen ? 0 : 2);
+          _yearlyTargetController.text = yearlyTarget.toStringAsFixed(_yen ? 0 : 2);
         });
       }
       _showMessage(_ja ? '税金・給与設定を保存しました。' : 'Payroll settings saved.');
@@ -1131,44 +1137,21 @@ class _JobSettingPageState extends State<JobSettingPage> {
                         ),
                         const SizedBox(height: 10),
                         _input(
-                          _targetController,
-                          _targetPeriod == 'YEARLY'
-                              ? (_ja ? '年間給与目標額' : 'Yearly Payroll Target')
-                              : (_ja ? '月間給与目標額' : 'Monthly Payroll Target'),
+                          _monthlyTargetController,
+                          _ja ? '月間給与目標額' : 'Monthly Payroll Target',
                           prefix: _symbol,
                           keyboardType: const TextInputType.numberWithOptions(
                             decimal: true,
                           ),
                         ),
                         const SizedBox(height: 10),
-                        _selector(
-                          _ja ? '目標期間' : 'Target Period',
-                          _targetPeriod == 'YEARLY'
-                              ? (_ja ? '年次' : 'Yearly')
-                              : (_ja ? '月次' : 'Monthly'),
-                          () async {
-                            final selected = await _pickOption(
-                              _ja ? '目標期間' : 'Target Period',
-                              [
-                                ('MONTHLY', _ja ? '月次' : 'Monthly'),
-                                ('YEARLY', _ja ? '年次' : 'Yearly'),
-                              ],
-                            );
-                            if (selected == null || selected == _targetPeriod) {
-                              return;
-                            }
-                            final currentAmount =
-                                double.tryParse(_targetController.text.trim()) ??
-                                0;
-                            setState(() {
-                              _targetPeriod = selected;
-                              _targetController.text =
-                                  (selected == 'YEARLY'
-                                          ? currentAmount * 12
-                                          : currentAmount / 12)
-                                      .toStringAsFixed(_yen ? 0 : 2);
-                            });
-                          },
+                        _input(
+                          _yearlyTargetController,
+                          _ja ? '年間給与目標額' : 'Yearly Payroll Target',
+                          prefix: _symbol,
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                          ),
                         ),
                         const SizedBox(height: 8),
                         Align(

@@ -40,6 +40,8 @@ public class AuthController {
         res.put("taxRatePercent", user.getTaxRatePercent());
         res.put("fixedMonthlyDeduction", user.getFixedMonthlyDeduction());
         res.put("payrollTargetAmount", user.getPayrollTargetAmount());
+        res.put("monthlyPayrollTarget", user.getMonthlyPayrollTarget());
+        res.put("yearlyPayrollTarget", user.getYearlyPayrollTarget());
         res.put("payrollTargetPeriod", user.getPayrollTargetPeriod());
         res.put("setupComplete", user.isSetupComplete());
         return res;

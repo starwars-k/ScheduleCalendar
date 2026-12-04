@@ -310,6 +310,7 @@ class _CalendarPageState extends State<CalendarPage> {
       GlobalKey<PayrollPageState>();
   String _eventType = 'Task';
   int? _jobId;
+  bool _isPaidJob = true;
   PayrollJob? _selectedPayrollJob;
   String? _selectedJobSummary;
   int _breakMinutes = 0;
