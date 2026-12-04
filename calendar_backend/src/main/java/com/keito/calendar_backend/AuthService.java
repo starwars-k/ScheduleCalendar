@@ -518,8 +518,12 @@ public class AuthService {
             user.setSetupComplete(setupComplete);
         }
         User savedUser = userRepository.save(user);
-        syncWelcomeEventTimezone(savedUser);
-        ensureBirthdayEventForUser(savedUser);
+        if (timezone != null && !timezone.isBlank()) {
+            syncWelcomeEventTimezone(savedUser);
+        }
+        if (birthday != null || timezone != null || language != null || username != null || showBirthdayAge != null) {
+            ensureBirthdayEventForUser(savedUser);
+        }
         return savedUser;
     }
 
@@ -596,14 +600,10 @@ public class AuthService {
         String expectedDesc = isJa ? "自動登録された誕生日イベント" : "Automatically created birthday event";
 
         // Clean up any legacy auto-created birthday events that did not use birthdaySeriesId
-        List<DailyEvent> legacyAutoBirthdays = eventRepository.findByUserId(user.getId()).stream()
-                .filter(ev -> !birthdaySeriesId.equals(ev.getSeriesId()))
-                .filter(ev -> "Automatically created birthday event".equals(ev.getDescription())
-                        || "自動登録された誕生日イベント".equals(ev.getDescription()))
-                .toList();
-        if (!legacyAutoBirthdays.isEmpty()) {
-            eventRepository.deleteAll(legacyAutoBirthdays);
-        }
+        eventRepository.deleteByUserIdAndSeriesIdIsNullAndDescriptionIn(
+            user.getId(), 
+            List.of("Automatically created birthday event", "自動登録された誕生日イベント")
+        );
 
         int birthYear = birthDate.getYear();
         int currentYear = LocalDate.now(userZone).getYear();

@@ -8,9 +8,18 @@ import java.util.List;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonFormat;
+import org.hibernate.annotations.Fetch;
+import org.hibernate.annotations.FetchMode;
 
 @Entity
-@Table(name = "daily_events")
+@Table(
+    name = "daily_events",
+    indexes = {
+        @Index(name = "idx_daily_events_user_id", columnList = "user_id"),
+        @Index(name = "idx_daily_events_series_id", columnList = "user_id, series_id"),
+        @Index(name = "idx_daily_events_user_job", columnList = "user_id, job_id"),
+    }
+)
 
 public class DailyEvent {
     @Id
@@ -64,6 +73,7 @@ public class DailyEvent {
     @Column(name = "allowance_amount", columnDefinition = "double precision default 0")
     private Double allowanceAmount = 0.0;
     @ElementCollection(fetch = FetchType.EAGER)
+    @Fetch (FetchMode.SUBSELECT)
     @CollectionTable(
             name = "daily_event_allowances",
             joinColumns = @JoinColumn(name = "event_id"))
@@ -87,6 +97,7 @@ public class DailyEvent {
     private Integer notificationMinutesBefore = 15;
 
     @ElementCollection(fetch = FetchType.EAGER)
+    @Fetch (FetchMode.SUBSELECT)
     @CollectionTable(
             name = "daily_event_notification_times",
             joinColumns = @JoinColumn(name = "event_id"))

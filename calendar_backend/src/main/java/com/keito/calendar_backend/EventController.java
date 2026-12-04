@@ -28,6 +28,7 @@ public class EventController {
     private record HolidayEntry(LocalDate date, String localName, String englishName) {}
     private record CachedHolidays(Instant fetchedAt, List<HolidayEntry> entries) {}
     private final Map<String, CachedHolidays> holidayCache = new java.util.concurrent.ConcurrentHashMap<>();
+    private final Set<Long> birthdayEnsuredUsers = java.util.concurrent.ConcurrentHashMap.newKeySet();
     private static final List<DayOfWeek> CUSTOM_REPEAT_DAY_ORDER = List.of(
             DayOfWeek.SUNDAY,
             DayOfWeek.MONDAY,
@@ -99,7 +100,6 @@ public class EventController {
 
     // 1. イベント一覧取得（DBのUTC時刻をユーザーのタイムゾーンに変換して返却）
     @GetMapping({"", "/"})
-    @Transactional
     public ResponseEntity<?> getAllEvents(
             @RequestHeader(value = "Authorization", required = false) String authHeader,
             @RequestParam(value = "targetYear", required = false) Integer targetYear
@@ -110,7 +110,9 @@ public class EventController {
         }
 
         Long userId = userOpt.get().getId();
-        authService.ensureBirthdayEventForUser(userOpt.get());
+        if (birthdayEnsuredUsers.add(userId)) {
+            authService.ensureBirthdayEventForUser(userOpt.get());
+        }
         List<DailyEvent> events = eventRepository.findByUserId(userId);
         ensureYearlyEventsUpTo(userOpt.get(), events, targetYear);
         ensureHolidaysForUser(userOpt.get(), events, targetYear);
@@ -998,12 +1000,8 @@ public class EventController {
             return ResponseEntity.noContent().build();
         }
 
-        List<DailyEvent> toDelete = eventRepository.findByUserId(userId).stream()
-                .filter(e -> target.getSeriesId().equals(e.getSeriesId()))
-                .filter(e -> e.getStartTime() != null && !e.getStartTime().isBefore(target.getStartTime()))
-                .toList();
-
-        eventRepository.deleteAll(toDelete);
+        eventRepository.deleteBySeriesIdAndStartTimeGreaterThanEqualAndUserId(
+            target.getSeriesId(), target.getStartTime(), userId);
         return ResponseEntity.noContent().build();
     }
 }
