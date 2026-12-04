@@ -4935,229 +4935,236 @@ class _CalendarPageState extends State<CalendarPage> {
       if (activeTab == 'settings')
         nonCalendarTitle = isJapanese ? '設定' : 'Settings';
 
-      return Container(
-        decoration: BoxDecoration(
-          color: appleBg,
-          border: Border(bottom: BorderSide(color: appleHairline, width: 0.5)),
-        ),
-        child: SafeArea(
-          bottom: false,
-          minimum: EdgeInsets.only(top: isPhone ? 16 : 0),
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(
-              isCompact ? 12 : 16,
-              isPhone ? 10 : 6,
-              isCompact ? 8 : 12,
-              8,
+      return ClipRect(
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+          child: Container(
+            decoration: BoxDecoration(
+              color: themeColors.surface.withOpacity(0.92),
+              border: Border(
+                bottom: BorderSide(color: appleHairline, width: 0.5),
+              ),
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Padding(
-                  padding: EdgeInsets.only(
-                    bottom: (activeTab == 'calendar' && _isYearView) ? 0 : 6,
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(CupertinoIcons.calendar, size: 16, color: appleRed),
-                      SizedBox(width: 6),
-                      Text(
-                        'Schedule Calendar',
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 0.2,
-                          color: themeColors.text,
-                        ),
-                      ),
-                    ],
-                  ),
+            child: SafeArea(
+              bottom: false,
+              minimum: EdgeInsets.only(top: isPhone ? 16 : 0),
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(
+                  isCompact ? 12 : 16,
+                  isPhone ? 10 : 6,
+                  isCompact ? 8 : 12,
+                  8,
                 ),
-                if (activeTab == 'calendar' && !_isYearView)
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      if (_isDayView && _timelineReturnEvent != null)
-                        CupertinoButton(
-                          key: const ValueKey('day-timeline-back-to-event'),
-                          padding: const EdgeInsets.symmetric(
-                            vertical: 6,
-                            horizontal: 2,
-                          ),
-                          minSize: 32,
-                          onPressed: () {
-                            final event = _timelineReturnEvent!;
-                            setState(() => _timelineReturnEvent = null);
-                            unawaited(_openEventDetails(context, event));
-                          },
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                CupertinoIcons.chevron_left,
-                                size: 15,
-                                color: appleRed,
-                              ),
-                              const SizedBox(width: 2),
-                              Text(
-                                isJapanese ? '予定' : 'Event',
-                                style: TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w600,
-                                  color: appleRed,
-                                ),
-                              ),
-                            ],
-                          ),
-                        )
-                      else
-                        GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          onTap: () {
-                            _yearScrollController?.dispose();
-                            _yearScrollController = null;
-                            setState(() {
-                              _timelineReturnEvent = null;
-                              _isYearView = true;
-                              _isDayView = false;
-                            });
-                          },
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              vertical: 6,
-                              horizontal: 2,
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  CupertinoIcons.chevron_left,
-                                  size: 15,
-                                  color: appleRed,
-                                ),
-                                const SizedBox(width: 2),
-                                Text(
-                                  isJapanese ? '$yearText年' : yearText,
-                                  style: TextStyle(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w600,
-                                    color: appleRed,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      SizedBox(width: isCompact ? 6 : 10),
-                      // Month or timeline date with previous / next navigation
-                      Expanded(
-                        child: Row(
-                          children: [
-                            Flexible(
-                              child: Text(
-                                monthTitle,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: _isDayView
-                                      ? (isCompact ? 15 : 17)
-                                      : (isCompact ? 22 : 28),
-                                  fontWeight: FontWeight.w700,
-                                  letterSpacing: -0.6,
-                                  color: themeColors.text,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 2),
-                            CupertinoButton(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 4,
-                                vertical: 2,
-                              ),
-                              minSize: 24,
-                              onPressed: () => _navigateCalendarPeriod(-1),
-                              child: Icon(
-                                CupertinoIcons.chevron_left,
-                                size: 15,
-                                color: appleSecondaryLabel,
-                              ),
-                            ),
-                            CupertinoButton(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 4,
-                                vertical: 2,
-                              ),
-                              minSize: 24,
-                              onPressed: () => _navigateCalendarPeriod(1),
-                              child: Icon(
-                                CupertinoIcons.chevron_right,
-                                size: 15,
-                                color: appleSecondaryLabel,
-                              ),
-                            ),
-                          ],
-                        ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Padding(
+                      padding: EdgeInsets.only(
+                        bottom: (activeTab == 'calendar' && _isYearView) ? 0 : 6,
                       ),
-                      //Apple Red Action Icons (Serch, Add +)
-                      Builder(
-                        builder: (btnCtx) => CupertinoButton(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 4,
-                          ),
-                          minSize: 44,
-                          onPressed: () =>
-                              openAppleSearchMenu(btnCtx, screenWidth),
-                          child: Icon(
-                            CupertinoIcons.search,
-                            color: appleRed,
-                            size: 27,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 4),
-                      CupertinoButton(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 4,
-                        ),
-                        minSize: 44,
-                        onPressed: globalLoading.value
-                            ? null
-                            : () => _showCalendarAddActions(
-                                context,
-                                _selectedDay,
-                              ),
-                        child: Icon(
-                          CupertinoIcons.plus,
-                          color: appleRed,
-                          size: 30,
-                        ),
-                      ),
-                    ],
-                  )
-                else if (activeTab != 'calendar')
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                      child: Row(
                         children: [
+                          Icon(CupertinoIcons.calendar, size: 16, color: appleRed),
+                          SizedBox(width: 6),
                           Text(
-                            nonCalendarTitle,
+                            'Schedule Calendar',
                             style: TextStyle(
-                              fontSize: isCompact ? 24 : 28,
+                              fontSize: 15,
                               fontWeight: FontWeight.w700,
-                              letterSpacing: -0.6,
+                              letterSpacing: 0.2,
                               color: themeColors.text,
                             ),
                           ),
                         ],
                       ),
-                    ],
-                  ),
-              ],
+                    ),
+                    if (activeTab == 'calendar' && !_isYearView)
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          if (_isDayView && _timelineReturnEvent != null)
+                            CupertinoButton(
+                              key: const ValueKey('day-timeline-back-to-event'),
+                              padding: const EdgeInsets.symmetric(
+                                vertical: 6,
+                                horizontal: 2,
+                              ),
+                              minSize: 32,
+                              onPressed: () {
+                                final event = _timelineReturnEvent!;
+                                setState(() => _timelineReturnEvent = null);
+                                unawaited(_openEventDetails(context, event));
+                              },
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    CupertinoIcons.chevron_left,
+                                    size: 15,
+                                    color: appleRed,
+                                  ),
+                                  const SizedBox(width: 2),
+                                  Text(
+                                    isJapanese ? '予定' : 'Event',
+                                    style: TextStyle(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w600,
+                                      color: appleRed,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            )
+                          else
+                            GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onTap: () {
+                                _yearScrollController?.dispose();
+                                _yearScrollController = null;
+                                setState(() {
+                                  _timelineReturnEvent = null;
+                                  _isYearView = true;
+                                  _isDayView = false;
+                                });
+                              },
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 6,
+                                  horizontal: 2,
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      CupertinoIcons.chevron_left,
+                                      size: 15,
+                                      color: appleRed,
+                                    ),
+                                    const SizedBox(width: 2),
+                                    Text(
+                                      isJapanese ? '$yearText年' : yearText,
+                                      style: TextStyle(
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.w600,
+                                        color: appleRed,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          SizedBox(width: isCompact ? 6 : 10),
+                          // Month or timeline date with previous / next navigation
+                          Expanded(
+                            child: Row(
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    monthTitle,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: _isDayView
+                                          ? (isCompact ? 15 : 17)
+                                          : (isCompact ? 22 : 28),
+                                      fontWeight: FontWeight.w700,
+                                      letterSpacing: -0.6,
+                                      color: themeColors.text,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 2),
+                                CupertinoButton(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 4,
+                                    vertical: 2,
+                                  ),
+                                  minSize: 24,
+                                  onPressed: () => _navigateCalendarPeriod(-1),
+                                  child: Icon(
+                                    CupertinoIcons.chevron_left,
+                                    size: 15,
+                                    color: appleSecondaryLabel,
+                                  ),
+                                ),
+                                CupertinoButton(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 4,
+                                    vertical: 2,
+                                  ),
+                                  minSize: 24,
+                                  onPressed: () => _navigateCalendarPeriod(1),
+                                  child: Icon(
+                                    CupertinoIcons.chevron_right,
+                                    size: 15,
+                                    color: appleSecondaryLabel,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          //Apple Red Action Icons (Serch, Add +)
+                          Builder(
+                            builder: (btnCtx) => CupertinoButton(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 4,
+                              ),
+                              minSize: 44,
+                              onPressed: () =>
+                                  openAppleSearchMenu(btnCtx, screenWidth),
+                              child: Icon(
+                                CupertinoIcons.search,
+                                color: appleRed,
+                                size: 27,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          CupertinoButton(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 4,
+                            ),
+                            minSize: 44,
+                            onPressed: globalLoading.value
+                                ? null
+                                : () => _showCalendarAddActions(
+                                    context,
+                                    _selectedDay,
+                                  ),
+                            child: Icon(
+                              CupertinoIcons.plus,
+                              color: appleRed,
+                              size: 30,
+                            ),
+                          ),
+                        ],
+                      )
+                    else if (activeTab != 'calendar')
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                nonCalendarTitle,
+                                style: TextStyle(
+                                  fontSize: isCompact ? 24 : 28,
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: -0.6,
+                                  color: themeColors.text,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                  ],
+                ),
+              ),
             ),
           ),
         ),
@@ -5328,7 +5335,7 @@ class _CalendarPageState extends State<CalendarPage> {
       );
     }
 
-    Widget buildAppleYearGrid(double availableWidth) {
+    Widget buildAppleYearGrid(double availableWidth, {double topPadding = 0.0}) {
       final DateTime now = DateTime.now();
       final bool isCompact = availableWidth < 400;
       final double horizontalPad = isCompact ? 14.0 : 20.0;
@@ -5457,6 +5464,7 @@ class _CalendarPageState extends State<CalendarPage> {
       return Container(
         color: appleBg,
         child: ListView.builder(
+          padding: EdgeInsets.only(top: topPadding),
           controller: _yearScrollController,
           itemExtent: yearBlockHeight,
           itemCount: maxYear - minYear + 1,
@@ -5758,7 +5766,7 @@ class _CalendarPageState extends State<CalendarPage> {
       );
     }
 
-    Widget buildDayTimeline(double availableWidth) {
+    Widget buildDayTimeline(double availableWidth, {double topPadding = 0}) {
       const double hourHeight = 72;
       const double timeColumnWidth = 52;
       String timelineTimeLabel(DailyEvent event) {
@@ -5832,6 +5840,7 @@ class _CalendarPageState extends State<CalendarPage> {
 
       return Container(
         color: appleBg,
+        padding: EdgeInsets.only(top: topPadding),
         child: Column(
           children: [
             if (allDayEvents.isNotEmpty)
@@ -6189,123 +6198,153 @@ class _CalendarPageState extends State<CalendarPage> {
 
     return LayoutBuilder(
       builder: (context, constraints) {
+        final bool isPhone = constraints.maxWidth < 600;
+        final double safeTop = math.max(
+          MediaQuery.paddingOf(context).top,
+          isPhone ? 16.0 : 0,
+        );
+        final bool isCompactHeader = activeTab == 'calendar' && _isYearView;
+        final double headerHeight = safeTop + (isPhone ? 10.0 : 6.0) + 8.0 + (isCompactHeader ? 22.0 : 72.0);
         return Scaffold(
           backgroundColor: appleGroupedBg,
-          body: Column(
+          body: Stack(
             children: [
-              buildAppleTopHeader(constraints.maxWidth),
-              Expanded(
+              Positioned.fill(
                 child: activeTab == 'settings'
-                    ? SettingsPage(
-                        backendBaseUrl: kBackendBaseUrl,
-                        authToken: widget.authToken,
-                        username: widget.username,
-                        initialSettings: _activeSettings,
-                        initialThemePreset: widget.themePreset,
-                        onThemePresetChanged: widget.onThemePresetChanged,
-                        onSettingsUpdated: (updated) {
-                          final birthdayAgeChanged =
-                              updated.showBirthdayAge !=
-                              _activeSettings.showBirthdayAge;
-                          final languageOrCurrencyChanged =
-                              updated.language != _activeSettings.language ||
-                              updated.currency != _activeSettings.currency;
-                          setState(() {
-                            _activeSettings = updated;
-                            if (kSupportedTimezones.contains(
-                              updated.timezone,
-                            )) {
-                              _startTimezone = updated.timezone;
-                              _endTimezone = updated.timezone;
-                            }
-                            final updatedTabKeys = [
-                              'calendar',
-                              if (updated.enableTodoList) 'todo',
-                              if (updated.enablePayroll) 'payroll',
-                              'settings',
-                            ];
-                            final settingsIdx = updatedTabKeys.indexOf(
-                              'settings',
-                            );
-                            if (settingsIdx != -1) {
-                              _currentTabIndex = settingsIdx;
-                            }
-                          });
-                          if (birthdayAgeChanged) {
-                            unawaited(
-                              fetchEventsFromJava(
-                                targetYear: _focusedDay.year,
-                                silent: true,
-                              ),
-                            );
-                          }
-                          if (languageOrCurrencyChanged) {
-                            _yearlyEventsCache.clear();
-                            unawaited(() async {
-                              globalLoading.value = true;
-                              try {
-                                await fetchEventsFromJava(
+                    ? Padding(
+                        padding: EdgeInsets.only(top: headerHeight),
+                        child: SettingsPage(
+                          backendBaseUrl: kBackendBaseUrl,
+                          authToken: widget.authToken,
+                          username: widget.username,
+                          initialSettings: _activeSettings,
+                          initialThemePreset: widget.themePreset,
+                          onThemePresetChanged: widget.onThemePresetChanged,
+                          onSettingsUpdated: (updated) {
+                            final birthdayAgeChanged =
+                                updated.showBirthdayAge !=
+                                _activeSettings.showBirthdayAge;
+                            final languageOrCurrencyChanged =
+                                updated.language != _activeSettings.language ||
+                                updated.currency != _activeSettings.currency;
+                            setState(() {
+                              _activeSettings = updated;
+                              if (kSupportedTimezones.contains(
+                                updated.timezone,
+                              )) {
+                                _startTimezone = updated.timezone;
+                                _endTimezone = updated.timezone;
+                              }
+                              final updatedTabKeys = [
+                                'calendar',
+                                if (updated.enableTodoList) 'todo',
+                                if (updated.enablePayroll) 'payroll',
+                                'settings',
+                              ];
+                              final settingsIdx = updatedTabKeys.indexOf(
+                                'settings',
+                              );
+                              if (settingsIdx != -1) {
+                                _currentTabIndex = settingsIdx;
+                              }
+                            });
+                            if (birthdayAgeChanged) {
+                              unawaited(
+                                fetchEventsFromJava(
                                   targetYear: _focusedDay.year,
                                   silent: true,
-                                );
-                              } finally {
-                                globalLoading.value = false;
-                              }
-                            }());
-                          }
-                        },
-                        onLogout: () async {
-                          final authState = context
-                              .findAncestorStateOfType<_AuthGatePageState>();
-                          if (authState != null) {
-                            await authState._logout();
-                          } else {
-                            await widget.onLogout();
-                          }
-                        },
+                                ),
+                              );
+                            }
+                            if (languageOrCurrencyChanged) {
+                              _yearlyEventsCache.clear();
+                              unawaited(() async {
+                                globalLoading.value = true;
+                                try {
+                                  await fetchEventsFromJava(
+                                    targetYear: _focusedDay.year,
+                                    silent: true,
+                                  );
+                                } finally {
+                                  globalLoading.value = false;
+                                }
+                              }());
+                            }
+                          },
+                          onLogout: () async {
+                            final authState = context
+                                .findAncestorStateOfType<_AuthGatePageState>();
+                            if (authState != null) {
+                              await authState._logout();
+                            } else {
+                              await widget.onLogout();
+                            }
+                          },
+                        ),
                       )
                     : activeTab == 'todo'
-                    ? TodoListPage(
-                        backendBaseUrl: kBackendBaseUrl,
-                        authToken: widget.authToken,
-                        defaultTimezone: _defaultUserTimezone(),
-                        isJapanese: isJapanese,
-                        onTodoChanged: () => fetchEventsFromJava(),
-                        onTodoCompletionToggled: (todo) {
-                          _applyTodoCompletionLocally(
-                            todo.linkedEventId,
-                            todo.isComplete,
-                          );
-                        },
-                        onTodoDeleted: (todo) {
-                          _lastDeletedTodoEvent = _removeTodoEventLocally(todo.linkedEventId);
-                        },
-                        onTodoRestored: (todo) {
-                          _restoreTodoEventLocally(_lastDeletedTodoEvent, isHighPriority: todo.priority.toUpperCase() == 'HIGH');
-                          _lastDeletedTodoEvent = null;
-                        },
+                    ? Padding(
+                        padding: EdgeInsets.only(top: headerHeight),
+                        child: TodoListPage(
+                          backendBaseUrl: kBackendBaseUrl,
+                          authToken: widget.authToken,
+                          defaultTimezone: _defaultUserTimezone(),
+                          isJapanese: isJapanese,
+                          onTodoChanged: () => fetchEventsFromJava(),
+                          onTodoCompletionToggled: (todo) {
+                            _applyTodoCompletionLocally(
+                              todo.linkedEventId,
+                              todo.isComplete,
+                            );
+                          },
+                          onTodoDeleted: (todo) {
+                            _lastDeletedTodoEvent = _removeTodoEventLocally(todo.linkedEventId);
+                          },
+                          onTodoRestored: (todo) {
+                            _restoreTodoEventLocally(_lastDeletedTodoEvent, isHighPriority: todo.priority.toUpperCase() == 'HIGH');
+                            _lastDeletedTodoEvent = null;
+                          },
+                        ),
                       )
                     : activeTab == 'payroll'
-                    ? PayrollPage(
-                        key: _payrollPageKey,
-                        events: _events,
-                        currency: _activeSettings.currency,
-                        isJapanese: isJapanese,
-                        backendBaseUrl: kBackendBaseUrl,
-                        authToken: widget.authToken,
-                        onYearChanged: (year) => _loadYearEventsSilently(year),
+                    ? Padding(
+                        padding: EdgeInsets.only(top: headerHeight),
+                        child: PayrollPage(
+                          key: _payrollPageKey,
+                          events: _events,
+                          currency: _activeSettings.currency,
+                          isJapanese: isJapanese,
+                          backendBaseUrl: kBackendBaseUrl,
+                          authToken: widget.authToken,
+                          onYearChanged: (year) => _loadYearEventsSilently(year),
+                        ),
                       )
                     : _isYearView
-                    ? buildAppleYearGrid(constraints.maxWidth)
+                    ? buildAppleYearGrid(
+                      constraints.maxWidth,
+                      topPadding: headerHeight,
+                      )
                     : _isDayView
-                    ? buildDayTimeline(constraints.maxWidth)
-                    : Column(
-                        children: [
-                          buildAppleMonthGrid(constraints.maxWidth),
-                          Expanded(child: buildSelectedDayAgenda()),
-                        ],
-                      ),
+                    ? buildDayTimeline(
+                      constraints.maxWidth,
+                      topPadding: headerHeight,
+                      )
+                    : Padding(
+                        padding: EdgeInsets.only(top: headerHeight),
+                        child: Column(
+                          children: [
+                            buildAppleMonthGrid(constraints.maxWidth),
+                            Expanded(child: buildSelectedDayAgenda()),
+                          ],
+                        ),
+                    ),
               ),
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                child: buildAppleTopHeader(constraints.maxWidth)
+              )
             ],
           ),
           bottomNavigationBar: buildAppleBottomBar(constraints.maxWidth),
