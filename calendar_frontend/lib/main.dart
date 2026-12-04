@@ -347,6 +347,7 @@ class _CalendarPageState extends State<CalendarPage> {
   List<DailyEvent> _events = [];
   Set<int> _highPriorityTodoEventIds = {};
   DailyEvent? _lastDeletedTodoEvent;
+  final Map<int, List<DailyEvent>> _yearlyEventsCache = {};
 
   Map<String, String> _authHeaders({bool json = false}) {
     final headers = <String, String>{
@@ -760,6 +761,12 @@ class _CalendarPageState extends State<CalendarPage> {
   }
 
   Future<bool> _loadCachedEvents(int year) async {
+    final memoryCached = _yearlyEventsCache[year];
+    if (memoryCached != null) {
+      if (!mounted) return false;
+      setState(() => _events = List<DailyEvent>.from([memoryCached]));
+      return memoryCached.isNotEmpty;
+    }
     try {
       final prefs = await SharedPreferences.getInstance();
       final raw = prefs.getString('cached_events_$year');
@@ -768,6 +775,7 @@ class _CalendarPageState extends State<CalendarPage> {
       final cached = decoded
           .map((item) => DailyEvent.fromJson(item as Map<String, dynamic>))
           .toList();
+      _yearlyEventsCache[year] = List<DailyEvent>.from(cached);
       if (!mounted) return false;
       setState(() => _events = cached);
       return cached.isNotEmpty;
@@ -777,11 +785,17 @@ class _CalendarPageState extends State<CalendarPage> {
   }
 
   Future<void> _saveCachedEvents(int year, List<DailyEvent> events) async {
+    _yearlyEventsCache[year] = List<DailyEvent>.from(events);
     try {
       final prefs = await SharedPreferences.getInstance();
       final encoded = jsonEncode(events.map((e) => e.toJson()).toList());
       await prefs.setString('cached_events_$year', encoded);
     } catch (_) {}
+  }
+
+  Future<void> _loadYearEventsSilently(int year) async {
+    await _loadCachedEvents(year);
+    await fetchEventsFromJava(targetYear: year, silent: true);
   }
 
   Future<void> _showCalendarAddActions(
@@ -859,7 +873,7 @@ class _CalendarPageState extends State<CalendarPage> {
       _focusedDay = targetDate;
       if (_isDayView) _selectedDay = targetDate;
     });
-    await fetchEventsFromJava(targetYear: targetDate.year, silent: true);
+    await _loadYearEventsSilently(targetDate.year);
   }
 
   Future<void> _openEventDetails(BuildContext context, DailyEvent event) async {
@@ -892,7 +906,7 @@ class _CalendarPageState extends State<CalendarPage> {
             });
             Navigator.pop(detailContext);
             if (yearChanged) {
-              unawaited(fetchEventsFromJava(targetYear: selectedDate.year));
+              unawaited(_loadYearEventsSilently(selectedDate.year));
             }
           },
           onEdit: (currentEventType) async {
@@ -3937,10 +3951,12 @@ class _CalendarPageState extends State<CalendarPage> {
               .cast<DailyEvent>()
               .toList();
           await _saveCachedEvents(yearToLoad, loadedEvents);
-          setState(() {
-            _events = loadedEvents;
-            _highPriorityTodoEventIds = highPriorityIds;
-          });
+          if (yearToLoad == _focusedDay.year) {
+            setState(() {
+              _events = loadedEvents;
+              _highPriorityTodoEventIds = highPriorityIds;
+            });
+          }
         } else if (response.statusCode == 401) {
           await widget.onLogout();
         } else {
@@ -4845,9 +4861,7 @@ class _CalendarPageState extends State<CalendarPage> {
                                     _timelineReturnEvent = null;
                                   });
                                   if (yearChanged) {
-                                    await fetchEventsFromJava(
-                                      targetYear: target.year,
-                                    );
+                                    await _loadYearEventsSilently(target.year);
                                   }
                                 },
                               );
@@ -5214,12 +5228,17 @@ class _CalendarPageState extends State<CalendarPage> {
               _timelineReturnEvent = null;
             });
             if (yearChanged) {
-              unawaited(fetchEventsFromJava(targetYear: selectedDay.year));
+              unawaited(_loadYearEventsSilently(selectedDay.year));
             }
           },
           onPageChanged: (focusedDay) {
+            final yearChanged = focusedDay.year != _focusedDay.year;
             setState(() => _focusedDay = focusedDay);
-            fetchEventsFromJava(targetYear: focusedDay.year, silent: true);
+            if (yearChanged) {
+              unawaited(_loadYearEventsSilently(focusedDay.year));
+            } else {
+              unawaited(fetchEventsFromJava(targetYear: focusedDay.year, silent: true));
+            }
           },
           calendarBuilders: CalendarBuilders<DailyEvent>(
             dowBuilder: (context, day) {
@@ -5340,7 +5359,7 @@ class _CalendarPageState extends State<CalendarPage> {
               _timelineReturnEvent = null;
             });
             if (yearChanged) {
-              await fetchEventsFromJava(targetYear: year);
+              await _loadYearEventsSilently(targetDate.year);
             }
           },
           child: SizedBox(
@@ -6083,9 +6102,7 @@ class _CalendarPageState extends State<CalendarPage> {
                                     _selectedDay = now;
                                   });
                                   if (activeTab != 'calendar' || yearChanged) {
-                                    await fetchEventsFromJava(
-                                      targetYear: now.year,
-                                    );
+                                    await _loadYearEventsSilently(now.year);
                                   }
                                 } else if (key == 'payroll' &&
                                     activeTab == 'payroll') {
@@ -6094,7 +6111,7 @@ class _CalendarPageState extends State<CalendarPage> {
                                 } else {
                                   setState(() => _currentTabIndex = index);
                                   if (key == 'calendar') {
-                                    await fetchEventsFromJava();
+                                    await _loadYearEventsSilently(_focusedDay.year);
                                   }
                                 }
                               },
@@ -6244,8 +6261,7 @@ class _CalendarPageState extends State<CalendarPage> {
                         isJapanese: isJapanese,
                         backendBaseUrl: kBackendBaseUrl,
                         authToken: widget.authToken,
-                        onYearChanged: (year) =>
-                            fetchEventsFromJava(targetYear: year, silent: true),
+                        onYearChanged: (year) => _loadYearEventsSilently(year),
                       )
                     : _isYearView
                     ? buildAppleYearGrid(constraints.maxWidth)
