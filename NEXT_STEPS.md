@@ -2,6 +2,8 @@
 
 ## Recently Completed
 
+- **Make Copilot issue assignment reliable and manually testable** ([Issue #121](https://github.com/starwars-k/ScheduleCalendar/issues/121)) — add manual dispatch, simplify label/assignee checks, and use a GraphQL fallback for Copilot assignment.
+
 - **Use dedicated token to assign Copilot to inquiry issues** ([Issue #119](https://github.com/starwars-k/ScheduleCalendar/issues/119)) — consolidate the duplicate issue-assignment workflow and require `COPILOT_ASSIGN_TOKEN` for `gh issue edit`.
 
 - **Assign Copilot on `copilot-auto-update` label** ([Issue #116](https://github.com/starwars-k/ScheduleCalendar/issues/116)) — assign the Copilot coding agent to labeled issues and keep draft PRs out of the auto-merge workflow until they are ready and the web build passes.

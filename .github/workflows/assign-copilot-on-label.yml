@@ -1,0 +1,105 @@
+name: Assign Copilot to inquiry issues
+
+on:
+  issues:
+    types: [opened, labeled]
+  workflow_dispatch:
+    inputs:
+      issue_number:
+        description: Issue number to assign Copilot to
+        required: true
+        type: string
+
+permissions:
+  issues: write
+  contents: read
+
+jobs:
+  assign-copilot:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (
+        contains(github.event.issue.labels.*.name, 'copilot-auto-update') &&
+        !contains(github.event.issue.assignees.*.login, 'copilot-swe-agent[bot]') &&
+        !contains(github.event.issue.assignees.*.login, 'Copilot')
+      )
+    runs-on: ubuntu-latest
+    steps:
+      - name: Assign Copilot
+        env:
+          GH_TOKEN: ${{ secrets.COPILOT_ASSIGN_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          ISSUE_NUMBER: ${{ inputs.issue_number || github.event.issue.number }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          if [[ -z "$GH_TOKEN" ]]; then
+            echo "COPILOT_ASSIGN_TOKEN must be configured in repository secrets." >&2
+            exit 1
+          fi
+
+          labels=$(gh issue view "$ISSUE_NUMBER" --json labels --jq '[.labels[].name] | join(", ")')
+          echo "Event: ${GITHUB_EVENT_NAME}"
+          echo "Action: ${GITHUB_EVENT_ACTION:-}"
+          echo "Issue: ${ISSUE_NUMBER}"
+          echo "Current labels: ${labels}"
+
+          if gh issue edit "$ISSUE_NUMBER" --add-assignee "@copilot"; then
+            exit 0
+          fi
+
+          echo "gh issue edit failed; trying the GraphQL suggested-actor fallback." >&2
+          query_response=$(gh api graphql \
+            -f query='query($owner: String!, $name: String!, $issueNumber: Int!) {
+              repository(owner: $owner, name: $name) {
+                issue(number: $issueNumber) { id }
+                suggestedActors(capabilities: [CAN_BE_ASSIGNED], first: 100) {
+                  nodes { login id }
+                }
+              }
+            }' \
+            -F owner="${GH_REPO%/*}" \
+            -F name="${GH_REPO#*/}" \
+            -F issueNumber="$ISSUE_NUMBER") || {
+              echo "GraphQL suggested-actor query failed." >&2
+              exit 1
+            }
+
+          query_errors=$(jq -r '.errors // [] | map(.message) | join("; ")' <<< "$query_response")
+          if [[ -n "$query_errors" ]]; then
+            echo "GraphQL suggested-actor query returned errors: ${query_errors}" >&2
+            exit 1
+          fi
+
+          issue_id=$(jq -r '.data.repository.issue.id // empty' <<< "$query_response")
+          actor_id=$(jq -r '[.data.repository.suggestedActors.nodes[]? | select(.login == "copilot-swe-agent")][0].id // empty' <<< "$query_response")
+          if [[ -z "$issue_id" ]]; then
+            echo "GraphQL suggested-actor query did not return issue #${ISSUE_NUMBER}." >&2
+            exit 1
+          fi
+          if [[ -z "$actor_id" ]]; then
+            echo "GraphQL suggested-actor query did not find copilot-swe-agent." >&2
+            exit 1
+          fi
+
+          mutation_response=$(gh api graphql \
+            -f query='mutation($issueId: ID!, $actorId: ID!) {
+              addAssigneesToAssignable(input: {
+                assignableId: $issueId,
+                assigneeIds: [$actorId]
+              }) {
+                clientMutationId
+              }
+            }' \
+            -F issueId="$issue_id" \
+            -F actorId="$actor_id") || {
+              echo "GraphQL addAssigneesToAssignable mutation failed." >&2
+              exit 1
+            }
+
+          graphql_errors=$(jq -r '.errors // [] | map(.message) | join("; ")' <<< "$mutation_response")
+          if [[ -n "$graphql_errors" ]]; then
+            echo "GraphQL addAssigneesToAssignable returned errors: ${graphql_errors}" >&2
+            exit 1
+          fi
