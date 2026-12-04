@@ -6120,6 +6120,11 @@ class _CalendarPageState extends State<CalendarPage> {
                           final birthdayAgeChanged =
                               updated.showBirthdayAge !=
                               _activeSettings.showBirthdayAge;
+                          final featureEnabled = 
+                            (updated.enableTodoList && 
+                              !_activeSettings.enableTodoList) ||
+                            (updated.enablePayroll &&
+                              !_activeSettings.enablePayroll);
                           setState(() {
                             _activeSettings = updated;
                             if (kSupportedTimezones.contains(
@@ -6146,6 +6151,13 @@ class _CalendarPageState extends State<CalendarPage> {
                               fetchEventsFromJava(
                                 targetYear: _focusedDay.year,
                                 silent: true,
+                              ),
+                            );
+                          }
+                          if (featureEnabled) {
+                            unawaited(
+                              fetchEventsFromJava(
+                                targetYear: _focusedDay.year,
                               ),
                             );
                           }

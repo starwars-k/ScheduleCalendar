@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'package:calendar_frontend/main.dart';
 import 'package:calendar_frontend/initialSetupPage.dart';
 import 'package:calendar_frontend/notification_service.dart';
 import 'package:calendar_frontend/app_theme.dart';
@@ -335,6 +337,47 @@ class _SettingsPageState extends State<SettingsPage> {
     final nextPayroll = enablePayrollOverride ?? _enablePayroll;
     final nextNotification = enableNotificationsOverride ?? _enableNotification;
     final nextShowBirthdayAge = showBirthdayAgeOverride ?? _showBirthdayAge;
+    final isFeatureToggle =
+        enableTodoListOverride != null || enablePayrollOverride != null;
+    if (isFeatureToggle && globalLoading.value) {
+      return false;
+    }
+    final prevTodo = _enableTodoList;
+    final prevPayroll = _enablePayroll;
+    final previousSettings = UserAppSettings(
+      timezone: _timezone,
+      language: _language,
+      email: _savedEmail,
+      birthday: _birthday == null ? '' : _formatBirthday(_birthday),
+      currency: _currency,
+      enableTodoList: prevTodo,
+      enablePayroll: prevPayroll,
+      enableNotifications: _enableNotification,
+      showBirthdayAge: _showBirthdayAge,
+      setupComplete: true,
+    );
+
+    if (isFeatureToggle) {
+      setState(() {
+        _enableTodoList = nextTodo;
+        _enablePayroll = nextPayroll;
+      });
+      widget.onSettingsUpdated(
+        UserAppSettings(
+          timezone: _timezone,
+          language: nextLanguage,
+          email: _savedEmail,
+          birthday: bdayStr,
+          currency: nextCurrency,
+          enableTodoList: nextTodo,
+          enablePayroll: nextPayroll,
+          enableNotifications: nextNotification,
+          showBirthdayAge: nextShowBirthdayAge,
+          setupComplete: true,
+        ),
+      );
+      globalLoading.value = true;
+    }
 
     try {
       final response = await http.put(
@@ -389,6 +432,13 @@ class _SettingsPageState extends State<SettingsPage> {
         }
         return true;
       } else {
+        if (isFeatureToggle && mounted) {
+          setState(() {
+            _enableTodoList = prevTodo;
+            _enablePayroll = prevPayroll;
+          });
+          widget.onSettingsUpdated(previousSettings);
+        }
         _showSnack(
           _extractFriendlyError(
             response,
@@ -399,11 +449,22 @@ class _SettingsPageState extends State<SettingsPage> {
         return false;
       }
     } catch (e) {
+      if (isFeatureToggle && mounted) {
+        setState(() {
+          _enableTodoList = prevTodo;
+          _enablePayroll = prevPayroll;
+        });
+        widget.onSettingsUpdated(previousSettings);
+      }
       _showSnack(
         _isJa ? 'サーバーに接続できませんでした: $e' : 'Could not reach server: $e',
         isError: true,
       );
       return false;
+    } finally {
+      if (isFeatureToggle) {
+        globalLoading.value = false;
+      }
     }
   }
 
