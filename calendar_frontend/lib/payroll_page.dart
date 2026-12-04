@@ -135,6 +135,10 @@ class PayrollPageState extends State<PayrollPage> {
   bool get _isYen => widget.currency == 'JPY';
   String get _currencySymbol => _isYen ? '¥' : '\$';
 
+  String _normalizePeriodType(String? raw) {
+    return raw?.trim().toLowerCase() == 'yearly' ? 'yearly' : 'monthly';
+  }
+
   Future<void> _openJobSettings() async {
     await Navigator.of(context).push(
       CupertinoPageRoute<void>(
@@ -172,7 +176,7 @@ class PayrollPageState extends State<PayrollPage> {
         _taxRatePercent = settings.taxRatePercent;
         _fixedMonthlyDeduction = settings.fixedMonthlyDeduction;
         _payrollTargetAmount = settings.payrollTargetAmount;
-        _periodType = settings.payrollTargetPeriod.toLowerCase();
+        _periodType = _normalizePeriodType(settings.payrollTargetPeriod);
         _targetController.text = _formatRateInput(
           settings.payrollTargetAmount,
         );
@@ -1598,7 +1602,7 @@ class PayrollPageState extends State<PayrollPage> {
       if (!mounted) return;
       setState(() {
         _payrollTargetAmount = settings.payrollTargetAmount;
-        _periodType = settings.payrollTargetPeriod.toLowerCase();
+        _periodType = _normalizePeriodType(settings.payrollTargetPeriod);
       });
     } catch (error) {
       _showPayrollMessage(
@@ -2085,7 +2089,7 @@ class PayrollPageState extends State<PayrollPage> {
           ),
           const SizedBox(height: 12),
           CupertinoSlidingSegmentedControl<String>(
-            groupValue: _periodType,
+            groupValue: _normalizePeriodType(_periodType),
             backgroundColor: _palette.surface,
             thumbColor: _appleGroupedBg,
             children: {

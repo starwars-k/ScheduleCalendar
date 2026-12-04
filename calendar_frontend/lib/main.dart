@@ -16,6 +16,7 @@ import 'package:calendar_frontend/inline_calendar_date_picker.dart';
 import 'package:table_calendar/table_calendar.dart';
 import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
@@ -32,8 +33,10 @@ const String kBackendBaseUrl = String.fromEnvironment(
 );
 final ValueNotifier<bool> globalLoading = ValueNotifier<bool>(false);
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await initializeDateFormatting('ja');
+  await initializeDateFormatting('en');
   unawaited(
     http
         .get(Uri.parse('$kBackendBaseUrl/api/health'))

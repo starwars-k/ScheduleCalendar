@@ -339,9 +339,6 @@ class _SettingsPageState extends State<SettingsPage> {
     final nextShowBirthdayAge = showBirthdayAgeOverride ?? _showBirthdayAge;
     final isFeatureToggle =
         enableTodoListOverride != null || enablePayrollOverride != null;
-    if (isFeatureToggle && globalLoading.value) {
-      return false;
-    }
     final prevTodo = _enableTodoList;
     final prevPayroll = _enablePayroll;
     final previousSettings = UserAppSettings(
@@ -376,7 +373,6 @@ class _SettingsPageState extends State<SettingsPage> {
           setupComplete: true,
         ),
       );
-      globalLoading.value = true;
     }
 
     try {
@@ -461,10 +457,6 @@ class _SettingsPageState extends State<SettingsPage> {
         isError: true,
       );
       return false;
-    } finally {
-      if (isFeatureToggle) {
-        globalLoading.value = false;
-      }
     }
   }
 
