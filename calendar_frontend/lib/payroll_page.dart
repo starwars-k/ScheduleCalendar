@@ -13,6 +13,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 double calculateWorkShiftHours(DailyEvent event) {
   if (event.eventType != 'Job' ||
@@ -51,10 +52,6 @@ double calculatePaidWorkShiftHours(
   double? linkedJobSalaryAmount,
 }) {
   if (!event.isPaidJob) return 0;
-  final salaryAmount = event.jobId == null
-      ? event.shiftSalary ?? 0
-      : linkedJobSalaryAmount ?? 0;
-  if (!salaryAmount.isFinite || salaryAmount <= 0) return 0;
   return calculateWorkShiftHours(event);
 }
 
@@ -117,7 +114,7 @@ class PayrollPageState extends State<PayrollPage> {
   Color get _appleHairline => _palette.hairline;
   Color get _appleSecondaryLabel => _palette.secondaryText;
 
-  final TextEditingController _targetController = TextEditingController();
+  Map<String, double> _manualEarnedOverrides = {};
   DateTime _month = DateTime.now();
   String _periodType = 'monthly';
   bool _withTax = false;
@@ -135,7 +132,8 @@ class PayrollPageState extends State<PayrollPage> {
   String? _bonusesError;
   bool _isLoadingSettings = true;
 
-  bool get _isInitialLoading => _isLoadingJobs || _isLoadingBonuses || _isLoadingSettings;
+  bool get _isInitialLoading =>
+      _isLoadingJobs || _isLoadingBonuses || _isLoadingSettings;
   bool get _isJapanese => widget.isJapanese;
   bool get _isYen => widget.currency == 'JPY';
   String get _currencySymbol => _isYen ? '¥' : '\$';
@@ -189,7 +187,6 @@ class PayrollPageState extends State<PayrollPage> {
         _yearlyPayrollTarget = settings.yearlyPayrollTarget;
         _payrollTargetAmount = settings.monthlyPayrollTarget;
         _periodType = _normalizePeriodType(settings.payrollTargetPeriod);
-        _targetController.text = _formatRateInput(_targetForPeriod);
         _isLoadingSettings = false;
       });
     } catch (error) {
@@ -214,7 +211,7 @@ class PayrollPageState extends State<PayrollPage> {
     _payrollTargetAmount = _isYen ? 50000 : 1000;
     _monthlyPayrollTarget = _payrollTargetAmount;
     _yearlyPayrollTarget = _payrollTargetAmount * 12;
-    _targetController.text = _formatRateInput(_payrollTargetAmount);
+    _loadManualEarnedOverrides();
     _loadJobs();
     _loadBonuses();
     _loadPayrollSettings();
@@ -233,7 +230,6 @@ class PayrollPageState extends State<PayrollPage> {
 
   @override
   void dispose() {
-    _targetController.dispose();
     super.dispose();
   }
 
@@ -583,9 +579,9 @@ class PayrollPageState extends State<PayrollPage> {
   double _jobGrossForPeriod(PayrollJob job) =>
       _jobPayForPeriod(job) +
       _jobTransportPay(job, _shiftsForPeriod(jobId: job.id)) +
-      _allowancesForShifts(_allShiftsForPeriod().where(
-        (event) => event.jobId == job.id,
-      )) +
+      _allowancesForShifts(
+        _allShiftsForPeriod().where((event) => event.jobId == job.id),
+      ) +
       _bonusPayForJob(job);
 
   double get _fixedDeductionForPeriod => switch (_periodType) {
@@ -738,7 +734,8 @@ class PayrollPageState extends State<PayrollPage> {
     final unlinkedShifts = _pastShiftsForPeriod();
     final unlinkedPay = unlinkedShifts.fold(
       0.0,
-      (total, event) => total + (event.isPaidJob ? (event.shiftSalary ?? 0) : 0),
+      (total, event) =>
+          total + (event.isPaidJob ? (event.shiftSalary ?? 0) : 0),
     );
     final earnedShifts = _pastAllShiftsForPeriod();
     final allowancePay = _allowancesForShifts(earnedShifts);
@@ -777,7 +774,9 @@ class PayrollPageState extends State<PayrollPage> {
         job.id:
             _earnedJobPay(job) +
             _earnedTransportPay(job) +
-            _allowancesForShifts(shifts.where((shift) => shift.jobId == job.id)) +
+            _allowancesForShifts(
+              shifts.where((shift) => shift.jobId == job.id),
+            ) +
             _bonusPayForJob(job, earned: true),
     };
     final gross = _earnedToDateGross;
@@ -789,10 +788,77 @@ class PayrollPageState extends State<PayrollPage> {
       grossByJob: grossByJob,
       shiftDeductionsByJob: _shiftDeductionsByJob(shifts),
       unlinkedShiftDeductions: shifts
-          .where((shift) => shift.jobId == null || _findJob(shift.jobId) == null)
+          .where(
+            (shift) => shift.jobId == null || _findJob(shift.jobId) == null,
+          )
           .fold(0.0, (total, shift) => total + calculateShiftDeduction(shift)),
     );
     return math.max(0, gross - _earnedToDateDeduction).toDouble() - tax;
+  }
+
+  String _earnedOverrideKey(int jobId) {
+    final periodKey = _periodType == 'yearly'
+        ? '${_month.year}'
+        : '${_month.year}_${_month.month}';
+    return 'payroll_earned_${_periodType}_${periodKey}_job_$jobId';
+  }
+
+  Future<void> _loadManualEarnedOverrides() async {
+    final prefs = await SharedPreferences.getInstance();
+    final loaded = <String, double>{};
+    for (final key in prefs.getKeys()) {
+      if (key.startsWith('payroll_earned_')) {
+        final value = prefs.getDouble(key);
+        if (value != null && value.isFinite) {
+          loaded[key] = value;
+        }
+      }
+    }
+    if (!mounted) return;
+    setState(() => _manualEarnedOverrides = loaded);
+  }
+
+  Future<void> _saveManualEarnedOverride(int jobId, double? amount) async {
+    final prefs = await SharedPreferences.getInstance();
+    final key = _earnedOverrideKey(jobId);
+    if (amount == null) {
+      await prefs.remove(key);
+      if (!mounted) return;
+      setState(() => _manualEarnedOverrides.remove(key));
+    } else {
+      await prefs.setDouble(key, amount);
+      if (!mounted) return;
+      setState(() => _manualEarnedOverrides[key] = amount);
+    }
+  }
+
+  double _autoJobEarnedDisplayed(PayrollJob job) {
+    return _tablePay(
+      _earnedJobPay(job) +
+          _earnedTransportPay(job) +
+          _allowancesForShifts(_pastShiftsForPeriod(jobId: job.id)) -
+          _deductionsForShifts(_pastShiftsForPeriod(jobId: job.id)) +
+          _bonusPayForJob(job, earned: true),
+      earned: true,
+    );
+  }
+
+  double _displayedJobEarned(PayrollJob job) {
+    return _manualEarnedOverrides[_earnedOverrideKey(job.id)] ??
+        _autoJobEarnedDisplayed(job);
+  }
+
+  double get _totalDisplayedEarnedPay {
+    if (_manualEarnedOverrides.isEmpty) return _earnedToDatePay;
+    final autoJobsSum = _jobs.fold(
+      0.0,
+      (total, job) => total + _autoJobEarnedDisplayed(job),
+    );
+    final currentJobsSum = _jobs.fold(
+      0.0,
+      (total, job) => total + _displayedJobEarned(job),
+    );
+    return math.max(0.0, _earnedToDatePay - autoJobsSum + currentJobsSum);
   }
 
   PayrollJob? _findJob(int? id) {
@@ -801,261 +867,6 @@ class PayrollPageState extends State<PayrollPage> {
       if (job.id == id) return job;
     }
     return null;
-  }
-
-  Future<void> _showJobForm({PayrollJob? job}) async {
-    final titleController = TextEditingController(text: job?.title ?? '');
-    final placeController = TextEditingController(text: job?.place ?? '');
-    final amountController = TextEditingController(
-      text: job == null ? '' : job.salaryAmount.toStringAsFixed(_isYen ? 0 : 2),
-    );
-    var salaryType = job?.salaryType ?? 'HOURLY';
-    var isSaving = false;
-    String? errorText;
-
-    final didSave = await showCupertinoModalPopup<bool>(
-      context: context,
-      builder: (sheetContext) => StatefulBuilder(
-        builder: (context, setSheetState) {
-          final viewInsets = MediaQuery.viewInsetsOf(context);
-          return AnimatedPadding(
-            duration: const Duration(milliseconds: 180),
-            padding: EdgeInsets.only(bottom: viewInsets.bottom),
-            child: SafeArea(
-              top: false,
-              child: Material(
-                color: _palette.surface,
-                borderRadius: const BorderRadius.vertical(
-                  top: Radius.circular(18),
-                ),
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxHeight: MediaQuery.sizeOf(context).height * 0.88,
-                  ),
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Center(
-                          child: Container(
-                            width: 36,
-                            height: 5,
-                            decoration: BoxDecoration(
-                              color: _appleHairline,
-                              borderRadius: BorderRadius.circular(3),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        Row(
-                          children: [
-                            CupertinoButton(
-                              padding: EdgeInsets.zero,
-                              onPressed: isSaving
-                                  ? null
-                                  : () => Navigator.pop(sheetContext, false),
-                              child: Text(_isJapanese ? 'キャンセル' : 'Cancel'),
-                            ),
-                            Expanded(
-                              child: Text(
-                                job == null
-                                    ? (_isJapanese ? '新規勤務先を追加' : 'Add New Job')
-                                    : (_isJapanese ? '勤務先を編集' : 'Edit Job'),
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  fontSize: 17,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                            CupertinoButton(
-                              padding: EdgeInsets.zero,
-                              onPressed: isSaving
-                                  ? null
-                                  : () async {
-                                      final title = titleController.text.trim();
-                                      final amount = double.tryParse(
-                                        amountController.text.trim(),
-                                      );
-                                      if (title.isEmpty ||
-                                          !isWithinInputLimit(
-                                            title,
-                                            jobTitleMaxLength,
-                                          ) ||
-                                          !isWithinInputLimit(
-                                            placeController.text,
-                                            jobPlaceMaxLength,
-                                          ) ||
-                                          amount == null ||
-                                          !amount.isFinite ||
-                                          amount < 0) {
-                                        setSheetState(() {
-                                          errorText = _isJapanese
-                                              ? 'タイトルと有効な給与額を入力してください'
-                                              : 'Enter a title and valid salary amount';
-                                        });
-                                        return;
-                                      }
-                                      setSheetState(() {
-                                        isSaving = true;
-                                        errorText = null;
-                                      });
-                                      try {
-                                        final payload = jsonEncode({
-                                          'title': sanitizeInputText(title),
-                                          'place': sanitizeInputText(
-                                            placeController.text,
-                                          ),
-                                          'salaryType': salaryType,
-                                          'salaryAmount': amount,
-                                          'transportType':
-                                              job?.transportType ?? 'NONE',
-                                          'transportAmount':
-                                              job?.transportAmount ?? 0,
-                                          'taxRatePercent':
-                                              job?.taxRatePercent ?? 0,
-                                        });
-                                        final response = job == null
-                                            ? await http.post(
-                                                Uri.parse(
-                                                  '${widget.backendBaseUrl}/api/jobs',
-                                                ),
-                                                headers: _authHeaders,
-                                                body: payload,
-                                              )
-                                            : await http.put(
-                                                Uri.parse(
-                                                  '${widget.backendBaseUrl}/api/jobs/${job.id}',
-                                                ),
-                                                headers: _authHeaders,
-                                                body: payload,
-                                              );
-                                        if (response.statusCode != 200 &&
-                                            response.statusCode != 201) {
-                                          throw Exception(
-                                            'HTTP ${response.statusCode}: ${response.body}',
-                                          );
-                                        }
-                                        if (sheetContext.mounted) {
-                                          Navigator.pop(sheetContext, true);
-                                        }
-                                      } catch (error) {
-                                        setSheetState(() {
-                                          isSaving = false;
-                                          errorText = _isJapanese
-                                              ? '勤務先を保存できませんでした: $error'
-                                              : 'Could not save job: $error';
-                                        });
-                                      }
-                                    },
-                              child: isSaving
-                                  ? const CupertinoActivityIndicator()
-                                  : Text(
-                                      _isJapanese ? '保存' : 'Save',
-                                      style: TextStyle(
-                                        color: _appleRed,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 12),
-                        _buildFormField(
-                          controller: titleController,
-                          label: _isJapanese ? 'タイトル / 職種' : 'Title',
-                          placeholder: _isJapanese ? '職種' : 'Job title',
-                          maxLength: jobTitleMaxLength,
-                        ),
-                        const SizedBox(height: 12),
-                        _buildFormField(
-                          controller: placeController,
-                          label: _isJapanese ? '勤務先 / 場所' : 'Place',
-                          placeholder: _isJapanese
-                              ? '勤務先または場所'
-                              : 'Workplace or location',
-                          maxLength: jobPlaceMaxLength,
-                        ),
-                        const SizedBox(height: 12),
-                        _buildSelectorRow(
-                          label: _isJapanese ? '給与形態' : 'Salary Type',
-                          value: _salaryTypeLabel(salaryType),
-                          onTap: () async {
-                            final selected =
-                                await showCupertinoModalPopup<String>(
-                                  context: context,
-                                  builder: (context) => CupertinoActionSheet(
-                                    title: Text(
-                                      _isJapanese ? '給与形態' : 'Salary Type',
-                                    ),
-                                    actions: [
-                                      for (final type in [
-                                        'YEARLY',
-                                        'MONTHLY',
-                                        'DAILY',
-                                        'HOURLY',
-                                      ])
-                                        CupertinoActionSheetAction(
-                                          onPressed: () =>
-                                              Navigator.pop(context, type),
-                                          child: Text(_salaryTypeLabel(type)),
-                                        ),
-                                    ],
-                                    cancelButton: CupertinoActionSheetAction(
-                                      onPressed: () => Navigator.pop(context),
-                                      child: Text(
-                                        _isJapanese ? 'キャンセル' : 'Cancel',
-                                      ),
-                                    ),
-                                  ),
-                                );
-                            if (selected != null) {
-                              setSheetState(() => salaryType = selected);
-                            }
-                          },
-                        ),
-                        const SizedBox(height: 12),
-                        _buildFormField(
-                          controller: amountController,
-                          label: _isJapanese ? '給与額' : 'Salary Amount',
-                          placeholder: _isYen ? '0' : '0.00',
-                          prefix: _currencySymbol,
-                          keyboardType: const TextInputType.numberWithOptions(
-                            decimal: true,
-                          ),
-                          inputFormatters: [
-                            FilteringTextInputFormatter.allow(
-                              _isYen
-                                  ? RegExp(r'^\d*')
-                                  : RegExp(r'^\d*\.?\d{0,2}'),
-                            ),
-                          ],
-                        ),
-                        if (errorText != null) ...[
-                          const SizedBox(height: 10),
-                          Text(
-                            errorText!,
-                            style: TextStyle(
-                              color: _appleRed,
-                              fontSize: 13,
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          );
-        },
-      ),
-    );
-    titleController.dispose();
-    placeController.dispose();
-    amountController.dispose();
-    if (didSave == true) await _loadJobs();
   }
 
   Future<void> _showBonusForm({PayrollBonus? bonus}) async {
@@ -1331,10 +1142,7 @@ class PayrollPageState extends State<PayrollPage> {
                           const SizedBox(height: 10),
                           Text(
                             errorText!,
-                            style: TextStyle(
-                              color: _appleRed,
-                              fontSize: 13,
-                            ),
+                            style: TextStyle(color: _appleRed, fontSize: 13),
                           ),
                         ],
                       ],
@@ -1448,8 +1256,7 @@ class PayrollPageState extends State<PayrollPage> {
                   keyboardType: keyboardType,
                   inputFormatters: [
                     const SafeTextInputFormatter(),
-                    if (maxLength != null)
-                      CodePointLengthFormatter(maxLength),
+                    if (maxLength != null) CodePointLengthFormatter(maxLength),
                     ...?inputFormatters,
                   ],
                   maxLines: maxLines,
@@ -1510,71 +1317,25 @@ class PayrollPageState extends State<PayrollPage> {
     );
   }
 
-  Future<void> _deleteJob(PayrollJob job) async {
-    final confirmed = await showCupertinoDialog<bool>(
-      context: context,
-      builder: (context) => CupertinoAlertDialog(
-        title: Text(_isJapanese ? '勤務先を削除' : 'Delete Job'),
-        content: Text(
-          _isJapanese
-              ? '「${job.title}」を削除しますか？関連する予定の勤務先リンクも解除されます。'
-              : 'Delete “${job.title}”? Calendar events linked to this job will be unlinked.',
-        ),
-        actions: [
-          CupertinoDialogAction(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(_isJapanese ? 'キャンセル' : 'Cancel'),
-          ),
-          CupertinoDialogAction(
-            isDestructiveAction: true,
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(_isJapanese ? '削除' : 'Delete'),
-          ),
-        ],
-      ),
+  Future<void> _editJobEarned(PayrollJob job) async {
+    final controller = TextEditingController(
+      text: _formatRateInput(_displayedJobEarned(job)),
     );
-    if (confirmed != true) return;
-    try {
-      final response = await http.delete(
-        Uri.parse('${widget.backendBaseUrl}/api/jobs/${job.id}'),
-        headers: _authHeaders,
-      );
-      if (response.statusCode != 204) {
-        throw Exception('HTTP ${response.statusCode}: ${response.body}');
-      }
-      await _loadJobs();
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(_isJapanese ? '勤務先を削除しました' : 'Job deleted'),
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
-      }
-    } catch (error) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            _isJapanese ? '削除できませんでした: $error' : 'Could not delete job: $error',
-          ),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
-    }
-  }
-
-  Future<void> _editPayrollTarget() async {
-    _targetController.text = _formatRateInput(_targetForPeriod);
-    final confirmed = await showCupertinoDialog<bool>(
+    final hasOverride = _manualEarnedOverrides.containsKey(
+      _earnedOverrideKey(job.id),
+    );
+    final action = await showCupertinoDialog<String>(
       context: context,
-      builder: (context) => CupertinoAlertDialog(
-        title: Text(_isJapanese ? '給与目標' : 'Payroll Target'),
+      builder: (dialogContext) => CupertinoAlertDialog(
+        title: Text(
+          _isJapanese ? '${job.title} の給料実績' : '${job.title} Earned Pay',
+        ),
         content: Padding(
           padding: const EdgeInsets.only(top: 14),
           child: CupertinoTextField(
-            controller: _targetController,
+            controller: controller,
             autofocus: true,
+            style: TextStyle(fontSize: 16, color: _palette.text),
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             prefix: Padding(
               padding: const EdgeInsets.only(left: 10),
@@ -1584,65 +1345,40 @@ class PayrollPageState extends State<PayrollPage> {
         ),
         actions: [
           CupertinoDialogAction(
-            onPressed: () => Navigator.pop(context, false),
+            onPressed: () => Navigator.pop(dialogContext, 'cancel'),
             child: Text(_isJapanese ? 'キャンセル' : 'Cancel'),
           ),
+          if (hasOverride)
+            CupertinoDialogAction(
+              isDestructiveAction: true,
+              onPressed: () => Navigator.pop(dialogContext, 'reset'),
+              child: Text(_isJapanese ? '自動計算に戻す' : 'Reset'),
+            ),
           CupertinoDialogAction(
             isDefaultAction: true,
-            onPressed: () => Navigator.pop(context, true),
+            onPressed: () => Navigator.pop(dialogContext, 'save'),
             child: Text(_isJapanese ? '保存' : 'Save'),
           ),
         ],
       ),
     );
-    if (confirmed != true) return;
-    final enteredTarget = double.tryParse(_targetController.text.trim());
-    if (enteredTarget == null || !enteredTarget.isFinite || enteredTarget < 0) {
+    final rawText = controller.text.trim();
+    controller.dispose();
+    if (action == 'reset') {
+      await _saveManualEarnedOverride(job.id, null);
+      return;
+    }
+    if (action != 'save') return;
+    final parsed = double.tryParse(rawText);
+    if (parsed == null || !parsed.isFinite || parsed < 0) {
       _showPayrollMessage(
-        _isJapanese ? '有効な目標額を入力してください。' : 'Enter a valid target amount.',
+        _isJapanese
+            ? '0以上の有効な金額を入力してください。'
+            : 'Enter a valid non-negative amount.',
       );
       return;
     }
-    final updatedMonthly = _periodType == 'yearly'
-        ? _monthlyPayrollTarget
-        : (_periodTitle == 'daily'
-            ? enteredTarget * DateTime(_month.year, _month.month + 1, 0).day
-            : enteredTarget);
-    final updatedYearly = _periodType == 'yearly'
-        ? enteredTarget
-        : _yearlyPayrollTarget; // Keep the yearly target unchanged if not editing yearly
-    try {
-      final response = await http.put(
-        Uri.parse('${widget.backendBaseUrl}/api/user/settings'),
-        headers: _authHeaders,
-        body: jsonEncode({
-          'payrollTargetAmount': updatedMonthly,
-          'monthlyPayrollTarget': updatedMonthly,
-          'yearlyPayrollTarget': updatedYearly,
-          'payrollTargetPeriod': _periodType == 'yearly' ? 'YEARLY' : 'MONTHLY',
-        }),
-      );
-      if (response.statusCode != 200) {
-        throw Exception('HTTP ${response.statusCode}: ${response.body}');
-      }
-      final settings = UserAppSettings.fromJson(
-        jsonDecode(response.body) as Map<String, dynamic>,
-      );
-      await settings.saveToCache();
-      if (!mounted) return;
-      setState(() {
-        _monthlyPayrollTarget = settings.monthlyPayrollTarget;
-        _yearlyPayrollTarget = settings.yearlyPayrollTarget;
-        _payrollTargetAmount = settings.monthlyPayrollTarget;
-        _periodType = _normalizePeriodType(settings.payrollTargetPeriod);
-      });
-    } catch (error) {
-      _showPayrollMessage(
-        _isJapanese
-            ? '目標額を保存できませんでした: $error'
-            : 'Could not save target: $error',
-      );
-    }
+    await _saveManualEarnedOverride(job.id, parsed);
   }
 
   Future<void> _showPayrollBreakdown() async {
@@ -1668,10 +1404,7 @@ class PayrollPageState extends State<PayrollPage> {
               children: [
                 Text(
                   _isJapanese ? '給与見込の内訳' : 'Payroll Breakdown',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
-                  ),
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
                 ),
                 const SizedBox(height: 8),
                 for (final (label, amount) in rows)
@@ -1740,16 +1473,20 @@ class PayrollPageState extends State<PayrollPage> {
   }
 
   Widget _buildPayrollTable() {
-    const jobWidth = 142.0;
-    const hoursWidth = 76.0;
-    const amountWidth = 112.0;
+    const jobWidth = 124.0;
+    const salaryWidth = 96.0;
+    const hoursWidth = 72.0;
+    const amountWidth = 104.0;
+    const earnedWidth = 114.0;
     Widget tableRow(
       String job,
+      String salary,
       String hours,
       String estimated,
       String earned, {
       bool isHeader = false,
       bool isTotal = false,
+      VoidCallback? onEditEarned,
     }) {
       final style = TextStyle(
         color: isHeader ? _appleSecondaryLabel : _palette.text,
@@ -1762,7 +1499,16 @@ class PayrollPageState extends State<PayrollPage> {
           children: [
             SizedBox(
               width: jobWidth,
-              child: Text(job, style: style),
+              child: Text(
+                job,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: style,
+              ),
+            ),
+            SizedBox(
+              width: salaryWidth,
+              child: Text(salary, textAlign: TextAlign.right, style: style),
             ),
             SizedBox(
               width: hoursWidth,
@@ -1773,8 +1519,32 @@ class PayrollPageState extends State<PayrollPage> {
               child: Text(estimated, textAlign: TextAlign.right, style: style),
             ),
             SizedBox(
-              width: amountWidth,
-              child: Text(earned, textAlign: TextAlign.right, style: style),
+              width: earnedWidth,
+              child: onEditEarned == null
+                  ? Text(earned, textAlign: TextAlign.right, style: style)
+                  : GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: onEditEarned,
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          Flexible(
+                            child: Text(
+                              earned,
+                              textAlign: TextAlign.right,
+                              overflow: TextOverflow.ellipsis,
+                              style: style.copyWith(color: _appleRed),
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          Icon(
+                            CupertinoIcons.pencil,
+                            size: 12,
+                            color: _appleRed,
+                          ),
+                        ],
+                      ),
+                    ),
             ),
           ],
         ),
@@ -1784,10 +1554,13 @@ class PayrollPageState extends State<PayrollPage> {
     String hoursLabel(double hours) =>
         '${hours.toStringAsFixed(1)}${_isJapanese ? '時間' : 'h'}';
 
-    final unpaidShifts = _shiftsForPeriod().where((event) => !event.isPaidJob).toList();
+    final unpaidShifts = _shiftsForPeriod()
+        .where((event) => !event.isPaidJob)
+        .toList();
     final rows = <Widget>[
       tableRow(
         _isJapanese ? '勤務先' : 'Job',
+        _isJapanese ? '給与' : 'Salary',
         _isJapanese ? '時間' : 'Hours',
         _isJapanese ? '給料見込' : 'Estimated',
         _isJapanese ? '給料実績' : 'Earned',
@@ -1797,6 +1570,7 @@ class PayrollPageState extends State<PayrollPage> {
       for (final job in _jobs) ...[
         tableRow(
           job.title,
+          _jobSalarySummary(job),
           hoursLabel(_hours(_shiftsForPeriod(jobId: job.id))),
           _formatMoney(
             _tablePay(
@@ -1808,22 +1582,15 @@ class PayrollPageState extends State<PayrollPage> {
               earned: false,
             ),
           ),
-          _formatMoney(
-            _tablePay(
-              _earnedJobPay(job) +
-                  _earnedTransportPay(job) +
-                  _allowancesForShifts(_pastShiftsForPeriod(jobId: job.id)) -
-                  _deductionsForShifts(_pastShiftsForPeriod(jobId: job.id)) +
-                  _bonusPayForJob(job, earned: true),
-              earned: true,
-            ),
-          ),
+          _formatMoney(_displayedJobEarned(job)),
+          onEditEarned: () => _editJobEarned(job),
         ),
         Divider(height: 1, color: _appleHairline),
       ],
       if (unpaidShifts.isNotEmpty) ...[
         tableRow(
           _isJapanese ? '無給の予定' : 'Unpaid Job',
+          _formatMoney(0),
           hoursLabel(
             unpaidShifts.fold(
               0.0,
@@ -1837,9 +1604,10 @@ class PayrollPageState extends State<PayrollPage> {
       ],
       tableRow(
         _isJapanese ? '合計' : 'Total',
+        '-',
         hoursLabel(_hours(_allShiftsForPeriod())),
         _formatMoney(_displayPayForPeriod),
-        _formatMoney(_earnedToDatePay),
+        _formatMoney(_totalDisplayedEarnedPay),
         isTotal: true,
       ),
     ];
@@ -1890,32 +1658,22 @@ class PayrollPageState extends State<PayrollPage> {
         children: [
           Row(
             children: [
-              CupertinoButton(
+              Container(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 6,
+                  horizontal: 12,
+                  vertical: 7,
                 ),
-                color: _appleGroupedBg,
-                borderRadius: BorderRadius.circular(16),
-                onPressed: _editPayrollTarget,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      '${_isJapanese ? '目標' : 'Target'} ${_formatMoney(target)}',
-                      style: TextStyle(
-                        color: _palette.text,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(width: 4),
-                    Icon(
-                      CupertinoIcons.pencil,
-                      size: 12,
-                      color: _appleSecondaryLabel,
-                    ),
-                  ],
+                decoration: BoxDecoration(
+                  color: _appleGroupedBg,
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Text(
+                  '${_isJapanese ? '目標' : 'Target'} ${_formatMoney(target)}',
+                  style: TextStyle(
+                    color: _palette.text,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
               const Spacer(),
@@ -1977,7 +1735,7 @@ class PayrollPageState extends State<PayrollPage> {
                             FittedBox(
                               fit: BoxFit.scaleDown,
                               child: Text(
-                                _formatMoney(_earnedToDatePay),
+                                _formatMoney(_totalDisplayedEarnedPay),
                                 style: TextStyle(
                                   fontSize: 27,
                                   fontWeight: FontWeight.w700,
@@ -1994,7 +1752,7 @@ class PayrollPageState extends State<PayrollPage> {
                               ),
                             ),
                           ],
-                      ),
+                        ),
                 ),
               ],
             ),
@@ -2063,7 +1821,9 @@ class PayrollPageState extends State<PayrollPage> {
 
   @override
   Widget build(BuildContext context) {
-    final unlinkedShifts = _shiftsForPeriod().where((event) => !event.isPaidJob).toList();
+    final unlinkedShifts = _shiftsForPeriod()
+        .where((event) => !event.isPaidJob)
+        .toList();
 
     return Container(
       color: _appleGroupedBg,
@@ -2076,29 +1836,20 @@ class PayrollPageState extends State<PayrollPage> {
                 padding: const EdgeInsets.all(8),
                 minimumSize: const Size(36, 36),
                 onPressed: () => _changeMonth(-1),
-                child: Icon(
-                  CupertinoIcons.chevron_left,
-                  color: _appleRed,
-                ),
+                child: Icon(CupertinoIcons.chevron_left, color: _appleRed),
               ),
               Expanded(
                 child: Text(
                   _periodTitle,
                   textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w700,
-                  ),
+                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
                 ),
               ),
               CupertinoButton(
                 padding: const EdgeInsets.all(8),
                 minimumSize: const Size(36, 36),
                 onPressed: () => _changeMonth(1),
-                child: Icon(
-                  CupertinoIcons.chevron_right,
-                  color: _appleRed,
-                ),
+                child: Icon(CupertinoIcons.chevron_right, color: _appleRed),
               ),
               CupertinoButton(
                 padding: const EdgeInsets.all(8),
@@ -2185,10 +1936,7 @@ class PayrollPageState extends State<PayrollPage> {
                 _isJapanese
                     ? '右上の歯車アイコン（勤務先設定）から勤務先を追加できます。'
                     : 'Add jobs from Job Settings (gear icon above) to calculate income from shifts.',
-                style: TextStyle(
-                  color: _appleSecondaryLabel,
-                  height: 1.4,
-                ),
+                style: TextStyle(color: _appleSecondaryLabel, height: 1.4),
               ),
             )
           else
@@ -2313,11 +2061,7 @@ class PayrollPageState extends State<PayrollPage> {
                   ) ...[
                     _buildUnlinkedShiftRow(unlinkedShifts[index]),
                     if (index < unlinkedShifts.length - 1)
-                      Divider(
-                        height: 1,
-                        indent: 16,
-                        color: _appleHairline,
-                      ),
+                      Divider(height: 1, indent: 16, color: _appleHairline),
                   ],
                 ],
               ),
@@ -2364,18 +2108,12 @@ class PayrollPageState extends State<PayrollPage> {
                   bonus.title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                  ),
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
                 ),
                 const SizedBox(height: 3),
                 Text(
                   details,
-                  style: TextStyle(
-                    color: _appleSecondaryLabel,
-                    fontSize: 12,
-                  ),
+                  style: TextStyle(color: _appleSecondaryLabel, fontSize: 12),
                 ),
                 if (bonus.memo.isNotEmpty) ...[
                   const SizedBox(height: 3),
@@ -2383,10 +2121,7 @@ class PayrollPageState extends State<PayrollPage> {
                     bonus.memo,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: _appleSecondaryLabel,
-                      fontSize: 12,
-                    ),
+                    style: TextStyle(color: _appleSecondaryLabel, fontSize: 12),
                   ),
                 ],
               ],
@@ -2432,10 +2167,7 @@ class PayrollPageState extends State<PayrollPage> {
               job.title,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w600,
-              ),
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
             ),
           ),
         ],
@@ -2446,7 +2178,7 @@ class PayrollPageState extends State<PayrollPage> {
   Widget _buildUnlinkedShiftRow(DailyEvent event) {
     final start = event.displayStartTime!;
     final end = event.displayEndTime;
-    final hours = _hours([event]);
+    final hours = calculateWorkShiftHours(event);
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -2462,18 +2194,12 @@ class PayrollPageState extends State<PayrollPage> {
                   event.title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                  ),
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
                 ),
                 const SizedBox(height: 3),
                 Text(
                   '${_formatDate(start)} • ${_formatTime(start)}–${_formatTime(end)}',
-                  style: TextStyle(
-                    color: _appleSecondaryLabel,
-                    fontSize: 12,
-                  ),
+                  style: TextStyle(color: _appleSecondaryLabel, fontSize: 12),
                 ),
               ],
             ),
@@ -2483,17 +2209,12 @@ class PayrollPageState extends State<PayrollPage> {
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Text(
-                _formatMoney(
-                  _tablePay(event.shiftSalary ?? 0, earned: false),
-                ),
+                _formatMoney(_tablePay(event.shiftSalary ?? 0, earned: false)),
                 style: TextStyle(fontWeight: FontWeight.w600),
               ),
               Text(
                 '${hours.toStringAsFixed(2)} ${_isJapanese ? '時間' : 'hr'}',
-                style: TextStyle(
-                  color: _appleSecondaryLabel,
-                  fontSize: 12,
-                ),
+                style: TextStyle(color: _appleSecondaryLabel, fontSize: 12),
               ),
             ],
           ),
