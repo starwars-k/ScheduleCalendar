@@ -701,17 +701,18 @@ class _JobSettingPageState extends State<JobSettingPage> {
     return AnimatedPadding(
       duration: const Duration(milliseconds: 180),
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-      child: SafeArea(
-        top: false,
-        child: Material(
-          color: _palette.surface,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
+      child: Material(
+        color: _palette.surface,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
+        child: SafeArea(
+          top: false,
+          minimum: const EdgeInsets.only(bottom: 16),
           child: ConstrainedBox(
             constraints: BoxConstraints(
-              maxHeight: MediaQuery.sizeOf(context).height * .9,
+              maxHeight: MediaQuery.sizeOf(context).height * .88,
             ),
             child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(18, 12, 18, 20),
+              padding: const EdgeInsets.fromLTRB(18, 12, 18, 24),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -979,22 +980,40 @@ class _JobSettingPageState extends State<JobSettingPage> {
       backgroundColor: _grouped,
       appBar: AppBar(
         title: Text(_ja ? '勤務先設定' : 'Job Settings'),
-        backgroundColor: _palette.surface,
+        backgroundColor: _grouped,
         foregroundColor: _palette.text,
         elevation: 0,
         scrolledUnderElevation: 0,
         surfaceTintColor: Colors.transparent,
         centerTitle: true,
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Container(
+            color: _palette.hairline,
+            height: 1,
+          ),
+        ),
       ),
       bottomNavigationBar: _isLoading || _loadError != null
           ? null
-          : SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-                child: CupertinoButton.filled(
-                  onPressed: () => _showJobForm(),
-                  child: Text(
-                    _ja ? '+ 新規勤務先を追加' : '+ Add New Job',
+          : Material(
+              color: _grouped,
+              child: SafeArea(
+                top: false,
+                minimum: const EdgeInsets.fromLTRB(16, 8, 16, 20),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: CupertinoButton(
+                    color: _red,
+                    borderRadius: BorderRadius.circular(12),
+                    onPressed: () => _showJobForm(),
+                    child: Text(
+                      _ja ? '+ 新規勤務先を追加' : '+ Add New Job',
+                      style: TextStyle(
+                        color: _palette.onAccent,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
                   ),
                 ),
               ),

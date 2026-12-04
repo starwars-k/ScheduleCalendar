@@ -130,7 +130,9 @@ class PayrollPageState extends State<PayrollPage> {
   List<PayrollBonus> _bonuses = [];
   bool _isLoadingBonuses = true;
   String? _bonusesError;
+  bool _isLoadingSettings = true;
 
+  bool get _isInitialLoading => _isLoadingJobs || _isLoadingBonuses || _isLoadingSettings;
   bool get _isJapanese => widget.isJapanese;
   bool get _isYen => widget.currency == 'JPY';
   String get _currencySymbol => _isYen ? '¥' : '\$';
@@ -155,6 +157,11 @@ class PayrollPageState extends State<PayrollPage> {
   }
 
   Future<void> _loadPayrollSettings() async {
+    if (mounted) {
+      setState(() {
+        _isLoadingSettings = true;
+      });
+    }
     try {
       final response = await getPayrollResourceWithRetry(
         Uri.parse('${widget.backendBaseUrl}/api/user/settings'),
@@ -180,9 +187,11 @@ class PayrollPageState extends State<PayrollPage> {
         _targetController.text = _formatRateInput(
           settings.payrollTargetAmount,
         );
+        _isLoadingSettings = false;
       });
     } catch (error) {
       if (!mounted) return;
+      setState(() => _isLoadingSettings = false);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
@@ -1803,7 +1812,7 @@ class PayrollPageState extends State<PayrollPage> {
       ],
       if (unlinkedShifts.isNotEmpty) ...[
         tableRow(
-          _isJapanese ? '未連携シフト' : 'Unlinked shifts',
+          _isJapanese ? '無給の予定' : 'Unpaid Job',
           hoursLabel(_hours(unlinkedShifts)),
           _formatMoney(
             _tablePay(
@@ -1952,39 +1961,41 @@ class PayrollPageState extends State<PayrollPage> {
                 ),
                 Padding(
                   padding: const EdgeInsets.all(30),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        _isJapanese ? '今日までの給料' : 'Earned to Date',
-                        style: TextStyle(
-                          color: _appleSecondaryLabel,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                        ),
+                  child: _isInitialLoading
+                      ? const CupertinoActivityIndicator()
+                      : Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              _isJapanese ? '今日までの給料' : 'Earned to Date',
+                              style: TextStyle(
+                                color: _appleSecondaryLabel,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                _formatMoney(_earnedToDatePay),
+                                style: TextStyle(
+                                  fontSize: 27,
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: -.5,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              _periodTitle,
+                              style: TextStyle(
+                                color: _appleSecondaryLabel,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ],
                       ),
-                      const SizedBox(height: 8),
-                      FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(
-                          _formatMoney(_earnedToDatePay),
-                          style: TextStyle(
-                            fontSize: 27,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: -.5,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        _periodTitle,
-                        style: TextStyle(
-                          color: _appleSecondaryLabel,
-                          fontSize: 12,
-                        ),
-                      ),
-                    ],
-                  ),
                 ),
               ],
             ),
@@ -2127,32 +2138,14 @@ class PayrollPageState extends State<PayrollPage> {
           _buildCircleSummary(),
           _buildPayrollTable(),
           const SizedBox(height: 20),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  _isJapanese ? '勤務先' : 'JOBS',
-                  style: TextStyle(
-                    color: _appleSecondaryLabel,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: 0.5,
-                  ),
-                ),
-              ),
-              CupertinoButton(
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                onPressed: () => _showJobForm(),
-                child: Text(
-                  _isJapanese ? '+ 新規勤務先を追加' : '+ Add New Job',
-                  style: TextStyle(
-                    color: _appleRed,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-            ],
+          Text(
+            _isJapanese ? '勤務先' : 'JOBS',
+            style: TextStyle(
+              color: _appleSecondaryLabel,
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              letterSpacing: 0.5,
+            ),
           ),
           const SizedBox(height: 8),
           if (_isLoadingJobs)
@@ -2191,8 +2184,8 @@ class PayrollPageState extends State<PayrollPage> {
               ),
               child: Text(
                 _isJapanese
-                    ? '勤務先を追加すると、勤務予定に基づいて給与を計算できます。'
-                    : 'Add a job profile to calculate income from linked calendar shifts.',
+                    ? '右上の歯車アイコン（勤務先設定）から勤務先を追加できます。'
+                    : 'Add jobs from Job Settings (gear icon above) to calculate income from shifts.',
                 style: TextStyle(
                   color: _appleSecondaryLabel,
                   height: 1.4,
@@ -2283,7 +2276,7 @@ class PayrollPageState extends State<PayrollPage> {
           const SizedBox(height: 18),
           const SizedBox(height: 20),
           Text(
-            _isJapanese ? '未連携の勤務シフト' : 'UNLINKED WORK SHIFTS',
+            _isJapanese ? '無給の予定' : 'UNPAID JOB',
             style: TextStyle(
               color: _appleSecondaryLabel,
               fontSize: 12,
@@ -2301,8 +2294,8 @@ class PayrollPageState extends State<PayrollPage> {
               ),
               child: Text(
                 _isJapanese
-                    ? '勤務先に未連携のシフトはありません。'
-                    : 'No unlinked Job shifts in this period.',
+                    ? '無給の予定はありません。'
+                    : 'No unpaid Job shifts in this period.',
                 style: TextStyle(color: _appleSecondaryLabel),
               ),
             )
@@ -2425,98 +2418,26 @@ class PayrollPageState extends State<PayrollPage> {
   }
 
   Widget _buildJobCard(PayrollJob job) {
-    final shifts = _shiftsForPeriod(jobId: job.id);
-    final hours = _hours(shifts);
-    final days = _workedDays(shifts);
-    final periodPay =
-        _jobPayForPeriod(job) +
-        _jobTransportPay(job, shifts) +
-        _allowancesForShifts(shifts) -
-        _deductionsForShifts(shifts) +
-        _bonusPayForJob(job);
     return Container(
-      padding: const EdgeInsets.fromLTRB(16, 14, 8, 14),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       decoration: BoxDecoration(
         color: _palette.surface,
         borderRadius: BorderRadius.circular(14),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Row(
         children: [
-          Row(
-            children: [
-              Icon(CupertinoIcons.briefcase_fill, color: _appleRed),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      job.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    if (job.place.isNotEmpty)
-                      Text(
-                        job.place,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: _appleSecondaryLabel,
-                          fontSize: 13,
-                        ),
-                      ),
-                  ],
-                ),
+          Icon(CupertinoIcons.briefcase_fill, color: _appleRed, size: 20),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              job.title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
               ),
-              CupertinoButton(
-                padding: const EdgeInsets.all(6),
-                onPressed: () => _showJobForm(job: job),
-                child: Icon(
-                  CupertinoIcons.pencil,
-                  size: 19,
-                  color: _appleSecondaryLabel,
-                ),
-              ),
-              CupertinoButton(
-                padding: const EdgeInsets.all(6),
-                onPressed: () => _deleteJob(job),
-                child: Icon(
-                  CupertinoIcons.trash,
-                  size: 19,
-                  color: _appleRed,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Text(
-            '${_salaryTypeLabel(job.salaryType)} • ${_formatMoney(job.salaryAmount)}'
-            '${job.salaryType == 'HOURLY'
-                ? (_isJapanese ? ' / 時間' : ' / hr')
-                : job.salaryType == 'DAILY'
-                ? (_isJapanese ? ' / 日' : ' / day')
-                : job.salaryType == 'MONTHLY'
-                ? (_isJapanese ? ' / 月' : ' / mo')
-                : (_isJapanese ? ' / 年' : ' / yr')}',
-            style: TextStyle(color: _appleSecondaryLabel, fontSize: 13),
-          ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  _isJapanese
-                      ? 'この期間: ${_formatMoney(_tablePay(periodPay, earned: false))} ($days日・${hours.toStringAsFixed(1)}時間)'
-                      : 'Selected period: ${_formatMoney(_tablePay(periodPay, earned: false))} ($days days • ${hours.toStringAsFixed(1)} hr)',
-                  style: TextStyle(fontWeight: FontWeight.w600),
-                ),
-              ),
-            ],
+            ),
           ),
         ],
       ),
