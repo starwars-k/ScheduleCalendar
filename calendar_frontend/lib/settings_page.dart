@@ -258,6 +258,19 @@ class _SettingsPageState extends State<SettingsPage> {
     if (oldWidget.initialThemePreset != widget.initialThemePreset) {
       _themePreset = widget.initialThemePreset;
     }
+    if (oldWidget.initialSettings != widget.initialSettings) {
+      _timezone = widget.initialSettings.timezone;
+      _language = widget.initialSettings.language;
+      _currency = widget.initialSettings.currency == 'JPY' ? 'JPY' : 'USD';
+      _enableTodoList = widget.initialSettings.enableTodoList;
+      _enablePayroll = widget.initialSettings.enablePayroll;
+      _enableNotification = widget.initialSettings.enableNotifications;
+      _showBirthdayAge = widget.initialSettings.showBirthdayAge;
+      _savedEmail = widget.initialSettings.email;
+      _birthday = widget.initialSettings.birthday.isNotEmpty
+          ? DateTime.tryParse(widget.initialSettings.birthday)
+          : null;
+    }
   }
 
   String _extractFriendlyError(http.Response response, String fallback) {
@@ -1507,11 +1520,15 @@ class _SettingsPageState extends State<SettingsPage> {
                         if (selected != null && selected != _language) {
                           final prev = _language;
                           setState(() => _language = selected);
+                          globalLoading.value = true;
                           final ok = await _autoSaveSettings(
                             languageOverride: selected,
                           );
                           if (!ok && mounted) {
                             setState(() => _language = prev);
+                          }
+                          if (!ok) {
+                            globalLoading.value = false;
                           }
                         }
                       },
@@ -1727,11 +1744,15 @@ class _SettingsPageState extends State<SettingsPage> {
                           if (selected != null && selected != _currency) {
                             final prev = _currency;
                             setState(() => _currency = selected);
+                            globalLoading.value = true;
                             final ok = await _autoSaveSettings(
                               currencyOverride: selected,
                             );
                             if (!ok && mounted) {
                               setState(() => _currency = prev);
+                            }
+                            if (!ok) {
+                              globalLoading.value = false;
                             }
                           }
                         },

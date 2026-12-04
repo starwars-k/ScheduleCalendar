@@ -767,7 +767,7 @@ class _CalendarPageState extends State<CalendarPage> {
     final memoryCached = _yearlyEventsCache[year];
     if (memoryCached != null) {
       if (!mounted) return false;
-      setState(() => _events = List<DailyEvent>.from([memoryCached]));
+      setState(() => _events = List<DailyEvent>.from(memoryCached));
       return memoryCached.isNotEmpty;
     }
     try {
@@ -6202,6 +6202,9 @@ class _CalendarPageState extends State<CalendarPage> {
                           final birthdayAgeChanged =
                               updated.showBirthdayAge !=
                               _activeSettings.showBirthdayAge;
+                          final languageOrCurrencyChanged =
+                              updated.language != _activeSettings.language ||
+                              updated.currency != _activeSettings.currency;
                           setState(() {
                             _activeSettings = updated;
                             if (kSupportedTimezones.contains(
@@ -6230,6 +6233,20 @@ class _CalendarPageState extends State<CalendarPage> {
                                 silent: true,
                               ),
                             );
+                          }
+                          if (languageOrCurrencyChanged) {
+                            _yearlyEventsCache.clear();
+                            unawaited(() async {
+                              globalLoading.value = true;
+                              try {
+                                await fetchEventsFromJava(
+                                  targetYear: _focusedDay.year,
+                                  silent: true,
+                                );
+                              } finally {
+                                globalLoading.value = false;
+                              }
+                            }());
                           }
                         },
                         onLogout: () async {

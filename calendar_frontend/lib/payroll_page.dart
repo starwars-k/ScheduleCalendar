@@ -207,6 +207,17 @@ class PayrollPageState extends State<PayrollPage> {
   }
 
   @override
+  void didUpdateWidget(covariant PayrollPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.currency != widget.currency ||
+        oldWidget.isJapanese != widget.isJapanese) {
+      _loadJobs();
+      _loadBonuses();
+      _loadPayrollSettings();
+    }
+  }
+
+  @override
   void dispose() {
     _targetController.dispose();
     super.dispose();

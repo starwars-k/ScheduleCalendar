@@ -65,6 +65,14 @@ class _TodoListPageState extends State<TodoListPage> {
     _fetchTodos();
   }
 
+  @override
+  void didUpdateWidget(covariant TodoListPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.isJapanese != widget.isJapanese) {
+      _fetchTodos();
+    }
+  }
+
   Future<void> _fetchTodos() async {
     setState(() => _isLoading = true);
     try {
