@@ -6107,65 +6107,70 @@ class _CalendarPageState extends State<CalendarPage> {
                                 label = isJapanese ? 'カレンダー' : 'Calendar';
                                 break;
                             }
-                            return GestureDetector(
-                              behavior: HitTestBehavior.opaque,
-                              // Re-selecting Calendar always returns to today's month.
-                              onTap: () async {
-                                if (key == 'calendar') {
-                                  final now = DateTime.now();
-                                  final bool yearChanged =
-                                      now.year != _focusedDay.year;
-                                  setState(() {
-                                    _currentTabIndex = index;
-                                    _isYearView = false;
-                                    _isDayView = false;
-                                    _timelineReturnEvent = null;
-                                    _focusedDay = now;
-                                    _selectedDay = now;
-                                  });
-                                  if (activeTab != 'calendar' || yearChanged) {
-                                    await _loadYearEventsSilently(now.year);
-                                  }
-                                } else if (key == 'payroll' &&
-                                    activeTab == 'payroll') {
-                                  await _payrollPageKey.currentState
-                                      ?.resetToToday();
-                                } else {
-                                  setState(() => _currentTabIndex = index);
+                            return Expanded(
+                              child: GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                // Re-selecting Calendar always returns to today's month.
+                                onTap: () async {
                                   if (key == 'calendar') {
-                                    await _loadYearEventsSilently(_focusedDay.year);
+                                    final now = DateTime.now();
+                                    final bool yearChanged =
+                                        now.year != _focusedDay.year;
+                                    setState(() {
+                                      _currentTabIndex = index;
+                                      _isYearView = false;
+                                      _isDayView = false;
+                                      _timelineReturnEvent = null;
+                                      _focusedDay = now;
+                                      _selectedDay = now;
+                                    });
+                                    if (activeTab != 'calendar' || yearChanged) {
+                                      await _loadYearEventsSilently(now.year);
+                                    }
+                                  } else if (key == 'payroll' &&
+                                      activeTab == 'payroll') {
+                                    await _payrollPageKey.currentState
+                                        ?.resetToToday();
+                                  } else {
+                                    setState(() => _currentTabIndex = index);
+                                    if (key == 'calendar') {
+                                      await _loadYearEventsSilently(_focusedDay.year);
+                                    }
                                   }
-                                }
-                              },
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 4,
-                                ),
-                                child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(
-                                      icon,
-                                      size: 22,
-                                      color: selected
-                                          ? appleRed
-                                          : appleSecondaryLabel,
-                                    ),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      label,
-                                      style: TextStyle(
-                                        fontSize: 10,
-                                        fontWeight: selected
-                                            ? FontWeight.w600
-                                            : FontWeight.w500,
+                                },
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 2,
+                                    vertical: 4,
+                                  ),
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        icon,
+                                        size: 22,
                                         color: selected
                                             ? appleRed
                                             : appleSecondaryLabel,
                                       ),
-                                    ),
-                                  ],
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        label,
+                                        maxLines: 1,
+                                        softWrap: false,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 10,
+                                          fontWeight: selected
+                                              ? FontWeight.w600
+                                              : FontWeight.w500,
+                                          color: selected
+                                              ? appleRed
+                                              : appleSecondaryLabel,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               ),
                             );
