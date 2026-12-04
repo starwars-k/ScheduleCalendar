@@ -617,25 +617,21 @@ class _CalendarPageState extends State<CalendarPage> {
   double _shiftEarningsPreview() {
     final start = _startTime;
     final end = _endTime;
-    final durationMinutes = DateTime.utc(
-      end.year,
-      end.month,
-      end.day,
-      end.hour,
-      end.minute,
-    ).difference(
-      DateTime.utc(
-        start.year,
-        start.month,
-        start.day,
-        start.hour,
-        start.minute,
-      ),
-    ).inMinutes;
-    final paidMinutes =
-        durationMinutes <= 0
-            ? 0
-            : durationMinutes - _breakMinutes.clamp(0, durationMinutes);
+    final durationMinutes =
+        DateTime.utc(end.year, end.month, end.day, end.hour, end.minute)
+            .difference(
+              DateTime.utc(
+                start.year,
+                start.month,
+                start.day,
+                start.hour,
+                start.minute,
+              ),
+            )
+            .inMinutes;
+    final paidMinutes = durationMinutes <= 0
+        ? 0
+        : durationMinutes - _breakMinutes.clamp(0, durationMinutes);
     final daysInMonth = DateTime(start.year, start.month + 1, 0).day;
     final daysInYear = DateTime(
       start.year + 1,
@@ -674,8 +670,9 @@ class _CalendarPageState extends State<CalendarPage> {
     if (response.statusCode != 200) {
       throw Exception('HTTP ${response.statusCode}: ${response.body}');
     }
-    final jobs = (jsonDecode(response.body) as List<dynamic>)
-        .map((item) => PayrollJob.fromJson(item as Map<String, dynamic>));
+    final jobs = (jsonDecode(response.body) as List<dynamic>).map(
+      (item) => PayrollJob.fromJson(item as Map<String, dynamic>),
+    );
     for (final job in jobs) {
       if (job.id == jobId) return job;
     }
@@ -903,10 +900,7 @@ class _CalendarPageState extends State<CalendarPage> {
           },
           onDeleteFailed: () {
             unawaited(
-              fetchEventsFromJava(
-                targetYear: _focusedDay.year,
-                silent: true,
-              ),
+              fetchEventsFromJava(targetYear: _focusedDay.year, silent: true),
             );
           },
           onUpdate: () => fetchEventsFromJava(),
@@ -1009,9 +1003,7 @@ class _CalendarPageState extends State<CalendarPage> {
         _AllowanceDraft(
           name: switch (eventToEdit.allowanceType) {
             'MEAL' => _activeSettings.language == 'ja' ? '賄い' : 'Meal',
-            'BONUS' => _activeSettings.language == 'ja'
-                ? 'ボーナス'
-                : 'Bonus',
+            'BONUS' => _activeSettings.language == 'ja' ? 'ボーナス' : 'Bonus',
             _ => _activeSettings.language == 'ja' ? 'その他' : 'Other',
           },
           amount: _formatPayrollAmount(eventToEdit.allowanceAmount),
@@ -1046,9 +1038,7 @@ class _CalendarPageState extends State<CalendarPage> {
         ? '${initialJob.title}${initialJob.place.isEmpty ? '' : ' • ${initialJob.place}'}'
         : initialSingleShift
         ? (isJapanese ? '単発シフト' : 'Single shift')
-        : (_jobId == null
-              ? null
-              : (isJapanese ? '勤務先に連携済み' : 'Linked job'));
+        : (_jobId == null ? null : (isJapanese ? '勤務先に連携済み' : 'Linked job'));
     _startTimezone =
         (isEditing && kSupportedTimezones.contains(eventToEdit.startTimezone))
         ? eventToEdit.startTimezone
@@ -1328,12 +1318,12 @@ class _CalendarPageState extends State<CalendarPage> {
                 title: Text(isJapanese ? '通知タイミング' : 'Notification Time'),
                 actions: [
                   for (final minutes in {...presets, ?current}.toList()..sort())
-                    if (minutes == current || !_notificationTimes.contains(minutes))
-                    CupertinoActionSheetAction(
-                      onPressed: () =>
-                          Navigator.pop(actionContext, minutes),
-                      child: Text(notificationLabel(minutes)),
-                    ),
+                    if (minutes == current ||
+                        !_notificationTimes.contains(minutes))
+                      CupertinoActionSheetAction(
+                        onPressed: () => Navigator.pop(actionContext, minutes),
+                        child: Text(notificationLabel(minutes)),
+                      ),
                   CupertinoActionSheetAction(
                     onPressed: () => Navigator.pop(actionContext, -1),
                     child: Text(isJapanese ? 'カスタム...' : 'Custom...'),
@@ -1354,9 +1344,7 @@ class _CalendarPageState extends State<CalendarPage> {
                 context: context,
                 builder: (dialogContext) => CupertinoAlertDialog(
                   title: Text(
-                    isJapanese
-                        ? '何分前に通知しますか？'
-                        : 'Custom Notification Time',
+                    isJapanese ? '何分前に通知しますか？' : 'Custom Notification Time',
                   ),
                   content: Padding(
                     padding: const EdgeInsets.only(top: 12),
@@ -1690,7 +1678,9 @@ class _CalendarPageState extends State<CalendarPage> {
                 final job = await _fetchPayrollJob(jobId);
                 if (!context.mounted || _jobId != jobId) return;
                 if (job == null) {
-                  throw StateError('Linked job was not present in the job list');
+                  throw StateError(
+                    'Linked job was not present in the job list',
+                  );
                 }
                 setDialogState(() {
                   _selectedPayrollJob = job;
@@ -1871,7 +1861,7 @@ class _CalendarPageState extends State<CalendarPage> {
                                         ),
                                       ],
                                       style: TextStyle(
-                                        fontSize: 15,
+                                        fontSize: 16,
                                         color: themeColors.secondaryText,
                                       ),
                                       decoration: InputDecoration(
@@ -3179,8 +3169,7 @@ class _CalendarPageState extends State<CalendarPage> {
                                         buildInlineDatePicker(
                                           pickerKey: 'repeatEnd',
                                           currentDate: _repeatEndDate,
-                                          expanded:
-                                              activePicker == 'repeatEnd',
+                                          expanded: activePicker == 'repeatEnd',
                                           minimumDate: _startTime,
                                           onDateChanged: (picked) {
                                             setDialogState(() {
@@ -3302,7 +3291,8 @@ class _CalendarPageState extends State<CalendarPage> {
                                           _selectedJobSummary = null;
                                           _breakMinutes = 0;
                                           _deductionController.text = '0';
-                                          for (final entry in _allowanceDrafts) {
+                                          for (final entry
+                                              in _allowanceDrafts) {
                                             entry.dispose();
                                           }
                                           _allowanceDrafts = [];
@@ -3582,9 +3572,7 @@ class _CalendarPageState extends State<CalendarPage> {
                                                           : 'Allowance name',
                                                       maxLength: 80,
                                                       onChanged: (_) =>
-                                                          setDialogState(
-                                                            () {},
-                                                          ),
+                                                          setDialogState(() {}),
                                                       decoration:
                                                           const BoxDecoration(),
                                                     ),
@@ -3651,9 +3639,7 @@ class _CalendarPageState extends State<CalendarPage> {
                                                           ),
                                                       placeholder: '0',
                                                       onChanged: (_) =>
-                                                          setDialogState(
-                                                            () {},
-                                                          ),
+                                                          setDialogState(() {}),
                                                       decoration:
                                                           const BoxDecoration(),
                                                     ),
@@ -3868,16 +3854,16 @@ class _CalendarPageState extends State<CalendarPage> {
                                                 ),
                                                 onPressed: () {
                                                   setDialogState(() {
-                                                    _notificationTimes
-                                                        .remove(minutes);
+                                                    _notificationTimes.remove(
+                                                      minutes,
+                                                    );
                                                     _notificationMinutesBefore =
                                                         _notificationTimes
                                                             .first;
                                                   });
                                                 },
                                                 child: const Icon(
-                                                  CupertinoIcons
-                                                      .minus_circle,
+                                                  CupertinoIcons.minus_circle,
                                                   color: CupertinoColors
                                                       .destructiveRed,
                                                   size: 20,
@@ -3887,32 +3873,32 @@ class _CalendarPageState extends State<CalendarPage> {
                                         ),
                                       );
                                     }),
-                                    if (_isNotificationEnabled)
-                                      Padding(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 12,
-                                          vertical: 2,
+                                  if (_isNotificationEnabled)
+                                    Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 12,
+                                        vertical: 2,
+                                      ),
+                                      child: CupertinoButton(
+                                        alignment: Alignment.centerLeft,
+                                        onPressed: () =>
+                                            chooseNotificationTime(),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            const Icon(
+                                              CupertinoIcons.add_circled,
+                                              size: 18,
+                                            ),
+                                            const SizedBox(width: 7),
+                                            Text(
+                                              isJapanese
+                                                  ? '通知を追加'
+                                                  : 'Add Notification',
+                                            ),
+                                          ],
                                         ),
-                                        child: CupertinoButton(
-                                          alignment: Alignment.centerLeft,
-                                          onPressed: () =>
-                                              chooseNotificationTime(),
-                                          child: Row(
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              const Icon(
-                                                CupertinoIcons.add_circled,
-                                                size: 18,
-                                              ),
-                                              const SizedBox(width: 7),
-                                              Text(
-                                                isJapanese
-                                                    ? '通知を追加'
-                                                    : 'Add Notification',
-                                              ),
-                                            ],
-                                          ),
-                                        ),
+                                      ),
                                     ),
                                 ]),
                               ],
@@ -4095,8 +4081,7 @@ class _CalendarPageState extends State<CalendarPage> {
         .map(
           (entry) => ShiftAllowanceEntry(
             name: sanitizeInputText(entry.nameController.text),
-            amount:
-                double.tryParse(entry.amountController.text.trim()) ?? 0,
+            amount: double.tryParse(entry.amountController.text.trim()) ?? 0,
           ),
         )
         .toList();
@@ -4120,14 +4105,11 @@ class _CalendarPageState extends State<CalendarPage> {
       'deductionAmount': _eventType == 'Job' && !_isTodo
           ? double.parse(_deductionController.text.trim())
           : 0,
-      'allowanceType': _eventType == 'Job' &&
-              !_isTodo &&
-              allowanceEntries.isNotEmpty
+      'allowanceType':
+          _eventType == 'Job' && !_isTodo && allowanceEntries.isNotEmpty
           ? 'OTHER'
           : 'NONE',
-      'allowanceAmount': _eventType == 'Job' && !_isTodo
-          ? allowanceTotal
-          : 0,
+      'allowanceAmount': _eventType == 'Job' && !_isTodo ? allowanceTotal : 0,
       'allowanceEntries': _eventType == 'Job' && !_isTodo
           ? allowanceEntries.map((entry) => entry.toJson()).toList()
           : <Map<String, dynamic>>[],
@@ -4592,7 +4574,7 @@ class _CalendarPageState extends State<CalendarPage> {
                                     controller: searchController,
                                     autofocus: true,
                                     style: TextStyle(
-                                      fontSize: 14,
+                                      fontSize: 16,
                                       color: themeColors.text,
                                     ),
                                     decoration: InputDecoration(
@@ -4962,11 +4944,17 @@ class _CalendarPageState extends State<CalendarPage> {
                   children: [
                     Padding(
                       padding: EdgeInsets.only(
-                        bottom: (activeTab == 'calendar' && _isYearView) ? 0 : 6,
+                        bottom: (activeTab == 'calendar' && _isYearView)
+                            ? 0
+                            : 6,
                       ),
                       child: Row(
                         children: [
-                          Icon(CupertinoIcons.calendar, size: 16, color: appleRed),
+                          Icon(
+                            CupertinoIcons.calendar,
+                            size: 16,
+                            color: appleRed,
+                          ),
                           SizedBox(width: 6),
                           Text(
                             'Schedule Calendar',
@@ -5267,7 +5255,9 @@ class _CalendarPageState extends State<CalendarPage> {
             if (yearChanged) {
               unawaited(_loadYearEventsSilently(focusedDay.year));
             } else {
-              unawaited(fetchEventsFromJava(targetYear: focusedDay.year, silent: true));
+              unawaited(
+                fetchEventsFromJava(targetYear: focusedDay.year, silent: true),
+              );
             }
           },
           calendarBuilders: CalendarBuilders<DailyEvent>(
@@ -5336,7 +5326,10 @@ class _CalendarPageState extends State<CalendarPage> {
       );
     }
 
-    Widget buildAppleYearGrid(double availableWidth, {double topPadding = 0.0}) {
+    Widget buildAppleYearGrid(
+      double availableWidth, {
+      double topPadding = 0.0,
+    }) {
       final DateTime now = DateTime.now();
       final bool isCompact = availableWidth < 400;
       final double horizontalPad = isCompact ? 14.0 : 20.0;
@@ -6134,7 +6127,8 @@ class _CalendarPageState extends State<CalendarPage> {
                                       _focusedDay = now;
                                       _selectedDay = now;
                                     });
-                                    if (activeTab != 'calendar' || yearChanged) {
+                                    if (activeTab != 'calendar' ||
+                                        yearChanged) {
                                       await _loadYearEventsSilently(now.year);
                                     }
                                   } else if (key == 'payroll' &&
@@ -6144,7 +6138,9 @@ class _CalendarPageState extends State<CalendarPage> {
                                   } else {
                                     setState(() => _currentTabIndex = index);
                                     if (key == 'calendar') {
-                                      await _loadYearEventsSilently(_focusedDay.year);
+                                      await _loadYearEventsSilently(
+                                        _focusedDay.year,
+                                      );
                                     }
                                   }
                                 },
@@ -6205,7 +6201,11 @@ class _CalendarPageState extends State<CalendarPage> {
           isPhone ? 16.0 : 0,
         );
         final bool isCompactHeader = activeTab == 'calendar' && _isYearView;
-        final double headerHeight = safeTop + (isPhone ? 10.0 : 6.0) + 8.0 + (isCompactHeader ? 22.0 : 72.0);
+        final double headerHeight =
+            safeTop +
+            (isPhone ? 10.0 : 6.0) +
+            8.0 +
+            (isCompactHeader ? 22.0 : 72.0);
         return Scaffold(
           backgroundColor: appleGroupedBg,
           body: Stack(
@@ -6299,10 +6299,16 @@ class _CalendarPageState extends State<CalendarPage> {
                             );
                           },
                           onTodoDeleted: (todo) {
-                            _lastDeletedTodoEvent = _removeTodoEventLocally(todo.linkedEventId);
+                            _lastDeletedTodoEvent = _removeTodoEventLocally(
+                              todo.linkedEventId,
+                            );
                           },
                           onTodoRestored: (todo) {
-                            _restoreTodoEventLocally(_lastDeletedTodoEvent, isHighPriority: todo.priority.toUpperCase() == 'HIGH');
+                            _restoreTodoEventLocally(
+                              _lastDeletedTodoEvent,
+                              isHighPriority:
+                                  todo.priority.toUpperCase() == 'HIGH',
+                            );
                             _lastDeletedTodoEvent = null;
                           },
                         ),
@@ -6317,18 +6323,19 @@ class _CalendarPageState extends State<CalendarPage> {
                           isJapanese: isJapanese,
                           backendBaseUrl: kBackendBaseUrl,
                           authToken: widget.authToken,
-                          onYearChanged: (year) => _loadYearEventsSilently(year),
+                          onYearChanged: (year) =>
+                              _loadYearEventsSilently(year),
                         ),
                       )
                     : _isYearView
                     ? buildAppleYearGrid(
-                      constraints.maxWidth,
-                      topPadding: headerHeight,
+                        constraints.maxWidth,
+                        topPadding: headerHeight,
                       )
                     : _isDayView
                     ? buildDayTimeline(
-                      constraints.maxWidth,
-                      topPadding: headerHeight,
+                        constraints.maxWidth,
+                        topPadding: headerHeight,
                       )
                     : Padding(
                         padding: EdgeInsets.only(top: headerHeight),
@@ -6338,14 +6345,14 @@ class _CalendarPageState extends State<CalendarPage> {
                             Expanded(child: buildSelectedDayAgenda()),
                           ],
                         ),
-                    ),
+                      ),
               ),
               Positioned(
                 top: 0,
                 left: 0,
                 right: 0,
-                child: buildAppleTopHeader(constraints.maxWidth)
-              )
+                child: buildAppleTopHeader(constraints.maxWidth),
+              ),
             ],
           ),
           bottomNavigationBar: buildAppleBottomBar(constraints.maxWidth),

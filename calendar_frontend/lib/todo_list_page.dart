@@ -45,7 +45,13 @@ class _TodoListPageState extends State<TodoListPage> {
   String _filter = 'Active';
   String _sortBy = 'Due Date';
 
-  final List<String> _categories = ['Task', 'Job', 'Class', 'Birthday', 'Personal'];
+  final List<String> _categories = [
+    'Task',
+    'Job',
+    'Class',
+    'Birthday',
+    'Personal',
+  ];
   final List<String> _priorities = ['HIGH', 'MEDIUM', 'LOW'];
 
   Map<String, String> _headers({bool json = false}) {
@@ -99,11 +105,7 @@ class _TodoListPageState extends State<TodoListPage> {
     }
   }
 
-  void _showMessage(
-    String english,
-    String japanese, {
-    SnackBarAction? action,
-  }) {
+  void _showMessage(String english, String japanese, {SnackBarAction? action}) {
     if (!mounted) return;
     final messenger = ScaffoldMessenger.of(context);
     messenger.clearSnackBars();
@@ -159,7 +161,9 @@ class _TodoListPageState extends State<TodoListPage> {
     }
     if (minutes % 1440 == 0) {
       final days = minutes ~/ 1440;
-      return widget.isJapanese ? '$days日前' : '$days day${days == 1 ? '' : 's'} before';
+      return widget.isJapanese
+          ? '$days日前'
+          : '$days day${days == 1 ? '' : 's'} before';
     }
     if (minutes % 60 == 0) {
       final hours = minutes ~/ 60;
@@ -365,8 +369,9 @@ class _TodoListPageState extends State<TodoListPage> {
     };
     todos.sort((a, b) {
       if (_sortBy == 'Title (A-Z)') {
-        final titleComparison =
-            a.title.toLowerCase().compareTo(b.title.toLowerCase());
+        final titleComparison = a.title.toLowerCase().compareTo(
+          b.title.toLowerCase(),
+        );
         if (titleComparison != 0) return titleComparison;
       }
       final dateComparison = a.dueDate.compareTo(b.dueDate);
@@ -467,10 +472,15 @@ class _TodoListPageState extends State<TodoListPage> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
                           decoration: BoxDecoration(
                             color: _palette.surface,
-                            borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+                            borderRadius: BorderRadius.vertical(
+                              top: Radius.circular(16),
+                            ),
                           ),
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -493,9 +503,17 @@ class _TodoListPageState extends State<TodoListPage> {
                               ),
                               CupertinoButton(
                                 onPressed: () {
-                                  final h = (int.tryParse(hourCtrl.text) ?? selectedHour).clamp(0, 23);
-                                  final m = (int.tryParse(minuteCtrl.text) ?? selectedMinute).clamp(0, 59);
-                                  Navigator.of(ctx).pop(TimeOfDay(hour: h, minute: m));
+                                  final h =
+                                      (int.tryParse(hourCtrl.text) ??
+                                              selectedHour)
+                                          .clamp(0, 23);
+                                  final m =
+                                      (int.tryParse(minuteCtrl.text) ??
+                                              selectedMinute)
+                                          .clamp(0, 59);
+                                  Navigator.of(
+                                    ctx,
+                                  ).pop(TimeOfDay(hour: h, minute: m));
                                 },
                                 child: Text(
                                   isJa ? '完了' : 'Done',
@@ -523,11 +541,18 @@ class _TodoListPageState extends State<TodoListPage> {
                                   FilteringTextInputFormatter.digitsOnly,
                                   LengthLimitingTextInputFormatter(2),
                                 ],
-                                style: TextStyle(fontSize: 32, fontWeight: FontWeight.bold),
-                                padding: const EdgeInsets.symmetric(vertical: 12),
+                                style: TextStyle(
+                                  fontSize: 32,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 12,
+                                ),
                                 onChanged: (v) {
                                   final parsed = int.tryParse(v);
-                                  if (parsed != null && parsed >= 0 && parsed <= 23) {
+                                  if (parsed != null &&
+                                      parsed >= 0 &&
+                                      parsed <= 23) {
                                     selectedHour = parsed;
                                   }
                                 },
@@ -555,11 +580,18 @@ class _TodoListPageState extends State<TodoListPage> {
                                   FilteringTextInputFormatter.digitsOnly,
                                   LengthLimitingTextInputFormatter(2),
                                 ],
-                                style: TextStyle(fontSize: 32, fontWeight: FontWeight.bold),
-                                padding: const EdgeInsets.symmetric(vertical: 12),
+                                style: TextStyle(
+                                  fontSize: 32,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 12,
+                                ),
                                 onChanged: (v) {
                                   final parsed = int.tryParse(v);
-                                  if (parsed != null && parsed >= 0 && parsed <= 59) {
+                                  if (parsed != null &&
+                                      parsed >= 0 &&
+                                      parsed <= 59) {
                                     selectedMinute = parsed;
                                   }
                                 },
@@ -573,7 +605,10 @@ class _TodoListPageState extends State<TodoListPage> {
                           children: [0, 15, 30, 45].map((m) {
                             final active = selectedMinute == m;
                             return CupertinoButton(
-                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 6,
+                              ),
                               color: active ? appleRed : _palette.surface,
                               borderRadius: BorderRadius.circular(20),
                               onPressed: () => setMinutePreset(m),
@@ -582,7 +617,9 @@ class _TodoListPageState extends State<TodoListPage> {
                                 style: TextStyle(
                                   fontSize: 14,
                                   fontWeight: FontWeight.w600,
-                                  color: active ? palette.onAccent : palette.text,
+                                  color: active
+                                      ? palette.onAccent
+                                      : palette.text,
                                 ),
                               ),
                             );
@@ -606,21 +643,33 @@ class _TodoListPageState extends State<TodoListPage> {
 
   Future<void> _showTodoEditor({TodoItem? existing}) async {
     final isEditing = existing != null;
-    final titleCtrl = TextEditingController(text: isEditing ? existing.title : '');
-    final descCtrl = TextEditingController(text: isEditing ? existing.description : '');
-    String category = isEditing && _categories.contains(existing.category) ? existing.category : 'Task';
-    String priority = isEditing && _priorities.contains(existing.priority) ? existing.priority : 'MEDIUM';
+    final titleCtrl = TextEditingController(
+      text: isEditing ? existing.title : '',
+    );
+    final descCtrl = TextEditingController(
+      text: isEditing ? existing.description : '',
+    );
+    String category = isEditing && _categories.contains(existing.category)
+        ? existing.category
+        : 'Task';
+    String priority = isEditing && _priorities.contains(existing.priority)
+        ? existing.priority
+        : 'MEDIUM';
     bool isFavorite = isEditing ? existing.isFavorite : false;
     bool isComplete = isEditing ? existing.isComplete : false;
     TimeOfDay? previousDueTime;
-    if (isEditing && existing.dueTime != null && existing.dueTime!.contains(':')) {
+    if (isEditing &&
+        existing.dueTime != null &&
+        existing.dueTime!.contains(':')) {
       final parts = existing.dueTime!.split(':');
       previousDueTime = TimeOfDay(
         hour: int.tryParse(parts[0]) ?? 18,
         minute: int.tryParse(parts[1]) ?? 0,
       );
     }
-    final DateTime defaultNewDueRaw = DateTime.now().add(const Duration(hours: 1));
+    final DateTime defaultNewDueRaw = DateTime.now().add(
+      const Duration(hours: 1),
+    );
     final DateTime defaultNewDue = DateTime(
       defaultNewDueRaw.year,
       defaultNewDueRaw.month,
@@ -631,7 +680,8 @@ class _TodoListPageState extends State<TodoListPage> {
     DateTime dueDate = isEditing ? existing.dueDate : defaultNewDue;
     var dueDatePickerExpanded = false;
     bool dueTimeOn = isEditing ? existing.dueTimeOn : false;
-    TimeOfDay dueTime = previousDueTime ?? TimeOfDay.fromDateTime(defaultNewDue);
+    TimeOfDay dueTime =
+        previousDueTime ?? TimeOfDay.fromDateTime(defaultNewDue);
     bool hasUserPickedDueTime = false;
     bool notificationOn = isEditing && existing.reminder != null;
     final notificationAnchor = DateTime(
@@ -654,7 +704,7 @@ class _TodoListPageState extends State<TodoListPage> {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      constraints: const BoxConstraints(maxWidth:600),
+      constraints: const BoxConstraints(maxWidth: 600),
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setModalState) {
           Future<void> selectNotificationOffset() async {
@@ -666,8 +716,10 @@ class _TodoListPageState extends State<TodoListPage> {
                   widget.isJapanese ? '通知タイミング' : 'Notification Time',
                 ),
                 actions: [
-                  for (final minutes in {...options, notificationMinutesBefore}.toList()
-                    ..sort())
+                  for (final minutes in {
+                    ...options,
+                    notificationMinutesBefore,
+                  }.toList()..sort())
                     CupertinoActionSheetAction(
                       onPressed: () => Navigator.pop(sheetContext, minutes),
                       child: Text(_notificationLabel(minutes)),
@@ -746,7 +798,12 @@ class _TodoListPageState extends State<TodoListPage> {
                   for (int i = 0; i < children.length; i++) ...[
                     children[i],
                     if (i < children.length - 1)
-                      Divider(height: 1, thickness: 0.5, indent: 16, color: appleHairline),
+                      Divider(
+                        height: 1,
+                        thickness: 0.5,
+                        indent: 16,
+                        color: appleHairline,
+                      ),
                   ],
                 ],
               ),
@@ -761,9 +818,14 @@ class _TodoListPageState extends State<TodoListPage> {
             return GestureDetector(
               onTap: onTap,
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
+                ),
                 decoration: BoxDecoration(
-                  color: isActive ? appleRed.withOpacity(0.14) : const Color(0xFFEFEFF4),
+                  color: isActive
+                      ? appleRed.withOpacity(0.14)
+                      : const Color(0xFFEFEFF4),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text(
@@ -822,7 +884,9 @@ class _TodoListPageState extends State<TodoListPage> {
             try {
               final response = isEditing
                   ? await http.put(
-                      Uri.parse('${widget.backendBaseUrl}/api/todos/${existing.id}'),
+                      Uri.parse(
+                        '${widget.backendBaseUrl}/api/todos/${existing.id}',
+                      ),
                       headers: _headers(json: true),
                       body: jsonEncode(payload),
                     )
@@ -851,12 +915,18 @@ class _TodoListPageState extends State<TodoListPage> {
           }
 
           final bool canSubmit = titleCtrl.text.trim().isNotEmpty;
-          final String dateFmt = widget.isJapanese ? 'yyyy/MM/dd' : 'MMM d, yyyy';
+          final String dateFmt = widget.isJapanese
+              ? 'yyyy/MM/dd'
+              : 'MMM d, yyyy';
 
           return Padding(
-            padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
+            padding: EdgeInsets.only(
+              bottom: MediaQuery.of(ctx).viewInsets.bottom,
+            ),
             child: ClipRRect(
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(20),
+              ),
               child: Container(
                 height: MediaQuery.of(ctx).size.height * 0.9,
                 color: appleGroupedBg,
@@ -864,7 +934,12 @@ class _TodoListPageState extends State<TodoListPage> {
                   children: [
                     Container(
                       color: const Color(0xFFF9F9FB),
-                      padding: const EdgeInsets.only(top: 8, bottom: 4, left: 8, right: 8),
+                      padding: const EdgeInsets.only(
+                        top: 8,
+                        bottom: 4,
+                        left: 8,
+                        right: 8,
+                      ),
                       child: Column(
                         children: [
                           Container(
@@ -879,42 +954,68 @@ class _TodoListPageState extends State<TodoListPage> {
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
                               CupertinoButton(
-                                padding: const EdgeInsets.symmetric(horizontal: 12),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                ),
                                 onPressed: () => Navigator.pop(ctx),
                                 child: Text(
                                   widget.isJapanese ? 'キャンセル' : 'Cancel',
-                                  style: TextStyle(color: appleRed, fontSize: 16),
+                                  style: TextStyle(
+                                    color: appleRed,
+                                    fontSize: 16,
+                                  ),
                                 ),
                               ),
                               Text(
                                 isEditing
-                                    ? (widget.isJapanese ? 'タスクを編集' : 'Edit To-Do')
-                                    : (widget.isJapanese ? '新規タスク' : 'New To-Do'),
-                                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
+                                    ? (widget.isJapanese
+                                          ? 'タスクを編集'
+                                          : 'Edit To-Do')
+                                    : (widget.isJapanese
+                                          ? '新規タスク'
+                                          : 'New To-Do'),
+                                style: TextStyle(
+                                  fontSize: 17,
+                                  fontWeight: FontWeight.w600,
+                                ),
                               ),
                               Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   CupertinoButton(
-                                    padding: const EdgeInsets.symmetric(horizontal: 6),
-                                    onPressed: () => setModalState(() => isFavorite = !isFavorite),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 6,
+                                    ),
+                                    onPressed: () => setModalState(
+                                      () => isFavorite = !isFavorite,
+                                    ),
                                     child: Icon(
-                                      isFavorite ? CupertinoIcons.star_fill : CupertinoIcons.star,
-                                      color: isFavorite ? Colors.amber : appleSecondaryLabel,
+                                      isFavorite
+                                          ? CupertinoIcons.star_fill
+                                          : CupertinoIcons.star,
+                                      color: isFavorite
+                                          ? Colors.amber
+                                          : appleSecondaryLabel,
                                       size: 21,
                                     ),
                                   ),
                                   CupertinoButton(
-                                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                    ),
                                     onPressed: canSubmit ? saveTodo : null,
                                     child: Text(
                                       isEditing
-                                          ? (widget.isJapanese ? '更新' : 'Update')
+                                          ? (widget.isJapanese
+                                                ? '更新'
+                                                : 'Update')
                                           : (widget.isJapanese ? '追加' : 'Add'),
                                       style: TextStyle(
                                         fontSize: 16,
                                         fontWeight: FontWeight.w600,
-                                        color: canSubmit ? appleRed : CupertinoColors.inactiveGray,
+                                        color: canSubmit
+                                            ? appleRed
+                                            : CupertinoColors.inactiveGray,
                                       ),
                                     ),
                                   ),
@@ -925,7 +1026,11 @@ class _TodoListPageState extends State<TodoListPage> {
                         ],
                       ),
                     ),
-                    Divider(height: 1, thickness: 0.5, color: Color(0xFFD1D1D6)),
+                    Divider(
+                      height: 1,
+                      thickness: 0.5,
+                      color: Color(0xFFD1D1D6),
+                    ),
                     Expanded(
                       child: SingleChildScrollView(
                         physics: const BouncingScrollPhysics(),
@@ -935,7 +1040,10 @@ class _TodoListPageState extends State<TodoListPage> {
                           children: [
                             buildGroupedCard([
                               Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                  vertical: 4,
+                                ),
                                 child: TextField(
                                   controller: titleCtrl,
                                   autofocus: !isEditing,
@@ -948,10 +1056,17 @@ class _TodoListPageState extends State<TodoListPage> {
                                       todoTitleMaxLength,
                                     ),
                                   ],
-                                  style: TextStyle(color: _palette.text),
+                                  style: TextStyle(
+                                    fontSize: 16,
+                                    color: _palette.text,
+                                  ),
                                   decoration: InputDecoration(
-                                    hintText: widget.isJapanese ? 'タイトル' : 'Title',
-                                    hintStyle: TextStyle(color: _palette.secondaryText),
+                                    hintText: widget.isJapanese
+                                        ? 'タイトル'
+                                        : 'Title',
+                                    hintStyle: TextStyle(
+                                      color: _palette.secondaryText,
+                                    ),
                                     border: InputBorder.none,
                                     counterText: '',
                                   ),
@@ -959,15 +1074,25 @@ class _TodoListPageState extends State<TodoListPage> {
                                 ),
                               ),
                               Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                  vertical: 4,
+                                ),
                                 child: TextField(
                                   controller: descCtrl,
                                   maxLines: 3,
                                   minLines: 1,
-                                  style: TextStyle(color: _palette.text),
+                                  style: TextStyle(
+                                    fontSize: 16,
+                                    color: _palette.text,
+                                  ),
                                   decoration: InputDecoration(
-                                    hintText: widget.isJapanese ? 'メモ' : 'Notes',
-                                    hintStyle: TextStyle(color: _palette.secondaryText),
+                                    hintText: widget.isJapanese
+                                        ? 'メモ'
+                                        : 'Notes',
+                                    hintStyle: TextStyle(
+                                      color: _palette.secondaryText,
+                                    ),
                                     border: InputBorder.none,
                                   ),
                                 ),
@@ -979,58 +1104,88 @@ class _TodoListPageState extends State<TodoListPage> {
                               GestureDetector(
                                 behavior: HitTestBehavior.opaque,
                                 onTap: () async {
-                                  final selected = await showCupertinoModalPopup<String>(
-                                    context: ctx,
-                                    builder: (sheetCtx) => CupertinoActionSheet(
-                                      title: Text(
-                                        widget.isJapanese ? 'カテゴリーを選択' : 'Select Category',
-                                      ),
-                                      actions: _categories.map((c) {
-                                        return CupertinoActionSheetAction(
-                                          onPressed: () => Navigator.of(sheetCtx).pop(c),
-                                          child: Row(
-                                            mainAxisAlignment: MainAxisAlignment.center,
-                                            children: [
-                                              Container(
-                                                width: 10,
-                                                height: 10,
-                                                decoration: BoxDecoration(
-                                                  color: _categoryColor(c),
-                                                  shape: BoxShape.circle,
-                                                ),
+                                  final selected =
+                                      await showCupertinoModalPopup<String>(
+                                        context: ctx,
+                                        builder: (sheetCtx) =>
+                                            CupertinoActionSheet(
+                                              title: Text(
+                                                widget.isJapanese
+                                                    ? 'カテゴリーを選択'
+                                                    : 'Select Category',
                                               ),
-                                              const SizedBox(width: 8),
-                                              Text(_categoryLabel(c)),
-                                              if (category == c) ...[
-                                                const SizedBox(width: 8),
-                                                Icon(
-                                                  CupertinoIcons.checkmark,
-                                                  size: 17,
-                                                  color: appleRed,
-                                                ),
-                                              ],
-                                            ],
-                                          ),
-                                        );
-                                      }).toList(),
-                                      cancelButton: CupertinoActionSheetAction(
-                                        isDefaultAction: true,
-                                        onPressed: () => Navigator.of(sheetCtx).pop(null),
-                                        child: Text(widget.isJapanese ? 'キャンセル' : 'Cancel'),
-                                      ),
-                                    ),
-                                  );
+                                              actions: _categories.map((c) {
+                                                return CupertinoActionSheetAction(
+                                                  onPressed: () => Navigator.of(
+                                                    sheetCtx,
+                                                  ).pop(c),
+                                                  child: Row(
+                                                    mainAxisAlignment:
+                                                        MainAxisAlignment
+                                                            .center,
+                                                    children: [
+                                                      Container(
+                                                        width: 10,
+                                                        height: 10,
+                                                        decoration:
+                                                            BoxDecoration(
+                                                              color:
+                                                                  _categoryColor(
+                                                                    c,
+                                                                  ),
+                                                              shape: BoxShape
+                                                                  .circle,
+                                                            ),
+                                                      ),
+                                                      const SizedBox(width: 8),
+                                                      Text(_categoryLabel(c)),
+                                                      if (category == c) ...[
+                                                        const SizedBox(
+                                                          width: 8,
+                                                        ),
+                                                        Icon(
+                                                          CupertinoIcons
+                                                              .checkmark,
+                                                          size: 17,
+                                                          color: appleRed,
+                                                        ),
+                                                      ],
+                                                    ],
+                                                  ),
+                                                );
+                                              }).toList(),
+                                              cancelButton:
+                                                  CupertinoActionSheetAction(
+                                                    isDefaultAction: true,
+                                                    onPressed: () =>
+                                                        Navigator.of(
+                                                          sheetCtx,
+                                                        ).pop(null),
+                                                    child: Text(
+                                                      widget.isJapanese
+                                                          ? 'キャンセル'
+                                                          : 'Cancel',
+                                                    ),
+                                                  ),
+                                            ),
+                                      );
                                   if (selected != null) {
                                     setModalState(() => category = selected);
                                   }
                                 },
                                 child: Padding(
-                                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 16,
+                                    vertical: 12,
+                                  ),
                                   child: Row(
-                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.spaceBetween,
                                     children: [
                                       Text(
-                                        widget.isJapanese ? 'カテゴリー' : 'Category',
+                                        widget.isJapanese
+                                            ? 'カテゴリー'
+                                            : 'Category',
                                         style: TextStyle(fontSize: 15),
                                       ),
                                       Row(
@@ -1054,7 +1209,8 @@ class _TodoListPageState extends State<TodoListPage> {
                                           ),
                                           const SizedBox(width: 6),
                                           Icon(
-                                            CupertinoIcons.chevron_up_chevron_down,
+                                            CupertinoIcons
+                                                .chevron_up_chevron_down,
                                             size: 16,
                                             color: appleSecondaryLabel,
                                           ),
@@ -1068,52 +1224,78 @@ class _TodoListPageState extends State<TodoListPage> {
                               GestureDetector(
                                 behavior: HitTestBehavior.opaque,
                                 onTap: () async {
-                                  final selected = await showCupertinoModalPopup<String>(
-                                    context: ctx,
-                                    builder: (sheetCtx) => CupertinoActionSheet(
-                                      title: Text(
-                                        widget.isJapanese ? '優先度を選択' : 'Select Priority',
-                                      ),
-                                      actions: _priorities.map((p) {
-                                        return CupertinoActionSheetAction(
-                                          onPressed: () => Navigator.of(sheetCtx).pop(p),
-                                          child: Row(
-                                            mainAxisAlignment: MainAxisAlignment.center,
-                                            children: [
-                                              Text(
-                                                _priorityLabel(p),
-                                                style: TextStyle(
-                                                  fontWeight: FontWeight.w600,
-                                                  color: _priorityColor(p),
-                                                ),
+                                  final selected =
+                                      await showCupertinoModalPopup<String>(
+                                        context: ctx,
+                                        builder: (sheetCtx) =>
+                                            CupertinoActionSheet(
+                                              title: Text(
+                                                widget.isJapanese
+                                                    ? '優先度を選択'
+                                                    : 'Select Priority',
                                               ),
-                                              if (priority == p) ...[
-                                                const SizedBox(width: 8),
-                                                Icon(
-                                                  CupertinoIcons.checkmark,
-                                                  size: 17,
-                                                  color: appleRed,
-                                                ),
-                                              ],
-                                            ],
-                                          ),
-                                        );
-                                      }).toList(),
-                                      cancelButton: CupertinoActionSheetAction(
-                                        isDefaultAction: true,
-                                        onPressed: () => Navigator.of(sheetCtx).pop(null),
-                                        child: Text(widget.isJapanese ? 'キャンセル' : 'Cancel'),
-                                      ),
-                                    ),
-                                  );
+                                              actions: _priorities.map((p) {
+                                                return CupertinoActionSheetAction(
+                                                  onPressed: () => Navigator.of(
+                                                    sheetCtx,
+                                                  ).pop(p),
+                                                  child: Row(
+                                                    mainAxisAlignment:
+                                                        MainAxisAlignment
+                                                            .center,
+                                                    children: [
+                                                      Text(
+                                                        _priorityLabel(p),
+                                                        style: TextStyle(
+                                                          fontWeight:
+                                                              FontWeight.w600,
+                                                          color: _priorityColor(
+                                                            p,
+                                                          ),
+                                                        ),
+                                                      ),
+                                                      if (priority == p) ...[
+                                                        const SizedBox(
+                                                          width: 8,
+                                                        ),
+                                                        Icon(
+                                                          CupertinoIcons
+                                                              .checkmark,
+                                                          size: 17,
+                                                          color: appleRed,
+                                                        ),
+                                                      ],
+                                                    ],
+                                                  ),
+                                                );
+                                              }).toList(),
+                                              cancelButton:
+                                                  CupertinoActionSheetAction(
+                                                    isDefaultAction: true,
+                                                    onPressed: () =>
+                                                        Navigator.of(
+                                                          sheetCtx,
+                                                        ).pop(null),
+                                                    child: Text(
+                                                      widget.isJapanese
+                                                          ? 'キャンセル'
+                                                          : 'Cancel',
+                                                    ),
+                                                  ),
+                                            ),
+                                      );
                                   if (selected != null) {
                                     setModalState(() => priority = selected);
                                   }
                                 },
                                 child: Padding(
-                                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 16,
+                                    vertical: 12,
+                                  ),
                                   child: Row(
-                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.spaceBetween,
                                     children: [
                                       Text(
                                         widget.isJapanese ? '優先度' : 'Priority',
@@ -1132,7 +1314,8 @@ class _TodoListPageState extends State<TodoListPage> {
                                           ),
                                           const SizedBox(width: 6),
                                           Icon(
-                                            CupertinoIcons.chevron_up_chevron_down,
+                                            CupertinoIcons
+                                                .chevron_up_chevron_down,
                                             size: 16,
                                             color: appleSecondaryLabel,
                                           ),
@@ -1167,9 +1350,7 @@ class _TodoListPageState extends State<TodoListPage> {
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
                                           Text(
-                                            DateFormat(
-                                              dateFmt,
-                                            ).format(dueDate),
+                                            DateFormat(dateFmt).format(dueDate),
                                             style: TextStyle(
                                               fontSize: 13,
                                               color: appleSecondaryLabel,
@@ -1193,17 +1374,22 @@ class _TodoListPageState extends State<TodoListPage> {
                                 selectedDate: dueDate,
                                 isJapanese: widget.isJapanese,
                                 expanded: dueDatePickerExpanded,
-                                onDateChanged: (date) => setModalState(
-                                  () => dueDate = date,
-                                ),
+                                onDateChanged: (date) =>
+                                    setModalState(() => dueDate = date),
                               ),
                               Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                  vertical: 8,
+                                ),
                                 child: Row(
-                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
                                   children: [
                                     Text(
-                                      widget.isJapanese ? '期限時刻を設定' : 'Due Time',
+                                      widget.isJapanese
+                                          ? '期限時刻を設定'
+                                          : 'Due Time',
                                       style: TextStyle(fontSize: 15),
                                     ),
                                     Row(
@@ -1215,12 +1401,14 @@ class _TodoListPageState extends State<TodoListPage> {
                                                 '${dueTime.hour.toString().padLeft(2, '0')}:${dueTime.minute.toString().padLeft(2, '0')}',
                                             isActive: false,
                                             onTap: () async {
-                                              final picked = await showAppleHybridTimePicker(
-                                                context: ctx,
-                                                initialTime: dueTime,
-                                                isJa: widget.isJapanese,
-                                              );
-                                              if (picked != null && ctx.mounted) {
+                                              final picked =
+                                                  await showAppleHybridTimePicker(
+                                                    context: ctx,
+                                                    initialTime: dueTime,
+                                                    isJa: widget.isJapanese,
+                                                  );
+                                              if (picked != null &&
+                                                  ctx.mounted) {
                                                 setModalState(() {
                                                   hasUserPickedDueTime = true;
                                                   dueTime = picked;
@@ -1236,9 +1424,15 @@ class _TodoListPageState extends State<TodoListPage> {
                                           onChanged: (val) => setModalState(() {
                                             dueTimeOn = val;
                                             if (val && !hasUserPickedDueTime) {
-                                              final target = DateTime.now().add(const Duration(hours: 1));
-                                              dueTime = previousDueTime ??
-                                                TimeOfDay(hour: target.hour, minute: 0);
+                                              final target = DateTime.now().add(
+                                                const Duration(hours: 1),
+                                              );
+                                              dueTime =
+                                                  previousDueTime ??
+                                                  TimeOfDay(
+                                                    hour: target.hour,
+                                                    minute: 0,
+                                                  );
                                             }
                                           }),
                                         ),
@@ -1248,9 +1442,13 @@ class _TodoListPageState extends State<TodoListPage> {
                                 ),
                               ),
                               Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                  vertical: 8,
+                                ),
                                 child: Row(
-                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
                                   children: [
                                     Text(
                                       widget.isJapanese ? '通知' : 'Notification',
@@ -1370,7 +1568,10 @@ class _TodoListPageState extends State<TodoListPage> {
                           padding: const EdgeInsets.symmetric(vertical: 6),
                           child: Text(
                             filterLabel(key),
-                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w500,
+                            ),
                           ),
                         ),
                     },
@@ -1381,12 +1582,19 @@ class _TodoListPageState extends State<TodoListPage> {
                 ),
                 const SizedBox(width: 8),
                 CupertinoButton(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
                   minSize: 34,
                   color: appleRed,
                   borderRadius: BorderRadius.circular(10),
                   onPressed: () => _showTodoEditor(),
-                  child: Icon(CupertinoIcons.plus, color: _palette.onAccent, size: 18),
+                  child: Icon(
+                    CupertinoIcons.plus,
+                    color: _palette.onAccent,
+                    size: 18,
+                  ),
                 ),
               ],
             ),
@@ -1398,13 +1606,13 @@ class _TodoListPageState extends State<TodoListPage> {
               children: [
                 Text(
                   widget.isJapanese ? '並べ替え' : 'Sort',
-                  style: TextStyle(
-                    color: appleSecondaryLabel,
-                    fontSize: 13,
-                  ),
+                  style: TextStyle(color: appleSecondaryLabel, fontSize: 13),
                 ),
                 CupertinoButton(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
                   minSize: 32,
                   onPressed: () async {
                     final selected = await showCupertinoModalPopup<String>(
@@ -1420,10 +1628,12 @@ class _TodoListPageState extends State<TodoListPage> {
                                 children: [
                                   Text(
                                     option == 'Due Date'
-                                        ? (widget.isJapanese ? '期限日' : 'Due Date')
+                                        ? (widget.isJapanese
+                                              ? '期限日'
+                                              : 'Due Date')
                                         : (widget.isJapanese
-                                            ? 'タイトル (A–Z)'
-                                            : 'Title (A–Z)'),
+                                              ? 'タイトル (A–Z)'
+                                              : 'Title (A–Z)'),
                                   ),
                                   if (_sortBy == option) ...[
                                     const SizedBox(width: 8),
@@ -1455,12 +1665,9 @@ class _TodoListPageState extends State<TodoListPage> {
                         _sortBy == 'Due Date'
                             ? (widget.isJapanese ? '期限日' : 'Due Date')
                             : (widget.isJapanese
-                                ? 'タイトル (A–Z)'
-                                : 'Title (A–Z)'),
-                        style: TextStyle(
-                          color: appleRed,
-                          fontSize: 13,
-                        ),
+                                  ? 'タイトル (A–Z)'
+                                  : 'Title (A–Z)'),
+                        style: TextStyle(color: appleRed, fontSize: 13),
                       ),
                       const SizedBox(width: 4),
                       Icon(
@@ -1478,234 +1685,282 @@ class _TodoListPageState extends State<TodoListPage> {
             child: _isLoading
                 ? const Center(child: CupertinoActivityIndicator(radius: 14))
                 : visibleTodos.isEmpty
-                    ? Center(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              widget.isJapanese ? 'タスクがありません' : 'No Reminders',
-                              style: TextStyle(
-                                fontSize: 17,
-                                fontWeight: FontWeight.w500,
-                                color: appleSecondaryLabel,
-                              ),
-                            ),
-                            const SizedBox(height: 6),
-                            CupertinoButton(
-                              onPressed: () => _showTodoEditor(),
-                              child: Text(
-                                widget.isJapanese ? '+ タスクを追加' : '+ New To-Do',
-                                style: TextStyle(color: appleRed, fontSize: 14),
-                              ),
-                            ),
-                          ],
+                ? Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          widget.isJapanese ? 'タスクがありません' : 'No Reminders',
+                          style: TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.w500,
+                            color: appleSecondaryLabel,
+                          ),
                         ),
-                      )
-                    : ListView.builder(
-                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
-                        itemCount: 1,
-                        itemBuilder: (context, _) {
-                          return Container(
-                            decoration: BoxDecoration(
-                              color: _palette.surface,
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Column(
-                              children: [
-                                for (int index = 0; index < visibleTodos.length; index++) ...[
-                                if (groupByDueDate &&
-                                    (index == 0 ||
-                                        dueDateGroup(visibleTodos[index - 1].dueDate) !=
-                                            dueDateGroup(visibleTodos[index].dueDate)))
-                                  Padding(
-                                    padding: EdgeInsets.fromLTRB(
-                                      16,
-                                      index == 0 ? 14 : 12,
-                                      16,
-                                      6,
-                                    ),
-                                    child: Align(
-                                      alignment: Alignment.centerLeft,
-                                      child: Text(
-                                        dueDateGroupLabel(
-                                          dueDateGroup(visibleTodos[index].dueDate),
+                        const SizedBox(height: 6),
+                        CupertinoButton(
+                          onPressed: () => _showTodoEditor(),
+                          child: Text(
+                            widget.isJapanese ? '+ タスクを追加' : '+ New To-Do',
+                            style: TextStyle(color: appleRed, fontSize: 14),
+                          ),
+                        ),
+                      ],
+                    ),
+                  )
+                : ListView.builder(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
+                    itemCount: 1,
+                    itemBuilder: (context, _) {
+                      return Container(
+                        decoration: BoxDecoration(
+                          color: _palette.surface,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Column(
+                          children: [
+                            for (
+                              int index = 0;
+                              index < visibleTodos.length;
+                              index++
+                            ) ...[
+                              if (groupByDueDate &&
+                                  (index == 0 ||
+                                      dueDateGroup(
+                                            visibleTodos[index - 1].dueDate,
+                                          ) !=
+                                          dueDateGroup(
+                                            visibleTodos[index].dueDate,
+                                          )))
+                                Padding(
+                                  padding: EdgeInsets.fromLTRB(
+                                    16,
+                                    index == 0 ? 14 : 12,
+                                    16,
+                                    6,
+                                  ),
+                                  child: Align(
+                                    alignment: Alignment.centerLeft,
+                                    child: Text(
+                                      dueDateGroupLabel(
+                                        dueDateGroup(
+                                          visibleTodos[index].dueDate,
                                         ),
-                                        style: TextStyle(
-                                          color: appleSecondaryLabel,
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.w600,
-                                        ),
+                                      ),
+                                      style: TextStyle(
+                                        color: appleSecondaryLabel,
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w600,
                                       ),
                                     ),
                                   ),
-                                  Builder(
-                                    builder: (context) {
-                                      final todo = visibleTodos[index];
-                                      final dueDateFormat = widget.isJapanese
-                                          ? 'yyyy/MM/dd'
-                                          : 'MMM d, yyyy';
-                                      final dueLabel = todo.dueTimeOn &&
-                                              todo.dueTime != null
-                                          ? '${DateFormat(dueDateFormat).format(todo.dueDate)} • ${todo.dueTime}'
-                                          : DateFormat(dueDateFormat)
-                                              .format(todo.dueDate);
+                                ),
+                              Builder(
+                                builder: (context) {
+                                  final todo = visibleTodos[index];
+                                  final dueDateFormat = widget.isJapanese
+                                      ? 'yyyy/MM/dd'
+                                      : 'MMM d, yyyy';
+                                  final dueLabel =
+                                      todo.dueTimeOn && todo.dueTime != null
+                                      ? '${DateFormat(dueDateFormat).format(todo.dueDate)} • ${todo.dueTime}'
+                                      : DateFormat(
+                                          dueDateFormat,
+                                        ).format(todo.dueDate);
 
-                                      return InkWell(
-                                        borderRadius: BorderRadius.circular(12),
-                                        onTap: () => _showTodoEditor(existing: todo),
-                                        child: Padding(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 14,
-                                            vertical: 11,
+                                  return InkWell(
+                                    borderRadius: BorderRadius.circular(12),
+                                    onTap: () =>
+                                        _showTodoEditor(existing: todo),
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 14,
+                                        vertical: 11,
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          GestureDetector(
+                                            onTap: () => _toggleComplete(todo),
+                                            child: Icon(
+                                              todo.isComplete
+                                                  ? CupertinoIcons
+                                                        .checkmark_circle_fill
+                                                  : CupertinoIcons.circle,
+                                              size: 24,
+                                              color: todo.isComplete
+                                                  ? appleRed
+                                                  : const Color(0xFFC7C7CC),
+                                            ),
                                           ),
-                                          child: Row(
-                                            children: [
-                                              GestureDetector(
-                                                onTap: () => _toggleComplete(todo),
-                                                child: Icon(
-                                                  todo.isComplete
-                                                      ? CupertinoIcons.checkmark_circle_fill
-                                                      : CupertinoIcons.circle,
-                                                  size: 24,
-                                                  color: todo.isComplete
-                                                      ? appleRed
-                                                      : const Color(0xFFC7C7CC),
+                                          const SizedBox(width: 12),
+                                          Expanded(
+                                            child: Column(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              children: [
+                                                Text(
+                                                  todo.title,
+                                                  style: TextStyle(
+                                                    fontSize: 15,
+                                                    fontWeight: FontWeight.w600,
+                                                    decoration: todo.isComplete
+                                                        ? TextDecoration
+                                                              .lineThrough
+                                                        : TextDecoration.none,
+                                                    color: todo.isComplete
+                                                        ? appleSecondaryLabel
+                                                        : _palette.text,
+                                                  ),
                                                 ),
-                                              ),
-                                              const SizedBox(width: 12),
-                                              Expanded(
-                                                child: Column(
-                                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                                if (todo
+                                                    .description
+                                                    .isNotEmpty) ...[
+                                                  const SizedBox(height: 2),
+                                                  Text(
+                                                    todo.description,
+                                                    maxLines: 1,
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                    style: TextStyle(
+                                                      fontSize: 13,
+                                                      color:
+                                                          appleSecondaryLabel,
+                                                    ),
+                                                  ),
+                                                ],
+                                                const SizedBox(height: 5),
+                                                Wrap(
+                                                  spacing: 6,
+                                                  runSpacing: 4,
+                                                  crossAxisAlignment:
+                                                      WrapCrossAlignment.center,
                                                   children: [
                                                     Text(
-                                                      todo.title,
+                                                      dueLabel,
                                                       style: TextStyle(
-                                                        fontSize: 15,
-                                                        fontWeight: FontWeight.w600,
-                                                        decoration: todo.isComplete
-                                                            ? TextDecoration.lineThrough
-                                                            : TextDecoration.none,
-                                                        color: todo.isComplete
-                                                            ? appleSecondaryLabel
-                                                            : _palette.text,
+                                                        fontSize: 12,
+                                                        color:
+                                                            appleSecondaryLabel,
                                                       ),
                                                     ),
-                                                    if (todo.description.isNotEmpty) ...[
-                                                      const SizedBox(height: 2),
-                                                      Text(
-                                                        todo.description,
-                                                        maxLines: 1,
-                                                        overflow: TextOverflow.ellipsis,
+                                                    Container(
+                                                      padding:
+                                                          const EdgeInsets.symmetric(
+                                                            horizontal: 6,
+                                                            vertical: 1.5,
+                                                          ),
+                                                      decoration: BoxDecoration(
+                                                        color: _priorityColor(
+                                                          todo.priority,
+                                                        ).withOpacity(0.14),
+                                                        borderRadius:
+                                                            BorderRadius.circular(
+                                                              6,
+                                                            ),
+                                                      ),
+                                                      child: Text(
+                                                        _priorityLabel(
+                                                          todo.priority,
+                                                        ),
                                                         style: TextStyle(
-                                                          fontSize: 13,
-                                                          color: appleSecondaryLabel,
+                                                          fontSize: 10,
+                                                          fontWeight:
+                                                              FontWeight.w700,
+                                                          color: _priorityColor(
+                                                            todo.priority,
+                                                          ),
                                                         ),
                                                       ),
-                                                    ],
-                                                    const SizedBox(height: 5),
-                                                    Wrap(
-                                                      spacing: 6,
-                                                      runSpacing: 4,
-                                                      crossAxisAlignment: WrapCrossAlignment.center,
-                                                      children: [
-                                                        Text(
-                                                          dueLabel,
-                                                          style: TextStyle(
-                                                            fontSize: 12,
-                                                            color: appleSecondaryLabel,
-                                                          ),
-                                                        ),
-                                                        Container(
-                                                          padding: const EdgeInsets.symmetric(
+                                                    ),
+                                                    Container(
+                                                      padding:
+                                                          const EdgeInsets.symmetric(
                                                             horizontal: 6,
                                                             vertical: 1.5,
                                                           ),
-                                                          decoration: BoxDecoration(
-                                                            color: _priorityColor(todo.priority)
-                                                                .withOpacity(0.14),
-                                                            borderRadius: BorderRadius.circular(6),
-                                                          ),
-                                                          child: Text(
-                                                            _priorityLabel(todo.priority),
-                                                            style: TextStyle(
-                                                              fontSize: 10,
-                                                              fontWeight: FontWeight.w700,
-                                                              color: _priorityColor(todo.priority),
+                                                      decoration: BoxDecoration(
+                                                        color: _categoryColor(
+                                                          todo.category,
+                                                        ).withOpacity(0.14),
+                                                        borderRadius:
+                                                            BorderRadius.circular(
+                                                              6,
                                                             ),
+                                                      ),
+                                                      child: Text(
+                                                        _categoryLabel(
+                                                          todo.category,
+                                                        ),
+                                                        style: TextStyle(
+                                                          fontSize: 10,
+                                                          fontWeight:
+                                                              FontWeight.w600,
+                                                          color: _categoryColor(
+                                                            todo.category,
                                                           ),
                                                         ),
-                                                        Container(
-                                                          padding: const EdgeInsets.symmetric(
-                                                            horizontal: 6,
-                                                            vertical: 1.5,
-                                                          ),
-                                                          decoration: BoxDecoration(
-                                                            color: _categoryColor(todo.category)
-                                                                .withOpacity(0.14),
-                                                            borderRadius: BorderRadius.circular(6),
-                                                          ),
-                                                          child: Text(
-                                                            _categoryLabel(todo.category),
-                                                            style: TextStyle(
-                                                              fontSize: 10,
-                                                              fontWeight: FontWeight.w600,
-                                                              color: _categoryColor(todo.category),
-                                                            ),
-                                                          ),
-                                                        ),
-                                                      ],
+                                                      ),
                                                     ),
                                                   ],
                                                 ),
-                                              ),
-                                              CupertinoButton(
-                                                padding: const EdgeInsets.symmetric(horizontal: 6),
-                                                minSize: 32,
-                                                onPressed: () => _toggleFavorite(todo),
-                                                child: Icon(
-                                                  todo.isFavorite
-                                                      ? CupertinoIcons.star_fill
-                                                      : CupertinoIcons.star,
-                                                  size: 19,
-                                                  color: todo.isFavorite
-                                                      ? Colors.amber
-                                                      : appleSecondaryLabel,
-                                                ),
-                                              ),
-                                              CupertinoButton(
-                                                padding: const EdgeInsets.symmetric(horizontal: 4),
-                                                minSize: 32,
-                                                onPressed: () => _deleteTodo(todo),
-                                                child: Icon(
-                                                  CupertinoIcons.trash,
-                                                  size: 18,
-                                                  color: appleRed,
-                                                ),
-                                              ),
-                                            ],
+                                              ],
+                                            ),
                                           ),
-                                        ),
-                                      );
-                                    },
-                                  ),
-                                  if (index < visibleTodos.length - 1 &&
-                                      (!groupByDueDate ||
-                                          dueDateGroup(visibleTodos[index].dueDate) ==
-                                              dueDateGroup(
-                                                visibleTodos[index + 1].dueDate,
-                                              )))
-                                    Divider(
-                                      height: 1,
-                                      thickness: 0.5,
-                                      indent: 50,
-                                      color: appleHairline,
+                                          CupertinoButton(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 6,
+                                            ),
+                                            minSize: 32,
+                                            onPressed: () =>
+                                                _toggleFavorite(todo),
+                                            child: Icon(
+                                              todo.isFavorite
+                                                  ? CupertinoIcons.star_fill
+                                                  : CupertinoIcons.star,
+                                              size: 19,
+                                              color: todo.isFavorite
+                                                  ? Colors.amber
+                                                  : appleSecondaryLabel,
+                                            ),
+                                          ),
+                                          CupertinoButton(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 4,
+                                            ),
+                                            minSize: 32,
+                                            onPressed: () => _deleteTodo(todo),
+                                            child: Icon(
+                                              CupertinoIcons.trash,
+                                              size: 18,
+                                              color: appleRed,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
                                     ),
-                                ],
-                              ],
-                            ),
-                          );
-                        },
-                      ),
+                                  );
+                                },
+                              ),
+                              if (index < visibleTodos.length - 1 &&
+                                  (!groupByDueDate ||
+                                      dueDateGroup(
+                                            visibleTodos[index].dueDate,
+                                          ) ==
+                                          dueDateGroup(
+                                            visibleTodos[index + 1].dueDate,
+                                          )))
+                                Divider(
+                                  height: 1,
+                                  thickness: 0.5,
+                                  indent: 50,
+                                  color: appleHairline,
+                                ),
+                            ],
+                          ],
+                        ),
+                      );
+                    },
+                  ),
           ),
         ],
       ),

@@ -809,6 +809,7 @@ class _JobSettingPageState extends State<JobSettingPage> {
     return CupertinoTextField(
       controller: controller,
       placeholder: placeholder,
+      style: TextStyle(color: _palette.text, fontSize: 16),
       prefix: prefix == null
           ? null
           : Padding(
