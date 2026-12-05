@@ -5,6 +5,8 @@ import 'package:calendar_frontend/payroll_models.dart';
 import 'package:calendar_frontend/todo_model.dart';
 import 'package:calendar_frontend/initialSetupPage.dart';
 
+const Object _unset = Object();
+
 class TrialModeService {
   static final TrialModeService _instance = TrialModeService._internal();
   factory TrialModeService() => _instance;
@@ -152,7 +154,7 @@ class TrialModeService {
         title: 'Prepare weekly shift report',
         category: 'Job',
         priority: 'HIGH',
-        dueDate: DateTime(y, m, now.day + 1),
+        dueDate: now.add(const Duration(days: 1)),
         isComplete: false,
       ),
       TodoItem(
@@ -160,7 +162,7 @@ class TrialModeService {
         title: 'Pick up cafe uniform',
         category: 'Personal',
         priority: 'MEDIUM',
-        dueDate: DateTime(y, m, now.day + 3),
+        dueDate: now.add(const Duration(days: 3)),
         isComplete: false,
       ),
     ];
@@ -168,8 +170,33 @@ class TrialModeService {
 
   int _nextId = 100;
 
+  DailyEvent _cloneEvent(
+    DailyEvent ev, {
+    int? id,
+    Object? jobId = _unset,
+    bool? isPaidJob,
+  }) {
+    final resolvedJobId = identical(jobId, _unset) ? ev.jobId : jobId as int?;
+    return DailyEvent(
+      id: id ?? ev.id,
+      title: ev.title,
+      description: ev.description,
+      startTime: ev.startTime,
+      endTime: ev.endTime,
+      eventType: ev.eventType,
+      repeatType: ev.repeatType,
+      isAllDay: ev.isAllDay,
+      isRepeating: ev.isRepeating,
+      isPaidJob: isPaidJob ?? ev.isPaidJob,
+      jobId: resolvedJobId,
+      breakMinutes: ev.breakMinutes,
+      shiftSalary: ev.shiftSalary,
+      shiftAllowances: ev.shiftAllowances,
+    );
+  }
+
   DailyEvent addEvent(DailyEvent ev) {
-    final c = ev.copyWith(id: _nextId++);
+    final c = _cloneEvent(ev, id: _nextId++);
     events.add(c);
     onUpdate?.call();
     return c;
@@ -189,7 +216,13 @@ class TrialModeService {
   }
 
   PayrollJob addJob(PayrollJob j) {
-    final c = j.copyWith(id: _nextId++);
+    final c = PayrollJob(
+      id: _nextId++,
+      title: j.title,
+      place: j.place,
+      salaryType: j.salaryType,
+      salaryAmount: j.salaryAmount,
+    );
     jobs.add(c);
     onUpdate?.call();
     return c;
@@ -208,14 +241,21 @@ class TrialModeService {
     bonuses.removeWhere((b) => b.jobId == id);
     for (var i = 0; i < events.length; i++) {
       if (events[i].jobId == id) {
-        events[i] = events[i].copyWith(jobId: null, isPaidJob: false);
+        events[i] = _cloneEvent(events[i], jobId: null, isPaidJob: false);
       }
     }
     onUpdate?.call();
   }
 
   PayrollBonus addBonus(PayrollBonus b) {
-    final c = b.copyWith(id: _nextId++);
+    final c = PayrollBonus(
+      id: _nextId++,
+      jobId: b.jobId,
+      title: b.title,
+      amount: b.amount,
+      bonusDate: b.bonusDate,
+      memo: b.memo,
+    );
     bonuses.add(c);
     onUpdate?.call();
     return c;
@@ -235,7 +275,14 @@ class TrialModeService {
   }
 
   TodoItem addTodo(TodoItem t) {
-    final c = t.copyWith(id: _nextId++);
+    final c = TodoItem(
+      id: _nextId++,
+      title: t.title,
+      category: t.category,
+      priority: t.priority,
+      dueDate: t.dueDate,
+      isComplete: t.isComplete,
+    );
     todos.add(c);
     onUpdate?.call();
     return c;
@@ -257,7 +304,15 @@ class TrialModeService {
   void toggleTodo(int id) {
     final i = todos.indexWhere((t) => t.id == id);
     if (i != -1) {
-      todos[i] = todos[i].copyWith(isComplete: !todos[i].isComplete);
+      final old = todos[i];
+      todos[i] = TodoItem(
+        id: old.id,
+        title: old.title,
+        category: old.category,
+        priority: old.priority,
+        dueDate: old.dueDate,
+        isComplete: !old.isComplete,
+      );
       onUpdate?.call();
     }
   }
