@@ -99,9 +99,21 @@ class _ScheduleCalendarAppState extends State<ScheduleCalendarApp> {
         isSystemTheme ? AppThemePreset.black : _themePreset,
       ),
       themeMode: _themePreset.themeMode,
-      home: AuthGatePage(
-        themePreset: _themePreset,
-        onThemePresetChanged: _saveThemePreset,
+      onGenerateInitialRoutes: (initialRoute) => [
+        MaterialPageRoute<void>(
+          settings: RouteSettings(name: initialRoute),
+          builder: (_) => AuthGatePage(
+            themePreset: _themePreset,
+            onThemePresetChanged: _saveThemePreset,
+          ),
+        ),
+      ],
+      onGenerateRoute: (settings) => MaterialPageRoute<void>(
+        settings: settings,
+        builder: (_) => AuthGatePage(
+          themePreset: _themePreset,
+          onThemePresetChanged: _saveThemePreset,
+        ),
       ),
       builder: (context, child) => Stack(
         children: [
@@ -152,7 +164,11 @@ class _AuthGatePageState extends State<AuthGatePage> {
 
   bool _hasTrialEntryUrl() {
     final uri = Uri.base;
-    return uri.queryParameters['trial']?.toLowerCase() == 'true' ||
+    final isTrialPath = uri.pathSegments.any(
+      (segment) => segment.toLowerCase() == 'trial',
+    );
+    return isTrialPath ||
+        uri.queryParameters['trial']?.toLowerCase() == 'true' ||
         uri.queryParameters['mode']?.toLowerCase() == 'trial';
   }
 
