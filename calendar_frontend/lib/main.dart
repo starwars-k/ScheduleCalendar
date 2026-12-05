@@ -12,6 +12,7 @@ import 'package:calendar_frontend/custom_repeat_multi_select_sheet.dart';
 import 'package:calendar_frontend/app_theme.dart';
 import 'package:calendar_frontend/input_limits.dart';
 import 'package:calendar_frontend/inline_calendar_date_picker.dart';
+import 'package:calendar_frontend/trial_mode_service.dart';
 
 import 'package:table_calendar/table_calendar.dart';
 import 'package:http/http.dart' as http;
@@ -141,6 +142,7 @@ class _AuthGatePageState extends State<AuthGatePage> {
   UserAppSettings _appSettings = const UserAppSettings();
   bool _checkingAuth = true;
   bool _isNewRegistration = false;
+  bool _isTrialActive = false;
 
   @override
   void initState() {
@@ -148,7 +150,44 @@ class _AuthGatePageState extends State<AuthGatePage> {
     _loadSavedAuth();
   }
 
+  bool _hasTrialEntryUrl() {
+    final uri = Uri.base;
+    if (uri.queryParameters['trial'] == 'true' ||
+        uri.queryParameters['mode'] == 'trial') {
+      return true;
+    }
+    if (uri.fragment.contains('trial')) {
+      return true;
+    }
+    return false;
+  }
+
+  void _activateTrialMode() {
+    final trialService = TrialModeService();
+    trialService.startTrial(
+      onExpiredCb: () {
+        if (!mounted) return;
+        setState(() {
+          _isTrialActive = false;
+        });
+      },
+      onUpdateCb: () {
+        if (!mounted) return;
+        setState(() {});
+      },
+    );
+    setState(() {
+      _isTrialActive = true;
+      _appSettings = trialService.appSettings;
+      _checkingAuth = false;
+    });
+  }
+
   Future<void> _loadSavedAuth() async {
+    if (_hasTrialEntryUrl()) {
+      _activateTrialMode();
+      return;
+    }
     final prefs = await SharedPreferences.getInstance();
     final savedToken = prefs.getString('auth_token');
     final savedUsername = prefs.getString('auth_username');
@@ -186,6 +225,17 @@ class _AuthGatePageState extends State<AuthGatePage> {
   }
 
   Future<void> _logout() async {
+    if(_isTrialActive) {
+      TrialModeService().exitTrial();
+      if (!mounted) return;
+      setState(() {
+        _isTrialActive = false;
+        _token = null;
+        _username = null;
+        _appSettings = const UserAppSettings();
+      });
+      return;
+    }
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove('auth_token');
     await prefs.remove('auth_username');
@@ -211,6 +261,16 @@ class _AuthGatePageState extends State<AuthGatePage> {
   Widget build(BuildContext context) {
     if (_checkingAuth) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+    if (_isTrialActive) {
+      return CalendarPage(
+        authToken: 'TRIAL_MODE',
+        username: 'Guest (Trial)',
+        appSettings: _appSettings,
+        onLogout: _logout,
+        themePreset: widget.themePreset,
+        onThemePresetChanged: widget.onThemePresetChanged
+      );
     }
     if (_token == null) {
       return LoginPage(
@@ -663,6 +723,12 @@ class _CalendarPageState extends State<CalendarPage> {
   }
 
   Future<PayrollJob?> _fetchPayrollJob(int jobId) async {
+    if (TrialModeService().isTrialMode) {
+      for (final job in TrialModeService().jobs) {
+        if (job.id == jobId) return job;
+      }
+      return null;
+    }
     final response = await http.get(
       Uri.parse('$kBackendBaseUrl/api/jobs'),
       headers: _authHeaders(),
@@ -3921,6 +3987,17 @@ class _CalendarPageState extends State<CalendarPage> {
     int? targetYear,
     bool silent = false,
   }) async {
+    if (TrialModeService().isTrialMode) {
+      if (!mounted) return;
+      setState(() {
+        _events = List<DailyEvent>.from(TrialModeService().events);
+        _highPriorityTodoEventIds = TrialModeService().todos
+            .where((t) => t.priority.toUpperCase() == 'HIGH' && t.linkedEventId != null)
+            .map((t) => t.linkedEventId!)
+            .toSet();
+      });
+      return;
+    }
     Future<void> loadTask() async {
       try {
         final int yearToLoad = targetYear ?? _focusedDay.year;
@@ -4028,6 +4105,11 @@ class _CalendarPageState extends State<CalendarPage> {
   }
 
   Future<void> _deleteEvent(int id) async {
+    if (TrialModeService().isTrialMode) {
+      TrialModeService().deleteEvent(id);
+      await fetchEventsFromJava();
+      return;
+    }
     await showLoadingIfNeeded(() async {
       try {
         final response = await http.delete(
@@ -4187,6 +4269,13 @@ class _CalendarPageState extends State<CalendarPage> {
   }
 
   Future<void> _makeNewEvents(DateTime startTime, DateTime endTime) async {
+    if (TrialModeService().isTrialMode) {
+      final payload = _buildEventPayload(startTime, endTime);
+      TrialModeService().addEvent(DailyEvent.fromJson(payload));
+      await fetchEventsFromJava();
+      if (mounted) Navigator.pop(context, true);
+      return;
+    }
     await showLoadingIfNeeded(() async {
       try {
         final response = await http.post(
@@ -4214,6 +4303,13 @@ class _CalendarPageState extends State<CalendarPage> {
     DateTime startTime,
     DateTime endTime,
   ) async {
+    if (TrialModeService().isTrialMode) {
+      final payload = _buildEventPayload(startTime, endTime);
+      payload['id'] = id;
+      TrialModeService().updateEvent(DailyEvent.fromJson(payload));
+      await fetchEventsFromJava();
+      return true;
+    }
     bool isSuccess = false;
     await showLoadingIfNeeded(() async {
       try {
