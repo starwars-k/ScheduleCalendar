@@ -176,23 +176,11 @@ class TrialModeService {
     Object? jobId = _unset,
     bool? isPaidJob,
   }) {
-    final resolvedJobId = identical(jobId, _unset) ? ev.jobId : jobId as int?;
-    return DailyEvent(
-      id: id ?? ev.id,
-      title: ev.title,
-      description: ev.description,
-      startTime: ev.startTime,
-      endTime: ev.endTime,
-      eventType: ev.eventType,
-      repeatType: ev.repeatType,
-      isAllDay: ev.isAllDay,
-      isRepeating: ev.isRepeating,
-      isPaidJob: isPaidJob ?? ev.isPaidJob,
-      jobId: resolvedJobId,
-      breakMinutes: ev.breakMinutes,
-      shiftSalary: ev.shiftSalary,
-      shiftAllowances: ev.shiftAllowances,
-    );
+    final json = Map<String, dynamic>.from(ev.toJson());
+    if (id != null) json['id'] = id;
+    if (!identical(jobId, _unset)) json['jobId'] = jobId;
+    if (isPaidJob != null) json['isPaidJob'] = isPaidJob;
+    return DailyEvent.fromJson(json);
   }
 
   DailyEvent addEvent(DailyEvent ev) {
