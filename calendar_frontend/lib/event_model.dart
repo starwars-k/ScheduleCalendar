@@ -288,10 +288,10 @@ class DailyEvent {
   DateTime get displayEndTime => convertUtcToTimezone(endTime, endTimezone);
   DateTime get displayEffectiveTime =>
       isTodo ? displayEndTime : (displayStartTime ?? displayEndTime);
-  
+
   bool matchesDeletedEvent(
     DailyEvent deletedEvent, {
-      bool includeFuture = false,
+    bool includeFuture = false,
   }) {
     if (deletedEvent.id != null && id != null && deletedEvent.id == id) {
       return true;
@@ -305,7 +305,6 @@ class DailyEvent {
     }
     return !displayEffectiveTime.isBefore(deletedEvent.displayEffectiveTime);
   }
-  
 
   Map<String, dynamic> toJson() => {
     'id': id,

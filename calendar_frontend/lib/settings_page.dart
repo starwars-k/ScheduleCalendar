@@ -120,11 +120,7 @@ class _SettingsPageState extends State<SettingsPage> {
                   Text(preset.label(_isJa)),
                   if (preset == _themePreset) ...[
                     const SizedBox(width: 8),
-                    Icon(
-                      CupertinoIcons.checkmark,
-                      size: 17,
-                      color: appleRed,
-                    ),
+                    Icon(CupertinoIcons.checkmark, size: 17, color: appleRed),
                   ],
                 ],
               ),
@@ -147,9 +143,7 @@ class _SettingsPageState extends State<SettingsPage> {
       if (!mounted) return;
       setState(() => _themePreset = previous);
       _showSnack(
-        _isJa
-            ? 'テーマを保存できませんでした: $error'
-            : 'Could not save theme: $error',
+        _isJa ? 'テーマを保存できませんでした: $error' : 'Could not save theme: $error',
         isError: true,
       );
     }
@@ -172,11 +166,7 @@ class _SettingsPageState extends State<SettingsPage> {
                   Text(style.label(_isJa)),
                   if (style == _appIconStyle) ...[
                     const SizedBox(width: 8),
-                    Icon(
-                      CupertinoIcons.checkmark,
-                      size: 17,
-                      color: appleRed,
-                    ),
+                    Icon(CupertinoIcons.checkmark, size: 17, color: appleRed),
                   ],
                 ],
               ),
@@ -217,24 +207,20 @@ class _SettingsPageState extends State<SettingsPage> {
       await preferences.setString('app_icon_style', previous.name);
       if (!mounted) return;
       _showSnack(
-        _isJa
-            ? 'アイコンを変更できませんでした: $error'
-            : 'Could not change app icon: $error',
+        _isJa ? 'アイコンを変更できませんでした: $error' : 'Could not change app icon: $error',
         isError: true,
       );
     }
   }
 
   Widget _buildAppIconPreview(AppIconStyle style) {
-    final palette = AppThemePalette.forPreset(
-      switch (style) {
-        AppIconStyle.black => AppThemePreset.black,
-        AppIconStyle.slate => AppThemePreset.slate,
-        AppIconStyle.sand => AppThemePreset.sand,
-        AppIconStyle.green => AppThemePreset.green,
-        AppIconStyle.classic || AppIconStyle.white => AppThemePreset.white,
-      },
-    );
+    final palette = AppThemePalette.forPreset(switch (style) {
+      AppIconStyle.black => AppThemePreset.black,
+      AppIconStyle.slate => AppThemePreset.slate,
+      AppIconStyle.sand => AppThemePreset.sand,
+      AppIconStyle.green => AppThemePreset.green,
+      AppIconStyle.classic || AppIconStyle.white => AppThemePreset.white,
+    });
     final background = style == AppIconStyle.classic
         ? appleRed
         : palette.pageBackground;
@@ -520,9 +506,7 @@ class _SettingsPageState extends State<SettingsPage> {
     final selected = await showCupertinoModalPopup<bool>(
       context: context,
       builder: (sheetContext) => CupertinoActionSheet(
-        title: Text(
-          _isJa ? '誕生日イベントの年齢表示' : 'Birthday Age Display',
-        ),
+        title: Text(_isJa ? '誕生日イベントの年齢表示' : 'Birthday Age Display'),
         actions: [
           for (final enabled in [true, false])
             CupertinoActionSheetAction(
@@ -533,11 +517,7 @@ class _SettingsPageState extends State<SettingsPage> {
                   Text(enabled ? 'ON' : 'OFF'),
                   if (enabled == _showBirthdayAge) ...[
                     const SizedBox(width: 8),
-                    Icon(
-                      CupertinoIcons.checkmark,
-                      size: 17,
-                      color: appleRed,
-                    ),
+                    Icon(CupertinoIcons.checkmark, size: 17, color: appleRed),
                   ],
                 ],
               ),
@@ -974,10 +954,7 @@ class _SettingsPageState extends State<SettingsPage> {
               if (title.isEmpty ||
                   description.isEmpty ||
                   !isWithinInputLimit(title, inquiryTitleMaxLength) ||
-                  !isWithinInputLimit(
-                    description,
-                    inquiryDetailsMaxLength,
-                  )) {
+                  !isWithinInputLimit(description, inquiryDetailsMaxLength)) {
                 setSheetState(() {
                   errorText = _isJa
                       ? '件名と内容を入力してください（件名200文字、内容10000文字以内）。'
@@ -1099,9 +1076,7 @@ class _SettingsPageState extends State<SettingsPage> {
                                   Expanded(
                                     child: Text(
                                       _inquiryCategoryLabel(category),
-                                      style: TextStyle(
-                                        color: appleText,
-                                      ),
+                                      style: TextStyle(color: appleText),
                                     ),
                                   ),
                                   Icon(
@@ -1122,9 +1097,7 @@ class _SettingsPageState extends State<SettingsPage> {
                                   MaxLengthEnforcement.enforced,
                               inputFormatters: const [
                                 SafeTextInputFormatter(),
-                                CodePointLengthFormatter(
-                                  inquiryTitleMaxLength,
-                                ),
+                                CodePointLengthFormatter(inquiryTitleMaxLength),
                               ],
                               padding: const EdgeInsets.all(14),
                               style: TextStyle(color: _palette.text),
@@ -1159,10 +1132,7 @@ class _SettingsPageState extends State<SettingsPage> {
                               const SizedBox(height: 8),
                               Text(
                                 errorText!,
-                                style: TextStyle(
-                                  color: appleRed,
-                                  fontSize: 13,
-                                ),
+                                style: TextStyle(color: appleRed, fontSize: 13),
                               ),
                             ],
                             const SizedBox(height: 8),
@@ -1277,10 +1247,7 @@ class _SettingsPageState extends State<SettingsPage> {
                               _savedUsername,
                               textAlign: TextAlign.end,
                               maxLines: 1,
-                              style: TextStyle(
-                                fontSize: 24,
-                                color: appleText,
-                              ),
+                              style: TextStyle(fontSize: 24, color: appleText),
                             ),
                           ),
                         ],
@@ -1300,9 +1267,7 @@ class _SettingsPageState extends State<SettingsPage> {
                                   : _savedEmail,
                               textAlign: TextAlign.end,
                               maxLines: 1,
-                              style: TextStyle(
-                                color: appleSecondaryLabel,
-                              ),
+                              style: TextStyle(color: appleSecondaryLabel),
                             ),
                           ),
                         ],
@@ -1415,7 +1380,9 @@ class _SettingsPageState extends State<SettingsPage> {
                                             padding: EdgeInsets.zero,
                                             onPressed: _confirmBirthday,
                                             child: Text(
-                                              _isJa ? '誕生日を確定' : 'Confirm Birthday',
+                                              _isJa
+                                                  ? '誕生日を確定'
+                                                  : 'Confirm Birthday',
                                               style: TextStyle(
                                                 color: appleRed,
                                                 fontWeight: FontWeight.w600,
@@ -1446,10 +1413,7 @@ class _SettingsPageState extends State<SettingsPage> {
                   children: [
                     // 1. Language Settings
                     ListTile(
-                      leading: Icon(
-                        CupertinoIcons.globe,
-                        color: appleRed,
-                      ),
+                      leading: Icon(CupertinoIcons.globe, color: appleRed),
                       title: Text(_isJa ? '言語' : 'Language'),
                       trailing: Row(
                         mainAxisSize: MainAxisSize.min,
@@ -1536,10 +1500,7 @@ class _SettingsPageState extends State<SettingsPage> {
 
                     Divider(height: 1, indent: 54, color: appleHairline),
                     ListTile(
-                      leading: Icon(
-                        CupertinoIcons.sun_max,
-                        color: appleRed,
-                      ),
+                      leading: Icon(CupertinoIcons.sun_max, color: appleRed),
                       title: Text(_isJa ? 'テーマ設定' : 'Theme'),
                       trailing: Row(
                         mainAxisSize: MainAxisSize.min,
@@ -1563,10 +1524,7 @@ class _SettingsPageState extends State<SettingsPage> {
                     ),
                     Divider(height: 1, indent: 54, color: appleHairline),
                     ListTile(
-                      leading: Icon(
-                        CupertinoIcons.app_badge,
-                        color: appleRed,
-                      ),
+                      leading: Icon(CupertinoIcons.app_badge, color: appleRed),
                       title: Text(_isJa ? 'アプリアイコン' : 'App Icon'),
                       trailing: Row(
                         mainAxisSize: MainAxisSize.min,
@@ -1656,11 +1614,7 @@ class _SettingsPageState extends State<SettingsPage> {
 
                     // 4.Payroll Currency(通貨) Picker
                     if (_enablePayroll) ...[
-                      Divider(
-                        height: 1,
-                        indent: 54,
-                        color: appleHairline,
-                      ),
+                      Divider(height: 1, indent: 54, color: appleHairline),
                       ListTile(
                         leading: Icon(
                           CupertinoIcons.money_dollar_circle,
@@ -1762,10 +1716,7 @@ class _SettingsPageState extends State<SettingsPage> {
                     // 5. Notification Setting
                     Divider(height: 1, indent: 54, color: appleHairline),
                     ListTile(
-                      leading: Icon(
-                        CupertinoIcons.bell_fill,
-                        color: appleRed,
-                      ),
+                      leading: Icon(CupertinoIcons.bell_fill, color: appleRed),
                       title: Text(_isJa ? '通知' : 'Notifications'),
                       subtitle: Text(
                         _isJa
@@ -1875,10 +1826,7 @@ class _SettingsPageState extends State<SettingsPage> {
                     //Delete Account
                     Divider(height: 1, indent: 54, color: appleHairline),
                     ListTile(
-                      leading: Icon(
-                        CupertinoIcons.trash,
-                        color: appleRed,
-                      ),
+                      leading: Icon(CupertinoIcons.trash, color: appleRed),
                       title: Text(
                         _isJa ? 'アカウントを削除' : 'Delete Account',
                         style: TextStyle(
@@ -2198,9 +2146,7 @@ class _EditAccountDialogState extends State<_EditAccountDialog> {
           child: Text(widget.isJa ? 'キャンセル' : 'Cancel'),
         ),
         FilledButton(
-          style: FilledButton.styleFrom(
-            backgroundColor: palette.accent,
-          ),
+          style: FilledButton.styleFrom(backgroundColor: palette.accent),
           onPressed: _submitting ? null : _submit,
           child: Text(widget.isJa ? '保存' : 'Save'),
         ),

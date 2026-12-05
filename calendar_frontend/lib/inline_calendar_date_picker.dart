@@ -119,11 +119,8 @@ class _InlineCalendarDatePickerState extends State<InlineCalendarDatePicker> {
     final weekdayLabels = widget.isJapanese
         ? _japaneseWeekdays
         : _englishWeekdays;
-    final firstWeekday = DateTime(
-          _visibleMonth.year,
-          _visibleMonth.month,
-          1,
-        ).weekday %
+    final firstWeekday =
+        DateTime(_visibleMonth.year, _visibleMonth.month, 1).weekday %
         DateTime.daysPerWeek;
     final daysInMonth = DateTime(
       _visibleMonth.year,
@@ -147,7 +144,9 @@ class _InlineCalendarDatePickerState extends State<InlineCalendarDatePicker> {
                       Row(
                         children: [
                           IconButton(
-                            tooltip: widget.isJapanese ? '前の月' : 'Previous month',
+                            tooltip: widget.isJapanese
+                                ? '前の月'
+                                : 'Previous month',
                             visualDensity: VisualDensity.compact,
                             onPressed: _canNavigate(-1)
                                 ? () => _changeMonth(-1)

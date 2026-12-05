@@ -180,20 +180,21 @@ class AppThemePalette extends ThemeExtension<AppThemePalette> {
 
 ThemeData buildAppThemeData(AppThemePreset preset) {
   final palette = AppThemePalette.forPreset(preset);
-  final colorScheme = ColorScheme.fromSeed(
-    seedColor: palette.accent,
-    brightness: palette.brightness,
-  ).copyWith(
-    primary: palette.accent,
-    onPrimary: palette.onAccent,
-    secondary: palette.accent,
-    onSecondary: palette.onAccent,
-    surface: palette.surface,
-    onSurface: palette.text,
-    outline: palette.hairline,
-    outlineVariant: palette.hairline,
-    onSurfaceVariant: palette.secondaryText,
-  );
+  final colorScheme =
+      ColorScheme.fromSeed(
+        seedColor: palette.accent,
+        brightness: palette.brightness,
+      ).copyWith(
+        primary: palette.accent,
+        onPrimary: palette.onAccent,
+        secondary: palette.accent,
+        onSecondary: palette.onAccent,
+        surface: palette.surface,
+        onSurface: palette.text,
+        outline: palette.hairline,
+        outlineVariant: palette.hairline,
+        onSurfaceVariant: palette.secondaryText,
+      );
 
   return ThemeData(
     useMaterial3: true,
@@ -205,9 +206,15 @@ ThemeData buildAppThemeData(AppThemePreset preset) {
     inputDecorationTheme: InputDecorationTheme(
       hintStyle: TextStyle(color: palette.secondaryText),
       errorStyle: TextStyle(color: palette.accent),
-      border: OutlineInputBorder(borderSide: BorderSide(color: palette.hairline)),
-      enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: palette.hairline)),
-      focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: palette.accent)),
+      border: OutlineInputBorder(
+        borderSide: BorderSide(color: palette.hairline),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderSide: BorderSide(color: palette.hairline),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderSide: BorderSide(color: palette.accent),
+      ),
       filled: true,
       fillColor: palette.surface,
     ),

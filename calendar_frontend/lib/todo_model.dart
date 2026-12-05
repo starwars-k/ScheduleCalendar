@@ -32,13 +32,18 @@ class TodoItem {
   factory TodoItem.fromJson(Map<String, dynamic> json) {
     DateTime parsedDueDate = DateTime.now();
     if (json['dueDate'] != null && json['dueDate'].toString().isNotEmpty) {
-      parsedDueDate = DateTime.tryParse(json['dueDate'].toString()) ?? DateTime.now();
+      parsedDueDate =
+          DateTime.tryParse(json['dueDate'].toString()) ?? DateTime.now();
     } else if (json['dueDateTimeUtc'] != null) {
-      parsedDueDate = DateTime.tryParse(json['dueDateTimeUtc'].toString()) ?? DateTime.now();
+      parsedDueDate =
+          DateTime.tryParse(json['dueDateTimeUtc'].toString()) ??
+          DateTime.now();
     }
 
     return TodoItem(
-      id: json['id'] is int ? json['id'] : int.tryParse(json['id']?.toString() ?? ''),
+      id: json['id'] is int
+          ? json['id']
+          : int.tryParse(json['id']?.toString() ?? ''),
       title: json['title']?.toString() ?? 'Untitled Task',
       description: json['description']?.toString() ?? '',
       category: json['category']?.toString() ?? 'Task',
@@ -46,9 +51,14 @@ class TodoItem {
       isFavorite: json['isFavorite'] == true,
       isComplete: (json['isComplete'] ?? json['complete']) == true,
       dueTimeOn: json['dueTimeOn'] == true,
-      dueDate: DateTime(parsedDueDate.year, parsedDueDate.month, parsedDueDate.day),
+      dueDate: DateTime(
+        parsedDueDate.year,
+        parsedDueDate.month,
+        parsedDueDate.day,
+      ),
       dueTime: json['dueTime']?.toString(),
-      reminder: json['reminder'] != null && json['reminder'].toString().isNotEmpty
+      reminder:
+          json['reminder'] != null && json['reminder'].toString().isNotEmpty
           ? DateTime.tryParse(json['reminder'].toString())
           : null,
       timezone: json['timezone']?.toString() ?? 'UTC',
@@ -74,7 +84,8 @@ class TodoItem {
       'isFavorite': isFavorite,
       'isComplete': isComplete,
       'dueTimeOn': dueTimeOn,
-      'dueDate': '${dueDate.year}-${twoDigits(dueDate.month)}-${twoDigits(dueDate.day)}',
+      'dueDate':
+          '${dueDate.year}-${twoDigits(dueDate.month)}-${twoDigits(dueDate.day)}',
       'dueTime': dueTimeOn ? dueTime : null,
       'reminder': reminder != null ? formatIso(reminder!) : null,
     };

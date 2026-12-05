@@ -103,12 +103,12 @@ Future<CalendarJobSelection?> showCalendarJobSelector({
               ],
             ),
           ),
-          CupertinoActionSheetAction(
-            onPressed: () => Navigator.pop(context, 'single'),
-            child: Text(
-              isJapanese ? '単発（勤務先に紐付けない）' : 'Single / Unlinked Shift',
-              style: const TextStyle(fontWeight: FontWeight.w600),
-            ),
+        CupertinoActionSheetAction(
+          onPressed: () => Navigator.pop(context, 'single'),
+          child: Text(
+            isJapanese ? '単発（勤務先に紐付けない）' : 'Single / Unlinked Shift',
+            style: const TextStyle(fontWeight: FontWeight.w600),
+          ),
         ),
       ],
       cancelButton: CupertinoActionSheetAction(

@@ -1,3 +1,5 @@
+- [ ] Implement Trial Mode integration and fix analyzer errors in `calendar_frontend/lib/trial_mode_service.dart`
+
 # Next Steps
 
 ## Recently Completed

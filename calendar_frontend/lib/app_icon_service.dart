@@ -20,10 +20,9 @@ class AppIconService {
 
   static Future<bool> apply(AppIconStyle style) async {
     try {
-      return await _channel.invokeMethod<bool>(
-            'setAppIcon',
-            {'icon': style.name},
-          ) ??
+      return await _channel.invokeMethod<bool>('setAppIcon', {
+            'icon': style.name,
+          }) ??
           false;
     } on MissingPluginException {
       return false;

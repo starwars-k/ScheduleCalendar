@@ -19,7 +19,8 @@ class EventDetailPage extends StatefulWidget {
   final String authToken;
   final Function() onUpdate;
   final Function(int) onDelete;
-  final void Function(DailyEvent event, {required bool includeFuture})? onDeleteOptimistic;
+  final void Function(DailyEvent event, {required bool includeFuture})?
+  onDeleteOptimistic;
   final VoidCallback? onDeleteFailed;
   final Function(String) onEdit;
   final VoidCallback onViewTimeline;
@@ -1533,12 +1534,12 @@ class _EventDetailPageState extends State<EventDetailPage> {
                                 try {
                                   final selection =
                                       await showCalendarJobSelector(
-                                    context: context,
-                                    backendBaseUrl: _baseUrl,
-                                    authToken: widget.authToken,
-                                    currency: widget.currency,
-                                    isJapanese: widget.isJapanese,
-                                  );
+                                        context: context,
+                                        backendBaseUrl: _baseUrl,
+                                        authToken: widget.authToken,
+                                        currency: widget.currency,
+                                        isJapanese: widget.isJapanese,
+                                      );
                                   if (selection == null || !context.mounted) {
                                     return;
                                   }
@@ -1567,7 +1568,9 @@ class _EventDetailPageState extends State<EventDetailPage> {
                                   if (selectedJob != null) {
                                     _eventTitle = selectedJob.title;
                                     _eventDescription = selectedJob.place;
-                                    _linkedJobFuture = Future.value(selectedJob);
+                                    _linkedJobFuture = Future.value(
+                                      selectedJob,
+                                    );
                                   } else {
                                     _linkedJobFuture = null;
                                   }
