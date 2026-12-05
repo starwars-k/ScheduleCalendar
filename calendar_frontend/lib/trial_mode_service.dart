@@ -266,10 +266,17 @@ class TrialModeService {
     final c = TodoItem(
       id: _nextId++,
       title: t.title,
+      description: t.description,
       category: t.category,
       priority: t.priority,
+      isFavorite: t.isFavorite,
       dueDate: t.dueDate,
       isComplete: t.isComplete,
+      dueTimeOn: t.dueTimeOn,
+      dueTime: t.dueTime,
+      reminder: t.reminder,
+      timezone: t.timezone,
+      linkedEventId: t.linkedEventId
     );
     todos.add(c);
     onUpdate?.call();

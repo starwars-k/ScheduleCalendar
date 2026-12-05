@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:calendar_frontend/payroll_models.dart';
+import 'package:calendar_frontend/trial_mode_service.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
@@ -55,20 +56,26 @@ Future<CalendarJobSelection?> showCalendarJobSelector({
   required String currency,
   required bool isJapanese,
 }) async {
-  final response = await http.get(
-    Uri.parse('$backendBaseUrl/api/jobs'),
-    headers: {
-      'Authorization': 'Bearer $authToken',
-      'Accept-Language': isJapanese ? 'ja' : 'en',
-    },
-  );
-  if (response.statusCode != 200) {
-    throw Exception('HTTP ${response.statusCode}: ${response.body}');
+  late final List<PayrollJob> jobs;
+  if (TrialModeService().isTrialMode) {
+    jobs = List<PayrollJob>.from(TrialModeService().jobs);
+  } else {
+    final response = await http.get(
+      Uri.parse('$backendBaseUrl/api/jobs'),
+      headers: {
+        'Authorization': 'Bearer $authToken',
+        'Accept-Language': isJapanese ? 'ja' : 'en',
+      },
+    );
+    if (response.statusCode != 200) {
+      throw Exception('HTTP ${response.statusCode}: ${response.body}');
+    }
+    if (!context.mounted) return null;
+    jobs = (jsonDecode(response.body) as List<dynamic>)
+        .map((item) => PayrollJob.fromJson(item as Map<String, dynamic>))
+        .toList();
   }
   if (!context.mounted) return null;
-  final jobs = (jsonDecode(response.body) as List<dynamic>)
-      .map((item) => PayrollJob.fromJson(item as Map<String, dynamic>))
-      .toList();
   final selected = await showCupertinoModalPopup<String>(
     context: context,
     builder: (context) => CupertinoActionSheet(

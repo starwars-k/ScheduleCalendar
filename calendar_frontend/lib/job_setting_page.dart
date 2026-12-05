@@ -7,6 +7,7 @@ import 'package:calendar_frontend/payroll_models.dart';
 import 'package:calendar_frontend/app_theme.dart';
 import 'package:calendar_frontend/input_limits.dart';
 import 'package:calendar_frontend/inline_calendar_date_picker.dart';
+import 'package:calendar_frontend/trial_mode_service.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -77,6 +78,23 @@ class _JobSettingPageState extends State<JobSettingPage> {
       _isLoading = true;
       _loadError = null;
     });
+    if (TrialModeService().isTrialMode) {
+      final settings = TrialModeService().appSettings;
+      setState(() {
+        _jobs = List<PayrollJob>.from(TrialModeService().jobs);
+        _bonuses = List<PayrollBonus>.from(TrialModeService().bonuses);
+        _taxEnabled = settings.taxEnabled;
+        _taxRateController.text = settings.taxRatePercent.toStringAsFixed(2);
+        _deductionController.text = settings.fixedMonthlyDeduction
+            .toStringAsFixed(_yen ? 0 : 2);
+        _monthlyTargetController.text = settings.monthlyPayrollTarget
+            .toStringAsFixed(_yen ? 0 : 2);
+        _yearlyTargetController.text = settings.yearlyPayrollTarget
+            .toStringAsFixed(_yen ? 0 : 2);
+        _isLoading = false;
+      });
+      return;
+    }
     try {
       final responses = await Future.wait([
         getPayrollResourceWithRetry(
@@ -242,6 +260,25 @@ class _JobSettingPageState extends State<JobSettingPage> {
               saving = true;
               error = null;
             });
+            if (TrialModeService().isTrialMode) {
+              final trialJob = PayrollJob(
+                id: job?.id ?? 0,
+                title: sanitizeInputText(title.text),
+                place: sanitizeInputText(place.text),
+                salaryType: salaryType,
+                salaryAmount: amount,
+                transportType: transportType,
+                transportAmount: transportAmount,
+                taxRatePercent: parsedTaxRate,
+              );
+              if (job == null) {
+                TrialModeService().addJob(trialJob);
+              } else {
+                TrialModeService().updateJob(trialJob);
+              }
+              if (sheetContext.mounted) Navigator.pop(sheetContext, true);
+              return;
+            }
             try {
               final response = job == null
                   ? await http.post(
@@ -410,6 +447,26 @@ class _JobSettingPageState extends State<JobSettingPage> {
               saving = true;
               error = null;
             });
+            if (TrialModeService().isTrialMode) {
+              final resolvedTitle = sanitizeInputText(title.text).isEmpty
+                  ? (_ja ? 'ボーナス給与' : 'Bonus')
+                  : sanitizeInputText(title.text);
+              final trialBonus = PayrollBonus(
+                id: bonus?.id ?? 0,
+                title: resolvedTitle,
+                amount: parsedAmount,
+                bonusDate: date,
+                jobId: jobId,
+                memo: sanitizeInputText(memo.text),
+              );
+              if (bonus == null) {
+                TrialModeService().addBonus(trialBonus);
+              } else {
+                TrialModeService().updateBonus(trialBonus);
+              }
+              if (sheetContext.mounted) Navigator.pop(sheetContext, true);
+              return;
+            }
             try {
               final response = bonus == null
                   ? await http.post(
@@ -531,6 +588,13 @@ class _JobSettingPageState extends State<JobSettingPage> {
   }
 
   Future<void> _loadJobsOnly() async {
+    if (TrialModeService().isTrialMode) {
+      if (!mounted) return;
+      setState(() {
+        _jobs = List<PayrollJob>.from(TrialModeService().jobs);
+      });
+      return;
+    }
     final response = await getPayrollResourceWithRetry(
       Uri.parse('${widget.backendBaseUrl}/api/jobs'),
       headers: _headers,
@@ -547,6 +611,13 @@ class _JobSettingPageState extends State<JobSettingPage> {
   }
 
   Future<void> _loadBonusesOnly() async {
+    if (TrialModeService().isTrialMode) {
+      if (!mounted) return;
+      setState(() {
+        _bonuses = List<PayrollBonus>.from(TrialModeService().bonuses);
+      });
+      return;
+    }
     final response = await getPayrollResourceWithRetry(
       Uri.parse('${widget.backendBaseUrl}/api/bonuses'),
       headers: _headers,
@@ -599,6 +670,35 @@ class _JobSettingPageState extends State<JobSettingPage> {
     final double monthlyTarget = parsedMonthly ?? (parsedYearly! / 12);
     final double yearlyTarget = parsedYearly ?? (parsedMonthly! * 12);
     setState(() => _isSavingTax = true);
+    if (TrialModeService().isTrialMode) {
+      final current = TrialModeService().appSettings;
+      TrialModeService().updateSettings(
+        UserAppSettings(
+          language: current.language,
+          currency: current.currency,
+          taxEnabled: _taxEnabled,
+          taxRatePercent: taxRate,
+          fixedMonthlyDeduction: deduction,
+          monthlyPayrollTarget: monthlyTarget,
+          yearlyPayrollTarget: yearlyTarget,
+          payrollTargetPeriod: 'MONTHLY',
+          setupComplete: current.setupComplete,
+        ),
+      );
+      if (mounted) {
+        setState(() {
+          _monthlyTargetController.text = monthlyTarget.toStringAsFixed(
+            _yen ? 0 : 2,
+          );
+          _yearlyTargetController.text = yearlyTarget.toStringAsFixed(
+            _yen ? 0 : 2,
+          );
+          _isSavingTax = false;
+        });
+      }
+      _showMessage(_ja ? '税金・給与設定を保存しました。' : 'Payroll settings saved.');
+      return;
+    }
     try {
       final response = await http.put(
         Uri.parse('${widget.backendBaseUrl}/api/user/settings'),
@@ -645,6 +745,12 @@ class _JobSettingPageState extends State<JobSettingPage> {
           : 'Linked shifts and bonuses will be unlinked.',
     );
     if (confirmed != true) return;
+    if (TrialModeService().isTrialMode) {
+      TrialModeService().deleteJob(job.id);
+      await _loadJobsOnly();
+      await _loadBonusesOnly();
+      return;
+    }
     try {
       final response = await http.delete(
         Uri.parse('${widget.backendBaseUrl}/api/jobs/${job.id}'),
@@ -666,6 +772,11 @@ class _JobSettingPageState extends State<JobSettingPage> {
       bonus.title,
     );
     if (confirmed != true) return;
+    if (TrialModeService().isTrialMode) {
+      TrialModeService().deleteBonus(bonus.id);
+      await _loadBonusesOnly();
+      return;
+    }
     try {
       final response = await http.delete(
         Uri.parse('${widget.backendBaseUrl}/api/bonuses/${bonus.id}'),

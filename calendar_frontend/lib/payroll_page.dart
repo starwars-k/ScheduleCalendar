@@ -8,6 +8,7 @@ import 'package:calendar_frontend/payroll_models.dart';
 import 'package:calendar_frontend/app_theme.dart';
 import 'package:calendar_frontend/input_limits.dart';
 import 'package:calendar_frontend/inline_calendar_date_picker.dart';
+import 'package:calendar_frontend/trial_mode_service.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -167,6 +168,21 @@ class PayrollPageState extends State<PayrollPage> {
         _isLoadingSettings = true;
       });
     }
+    if (TrialModeService().isTrialMode) {
+      final settings = TrialModeService().appSettings;
+      if (!mounted) return;
+      setState(() {
+        _taxEnabled = settings.taxEnabled;
+        _taxRatePercent = settings.taxRatePercent;
+        _fixedMonthlyDeduction = settings.fixedMonthlyDeduction;
+        _monthlyPayrollTarget = settings.monthlyPayrollTarget;
+        _yearlyPayrollTarget = settings.yearlyPayrollTarget;
+        _payrollTargetAmount = settings.monthlyPayrollTarget;
+        _periodType = _normalizePeriodType(settings.payrollTargetPeriod);
+        _isLoadingSettings = false;
+      });
+      return;
+    }
     try {
       final response = await getPayrollResourceWithRetry(
         Uri.parse('${widget.backendBaseUrl}/api/user/settings'),
@@ -252,6 +268,14 @@ class PayrollPageState extends State<PayrollPage> {
         _jobsError = null;
       });
     }
+    if (TrialModeService().isTrialMode) {
+      if (!mounted) return;
+      setState(() {
+        _jobs = List<PayrollJob>.from(TrialModeService().jobs);
+        _isLoadingJobs = false;
+      });
+      return;
+    }
     try {
       final response = await getPayrollResourceWithRetry(
         Uri.parse('${widget.backendBaseUrl}/api/jobs'),
@@ -286,6 +310,14 @@ class PayrollPageState extends State<PayrollPage> {
         _isLoadingBonuses = true;
         _bonusesError = null;
       });
+    }
+    if (TrialModeService().isTrialMode) {
+      if (!mounted) return;
+      setState(() {
+        _bonuses = List<PayrollBonus>.from(TrialModeService().bonuses);
+        _isLoadingBonuses = false;
+      });
+      return;
     }
     try {
       final response = await getPayrollResourceWithRetry(
@@ -967,6 +999,29 @@ class PayrollPageState extends State<PayrollPage> {
                                         isSaving = true;
                                         errorText = null;
                                       });
+                                      if (TrialModeService().isTrialMode) {
+                                        final resolvedTitle =
+                                            sanitizeInputText(titleController.text).isEmpty
+                                                ? (_isJapanese ? 'ボーナス給与' : 'Bonus')
+                                                : sanitizeInputText(titleController.text);
+                                        final trialBonus = PayrollBonus(
+                                          id: bonus?.id ?? 0,
+                                          title: resolvedTitle,
+                                          jobId: selectedJobId,
+                                          amount: amount,
+                                          bonusDate: bonusDate,
+                                          memo: sanitizeInputText(memoController.text),
+                                        );
+                                        if (bonus == null) {
+                                          TrialModeService().addBonus(trialBonus);
+                                        } else {
+                                          TrialModeService().updateBonus(trialBonus);
+                                        }
+                                        if (sheetContext.mounted) {
+                                          Navigator.pop(sheetContext, true);
+                                        }
+                                        return;
+                                      }
                                       try {
                                         final payload = jsonEncode({
                                           'title':
@@ -1170,6 +1225,19 @@ class PayrollPageState extends State<PayrollPage> {
       ),
     );
     if (confirmed != true) return;
+    if (TrialModeService().isTrialMode) {
+      TrialModeService().deleteBonus(bonus.id);
+      await _loadBonuses();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(_isJapanese ? 'ボーナス給与を削除しました' : 'Bonus pay deleted'),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+      return;
+    }
     try {
       final response = await http.delete(
         Uri.parse('${widget.backendBaseUrl}/api/bonuses/${bonus.id}'),

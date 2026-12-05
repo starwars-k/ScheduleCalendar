@@ -10,6 +10,7 @@ import 'package:calendar_frontend/todo_model.dart';
 import 'package:calendar_frontend/app_theme.dart';
 import 'package:calendar_frontend/input_limits.dart';
 import 'package:calendar_frontend/inline_calendar_date_picker.dart';
+import 'package:calendar_frontend/trial_mode_service.dart';
 
 class TodoListPage extends StatefulWidget {
   final String backendBaseUrl;
@@ -80,6 +81,14 @@ class _TodoListPageState extends State<TodoListPage> {
   }
 
   Future<void> _fetchTodos() async {
+    if (TrialModeService().isTrialMode) {
+      if (!mounted) return;
+      setState(() {
+        _todos = List<TodoItem>.from(TrialModeService().todos);
+        _isLoading = false;
+      });
+      return;
+    }
     setState(() => _isLoading = true);
     try {
       final response = await http.get(
@@ -212,6 +221,11 @@ class _TodoListPageState extends State<TodoListPage> {
         ),
       );
     }
+    if (TrialModeService().isTrialMode) {
+      TrialModeService().updateTodo(updatedTodo);
+      await widget.onTodoChanged();
+      return;
+    }
     try {
       http.Response response = await http.put(
         Uri.parse('${widget.backendBaseUrl}/api/todos/${todo.id}/toggle'),
@@ -274,6 +288,26 @@ class _TodoListPageState extends State<TodoListPage> {
 
   Future<void> _toggleFavorite(TodoItem todo) async {
     if (todo.id == null) return;
+    if (TrialModeService().isTrialMode) {
+      final toggled = TodoItem(
+        id: todo.id,
+        title: todo.title,
+        description: todo.description,
+        category: todo.category,
+        priority: todo.priority,
+        isFavorite: !todo.isFavorite,
+        isComplete: todo.isComplete,
+        dueTimeOn: todo.dueTimeOn,
+        dueDate: todo.dueDate,
+        dueTime: todo.dueTime,
+        reminder: todo.reminder,
+        timezone: todo.timezone,
+        linkedEventId: todo.linkedEventId,
+      );
+      TrialModeService().updateTodo(toggled);
+      await _fetchTodos();
+      return;
+    }
     try {
       final response = await http.put(
         Uri.parse('${widget.backendBaseUrl}/api/todos/${todo.id}/favorite'),
@@ -328,6 +362,11 @@ class _TodoListPageState extends State<TodoListPage> {
     }
     widget.onTodoDeleted?.call(todo);
     _showMessage('Todo deleted', 'タスクを削除しました');
+    if (TrialModeService().isTrialMode) {
+      TrialModeService().deleteTodo(todo.id!);
+      await widget.onTodoChanged();
+      return;
+    }
     try {
       final response = await http.delete(
         Uri.parse('${widget.backendBaseUrl}/api/todos/${todo.id}'),
@@ -863,7 +902,7 @@ class _TodoListPageState extends State<TodoListPage> {
               dueTimeOn ? dueTime.hour : 9,
               dueTimeOn ? dueTime.minute : 0,
             );
-            final payload = TodoItem(
+            final todoItem = TodoItem(
               id: existing?.id,
               title: sanitizeInputText(titleCtrl.text),
               description: descCtrl.text.trim(),
@@ -879,8 +918,23 @@ class _TodoListPageState extends State<TodoListPage> {
                       Duration(minutes: notificationMinutesBefore),
                     )
                   : null,
-            ).toJson();
+              timezone: existing?.timezone ?? widget.defaultTimezone, 
+              linkedEventId: existing?.linkedEventId,
+            );
 
+            if (TrialModeService().isTrialMode) {
+              if (isEditing) {
+                TrialModeService().updateTodo(todoItem);
+              } else {
+                TrialModeService().addTodo(todoItem);
+              }
+              if (ctx.mounted) Navigator.pop(ctx);
+              await _fetchTodos();
+              await widget.onTodoChanged();
+              return;
+            }
+            final payload = todoItem.toJson();
+            
             try {
               final response = isEditing
                   ? await http.put(
