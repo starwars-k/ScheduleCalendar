@@ -96,6 +96,8 @@ class AuthControllerTest {
                 "fixedMonthlyDeduction",
                 "payrollTargetAmount",
                 "payrollTargetPeriod",
+                "monthlyPayrollTarget",
+                "yearlyPayrollTarget",
                 "setupComplete"), body.keySet());
 
         String json = objectMapper.writeValueAsString(body);

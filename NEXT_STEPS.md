@@ -4,6 +4,8 @@
 
 ## Recently Completed
 
+- **Remove legacy Owner Settings condition and AI rule builder** ([Issue #125](https://github.com/starwars-k/ScheduleCalendar/issues/125)) — cleaned up remaining legacy references, updated test field assertions for monthly and yearly payroll targets, and configured test H2 datasource so all 57 backend tests pass.
+
 - **Fix `event_model_test.dart` nested `test()` call** — closed the previous `test(...)` block correctly before `test('round-trips named shift allowance entries', ...)` and verified all unit tests pass.
 
 ## Next Priorities (Copilot Cloud Agent Queue — 1 PR per Screen/Domain)
