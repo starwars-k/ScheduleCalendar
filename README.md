@@ -2,10 +2,10 @@
 
 A full-stack schedule, task, and part-time income management application built with **Flutter (Dart)** and **Spring Boot (Java)**. The app uses Schedule Calendar branding with selectable launcher icons on iOS and Android; web/PWA icons remain static.
 
-🔗 **Live Web App:** [https://starwars-k.github.io/ScheduleCalendar/](https://starwars-k.github.io/ScheduleCalendar/)  
+🔗 **Live Web App:** [Open Schedule Calendar](https://starwars-k.github.io/ScheduleCalendar/)
 *(Note: The backend runs on Render's free tier, so the first request after inactivity may take 30–50 seconds to wake up.)*
 
-🧪 **Interactive Trial Demo (No Login Required):** [https://starwars-k.github.io/ScheduleCalendar/?trial=true](https://starwars-k.github.io/ScheduleCalendar/?trial=true)  
+🧪 **Interactive Trial Demo (No Login Required):** [Launch 20-Minute Trial](https://starwars-k.github.io/ScheduleCalendar/?trial=true)  
 *(Runs a 20-minute client-side sandbox preloaded with sample shifts, payroll targets, and to-dos—no account creation or backend cold-start wait required. `?mode=trial` is also supported.)*
 
 📋 **Project Progress:** [PROGRESS.md](PROGRESS.md)
