@@ -8,6 +8,7 @@ import 'package:calendar_frontend/notification_service.dart';
 import 'package:calendar_frontend/payroll_models.dart';
 import 'package:calendar_frontend/app_theme.dart';
 import 'package:calendar_frontend/input_limits.dart';
+import 'package:calendar_frontend/trial_mode_service.dart';
 
 import 'package:intl/intl.dart';
 import 'package:http/http.dart' as http;
@@ -344,7 +345,9 @@ class _EventDetailPageState extends State<EventDetailPage> {
     if (mounted) {
       Navigator.pop(context);
     }
-
+    if (TrialModeService().isTrialMode) {
+      return;
+    }
     final uri = includeFuture
         ? Uri.parse('$_baseUrl/api/events/future/$eventId')
         : Uri.parse('$_baseUrl/api/events/$eventId');
@@ -505,6 +508,23 @@ class _EventDetailPageState extends State<EventDetailPage> {
               ? [_primaryNotificationTime]
               : _selectedNotificationTimes,
         };
+        if (TrialModeService().isTrialMode) {
+          final updatedEvent = DailyEvent.fromJson({
+            ...widget.event.toJson(),
+            ...eventData,
+            'id': widget.event.id,
+            'seriesId': widget.event.seriesId,
+            'startTime': widget.event.isTodo
+                ? null
+                : widget.event.startTime?.toIso8601String(),
+            'endTime': widget.event.endTime.toIso8601String(),
+            'repeatEndOn': widget.event.repeatEndOn?.toIso8601String(),
+          });
+          TrialModeService().updateEvent(updatedEvent);
+          widget.onUpdate();
+          succeeded = true;
+          return;
+        }
         final uri = Uri.parse('$_baseUrl/api/events/${widget.event.id}');
         final response =
             await (widget.httpClient?.put(
@@ -552,6 +572,12 @@ class _EventDetailPageState extends State<EventDetailPage> {
   }
 
   Future<PayrollJob?> _loadLinkedJob(int jobId) async {
+    if (TrialModeService().isTrialMode) {
+      for (final job in TrialModeService().jobs) {
+        if (job.id == jobId) return job;
+      }
+      throw StateError('Linked job $jobId was not found.');
+    }
     final uri = Uri.parse('$_baseUrl/api/jobs');
     final response =
         await (widget.httpClient?.get(uri, headers: _headers()) ??

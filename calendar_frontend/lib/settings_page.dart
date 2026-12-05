@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -13,6 +14,7 @@ import 'package:calendar_frontend/app_theme.dart';
 import 'package:calendar_frontend/input_limits.dart';
 import 'package:calendar_frontend/app_icon_service.dart';
 import 'package:calendar_frontend/inline_calendar_date_picker.dart';
+import 'package:calendar_frontend/trial_mode_service.dart';
 
 class SettingsPage extends StatefulWidget {
   final String backendBaseUrl;
@@ -373,7 +375,46 @@ class _SettingsPageState extends State<SettingsPage> {
         ),
       );
     }
-
+    if (TrialModeService().isTrialMode) {
+      final current = TrialModeService().appSettings;
+      final updated = UserAppSettings(
+        timezone: _timezone,
+        language: nextLanguage,
+        email: nextEmail,
+        birthday: bdayStr,
+        currency: nextCurrency,
+        enableTodoList: nextTodo,
+        enablePayroll: nextPayroll,
+        enableNotifications: nextNotification,
+        showBirthdayAge: nextShowBirthdayAge,
+        taxEnabled: current.taxEnabled,
+        taxRatePercent: current.taxRatePercent,
+        fixedMonthlyDeduction: current.fixedMonthlyDeduction,
+        monthlyPayrollTarget: current.monthlyPayrollTarget,
+        yearlyPayrollTarget: current.yearlyPayrollTarget,
+        payrollTargetPeriod: current.payrollTargetPeriod,
+        setupComplete: true,
+      );
+      TrialModeService().updateSettings(updated);
+      if (mounted) {
+        setState(() {
+          _savedUsername = nextUsername;
+          _savedEmail = nextEmail;
+          _language = nextLanguage;
+          _currency = nextCurrency;
+          _enableTodoList = nextTodo;
+          _enablePayroll = nextPayroll;
+          _enableNotification = nextNotification;
+          _showBirthdayAge = nextShowBirthdayAge;
+          _birthday = effectiveBday;
+        });
+      }
+      widget.onSettingsUpdated(updated);
+      if (showSuccessToast && mounted) {
+        _showSnack(_isJa ? 'アカウント情報を更新しました。' : 'Account info updated.');
+      }
+      return true;
+    }
     try {
       final response = await http.put(
         Uri.parse('${widget.backendBaseUrl}/api/auth/settings'),
@@ -2040,6 +2081,31 @@ class _EditAccountDialogState extends State<_EditAccountDialog> {
       _submitting = true;
       _errText = null;
     });
+    if (TrialModeService().isTrialMode) {
+      final current = TrialModeService().appSettings;
+      final updated = UserAppSettings(
+        timezone: widget.currentSettings.timezone,
+        language: widget.currentSettings.language,
+        email: nextEmail,
+        birthday: widget.currentSettings.birthday,
+        currency: widget.currentSettings.currency,
+        enableTodoList: widget.currentSettings.enableTodoList,
+        enablePayroll: widget.currentSettings.enablePayroll,
+        enableNotifications: widget.currentSettings.enableNotifications,
+        showBirthdayAge: widget.currentSettings.showBirthdayAge,
+        taxEnabled: current.taxEnabled,
+        taxRatePercent: current.taxRatePercent,
+        fixedMonthlyDeduction: current.fixedMonthlyDeduction,
+        monthlyPayrollTarget: current.monthlyPayrollTarget,
+        yearlyPayrollTarget: current.yearlyPayrollTarget,
+        payrollTargetPeriod: current.payrollTargetPeriod,
+        setupComplete: true,
+      );
+      TrialModeService().updateSettings(updated);
+      if (!mounted) return;
+      Navigator.of(context).pop({'settings': updated, 'username': nextUsername});
+      return;
+    }
 
     try {
       final res = await http.put(

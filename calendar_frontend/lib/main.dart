@@ -6313,6 +6313,9 @@ class _CalendarPageState extends State<CalendarPage> {
                           initialThemePreset: widget.themePreset,
                           onThemePresetChanged: widget.onThemePresetChanged,
                           onSettingsUpdated: (updated) {
+                            if (TrialModeService().isTrialMode) {
+                              TrialModeService().updateSettings(updated);
+                            }
                             final birthdayAgeChanged =
                                 updated.showBirthdayAge !=
                                 _activeSettings.showBirthdayAge;
