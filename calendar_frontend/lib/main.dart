@@ -152,14 +152,8 @@ class _AuthGatePageState extends State<AuthGatePage> {
 
   bool _hasTrialEntryUrl() {
     final uri = Uri.base;
-    if (uri.queryParameters['trial'] == 'true' ||
-        uri.queryParameters['mode'] == 'trial') {
-      return true;
-    }
-    if (uri.fragment.contains('trial')) {
-      return true;
-    }
-    return false;
+    return uri.queryParameters['trial']?.toLowerCase() == 'true' ||
+        uri.queryParameters['mode']?.toLowerCase() == 'trial';
   }
 
   void _activateTrialMode() {
@@ -188,6 +182,7 @@ class _AuthGatePageState extends State<AuthGatePage> {
       _activateTrialMode();
       return;
     }
+    TrialModeService().exitTrial();
     final prefs = await SharedPreferences.getInstance();
     final savedToken = prefs.getString('auth_token');
     final savedUsername = prefs.getString('auth_username');
