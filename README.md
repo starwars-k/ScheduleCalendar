@@ -5,6 +5,9 @@ A full-stack schedule, task, and part-time income management application built w
 🔗 **Live Web App:** [https://starwars-k.github.io/ScheduleCalendar/](https://starwars-k.github.io/ScheduleCalendar/)  
 *(Note: The backend runs on Render's free tier, so the first request after inactivity may take 30–50 seconds to wake up.)*
 
+🧪 **Interactive Trial Demo (No Login Required):** [https://starwars-k.github.io/ScheduleCalendar/?trial=true](https://starwars-k.github.io/ScheduleCalendar/?trial=true)  
+*(Runs a 20-minute client-side sandbox preloaded with sample shifts, payroll targets, and to-dos—no account creation or backend cold-start wait required. `?mode=trial` is also supported.)*
+
 📋 **Project Progress:** [PROGRESS.md](PROGRESS.md)
 
 ---
@@ -58,6 +61,7 @@ A full-stack schedule, task, and part-time income management application built w
 * **Monthly & Annual Totals:** Review per-job estimates and combined income in USD or JPY, including custom salary amounts for unlinked shifts.
 
 ### Account, Profile & Localization
+* **No-Login Trial Mode:** Launch with `?trial=true` (or `?mode=trial`) to explore a 20-minute in-memory sandbox preloaded with sample part-time job shifts, bonus pay, payroll tax/target settings, and To-Do items. Create, edit, and delete events, jobs, bonuses, and tasks locally with instant reset or exit controls and zero backend persistence.
 * **Guided Initial Setup:** First-time onboarding flow to configure display language and timezone; To-Do List, Payroll, notifications, and Birthday Age Display are enabled by default and can be changed later.
 * **App Theme:** Choose System, White, Black, Slate, Sand, or Green in Settings. The selection is persisted locally and applies across the app through its Apple-inspired Material and Cupertino themes.
 * **App Icon:** Choose Classic, White, Black, Slate, Sand, or Green in Settings. Native icon-switching handlers are included for iOS and Android; physical-device verification is pending. Web/PWA icons remain static and report that switching is unsupported.
@@ -115,6 +119,7 @@ ScheduleCalendar/
 │   │   ├── payroll_page.dart       # Payroll estimates, jobs and bonuses
 │   │   ├── event_model.dart        # DailyEvent model & timezone conversion helpers
 │   │   ├── todo_list_page.dart     # Task list, filters, hybrid time picker & event linking
+│   │   ├── trial_mode_service.dart # 20-minute in-memory trial sandbox & sample data
 │   │   └── notification_service.dart
 │   └── test/                       # Flutter model, payroll, settings & widget tests
 ├── calendar_backend/           # Spring Boot (Java 17) REST API
