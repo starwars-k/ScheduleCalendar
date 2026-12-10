@@ -1,9 +1,37 @@
+import 'package:calendar_frontend/app_theme.dart';
 import 'package:calendar_frontend/settings_page.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test(
+    'new app color themes have English and Japanese labels and preferences',
+    () {
+      const cases = <AppThemePreset, String>{
+        AppThemePreset.blue: 'Blue',
+        AppThemePreset.indigo: 'Indigo',
+        AppThemePreset.coral: 'Coral',
+        AppThemePreset.lavender: 'Lavender',
+        AppThemePreset.amber: 'Amber',
+      };
+
+      for (final entry in cases.entries) {
+        expect(entry.key.label(false), entry.value);
+        expect(
+          AppThemePresetSettings.fromPreference(entry.key.name),
+          entry.key,
+        );
+      }
+
+      expect(AppThemePreset.blue.label(true), 'ブルー');
+      expect(AppThemePreset.indigo.label(true), 'インディゴ');
+      expect(AppThemePreset.coral.label(true), 'コーラル');
+      expect(AppThemePreset.lavender.label(true), 'ラベンダー');
+      expect(AppThemePreset.amber.label(true), 'アンバー');
+    },
+  );
+
   testWidgets(
     'Delete Account password input avoids browser zoom and clears keyboard inset',
     (tester) async {

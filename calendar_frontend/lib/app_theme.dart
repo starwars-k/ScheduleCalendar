@@ -1,12 +1,26 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
-enum AppThemePreset { system, white, black, slate, sand, green }
+enum AppThemePreset {
+  system,
+  white,
+  black,
+  slate,
+  sand,
+  green,
+  blue,
+  indigo,
+  coral,
+  lavender,
+  amber,
+}
 
 extension AppThemePresetSettings on AppThemePreset {
   ThemeMode get themeMode => switch (this) {
     AppThemePreset.system => ThemeMode.system,
-    AppThemePreset.black || AppThemePreset.slate => ThemeMode.dark,
+    AppThemePreset.black ||
+    AppThemePreset.slate ||
+    AppThemePreset.indigo => ThemeMode.dark,
     _ => ThemeMode.light,
   };
 
@@ -17,6 +31,11 @@ extension AppThemePresetSettings on AppThemePreset {
     AppThemePreset.slate => isJapanese ? 'スレート' : 'Slate',
     AppThemePreset.sand => isJapanese ? 'サンド' : 'Sand',
     AppThemePreset.green => isJapanese ? 'グリーン' : 'Green',
+    AppThemePreset.blue => isJapanese ? 'ブルー' : 'Blue',
+    AppThemePreset.indigo => isJapanese ? 'インディゴ' : 'Indigo',
+    AppThemePreset.coral => isJapanese ? 'コーラル' : 'Coral',
+    AppThemePreset.lavender => isJapanese ? 'ラベンダー' : 'Lavender',
+    AppThemePreset.amber => isJapanese ? 'アンバー' : 'Amber',
   };
 
   static AppThemePreset fromPreference(String? value) => switch (value) {
@@ -25,6 +44,11 @@ extension AppThemePresetSettings on AppThemePreset {
     'slate' => AppThemePreset.slate,
     'sand' => AppThemePreset.sand,
     'green' => AppThemePreset.green,
+    'blue' => AppThemePreset.blue,
+    'indigo' => AppThemePreset.indigo,
+    'coral' => AppThemePreset.coral,
+    'lavender' => AppThemePreset.lavender,
+    'amber' => AppThemePreset.amber,
     _ => AppThemePreset.system,
   };
 }
@@ -121,6 +145,66 @@ class AppThemePalette extends ThemeExtension<AppThemePalette> {
       hairline: Color(0xFFD4E1D6),
       accent: Color(0xFF337A4D),
       onAccent: Color(0xFFFFFFFF),
+    ),
+    AppThemePreset.blue => const AppThemePalette(
+      brightness: Brightness.light,
+      pageBackground: Color(0xFFF4F8FF),
+      groupedBackground: Color(0xFFE8F0FC),
+      surface: Color(0xFFFFFFFF),
+      secondarySurface: Color(0xFFEDF4FF),
+      text: Color(0xFF17243A),
+      secondaryText: Color(0xFF5D708A),
+      hairline: Color(0xFFD3DEED),
+      accent: Color(0xFF246BCE),
+      onAccent: Color(0xFFFFFFFF),
+    ),
+    AppThemePreset.indigo => const AppThemePalette(
+      brightness: Brightness.dark,
+      pageBackground: Color(0xFF11162B),
+      groupedBackground: Color(0xFF19203A),
+      surface: Color(0xFF20284A),
+      secondarySurface: Color(0xFF293255),
+      text: Color(0xFFF2F3FF),
+      secondaryText: Color(0xFFBEC5E8),
+      hairline: Color(0xFF3D4771),
+      accent: Color(0xFF8FA7FF),
+      onAccent: Color(0xFF11162B),
+    ),
+    AppThemePreset.coral => const AppThemePalette(
+      brightness: Brightness.light,
+      pageBackground: Color(0xFFFFF6F3),
+      groupedBackground: Color(0xFFFCE9E3),
+      surface: Color(0xFFFFFCFB),
+      secondarySurface: Color(0xFFFBEDE8),
+      text: Color(0xFF402B26),
+      secondaryText: Color(0xFF80675F),
+      hairline: Color(0xFFECD4CD),
+      accent: Color(0xFFC95C48),
+      onAccent: Color(0xFFFFFFFF),
+    ),
+    AppThemePreset.lavender => const AppThemePalette(
+      brightness: Brightness.light,
+      pageBackground: Color(0xFFF8F5FC),
+      groupedBackground: Color(0xFFEEE8F5),
+      surface: Color(0xFFFEFCFF),
+      secondarySurface: Color(0xFFF2ECF8),
+      text: Color(0xFF332A40),
+      secondaryText: Color(0xFF746980),
+      hairline: Color(0xFFDDD3E7),
+      accent: Color(0xFF7859A8),
+      onAccent: Color(0xFFFFFFFF),
+    ),
+    AppThemePreset.amber => const AppThemePalette(
+      brightness: Brightness.light,
+      pageBackground: Color(0xFFFFF9EC),
+      groupedBackground: Color(0xFFF7EED8),
+      surface: Color(0xFFFFFDF7),
+      secondarySurface: Color(0xFFFBF2DD),
+      text: Color(0xFF403414),
+      secondaryText: Color(0xFF7A6941),
+      hairline: Color(0xFFE6D7AD),
+      accent: Color(0xFFC28A12),
+      onAccent: Color(0xFF261C05),
     ),
   };
 
