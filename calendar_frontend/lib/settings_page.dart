@@ -120,6 +120,29 @@ class _SettingsPageState extends State<SettingsPage> {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Text(preset.label(_isJa)),
+                  if (preset == AppThemePreset.coral ||
+                      preset == AppThemePreset.lavender ||
+                      preset == AppThemePreset.amber) ...[
+                    const SizedBox(width: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 5,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: appleRed,
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                      child: const Text(
+                        'NEW',
+                        style: TextStyle(
+                          color: CupertinoColors.white,
+                          fontSize: 9,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
                   if (preset == _themePreset) ...[
                     const SizedBox(width: 8),
                     Icon(CupertinoIcons.checkmark, size: 17, color: appleRed),
@@ -2103,7 +2126,9 @@ class _EditAccountDialogState extends State<_EditAccountDialog> {
       );
       TrialModeService().updateSettings(updated);
       if (!mounted) return;
-      Navigator.of(context).pop({'settings': updated, 'username': nextUsername});
+      Navigator.of(
+        context,
+      ).pop({'settings': updated, 'username': nextUsername});
       return;
     }
 

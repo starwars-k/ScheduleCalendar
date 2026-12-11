@@ -374,6 +374,9 @@ class CalendarPage extends StatefulWidget {
 }
 
 class _CalendarPageState extends State<CalendarPage> {
+  static const _whatsNewPreferenceKey =
+      'whats_new_dismissed_v2026_12_themes_push';
+
   final TextEditingController _titleController = TextEditingController();
   final TextEditingController _memoController = TextEditingController();
   final TextEditingController _deductionController = TextEditingController();
@@ -696,11 +699,81 @@ class _CalendarPageState extends State<CalendarPage> {
     _activeSettings = widget.appSettings;
     _startTimezone = _defaultUserTimezone();
     _endTimezone = _defaultUserTimezone();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(_showWhatsNewIfNeeded());
+    });
     _initLoadEvents();
     _startNotificationChecker();
     _dayTimelineTimer = Timer.periodic(const Duration(minutes: 1), (_) {
       if (mounted && _isDayView) setState(() {});
     });
+  }
+
+  Future<void> _showWhatsNewIfNeeded() async {
+    if (widget.authToken == 'TRIAL_MODE' || TrialModeService().isTrialMode) {
+      return;
+    }
+
+    final preferences = await SharedPreferences.getInstance();
+    if (preferences.getBool(_whatsNewPreferenceKey) ?? false) return;
+    if (!mounted) return;
+
+    final isJapanese = _activeSettings.language == 'ja';
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => PopScope(
+        canPop: false,
+        child: AlertDialog(
+          title: Row(
+            children: [
+              Expanded(
+                child: Text(isJapanese ? '新機能のお知らせ' : "What's New"),
+              ),
+              IconButton(
+                tooltip: isJapanese ? '閉じる' : 'Close',
+                onPressed: () => _dismissWhatsNew(dialogContext),
+                icon: const Icon(Icons.close),
+              ),
+            ],
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                isJapanese
+                    ? 'カスタマイズできる5つのカラーテーマが登場しました。コーラル、ラベンダー、アンバーも選べます。'
+                    : 'Choose from 5 customizable color themes, including Coral, Lavender, and Amber.',
+              ),
+              const SizedBox(height: 12),
+              Text(
+                isJapanese
+                    ? 'Web Pushの予定リマインダーで、大切な予定を見逃しません。'
+                    : 'Web Push event reminders help you stay on top of important events.',
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => _dismissWhatsNew(dialogContext),
+              child: Text(isJapanese ? '確認しました' : 'Got it'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _dismissWhatsNew(BuildContext dialogContext) async {
+    final preferences = await SharedPreferences.getInstance();
+    final saved = await preferences.setBool(_whatsNewPreferenceKey, true);
+    if (!saved) {
+      throw StateError("Could not save the What's New dismissal.");
+    }
+    if (dialogContext.mounted) {
+      Navigator.of(dialogContext).pop();
+    }
   }
 
   @override
