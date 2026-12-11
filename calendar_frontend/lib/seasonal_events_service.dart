@@ -3,6 +3,18 @@ import 'event_model.dart';
 class SeasonalEventsService {
   static const countries = ['JP', 'US', 'GB', 'KR', 'AU'];
 
+  static String countryLabel(String country, String language) {
+    final isJapanese = language == 'ja';
+    return switch (country) {
+      'JP' => isJapanese ? '日本' : 'Japan',
+      'US' => isJapanese ? 'アメリカ' : 'United States',
+      'GB' => isJapanese ? 'イギリス' : 'United Kingdom',
+      'KR' => isJapanese ? '韓国' : 'South Korea',
+      'AU' => isJapanese ? 'オーストラリア' : 'Australia',
+      _ => country,
+    };
+  }
+
   static List<DailyEvent> generate({
     required int year,
     required String language,

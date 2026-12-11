@@ -15,6 +15,7 @@ import 'package:calendar_frontend/input_limits.dart';
 import 'package:calendar_frontend/app_icon_service.dart';
 import 'package:calendar_frontend/inline_calendar_date_picker.dart';
 import 'package:calendar_frontend/trial_mode_service.dart';
+import 'package:calendar_frontend/seasonal_events_service.dart';
 
 class SettingsPage extends StatefulWidget {
   final String backendBaseUrl;
@@ -60,6 +61,22 @@ class _SettingsPageState extends State<SettingsPage> {
   late String _savedEmail;
   DateTime? _birthday;
 
+  static const _commonTimezones = [
+    'Asia/Tokyo',
+    'America/New_York',
+    'America/Chicago',
+    'America/Denver',
+    'America/Los_Angeles',
+    'Europe/London',
+    'Asia/Seoul',
+    'Australia/Sydney',
+    'UTC',
+  ];
+
+  List<String> get _timezones => [
+    ...{..._commonTimezones, _timezone},
+  ];
+
   AppThemePalette get _palette => AppThemePalette.of(context);
   Color get appleRed => _palette.accent;
   Color get appleGroupedBg => _palette.groupedBackground;
@@ -83,6 +100,9 @@ class _SettingsPageState extends State<SettingsPage> {
     _enablePayroll = widget.initialSettings.enablePayroll;
     _enableNotification = widget.initialSettings.enableNotifications;
     _showBirthdayAge = widget.initialSettings.showBirthdayAge;
+    _seasonalEventCountries = List<String>.from(
+      widget.initialSettings.seasonalEventCountries,
+    );
     _themePreset = widget.initialThemePreset;
     _savedUsername = widget.username;
     _savedEmail = widget.initialSettings.email;
@@ -91,6 +111,17 @@ class _SettingsPageState extends State<SettingsPage> {
     }
     _birthdayDraft = _birthday ?? DateTime.now();
     unawaited(_loadAppIconPreference());
+  }
+
+  Future<void> _selectTimezone(String timezone) async {
+    if (timezone == _timezone) return;
+    final previous = _timezone;
+    setState(() => _timezone = timezone);
+    final ok = await _autoSaveSettings(
+      timezoneOverride: timezone,
+      settingsEndpoint: '/api/user/settings',
+    );
+    if (!ok && mounted) setState(() => _timezone = previous);
   }
 
   String _formatBirthday(DateTime? dt) {
@@ -124,29 +155,6 @@ class _SettingsPageState extends State<SettingsPage> {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Text(preset.label(_isJa)),
-                  if (preset == AppThemePreset.coral ||
-                      preset == AppThemePreset.lavender ||
-                      preset == AppThemePreset.amber) ...[
-                    const SizedBox(width: 6),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 5,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: appleRed,
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                      child: const Text(
-                        'NEW',
-                        style: TextStyle(
-                          color: CupertinoColors.white,
-                          fontSize: 9,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                  ],
                   if (preset == _themePreset) ...[
                     const SizedBox(width: 8),
                     Icon(CupertinoIcons.checkmark, size: 17, color: appleRed),
@@ -332,6 +340,8 @@ class _SettingsPageState extends State<SettingsPage> {
     bool? enableNotificationsOverride,
     bool? showBirthdayAgeOverride,
     List<String>? seasonalEventCountriesOverride,
+    String? timezoneOverride,
+    String settingsEndpoint = '/api/auth/settings',
     bool showSuccessToast = false,
   }) async {
     final nextUsername = (usernameOverride ?? _savedUsername).trim();
@@ -368,6 +378,7 @@ class _SettingsPageState extends State<SettingsPage> {
     final nextShowBirthdayAge = showBirthdayAgeOverride ?? _showBirthdayAge;
     final nextSeasonalCountries =
         seasonalEventCountriesOverride ?? _seasonalEventCountries;
+    final nextTimezone = timezoneOverride ?? _timezone;
     final isFeatureToggle =
         enableTodoListOverride != null || enablePayrollOverride != null;
     final prevTodo = _enableTodoList;
@@ -393,7 +404,7 @@ class _SettingsPageState extends State<SettingsPage> {
       });
       widget.onSettingsUpdated(
         UserAppSettings(
-          timezone: _timezone,
+          timezone: nextTimezone,
           language: nextLanguage,
           email: _savedEmail,
           birthday: bdayStr,
@@ -410,7 +421,7 @@ class _SettingsPageState extends State<SettingsPage> {
     if (TrialModeService().isTrialMode) {
       final current = TrialModeService().appSettings;
       final updated = UserAppSettings(
-        timezone: _timezone,
+        timezone: nextTimezone,
         language: nextLanguage,
         email: nextEmail,
         birthday: bdayStr,
@@ -433,6 +444,7 @@ class _SettingsPageState extends State<SettingsPage> {
         setState(() {
           _savedUsername = nextUsername;
           _savedEmail = nextEmail;
+          _timezone = nextTimezone;
           _language = nextLanguage;
           _currency = nextCurrency;
           _enableTodoList = nextTodo;
@@ -450,7 +462,7 @@ class _SettingsPageState extends State<SettingsPage> {
     }
     try {
       final response = await http.put(
-        Uri.parse('${widget.backendBaseUrl}/api/auth/settings'),
+        Uri.parse('${widget.backendBaseUrl}$settingsEndpoint'),
         headers: {
           'Content-Type': 'application/json',
           'Authorization': 'Bearer ${widget.authToken}',
@@ -461,7 +473,7 @@ class _SettingsPageState extends State<SettingsPage> {
           'email': nextEmail,
           'birthday': bdayStr,
           'currency': nextCurrency,
-          'timezone': _timezone,
+          'timezone': nextTimezone,
           'language': nextLanguage,
           'enableTodoList': nextTodo,
           'enablePayroll': nextPayroll,
@@ -484,6 +496,7 @@ class _SettingsPageState extends State<SettingsPage> {
         if (mounted) {
           setState(() {
             _savedUsername = updatedUser;
+            _timezone = updated.timezone;
             _savedEmail = updated.email;
             _language = updated.language;
             _currency = updated.currency;
@@ -1271,7 +1284,7 @@ class _SettingsPageState extends State<SettingsPage> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      (_isJa ? 'アカウント・プロフィール' : 'Account & Profile')
+                      (_isJa ? 'アカウント' : 'Account')
                           .toUpperCase(),
                       style: TextStyle(
                         fontSize: 12,
@@ -1480,7 +1493,7 @@ class _SettingsPageState extends State<SettingsPage> {
               ),
 
               // PREFERENCES
-              _sectionHeader(_isJa ? '一般設定' : 'Preferences'),
+              _sectionHeader(_isJa ? '一般' : 'General'),
               Container(
                 margin: const EdgeInsets.symmetric(horizontal: 16),
                 decoration: BoxDecoration(
@@ -1489,154 +1502,6 @@ class _SettingsPageState extends State<SettingsPage> {
                 ),
                 child: Column(
                   children: [
-                    // 1. Language Settings
-                    ListTile(
-                      leading: Icon(CupertinoIcons.globe, color: appleRed),
-                      title: Text(_isJa ? '言語' : 'Language'),
-                      trailing: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            _language == 'ja' ? '日本語 (Japanese)' : 'English',
-                            style: TextStyle(
-                              color: appleSecondaryLabel,
-                              fontSize: 15,
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          Icon(
-                            CupertinoIcons.chevron_up_chevron_down,
-                            size: 16,
-                            color: appleSecondaryLabel,
-                          ),
-                        ],
-                      ),
-                      onTap: () async {
-                        final selected = await showCupertinoModalPopup<String>(
-                          context: context,
-                          builder: (ctx) => CupertinoActionSheet(
-                            title: Text(_isJa ? '言語を選択' : 'Select Language'),
-                            actions: [
-                              CupertinoActionSheetAction(
-                                onPressed: () => Navigator.of(ctx).pop('en'),
-                                child: Row(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    const Text('English'),
-                                    if (_language == 'en') ...[
-                                      const SizedBox(width: 8),
-                                      Icon(
-                                        CupertinoIcons.checkmark,
-                                        size: 17,
-                                        color: appleRed,
-                                      ),
-                                    ],
-                                  ],
-                                ),
-                              ),
-                              CupertinoActionSheetAction(
-                                onPressed: () => Navigator.of(ctx).pop('ja'),
-                                child: Row(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    const Text('日本語 (Japanese)'),
-                                    if (_language == 'ja') ...[
-                                      const SizedBox(width: 8),
-                                      Icon(
-                                        CupertinoIcons.checkmark,
-                                        size: 17,
-                                        color: appleRed,
-                                      ),
-                                    ],
-                                  ],
-                                ),
-                              ),
-                            ],
-                            cancelButton: CupertinoActionSheetAction(
-                              isDefaultAction: true,
-                              onPressed: () => Navigator.of(ctx).pop(null),
-                              child: Text(_isJa ? 'キャンセル' : 'Cancel'),
-                            ),
-                          ),
-                        );
-                        if (selected != null && selected != _language) {
-                          final prev = _language;
-                          setState(() => _language = selected);
-                          globalLoading.value = true;
-                          final ok = await _autoSaveSettings(
-                            languageOverride: selected,
-                          );
-                          if (!ok && mounted) {
-                            setState(() => _language = prev);
-                          }
-                          if (!ok) {
-                            globalLoading.value = false;
-                          }
-                        }
-                      },
-                    ),
-
-                    Divider(height: 1, indent: 54, color: appleHairline),
-                    ListTile(
-                      leading: Icon(CupertinoIcons.sparkles, color: appleRed),
-                      title: Text(
-                        _isJa ? '季節・文化イベント' : 'Seasonal & Cultural Events',
-                      ),
-                      subtitle: Text(
-                        _isJa ? '表示する国を選択' : 'Choose countries to display',
-                      ),
-                      trailing: DropdownButton<String>(
-                        value: null,
-                        hint: Text(
-                          _seasonalEventCountries.isEmpty
-                              ? (_isJa ? 'なし' : 'None')
-                              : _seasonalEventCountries.join(', '),
-                        ),
-                        underline: const SizedBox.shrink(),
-                        items: [
-                          for (final country in const [
-                            'JP',
-                            'US',
-                            'GB',
-                            'KR',
-                            'AU',
-                          ])
-                            DropdownMenuItem(
-                              value: country,
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Checkbox(
-                                    value: _seasonalEventCountries.contains(
-                                      country,
-                                    ),
-                                    onChanged: null,
-                                  ),
-                                  Text(country),
-                                ],
-                              ),
-                            ),
-                        ],
-                        onChanged: (country) async {
-                          if (country == null) return;
-                          final previous = List<String>.from(
-                            _seasonalEventCountries,
-                          );
-                          final next = List<String>.from(previous);
-                          next.contains(country)
-                              ? next.remove(country)
-                              : next.add(country);
-                          setState(() => _seasonalEventCountries = next);
-                          if (!await _autoSaveSettings(
-                                seasonalEventCountriesOverride: next,
-                              ) &&
-                              mounted) {
-                            setState(() => _seasonalEventCountries = previous);
-                          }
-                        },
-                      ),
-                    ),
-                    Divider(height: 1, indent: 54, color: appleHairline),
                     ListTile(
                       leading: Icon(CupertinoIcons.sun_max, color: appleRed),
                       title: Text(_isJa ? 'テーマ設定' : 'Theme'),
@@ -1750,108 +1615,7 @@ class _SettingsPageState extends State<SettingsPage> {
                       ),
                     ),
 
-                    // 4.Payroll Currency(通貨) Picker
-                    if (_enablePayroll) ...[
-                      Divider(height: 1, indent: 54, color: appleHairline),
-                      ListTile(
-                        leading: Icon(
-                          CupertinoIcons.money_dollar_circle,
-                          color: appleRed,
-                        ),
-                        title: Text(_isJa ? '通貨' : 'Currency'),
-                        trailing: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              _currency == 'JPY' ? '¥ (JPY)' : '\$ (USD)',
-                              style: TextStyle(
-                                color: appleSecondaryLabel,
-                                fontSize: 15,
-                              ),
-                            ),
-                            const SizedBox(width: 6),
-                            Icon(
-                              CupertinoIcons.chevron_up_chevron_down,
-                              size: 16,
-                              color: appleSecondaryLabel,
-                            ),
-                          ],
-                        ),
-                        onTap: () async {
-                          final selected =
-                              await showCupertinoModalPopup<String>(
-                                context: context,
-                                builder: (ctx) => CupertinoActionSheet(
-                                  title: Text(
-                                    _isJa ? '通貨を選択' : 'Select Currency',
-                                  ),
-                                  actions: [
-                                    CupertinoActionSheetAction(
-                                      onPressed: () =>
-                                          Navigator.of(ctx).pop('USD'),
-                                      child: Row(
-                                        mainAxisAlignment:
-                                            MainAxisAlignment.center,
-                                        children: [
-                                          const Text('\$ (USD)'),
-                                          if (_currency == 'USD') ...[
-                                            const SizedBox(width: 8),
-                                            Icon(
-                                              CupertinoIcons.checkmark,
-                                              size: 17,
-                                              color: appleRed,
-                                            ),
-                                          ],
-                                        ],
-                                      ),
-                                    ),
-                                    CupertinoActionSheetAction(
-                                      onPressed: () =>
-                                          Navigator.of(ctx).pop('JPY'),
-                                      child: Row(
-                                        mainAxisAlignment:
-                                            MainAxisAlignment.center,
-                                        children: [
-                                          const Text('¥ (JPY)'),
-                                          if (_currency == 'JPY') ...[
-                                            const SizedBox(width: 8),
-                                            Icon(
-                                              CupertinoIcons.checkmark,
-                                              size: 17,
-                                              color: appleRed,
-                                            ),
-                                          ],
-                                        ],
-                                      ),
-                                    ),
-                                  ],
-                                  cancelButton: CupertinoActionSheetAction(
-                                    isDefaultAction: true,
-                                    onPressed: () =>
-                                        Navigator.of(ctx).pop(null),
-                                    child: Text(_isJa ? 'キャンセル' : 'Cancel'),
-                                  ),
-                                ),
-                              );
-                          if (selected != null && selected != _currency) {
-                            final prev = _currency;
-                            setState(() => _currency = selected);
-                            globalLoading.value = true;
-                            final ok = await _autoSaveSettings(
-                              currencyOverride: selected,
-                            );
-                            if (!ok && mounted) {
-                              setState(() => _currency = prev);
-                            }
-                            if (!ok) {
-                              globalLoading.value = false;
-                            }
-                          }
-                        },
-                      ),
-                    ],
-
-                    // 5. Notification Setting
+                    // Notification Setting
                     Divider(height: 1, indent: 54, color: appleHairline),
                     ListTile(
                       leading: Icon(CupertinoIcons.bell_fill, color: appleRed),
@@ -1887,7 +1651,161 @@ class _SettingsPageState extends State<SettingsPage> {
                 ),
               ),
 
-              _sectionHeader(_isJa ? 'お問い合わせ・ご要望' : 'Contact & Feedback'),
+              _sectionHeader(_isJa ? '国' : 'Country & Region'),
+              Container(
+                margin: const EdgeInsets.symmetric(horizontal: 16),
+                decoration: BoxDecoration(
+                  color: appleSurface,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Column(
+                  children: [
+                    ListTile(
+                      leading: Icon(CupertinoIcons.globe, color: appleRed),
+                      title: Text(_isJa ? '言語' : 'Language'),
+                      trailing: DropdownButton<String>(
+                        value: _language,
+                        underline: const SizedBox.shrink(),
+                        items: const [
+                          DropdownMenuItem(value: 'ja', child: Text('日本語')),
+                          DropdownMenuItem(value: 'en', child: Text('English')),
+                        ],
+                        onChanged: (selected) async {
+                          if (selected == null || selected == _language) return;
+                          final previous = _language;
+                          setState(() => _language = selected);
+                          if (!await _autoSaveSettings(
+                                languageOverride: selected,
+                              ) &&
+                              mounted) {
+                            setState(() => _language = previous);
+                          }
+                        },
+                      ),
+                    ),
+                    Divider(height: 1, indent: 54, color: appleHairline),
+                    ListTile(
+                      leading: Icon(CupertinoIcons.time, color: appleRed),
+                      title: Text(_isJa ? 'タイムゾーン' : 'Timezone'),
+                      trailing: DropdownButton<String>(
+                        value: _timezone,
+                        underline: const SizedBox.shrink(),
+                        items: [
+                          for (final timezone in _timezones)
+                            DropdownMenuItem(
+                              value: timezone,
+                              child: Text(timezone),
+                            ),
+                        ],
+                        onChanged: (selected) {
+                          if (selected != null) unawaited(_selectTimezone(selected));
+                        },
+                      ),
+                    ),
+                    Divider(height: 1, indent: 54, color: appleHairline),
+                    ListTile(
+                      leading: Icon(CupertinoIcons.sparkles, color: appleRed),
+                      title: Text(_isJa ? 'イベント' : 'Events'),
+                      subtitle: Text(
+                        _isJa ? '表示する国を選択' : 'Choose countries to display',
+                      ),
+                      trailing: DropdownButton<String>(
+                        value: null,
+                        hint: Text(
+                          _seasonalEventCountries.isEmpty
+                              ? (_isJa ? '未選択' : 'None')
+                              : _seasonalEventCountries
+                                    .map(
+                                      (country) =>
+                                          SeasonalEventsService.countryLabel(
+                                            country,
+                                            _language,
+                                          ),
+                                    )
+                                    .join(', '),
+                        ),
+                        underline: const SizedBox.shrink(),
+                        items: [
+                          for (final country in SeasonalEventsService.countries)
+                            DropdownMenuItem(
+                              value: country,
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Checkbox(
+                                    value: _seasonalEventCountries.contains(
+                                      country,
+                                    ),
+                                    onChanged: null,
+                                  ),
+                                  Text(
+                                    SeasonalEventsService.countryLabel(
+                                      country,
+                                      _language,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                        ],
+                        onChanged: (country) async {
+                          if (country == null) return;
+                          final previous = List<String>.from(
+                            _seasonalEventCountries,
+                          );
+                          final next = List<String>.from(previous);
+                          next.contains(country)
+                              ? next.remove(country)
+                              : next.add(country);
+                          setState(() => _seasonalEventCountries = next);
+                          final ok = await _autoSaveSettings(
+                            seasonalEventCountriesOverride: next,
+                          );
+                          if (!ok && mounted) {
+                            setState(() => _seasonalEventCountries = previous);
+                          }
+                        },
+                      ),
+                    ),
+                    if (_enablePayroll) ...[
+                      Divider(height: 1, indent: 54, color: appleHairline),
+                      ListTile(
+                        leading: Icon(
+                          CupertinoIcons.money_dollar_circle,
+                          color: appleRed,
+                        ),
+                        title: Text(_isJa ? '通貨' : 'Currency'),
+                        trailing: DropdownButton<String>(
+                          value: _currency,
+                          underline: const SizedBox.shrink(),
+                          items: const [
+                            DropdownMenuItem(
+                              value: 'USD',
+                              child: Text('\$'),
+                            ),
+                            DropdownMenuItem(value: 'JPY', child: Text('¥')),
+                          ],
+                          onChanged: (selected) async {
+                            if (selected == null || selected == _currency) {
+                              return;
+                            }
+                            final previous = _currency;
+                            setState(() => _currency = selected);
+                            if (!await _autoSaveSettings(
+                                  currencyOverride: selected,
+                                ) &&
+                                mounted) {
+                              setState(() => _currency = previous);
+                            }
+                          },
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+
+              _sectionHeader(_isJa ? 'お問い合わせ' : 'Contact & Feedback'),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: Material(
@@ -1920,7 +1838,9 @@ class _SettingsPageState extends State<SettingsPage> {
 
               // SECURITY & ACCOUNT MANAGEMENT
               _sectionHeader(
-                _isJa ? 'セキュリティ・アカウント管理' : 'Security & Account Manage',
+                _isJa
+                    ? 'セキュリティ、アカウント管理'
+                    : 'Security & Account Management',
               ),
               Container(
                 margin: const EdgeInsets.symmetric(horizontal: 16),
@@ -1937,6 +1857,21 @@ class _SettingsPageState extends State<SettingsPage> {
                         color: appleRed,
                       ),
                       title: Text(_isJa ? 'パスワードを変更' : 'Change Password'),
+                      trailing: Icon(
+                        CupertinoIcons.chevron_forward,
+                        size: 16,
+                        color: appleSecondaryLabel,
+                      ),
+                      onTap: _showChangePasswordDialog,
+                    ),
+
+                    Divider(height: 1, indent: 54, color: appleHairline),
+                    ListTile(
+                      leading: Icon(
+                        CupertinoIcons.lock_shield,
+                        color: appleRed,
+                      ),
+                      title: Text(_isJa ? 'パスワードをリセット' : 'Reset Password'),
                       trailing: Icon(
                         CupertinoIcons.chevron_forward,
                         size: 16,

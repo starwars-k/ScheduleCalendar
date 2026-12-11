@@ -1,10 +1,24 @@
 import 'package:calendar_frontend/app_theme.dart';
 import 'package:calendar_frontend/settings_page.dart';
+import 'package:calendar_frontend/seasonal_events_service.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('seasonal event country labels follow the selected language', () {
+    expect(SeasonalEventsService.countryLabel('JP', 'ja'), '日本');
+    expect(SeasonalEventsService.countryLabel('US', 'ja'), 'アメリカ');
+    expect(SeasonalEventsService.countryLabel('GB', 'ja'), 'イギリス');
+    expect(SeasonalEventsService.countryLabel('KR', 'ja'), '韓国');
+    expect(SeasonalEventsService.countryLabel('AU', 'ja'), 'オーストラリア');
+    expect(SeasonalEventsService.countryLabel('JP', 'en'), 'Japan');
+    expect(SeasonalEventsService.countryLabel('US', 'en'), 'United States');
+    expect(SeasonalEventsService.countryLabel('GB', 'en'), 'United Kingdom');
+    expect(SeasonalEventsService.countryLabel('KR', 'en'), 'South Korea');
+    expect(SeasonalEventsService.countryLabel('AU', 'en'), 'Australia');
+  });
+
   test(
     'new app color themes have English and Japanese labels and preferences',
     () {
