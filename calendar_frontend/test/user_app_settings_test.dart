@@ -130,7 +130,7 @@ void main() {
       isTodo: true,
     );
 
-    expect(isNoDueDateTodoEvent(noDue), isFalse);
+    expect(isNoDueDateTodoEvent(noDue), isTrue);
   });
 
   test('todo due-date section labels cover today, tomorrow, dates, and no due', () {

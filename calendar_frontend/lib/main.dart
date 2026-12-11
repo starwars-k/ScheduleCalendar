@@ -2276,7 +2276,9 @@ class _CalendarPageState extends State<CalendarPage> {
     _setDue = _isTodo && isEditing
         ? !isNoDueDateTodoEvent(eventToEdit)
         : false;
-    _setDueTime = (_isTodo && isEditing) ? !eventToEdit.isAllDay : false;
+    _setDueTime = (_isTodo && isEditing)
+        ? (_setDue && !eventToEdit.isAllDay)
+        : false;
     _isComplete = isEditing ? eventToEdit.isComplete : false;
     _isNotificationEnabled = isEditing
         ? eventToEdit.isNotificationEnabled
@@ -5758,6 +5760,11 @@ class _CalendarPageState extends State<CalendarPage> {
                 ? _formatToBackendIso(endTime)
                 : null),
       'endTime': _isTodo && !_setDue ? null : _formatToBackendIso(endTime),
+      'setDue': _isTodo ? _setDue : false,
+      'dueTimeOn': _isTodo ? (_setDue && _setDueTime) : false,
+      'dueTime': _isTodo && _setDue && _setDueTime
+          ? DateFormat('HH:mm').format(endTime)
+          : null,
       'eventType': _eventType,
       'isPaidJob': _eventType == 'Job' ? _isPaidJob : true,
       'jobId': _eventType == 'Job' ? _jobId : null,
