@@ -1,6 +1,5 @@
 import 'dart:convert';
 import 'dart:js_interop';
-import 'dart:js_interop_unsafe';
 import 'dart:typed_data';
 
 import 'package:web/web.dart' as web;
@@ -17,28 +16,29 @@ Future<bool> requestBrowserNotificationPermission() async {
 
 Future<Map<String, String>?> subscribeToWebPush(String vapidPublicKey) async {
   try {
-    final navigator = web.window.navigator;
-    if (navigator.getProperty<JSAny?>('serviceWorker'.toJS) == null) return null;
-    final registration = await navigator.serviceWorker.ready.toDart;
-    if (registration.getProperty<JSAny?>('pushManager'.toJS) == null) return null;
-
-    final pushManager = registration.pushManager;
+    final registration =
+        await web.window.navigator.serviceWorker.ready.toDart;
     final applicationServerKey = _decodeBase64Url(vapidPublicKey);
     final options = web.PushSubscriptionOptionsInit(
       userVisibleOnly: true,
       applicationServerKey: applicationServerKey.toJS,
     );
-    final subscription = await pushManager.subscribe(options).toDart;
-    final keys = <String, String>{};
-
-    for (final name in ['p256dh', 'auth']) {
-      final key = subscription.getKey(name);
-      if (key == null) return null;
-      final bytes = key.toDart.asUint8List();
-      keys[name] = base64UrlEncode(bytes).replaceAll('=', '');
-    }
-
-    return {'endpoint': subscription.endpoint, ...keys};
+    final subscription =
+        await registration.pushManager.subscribe(options).toDart;
+    final p256dhBuffer = subscription.getKey('p256dh');
+    final authBuffer = subscription.getKey('auth');
+    if (p256dhBuffer == null || authBuffer == null) return null;
+    final p256dh = base64UrlEncode(
+      p256dhBuffer.toDart.asUint8List(),
+    ).replaceAll('=', '');
+    final auth = base64UrlEncode(
+      authBuffer.toDart.asUint8List(),
+    ).replaceAll('=', '');
+    return {
+      'endpoint': subscription.endpoint,
+      'p256dh': p256dh,
+      'auth': auth,
+    };
   } catch (_) {
     return null;
   }
@@ -55,7 +55,5 @@ void showBrowserNotification(String title, String body) {
     if (web.Notification.permission == 'granted') {
       web.Notification(title, web.NotificationOptions(body: body));
     }
-  } catch (_) {
-    // Notifications may be unavailable in the current browser.
-  }
+  } catch (_) {}
 }
