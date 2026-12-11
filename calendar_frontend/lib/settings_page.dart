@@ -7,7 +7,6 @@ import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:calendar_frontend/main.dart';
 import 'package:calendar_frontend/initialSetupPage.dart';
 import 'package:calendar_frontend/notification_service.dart';
 import 'package:calendar_frontend/app_theme.dart';
@@ -183,23 +182,6 @@ class _SettingsPageState extends State<SettingsPage> {
         _isJa ? 'テーマを保存できませんでした: $error' : 'Could not save theme: $error',
         isError: true,
       );
-    }
-    if (seasonalEventCountriesOverride != null) {
-      final optimistic = UserAppSettings(
-        timezone: nextTimezone,
-        language: nextLanguage,
-        email: nextEmail,
-        birthday: bdayStr,
-        currency: nextCurrency,
-        enableTodoList: nextTodo,
-        enablePayroll: nextPayroll,
-        enableNotifications: nextNotification,
-        showBirthdayAge: nextShowBirthdayAge,
-        seasonalEventCountries: List<String>.from(nextSeasonalCountries),
-        setupComplete: true,
-      );
-      await optimistic.saveToCache();
-      widget.onSettingsUpdated(optimistic);
     }
   }
 
@@ -654,8 +636,9 @@ class _SettingsPageState extends State<SettingsPage> {
     if (!ok && mounted) {
       setState(() => _showBirthdayAge = previous);
     }
+  }
 
-    Widget _selectorValue(String value) => Row(
+  Widget _selectorValue(String value) => Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(value, style: TextStyle(color: appleSecondaryLabel, fontSize: 15)),
@@ -668,13 +651,13 @@ class _SettingsPageState extends State<SettingsPage> {
           ],
         );
 
-    Future<String?> _selectString(
-      String title,
-      List<String> values,
-      String current,
-      [Map<String, String>? labels],
-    ) {
-      return showCupertinoModalPopup<String>(
+  Future<String?> _selectString(
+    String title,
+    List<String> values,
+    String current, [
+    Map<String, String>? labels,
+  ]) {
+    return showCupertinoModalPopup<String>(
         context: context,
         builder: (sheetContext) => CupertinoActionSheet(
           title: Text(title),
@@ -700,10 +683,10 @@ class _SettingsPageState extends State<SettingsPage> {
             child: Text(_isJa ? 'キャンセル' : 'Cancel'),
           ),
         ),
-      );
-    }
+    );
+  }
 
-    Future<void> _selectSeasonalEventCountries() async {
+  Future<void> _selectSeasonalEventCountries() async {
       var selected = List<String>.from(_seasonalEventCountries);
       final result = await showCupertinoModalPopup<List<String>>(
         context: context,
@@ -748,8 +731,6 @@ class _SettingsPageState extends State<SettingsPage> {
         setState(() => _seasonalEventCountries = previous);
       }
     }
-  }
-
   Future<void> _confirmBirthday() async {
     if (_birthday != null) return;
     final picked = _birthdayDraft;
@@ -1796,7 +1777,7 @@ class _SettingsPageState extends State<SettingsPage> {
                             mounted) {
                           setState(() => _language = previous);
                         }
-                      ),
+                      },
                     ),
                     Divider(height: 1, indent: 54, color: appleHairline),
                     ListTile(
