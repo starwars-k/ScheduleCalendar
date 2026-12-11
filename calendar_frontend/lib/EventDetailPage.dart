@@ -768,7 +768,9 @@ class _EventDetailPageState extends State<EventDetailPage> {
               ],
             ),
           ),
-          if (_jobId == null) ...[
+          if (!_isPaidJob)
+            const SizedBox.shrink()
+          else if (_jobId == null) ...[
             detail(
               widget.isJapanese ? '勤務先' : 'Workplace',
               _eventDescription.isEmpty ? _eventTitle : _eventDescription,

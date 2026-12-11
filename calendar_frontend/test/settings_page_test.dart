@@ -61,26 +61,76 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      find.text('日本標準時 / 東京 (Asia/Tokyo)'),
+      find.text('日本標準時間 / 東京'),
       findsNWidgets(2),
     );
     for (final label in [
-      '米国東部時間 / ニューヨーク (America/New_York)',
-      '米国中部時間 / シカゴ (America/Chicago)',
-      '米国山岳部時間 / デンバー (America/Denver)',
-      '米国太平洋時間 / ロサンゼルス (America/Los_Angeles)',
-      'イギリス時間 / ロンドン (Europe/London)',
-      '韓国標準時 / ソウル (Asia/Seoul)',
-      'オーストラリア東部時間 / シドニー (Australia/Sydney)',
-      '協定世界時 (UTC)',
+      '東部標準時 / ニューヨーク',
+      '中部標準時 / シカゴ',
+      '山岳部標準時 / デンバー',
+      '太平洋標準時 / ロサンゼルス',
+      'イギリス標準時 / ロンドン',
+      '韓国標準時 / ソウル',
+      'オーストラリア東部標準時 / シドニー',
+      '協定世界時 / UTC',
     ]) {
       expect(find.text(label), findsOneWidget);
     }
 
-    await tester.tap(find.text('米国東部時間 / ニューヨーク (America/New_York)'));
+    await tester.tap(find.text('東部標準時 / ニューヨーク'));
     await tester.pumpAndSettle();
     expect(requestBody?['timezone'], 'America/New_York');
-    expect(find.text('米国東部時間 / ニューヨーク (America/New_York)'), findsOneWidget);
+    expect(find.text('東部標準時 / ニューヨーク'), findsOneWidget);
+  });
+
+  testWidgets('English timezone labels preserve IANA values in settings', (
+    tester,
+  ) async {
+    _useTallViewport(tester);
+    SharedPreferences.setMockInitialValues({});
+    final client = MockClient(
+      (request) async => http.Response(request.body, 200),
+    );
+    addTearDown(client.close);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SettingsPage(
+          backendBaseUrl: 'https://example.test',
+          authToken: 'test-token',
+          username: 'test-user',
+          httpClient: client,
+          initialSettings: const UserAppSettings(
+            timezone: 'Asia/Tokyo',
+            language: 'en',
+            seasonalEventCountries: ['JP'],
+          ),
+          onSettingsUpdated: (_) async {},
+          onLogout: () {},
+        ),
+      ),
+    );
+
+    final timezoneTile = find.ancestor(
+      of: find.text('Timezone'),
+      matching: find.byType(ListTile),
+    );
+    await tester.ensureVisible(timezoneTile);
+    await tester.tap(timezoneTile);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Japan / Tokyo'), findsNWidgets(2));
+    for (final label in [
+      'Eastern Time / New York',
+      'Central Time / Chicago',
+      'Pacific Time / Los Angeles',
+      'UK / London',
+      'Korea / Seoul',
+      'Australia / Sydney',
+      'UTC',
+    ]) {
+      expect(find.text(label), findsOneWidget);
+    }
   });
 
   testWidgets('language labels show Japanese and English names', (

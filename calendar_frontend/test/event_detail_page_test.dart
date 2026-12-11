@@ -621,10 +621,12 @@ void main() {
       resolveEventTypeColor('Job', Colors.black).withValues(alpha: 0.2),
     );
 
-    final salaryInput = tester.widget<CupertinoTextField>(
-      find.byKey(const ValueKey('event-detail-shift-salary')),
-    );
-    expect(salaryInput.enabled, isFalse);
+    expect(find.byKey(const ValueKey('event-detail-shift-salary')), findsNothing);
+    expect(find.text('Workplace'), findsNothing);
+    expect(find.text('Break Time'), findsNothing);
+    expect(find.text('Salary'), findsNothing);
+    expect(find.text('Estimated Earnings for the Day'), findsNothing);
+    expect(find.text('Transportation & Allowances'), findsNothing);
     expect(requests, isEmpty);
     expect(tester.takeException(), isNull);
 

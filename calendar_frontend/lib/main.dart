@@ -52,7 +52,7 @@ Color resolveEventTypeColor(String type, Color fallback) {
     case 'Holiday':
       return Colors.grey;
     case 'Seasonal':
-      return Colors.white;
+      return const Color(0xFF5856D6);
     default:
       return fallback;
   }
@@ -4498,6 +4498,50 @@ class _CalendarPageState extends State<CalendarPage> {
                                 if (_eventType == 'Job') ...[
                                   const SizedBox(height: 8),
                                   buildGroupedCard([
+                                    Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 16,
+                                        vertical: 8,
+                                      ),
+                                      child: Row(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.spaceBetween,
+                                        children: [
+                                          Text(
+                                            isJapanese
+                                                ? '給与計算対象'
+                                                : 'Paid job',
+                                            style: TextStyle(
+                                              fontSize: 15,
+                                              color: themeColors.text,
+                                            ),
+                                          ),
+                                          CupertinoSwitch(
+                                            key: const ValueKey(
+                                              'edit-paid-job-switch',
+                                            ),
+                                            value: _isPaidJob,
+                                            onChanged: (val) {
+                                              setDialogState(
+                                                () => _isPaidJob = val,
+                                              );
+                                            },
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ]),
+                                  const SizedBox(height: 8),
+                                  Opacity(
+                                    key: const ValueKey('paid-job-fields'),
+                                    opacity: _isPaidJob ? 1.0 : 0.4,
+                                    child: IgnorePointer(
+                                      ignoring: !_isPaidJob,
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.stretch,
+                                        children: [
+                                  buildGroupedCard([
                                     GestureDetector(
                                       behavior: HitTestBehavior.opaque,
                                       onTap: chooseJobProfile,
@@ -4535,38 +4579,6 @@ class _CalendarPageState extends State<CalendarPage> {
                                             ),
                                           ],
                                         ),
-                                      ),
-                                    ),
-                                    Padding(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 16,
-                                        vertical: 8,
-                                      ),
-                                      child: Row(
-                                        mainAxisAlignment:
-                                            MainAxisAlignment.spaceBetween,
-                                        children: [
-                                          Text(
-                                            isJapanese
-                                                ? '給与計算対象'
-                                                : 'Paid job',
-                                            style: TextStyle(
-                                              fontSize: 15,
-                                              color: themeColors.text,
-                                            ),
-                                          ),
-                                          CupertinoSwitch(
-                                            key: const ValueKey(
-                                              'edit-paid-job-switch',
-                                            ),
-                                            value: _isPaidJob,
-                                            onChanged: (val) {
-                                              setDialogState(
-                                                () => _isPaidJob = val,
-                                              );
-                                            },
-                                          ),
-                                        ],
                                       ),
                                     ),
                                   ]),
@@ -4835,6 +4847,7 @@ class _CalendarPageState extends State<CalendarPage> {
                                               child: CupertinoTextField(
                                                 controller:
                                                     _deductionController,
+                                                enabled: _isPaidJob,
                                                 textAlign: TextAlign.right,
                                                 keyboardType:
                                                     const TextInputType.numberWithOptions(
@@ -5027,6 +5040,10 @@ class _CalendarPageState extends State<CalendarPage> {
                                       ),
                                     ]),
                                   ],
+                                        ],
+                                      ),
+                                    ),
+                                  ),
                                 ],
                                 const SizedBox(height: 16),
 
@@ -6717,16 +6734,16 @@ class _CalendarPageState extends State<CalendarPage> {
                     if (dailyEvent.eventType == 'Seasonal') {
                       return Container(
                         margin: const EdgeInsets.symmetric(horizontal: 1.5),
-                        width: 14,
-                        height: 14,
+                        width: 11,
+                        height: 11,
                         decoration: BoxDecoration(
                           color: Colors.white,
                           shape: BoxShape.circle,
-                          border: Border.all(color: Colors.black26, width: 0.6),
+                          border: Border.all(color: Colors.black26, width: 0.5),
                         ),
                         child: const Icon(
                           Icons.star_rounded,
-                          size: 10,
+                          size: 8,
                           color: Colors.black87,
                         ),
                       );
@@ -7073,26 +7090,6 @@ class _CalendarPageState extends State<CalendarPage> {
                                       children: [
                                         Row(
                                           children: [
-                                            if (event.eventType ==
-                                                'Seasonal') ...[
-                                              Container(
-                                                width: 20,
-                                                height: 20,
-                                                decoration: BoxDecoration(
-                                                  color: Colors.white,
-                                                  shape: BoxShape.circle,
-                                                  border: Border.all(
-                                                    color: Colors.black26,
-                                                  ),
-                                                ),
-                                                child: const Icon(
-                                                  Icons.star_rounded,
-                                                  size: 14,
-                                                  color: Colors.black87,
-                                                ),
-                                              ),
-                                              const SizedBox(width: 6),
-                                            ],
                                             if (event.isTodo) ...[
                                               Icon(
                                                 event.isComplete

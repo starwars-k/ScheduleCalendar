@@ -85,20 +85,33 @@ class _SettingsPageState extends State<SettingsPage> {
   };
 
   static const _japaneseTimezoneLabels = {
-    'Asia/Tokyo': '日本標準時 / 東京 (Asia/Tokyo)',
-    'America/New_York': '米国東部時間 / ニューヨーク (America/New_York)',
-    'America/Chicago': '米国中部時間 / シカゴ (America/Chicago)',
-    'America/Denver': '米国山岳部時間 / デンバー (America/Denver)',
-    'America/Los_Angeles': '米国太平洋時間 / ロサンゼルス (America/Los_Angeles)',
-    'Europe/London': 'イギリス時間 / ロンドン (Europe/London)',
-    'Asia/Seoul': '韓国標準時 / ソウル (Asia/Seoul)',
-    'Australia/Sydney':
-        'オーストラリア東部時間 / シドニー (Australia/Sydney)',
-    'UTC': '協定世界時 (UTC)',
+    'Asia/Tokyo': '日本標準時間 / 東京',
+    'America/Chicago': '中部標準時 / シカゴ',
+    'America/New_York': '東部標準時 / ニューヨーク',
+    'America/Denver': '山岳部標準時 / デンバー',
+    'America/Los_Angeles': '太平洋標準時 / ロサンゼルス',
+    'Europe/London': 'イギリス標準時 / ロンドン',
+    'Asia/Seoul': '韓国標準時 / ソウル',
+    'Australia/Sydney': 'オーストラリア東部標準時 / シドニー',
+    'UTC': '協定世界時 / UTC',
   };
 
-  String _timezoneLabel(String timezone) =>
-      _isJa ? (_japaneseTimezoneLabels[timezone] ?? timezone) : timezone;
+  static const _englishTimezoneLabels = {
+    'Asia/Tokyo': 'Japan / Tokyo',
+    'America/Chicago': 'Central Time / Chicago',
+    'America/New_York': 'Eastern Time / New York',
+    'America/Denver': 'Mountain Time / Denver',
+    'America/Los_Angeles': 'Pacific Time / Los Angeles',
+    'Europe/London': 'UK / London',
+    'Asia/Seoul': 'Korea / Seoul',
+    'Australia/Sydney': 'Australia / Sydney',
+    'UTC': 'UTC',
+  };
+
+  Map<String, String> get _timezoneLabels =>
+      _isJa ? _japaneseTimezoneLabels : _englishTimezoneLabels;
+
+  String _timezoneLabel(String timezone) => _timezoneLabels[timezone] ?? timezone;
 
   AppThemePalette get _palette => AppThemePalette.of(context);
   Color get appleRed => _palette.accent;
@@ -661,25 +674,46 @@ class _SettingsPageState extends State<SettingsPage> {
     }
   }
 
-  Widget _selectorValue(String value) => ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 220),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Flexible(
-              child: Text(
-                value,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(color: appleSecondaryLabel, fontSize: 15),
+  Widget _selectorValue(String value) {
+    final screenWidth = MediaQuery.of(context).size.width;
+    final isNarrow = screenWidth <= 430;
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+        maxWidth: isNarrow ? screenWidth * 0.5 : 220,
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Flexible(
+            child: Text(
+              value,
+              maxLines: 1,
+              softWrap: false,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: appleSecondaryLabel,
+                fontSize: isNarrow ? 14 : 15,
               ),
             ),
-            const SizedBox(width: 6),
-            Icon(
-              CupertinoIcons.chevron_up_chevron_down,
-              size: 16,
-              color: appleSecondaryLabel,
-            ),
-          ],
+          ),
+          const SizedBox(width: 6),
+          Icon(
+            CupertinoIcons.chevron_up_chevron_down,
+            size: 16,
+            color: appleSecondaryLabel,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _singleLineText(String text) => Text(
+        text,
+        maxLines: 1,
+        softWrap: false,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(
+          fontSize: MediaQuery.of(context).size.width <= 430 ? 15 : null,
         ),
       );
 
@@ -1812,7 +1846,7 @@ class _SettingsPageState extends State<SettingsPage> {
                   children: [
                     ListTile(
                       leading: Icon(CupertinoIcons.globe, color: appleRed),
-                      title: Text(_isJa ? '言語' : 'Language'),
+                      title: _singleLineText(_isJa ? '言語' : 'Language'),
                       trailing: _selectorValue(_languageLabels[_language] ?? _language),
                       onTap: () async {
                         final selected = await _selectString(
@@ -1833,14 +1867,14 @@ class _SettingsPageState extends State<SettingsPage> {
                     Divider(height: 1, indent: 54, color: appleHairline),
                     ListTile(
                       leading: Icon(CupertinoIcons.time, color: appleRed),
-                      title: Text(_isJa ? 'タイムゾーン' : 'Timezone'),
+                      title: _singleLineText(_isJa ? 'タイムゾーン' : 'Timezone'),
                       trailing: _selectorValue(_timezoneLabel(_timezone)),
                       onTap: () async {
                         final selected = await _selectString(
                           _isJa ? 'タイムゾーン' : 'Timezone',
                           _timezones,
                           _timezone,
-                          _isJa ? _japaneseTimezoneLabels : null,
+                          _timezoneLabels,
                         );
                         if (selected != null) unawaited(_selectTimezone(selected));
                       },
@@ -1848,8 +1882,8 @@ class _SettingsPageState extends State<SettingsPage> {
                     Divider(height: 1, indent: 54, color: appleHairline),
                     ListTile(
                       leading: Icon(CupertinoIcons.sparkles, color: appleRed),
-                      title: Text(_isJa ? 'イベント' : 'Events'),
-                      subtitle: Text(
+                      title: _singleLineText(_isJa ? 'イベント' : 'Events'),
+                      subtitle: _singleLineText(
                         _isJa ? '表示する国を選択' : 'Choose countries to display',
                       ),
                       trailing: _isSavingSeasonalCountries
@@ -1881,7 +1915,7 @@ class _SettingsPageState extends State<SettingsPage> {
                           CupertinoIcons.money_dollar_circle,
                           color: appleRed,
                         ),
-                        title: Text(_isJa ? '通貨' : 'Currency'),
+                        title: _singleLineText(_isJa ? '通貨' : 'Currency'),
                         trailing: _selectorValue(
                           _currency == 'JPY'
                               ? (_isJa ? '¥ (円)' : '¥ (JPY)')
