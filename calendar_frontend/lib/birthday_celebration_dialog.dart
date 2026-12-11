@@ -11,7 +11,7 @@ Future<void> showBirthdayCelebrationDialog(
   barrierDismissible: false,
   barrierColor: Colors.transparent,
   transitionDuration: const Duration(milliseconds: 350),
-  builder: (_) =>
+  pageBuilder: (dialogContext, animation, secondaryAnimation) =>
       _BirthdayDialog(username: username, isJapanese: isJapanese, age: age),
 );
 

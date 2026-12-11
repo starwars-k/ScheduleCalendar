@@ -147,7 +147,6 @@ class PayrollPageState extends State<PayrollPage> {
   String _normalizePeriodType(String? raw) {
     final period = raw?.trim().toLowerCase();
     if (period == 'yearly') return 'yearly';
-    if (period == 'daily') return 'daily';
     return 'monthly';
   }
 
@@ -1941,13 +1940,6 @@ class PayrollPageState extends State<PayrollPage> {
                   vertical: 8,
                 ),
                 child: Text(_isJapanese ? '月給' : 'Monthly'),
-              ),
-              'daily': Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 8,
-                ),
-                child: Text(_isJapanese ? '日給' : 'Daily'),
               ),
             },
             onValueChanged: (value) {
