@@ -8,8 +8,26 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:calendar_frontend/login_page.dart';
+import 'package:calendar_frontend/main.dart';
 
 void main() {
+  testWidgets('StartupErrorRecoveryScreen renders recovery message and reload',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(home: StartupErrorRecoveryScreen()),
+    );
+
+    expect(
+      find.text('アプリの読み込み中にエラーが発生しました'),
+      findsOneWidget,
+    );
+    expect(
+      find.text('Something went wrong while loading'),
+      findsOneWidget,
+    );
+    expect(find.text('再読み込み / Reload'), findsOneWidget);
+  });
+
   testWidgets(
     'LoginPage language toggle renders, switches en/ja, and has top Y coordinate at least 44.0',
     (WidgetTester tester) async {

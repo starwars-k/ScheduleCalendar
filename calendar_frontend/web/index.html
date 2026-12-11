@@ -34,6 +34,65 @@
   <link rel="manifest" href="manifest.json">
 </head>
 <body>
+  <script>
+    (function () {
+      const reloadKey = 'sc_reload_attempted';
+
+      function reloadOnce() {
+        try {
+          if (sessionStorage.getItem(reloadKey) === '1') return;
+          sessionStorage.setItem(reloadKey, '1');
+        } catch (_) {}
+        window.location.reload();
+      }
+
+      window.addEventListener('error', function (event) {
+        const target = event && event.target;
+        if (!target) return;
+        const source = target.src || target.href || '';
+        if (source && (/\.(js|wasm)(?:$|\?)/i.test(source) ||
+            target.tagName === 'SCRIPT')) {
+          reloadOnce();
+        }
+      }, true);
+
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.getRegistration().then(function (registration) {
+          if (!registration) return;
+          registration.update().catch(function () {});
+          if (registration.waiting) {
+            registration.waiting.postMessage({ type: 'SKIP_WAITING' });
+          }
+        }).catch(function () {});
+
+        navigator.serviceWorker.addEventListener('controllerchange', function () {
+          reloadOnce();
+        });
+      }
+
+      function redrawGuard() {
+        window.dispatchEvent(new Event('resize'));
+        window.setTimeout(function () {
+          const glassPane = document.querySelector('flt-glass-pane');
+          const flutterView = document.querySelector('flutter-view');
+          const host = glassPane || flutterView;
+          let height = host ? host.getBoundingClientRect().height : 0;
+          if (!host) {
+            const body = document.body;
+            height = body ? body.getBoundingClientRect().height : 0;
+          }
+          if (!host || height === 0) reloadOnce();
+        }, 600);
+      }
+
+      window.addEventListener('pageshow', function (event) {
+        if (event.persisted) redrawGuard();
+      });
+      document.addEventListener('visibilitychange', function () {
+        if (document.visibilityState === 'visible') redrawGuard();
+      });
+    }());
+  </script>
   <!--
     You can customize the "flutter_bootstrap.js" script.
     This is useful to provide a custom configuration to the Flutter loader

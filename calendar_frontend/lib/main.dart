@@ -25,6 +25,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
+import 'package:web/web.dart' as web;
 
 import 'dart:convert';
 import 'dart:async';
@@ -687,18 +688,95 @@ class _PaydayConfettiPainter extends CustomPainter {
   bool shouldRepaint(covariant _PaydayConfettiPainter oldDelegate) => false;
 }
 
-Future<void> main() async {
+void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  await initializeDateFormatting('ja');
-  await initializeDateFormatting('en');
-  unawaited(
-    http
-        .get(Uri.parse('$kBackendBaseUrl/api/health'))
-        .timeout(const Duration(seconds: 90))
-        .catchError((_) => http.Response('', 503)),
-  );
-  unawaited(SeasonalEventsService.ensureLoaded());
+
+  FlutterError.onError = (FlutterErrorDetails details) {
+    FlutterError.presentError(details);
+  };
+  PlatformDispatcher.instance.onError = (Object error, StackTrace stack) {
+    FlutterError.reportError(
+      FlutterErrorDetails(exception: error, stack: stack),
+    );
+    return true;
+  };
+  ErrorWidget.builder = (FlutterErrorDetails details) =>
+      const StartupErrorRecoveryScreen();
+
   runApp(const ScheduleCalendarApp());
+
+  unawaited(initializeDateFormatting('ja'));
+  unawaited(initializeDateFormatting('en'));
+  unawaited(
+    Future<void>.delayed(Duration.zero, () async {
+      await SeasonalEventsService.ensureLoaded()
+          .timeout(const Duration(seconds: 3))
+          .catchError((_) {});
+      try {
+        await http
+            .get(Uri.parse('$kBackendBaseUrl/api/health'))
+            .timeout(const Duration(seconds: 3));
+      } catch (_) {}
+    }),
+  );
+}
+
+class StartupErrorRecoveryScreen extends StatelessWidget {
+  const StartupErrorRecoveryScreen({super.key});
+
+  void _reload() {
+    if (kIsWeb) {
+      web.window.location.reload();
+    } else {
+      runApp(const ScheduleCalendarApp());
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: const Color(0xFFF7F8FA),
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(
+                Icons.warning_amber_rounded,
+                size: 56,
+                color: Color(0xFFB45309),
+              ),
+              const SizedBox(height: 16),
+              const Text(
+                'アプリの読み込み中にエラーが発生しました',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF1F2937),
+                ),
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'Something went wrong while loading',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 16, color: Color(0xFF4B5563)),
+              ),
+              const SizedBox(height: 24),
+              ElevatedButton(
+                onPressed: _reload,
+                style: ElevatedButton.styleFrom(
+                  minimumSize: const Size(220, 48),
+                ),
+                child: const Text('再読み込み / Reload'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class ScheduleCalendarApp extends StatefulWidget {
@@ -717,14 +795,20 @@ class _ScheduleCalendarAppState extends State<ScheduleCalendarApp> {
   @override
   void initState() {
     super.initState();
-    _loadThemePreset();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _loadThemePreset();
+    });
   }
 
   Future<void> _loadThemePreset() async {
-    final preferences = await SharedPreferences.getInstance();
-    final storedPreset =
-        preferences.getString(_themePreferenceKey) ??
-        preferences.getString(_legacyThemePreferenceKey);
+    String? storedPreset;
+    try {
+      final preferences = await SharedPreferences.getInstance()
+          .timeout(const Duration(seconds: 3));
+      storedPreset =
+          preferences.getString(_themePreferenceKey) ??
+          preferences.getString(_legacyThemePreferenceKey);
+    } catch (_) {}
     if (!mounted) return;
     setState(() {
       _themePreset = AppThemePresetSettings.fromPreference(storedPreset);
@@ -813,7 +897,9 @@ class _AuthGatePageState extends State<AuthGatePage> {
   @override
   void initState() {
     super.initState();
-    _loadSavedAuth();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _loadSavedAuth();
+    });
   }
 
   bool _hasTrialEntryUrl() {
@@ -853,10 +939,20 @@ class _AuthGatePageState extends State<AuthGatePage> {
       return;
     }
     TrialModeService().exitTrial();
-    final prefs = await SharedPreferences.getInstance();
-    final savedToken = prefs.getString('auth_token');
-    final savedUsername = prefs.getString('auth_username');
-    final cachedSettings = await UserAppSettings.loadFromCache();
+    SharedPreferences? prefs;
+    String? savedToken;
+    String? savedUsername;
+    UserAppSettings cachedSettings = const UserAppSettings();
+    try {
+      prefs = await SharedPreferences.getInstance()
+          .timeout(const Duration(seconds: 3));
+      savedToken = prefs?.getString('auth_token');
+      savedUsername = prefs?.getString('auth_username');
+    } catch (_) {}
+    try {
+      cachedSettings = await UserAppSettings.loadFromCache()
+          .timeout(const Duration(seconds: 3));
+    } catch (_) {}
 
     if (!mounted) return;
     setState(() {
@@ -873,7 +969,7 @@ class _AuthGatePageState extends State<AuthGatePage> {
         final response = await http.get(
           Uri.parse('$kBackendBaseUrl/api/user/settings'),
           headers: {'Authorization': 'Bearer $savedToken'},
-        );
+        ).timeout(const Duration(seconds: 10));
         if (response.statusCode == 200 && mounted) {
           final freshSettings = UserAppSettings.fromJson(
             jsonDecode(response.body) as Map<String, dynamic>,
