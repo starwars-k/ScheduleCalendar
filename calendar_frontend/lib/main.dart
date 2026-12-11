@@ -435,6 +435,26 @@ class _CalendarPageState extends State<CalendarPage> {
     return headers;
   }
 
+  Future<void> _subscribeToWebPush() async {
+    final permissionGranted = await requestBrowserNotificationPermission();
+    if (!permissionGranted) return;
+    final keyResponse = await http.get(
+      Uri.parse('$kBackendBaseUrl/api/push/vapid-public-key'),
+      headers: _authHeaders(),
+    );
+    if (keyResponse.statusCode != 200) return;
+    final publicKey = (jsonDecode(keyResponse.body)
+        as Map<String, dynamic>)['publicKey'] as String?;
+    if (publicKey == null || publicKey.isEmpty) return;
+    final subscription = await subscribeToWebPush(publicKey);
+    if (subscription == null) return;
+    await http.post(
+      Uri.parse('$kBackendBaseUrl/api/push/subscribe'),
+      headers: _authHeaders(json: true),
+      body: jsonEncode(subscription),
+    );
+  }
+
   List<DailyEvent> get _selectedEvents {
     final list = _events.where((event) {
       if (event.isTodo) {
@@ -3866,7 +3886,7 @@ class _CalendarPageState extends State<CalendarPage> {
                                             if (val &&
                                                 _activeSettings
                                                     .enableNotifications) {
-                                              await requestBrowserNotificationPermission();
+                                              await _subscribeToWebPush();
                                             }
                                           },
                                         ),
