@@ -271,6 +271,7 @@ class TrialModeService {
       priority: t.priority,
       isFavorite: t.isFavorite,
       dueDate: t.dueDate,
+      setDue: t.setDue,
       isComplete: t.isComplete,
       dueTimeOn: t.dueTimeOn,
       dueTime: t.dueTime,
@@ -306,6 +307,14 @@ class TrialModeService {
         category: old.category,
         priority: old.priority,
         dueDate: old.dueDate,
+        setDue: old.setDue,
+        description: old.description,
+        isFavorite: old.isFavorite,
+        dueTimeOn: old.dueTimeOn,
+        dueTime: old.dueTime,
+        reminder: old.reminder,
+        timezone: old.timezone,
+        linkedEventId: old.linkedEventId,
         isComplete: !old.isComplete,
       );
       onUpdate?.call();

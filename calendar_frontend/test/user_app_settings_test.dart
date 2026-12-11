@@ -1,6 +1,7 @@
 import 'package:calendar_frontend/initialSetupPage.dart';
 import 'package:calendar_frontend/event_model.dart';
 import 'package:calendar_frontend/main.dart';
+import 'package:calendar_frontend/todo_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -130,6 +131,52 @@ void main() {
     );
 
     expect(isNoDueDateTodoEvent(noDue), isFalse);
+  });
+
+  test('todo due-date section labels cover today, tomorrow, dates, and no due', () {
+    final today = DateTime(2026, 12, 11);
+    expect(
+      todoDueDateSectionLabel(today, isJapanese: true, today: today),
+      '今日が期限',
+    );
+    expect(
+      todoDueDateSectionLabel(today, isJapanese: false, today: today),
+      'Due Today',
+    );
+    expect(
+      todoDueDateSectionLabel(today.add(const Duration(days: 1)),
+          isJapanese: true, today: today),
+      '明日が期限',
+    );
+    expect(
+      todoDueDateSectionLabel(today.add(const Duration(days: 1)),
+          isJapanese: false, today: today),
+      'Due Tomorrow',
+    );
+    expect(
+      todoDueDateSectionLabel(DateTime(2026, 12, 15),
+          isJapanese: true, today: today),
+      '12月15日期限',
+    );
+    expect(todoNoDueDateSectionLabel(isJapanese: true), '期限なし');
+    expect(todoNoDueDateSectionLabel(isJapanese: false), 'No Due Date');
+  });
+
+  test('Todo setDue state reflects due-date presence', () {
+    final withDue = TodoItem(
+      title: 'Due',
+      dueDate: DateTime(2026, 12, 15),
+      setDue: true,
+    );
+    final withoutDue = TodoItem(
+      title: 'No due',
+      dueDate: DateTime(2026, 12, 15),
+      setDue: false,
+    );
+
+    expect(withDue.setDue, isTrue);
+    expect(withoutDue.setDue, isFalse);
+    expect(withoutDue.toJson()['dueDate'], isNull);
   });
 
   test('selected-day sorting puts all-day and todo events above timed events', () {

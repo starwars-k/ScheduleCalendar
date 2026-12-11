@@ -114,6 +114,27 @@ double resolveShiftTotalPay({
 bool isNoDueDateTodoEvent(DailyEvent event) =>
     event.isTodo && event.startTime == null && event.endTime == null;
 
+String todoDueDateSectionLabel(
+  DateTime date, {
+  required bool isJapanese,
+  DateTime? today,
+}) {
+  final now = DateUtils.dateOnly(today ?? DateTime.now());
+  final dueDay = DateUtils.dateOnly(date);
+  if (dueDay.isAtSameMomentAs(now)) {
+    return isJapanese ? '今日が期限' : 'Due Today';
+  }
+  if (dueDay.isAtSameMomentAs(now.add(const Duration(days: 1)))) {
+    return isJapanese ? '明日が期限' : 'Due Tomorrow';
+  }
+  return isJapanese
+      ? '${dueDay.month}月${dueDay.day}日期限'
+      : 'Due ${dueDay.month}/${dueDay.day}';
+}
+
+String todoNoDueDateSectionLabel({required bool isJapanese}) =>
+    isJapanese ? '期限なし' : 'No Due Date';
+
 List<DailyEvent> sortSelectedDayEvents(List<DailyEvent> events) {
   final sorted = events.toList();
   sorted.sort((first, second) {
@@ -1160,8 +1181,8 @@ class _CalendarPageState extends State<CalendarPage> {
   String _customRepeatWeekday = 'SUN';
   bool _endOn = false;
   bool _isTodo = false;
+  bool _setDue = false;
   bool _setDueTime = false;
-  bool _noDueDateTodo = false;
   bool _isComplete = false;
   bool _isNotificationEnabled = false;
   int _notificationMinutesBefore = 15;
@@ -2252,11 +2273,10 @@ class _CalendarPageState extends State<CalendarPage> {
     _isTodo = _activeSettings.enableTodoList
         ? (isEditing ? eventToEdit.isTodo : false)
         : false;
+    _setDue = _isTodo && isEditing
+        ? !isNoDueDateTodoEvent(eventToEdit)
+        : false;
     _setDueTime = (_isTodo && isEditing) ? !eventToEdit.isAllDay : false;
-    _noDueDateTodo = _isTodo &&
-        isEditing &&
-        eventToEdit.startTime == null &&
-        eventToEdit.endTime == null;
     _isComplete = isEditing ? eventToEdit.isComplete : false;
     _isNotificationEnabled = isEditing
         ? eventToEdit.isNotificationEnabled
@@ -3267,6 +3287,7 @@ class _CalendarPageState extends State<CalendarPage> {
                                                 if (_isTodo) {
                                                   _isRepeating = false;
                                                   _repeatType = 'None';
+                                                  _setDue = true;
                                                   _setDueTime = false;
                                                   _isAllDay = true;
                                                   _endTime = DateTime(
@@ -3301,7 +3322,7 @@ class _CalendarPageState extends State<CalendarPage> {
                                       ),
                                       child: Row(
                                         key: const ValueKey(
-                                          'todo-no-due-date',
+                                          'todo-set-due',
                                         ),
                                         mainAxisAlignment:
                                             MainAxisAlignment.spaceBetween,
@@ -3309,8 +3330,8 @@ class _CalendarPageState extends State<CalendarPage> {
                                           Expanded(
                                             child: Text(
                                               isJapanese
-                                                  ? '期限なし'
-                                                  : 'No Due Date',
+                                                  ? '期限を設定'
+                                                  : 'Set Due',
                                               style: TextStyle(
                                                 fontSize: 15,
                                                 color: themeColors.text,
@@ -3318,28 +3339,16 @@ class _CalendarPageState extends State<CalendarPage> {
                                             ),
                                           ),
                                           CupertinoSwitch(
-                                            value: _noDueDateTodo,
+                                            value: _setDue,
                                             onChanged: (value) {
                                               setDialogState(() {
-                                                _noDueDateTodo = value;
+                                                _setDue = value;
                                                 if (value) {
+                                                  _isAllDay = !_setDueTime;
+                                                } else {
                                                   _setDueTime = false;
                                                   _isAllDay = true;
                                                   activePicker = null;
-                                                } else {
-                                                  _isAllDay = !_setDueTime;
-                                                  if (_endTime.year < 2000) {
-                                                    final now = DateTime.now();
-                                                    _endTime = DateTime(
-                                                      now.year,
-                                                      now.month,
-                                                      now.day,
-                                                      _setDueTime
-                                                          ? 12
-                                                          : 23,
-                                                      _setDueTime ? 0 : 59,
-                                                    );
-                                                  }
                                                 }
                                               });
                                             },
@@ -3347,7 +3356,7 @@ class _CalendarPageState extends State<CalendarPage> {
                                         ],
                                       ),
                                     ),
-                                  if (!_isTodo || !_noDueDateTodo)
+                                  if (!_isTodo || _setDue)
                                   Padding(
                                     padding: const EdgeInsets.symmetric(
                                       horizontal: 16,
@@ -3581,7 +3590,7 @@ class _CalendarPageState extends State<CalendarPage> {
                                   ],
 
                                   // Ends / Due Row
-                                  if (!_isTodo || !_noDueDateTodo) ...[
+                                  if (!_isTodo || _setDue) ...[
                                   buildResponsivePickerRow(
                                     label: _isTodo
                                         ? (isJapanese ? '期限' : 'Due')
@@ -3651,7 +3660,7 @@ class _CalendarPageState extends State<CalendarPage> {
                                   buildInlineDatePicker(
                                     pickerKey: 'endDate',
                                     currentDate: _endTime,
-                                    expanded: activePicker == 'endDate',
+                                    expanded: _isTodo ? _setDue : activePicker == 'endDate',
                                     onDateChanged: (picked) {
                                       setDialogState(() {
                                         final bool keepAllDay = _isTodo
@@ -5743,12 +5752,12 @@ class _CalendarPageState extends State<CalendarPage> {
           : title,
       'description': sanitizeInputText(_memoController.text),
       'startTime': _isTodo ? null : _formatToBackendIso(startTime),
-      'dueDate': _isTodo && _noDueDateTodo
+      'dueDate': _isTodo && !_setDue
           ? null
           : (_isTodo
                 ? _formatToBackendIso(endTime)
                 : null),
-      'endTime': _isTodo && _noDueDateTodo ? null : _formatToBackendIso(endTime),
+      'endTime': _isTodo && !_setDue ? null : _formatToBackendIso(endTime),
       'eventType': _eventType,
       'isPaidJob': _eventType == 'Job' ? _isPaidJob : true,
       'jobId': _eventType == 'Job' ? _jobId : null,

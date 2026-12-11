@@ -6,6 +6,7 @@ class TodoItem {
   final String priority; // 'HIGH', 'MEDIUM', 'LOW'
   final bool isFavorite;
   final bool isComplete;
+  final bool setDue;
   final bool dueTimeOn;
   final DateTime dueDate;
   final String? dueTime; // 'HH:mm' when dueTimeOn == true
@@ -21,6 +22,7 @@ class TodoItem {
     this.priority = 'MEDIUM',
     this.isFavorite = false,
     this.isComplete = false,
+    this.setDue = true,
     this.dueTimeOn = false,
     required this.dueDate,
     this.dueTime,
@@ -50,6 +52,13 @@ class TodoItem {
       priority: json['priority']?.toString().toUpperCase() ?? 'MEDIUM',
       isFavorite: json['isFavorite'] == true,
       isComplete: (json['isComplete'] ?? json['complete']) == true,
+      setDue: json.containsKey('dueDate')
+          ? json['dueDate'] != null &&
+              json['dueDate'].toString().isNotEmpty
+          : json.containsKey('dueDateTimeUtc')
+          ? json['dueDateTimeUtc'] != null &&
+              json['dueDateTimeUtc'].toString().isNotEmpty
+          : true,
       dueTimeOn: json['dueTimeOn'] == true,
       dueDate: DateTime(
         parsedDueDate.year,
@@ -83,9 +92,11 @@ class TodoItem {
       'priority': priority,
       'isFavorite': isFavorite,
       'isComplete': isComplete,
+      'setDue': setDue,
       'dueTimeOn': dueTimeOn,
-      'dueDate':
-          '${dueDate.year}-${twoDigits(dueDate.month)}-${twoDigits(dueDate.day)}',
+      'dueDate': setDue
+          ? '${dueDate.year}-${twoDigits(dueDate.month)}-${twoDigits(dueDate.day)}'
+          : null,
       'dueTime': dueTimeOn ? dueTime : null,
       'reminder': reminder != null ? formatIso(reminder!) : null,
     };
