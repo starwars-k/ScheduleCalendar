@@ -70,6 +70,24 @@ public class UserController {
         return res;
     }
 
+    private List<String> parseSeasonalCountries(Object value) {
+        List<String> values;
+        if (value instanceof List<?> list) {
+            values = list.stream().map(Object::toString).toList();
+        } else if (value instanceof String countries) {
+            values = countries.isBlank() ? List.of() : List.of(countries.split(",", -1));
+        } else {
+            throw new IllegalArgumentException("seasonalEventCountries must be a list or comma-separated string");
+        }
+        Set<String> valid = Set.of("JP", "US", "GB", "KR", "AU");
+        List<String> normalized = values.stream().map(String::trim)
+                .map(String::toUpperCase).distinct().toList();
+        if (!valid.containsAll(normalized)) {
+            throw new IllegalArgumentException("Unsupported seasonal event country");
+        }
+        return normalized;
+    }
+
     @GetMapping("/settings")
     public ResponseEntity<?> getSettings(
             @RequestHeader(value = "Authorization", required = false) String authHeader
@@ -94,16 +112,16 @@ public class UserController {
         User user = userOpt.get();
 
         if (request.containsKey("seasonalEventCountries")) {
-            if (!(request.get("seasonalEventCountries") instanceof List<?> values)) {
-                return ResponseEntity.badRequest().body(Map.of("error", "seasonalEventCountries must be a list"));
+            if (request.get("seasonalEventCountries") == null) {
+                user.setSeasonalEventCountries(null);
+            } else {
+                try {
+                    user.setSeasonalEventCountries(String.join(",",
+                            parseSeasonalCountries(request.get("seasonalEventCountries"))));
+                } catch (IllegalArgumentException e) {
+                    return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+                }
             }
-            Set<String> valid = Set.of("JP", "US", "GB", "KR", "AU");
-            List<String> countries = values.stream().map(Object::toString).map(String::trim)
-                    .map(String::toUpperCase).distinct().toList();
-            if (!valid.containsAll(countries)) {
-                return ResponseEntity.badRequest().body(Map.of("error", "Unsupported seasonal event country"));
-            }
-            user.setSeasonalEventCountries(String.join(",", countries));
         }
 
         // 1. タイムゾーン更新 & 既存イベントの時刻変換

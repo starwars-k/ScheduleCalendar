@@ -21,6 +21,7 @@ import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
@@ -1006,7 +1007,11 @@ class _CalendarPageState extends State<CalendarPage> {
           year: year,
           language: _activeSettings.language,
           timezone: _activeSettings.timezone,
-          selectedCountries: _activeSettings.seasonalEventCountries,
+          selectedCountries: _activeSettings.seasonalEventCountries ??
+              UserAppSettings.defaultSeasonalEventCountries(
+                _activeSettings.timezone,
+                _activeSettings.language,
+              ),
           existing: cached,
         ),
       );
@@ -4184,7 +4189,11 @@ class _CalendarPageState extends State<CalendarPage> {
             year: targetYear ?? _focusedDay.year,
             language: _activeSettings.language,
             timezone: _activeSettings.timezone,
-            selectedCountries: _activeSettings.seasonalEventCountries,
+            selectedCountries: _activeSettings.seasonalEventCountries ??
+                UserAppSettings.defaultSeasonalEventCountries(
+                  _activeSettings.timezone,
+                  _activeSettings.language,
+                ),
             existing: base,
           ),
         ];
@@ -4241,7 +4250,11 @@ class _CalendarPageState extends State<CalendarPage> {
               year: yearToLoad,
               language: _activeSettings.language,
               timezone: _activeSettings.timezone,
-              selectedCountries: _activeSettings.seasonalEventCountries,
+              selectedCountries: _activeSettings.seasonalEventCountries ??
+                  UserAppSettings.defaultSeasonalEventCountries(
+                    _activeSettings.timezone,
+                    _activeSettings.language,
+                  ),
               existing: loadedEvents,
             ),
           );
@@ -6563,7 +6576,7 @@ class _CalendarPageState extends State<CalendarPage> {
                           initialSettings: _activeSettings,
                           initialThemePreset: widget.themePreset,
                           onThemePresetChanged: widget.onThemePresetChanged,
-                          onSettingsUpdated: (updated) {
+                          onSettingsUpdated: (updated) async {
                             if (TrialModeService().isTrialMode) {
                               TrialModeService().updateSettings(updated);
                             }
@@ -6573,6 +6586,10 @@ class _CalendarPageState extends State<CalendarPage> {
                             final languageOrCurrencyChanged =
                                 updated.language != _activeSettings.language ||
                                 updated.currency != _activeSettings.currency;
+                            final seasonalCountriesChanged = !listEquals(
+                              updated.seasonalEventCountries,
+                              _activeSettings.seasonalEventCountries,
+                            );
                             setState(() {
                               _activeSettings = updated;
                               if (kSupportedTimezones.contains(
@@ -6615,6 +6632,13 @@ class _CalendarPageState extends State<CalendarPage> {
                                   globalLoading.value = false;
                                 }
                               }());
+                            }
+                            if (seasonalCountriesChanged) {
+                              _yearlyEventsCache.clear();
+                              await fetchEventsFromJava(
+                                targetYear: _focusedDay.year,
+                                silent: true,
+                              );
                             }
                           },
                           onLogout: () async {

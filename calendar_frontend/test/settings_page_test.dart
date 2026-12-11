@@ -1,11 +1,136 @@
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:calendar_frontend/app_theme.dart';
+import 'package:calendar_frontend/initialSetupPage.dart';
 import 'package:calendar_frontend/settings_page.dart';
 import 'package:calendar_frontend/seasonal_events_service.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  testWidgets('Japanese timezone labels preserve IANA values in settings', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    Map<String, dynamic>? requestBody;
+    final client = MockClient((request) async {
+      requestBody = jsonDecode(request.body) as Map<String, dynamic>;
+      return http.Response(
+        jsonEncode({...requestBody!, 'username': 'test-user'}),
+        200,
+      );
+    });
+    addTearDown(client.close);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SettingsPage(
+          backendBaseUrl: 'https://example.test',
+          authToken: 'test-token',
+          username: 'test-user',
+          httpClient: client,
+          initialSettings: const UserAppSettings(
+            timezone: 'Asia/Tokyo',
+            language: 'ja',
+            seasonalEventCountries: ['JP'],
+          ),
+          onSettingsUpdated: (_) async {},
+          onLogout: () {},
+        ),
+      ),
+    );
+
+    final timezoneTile = find.ancestor(
+      of: find.text('タイムゾーン'),
+      matching: find.byType(ListTile),
+    );
+    await tester.ensureVisible(timezoneTile);
+    await tester.tap(timezoneTile);
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('日本標準時 / 東京 (Asia/Tokyo)'),
+      findsNWidgets(2),
+    );
+    for (final label in [
+      '米国東部時間 / ニューヨーク (America/New_York)',
+      '米国中部時間 / シカゴ (America/Chicago)',
+      '米国山岳部時間 / デンバー (America/Denver)',
+      '米国太平洋時間 / ロサンゼルス (America/Los_Angeles)',
+      'イギリス時間 / ロンドン (Europe/London)',
+      '韓国標準時 / ソウル (Asia/Seoul)',
+      'オーストラリア東部時間 / シドニー (Australia/Sydney)',
+      '協定世界時 (UTC)',
+    ]) {
+      expect(find.text(label), findsOneWidget);
+    }
+
+    await tester.tap(find.text('米国東部時間 / ニューヨーク (America/New_York)'));
+    await tester.pumpAndSettle();
+    expect(requestBody?['timezone'], 'America/New_York');
+    expect(find.text('米国東部時間 / ニューヨーク (America/New_York)'), findsOneWidget);
+  });
+
+  testWidgets('shows loading indicator until country settings sync completes', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final settingsUpdated = Completer<void>();
+    final callbackStarted = Completer<void>();
+    Map<String, dynamic>? requestBody;
+    final client = MockClient((request) async {
+      requestBody = jsonDecode(request.body) as Map<String, dynamic>;
+      return http.Response(
+        jsonEncode({...requestBody!, 'username': 'test-user'}),
+        200,
+      );
+    });
+    addTearDown(client.close);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SettingsPage(
+          backendBaseUrl: 'https://example.test',
+          authToken: 'test-token',
+          username: 'test-user',
+          httpClient: client,
+          initialSettings: const UserAppSettings(
+            timezone: 'Asia/Tokyo',
+            language: 'ja',
+            seasonalEventCountries: ['JP'],
+          ),
+          onSettingsUpdated: (_) async {
+            if (!callbackStarted.isCompleted) callbackStarted.complete();
+            await settingsUpdated.future;
+          },
+          onLogout: () {},
+        ),
+      ),
+    );
+
+    final eventsSubtitle = find.text('表示する国を選択');
+    await tester.ensureVisible(eventsSubtitle);
+    await tester.tap(eventsSubtitle);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('アメリカ'));
+    await tester.pump();
+    await tester.tap(find.text('完了'));
+    await tester.pump();
+    await callbackStarted.future;
+
+    expect(requestBody?['seasonalEventCountries'], ['JP', 'US']);
+    expect(find.byKey(const ValueKey('seasonal-countries-loading')), findsOneWidget);
+
+    settingsUpdated.complete();
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('seasonal-countries-loading')), findsNothing);
+  });
+
   test('seasonal event country labels follow the selected language', () {
     expect(SeasonalEventsService.countryLabel('JP', 'ja'), '日本');
     expect(SeasonalEventsService.countryLabel('US', 'ja'), 'アメリカ');

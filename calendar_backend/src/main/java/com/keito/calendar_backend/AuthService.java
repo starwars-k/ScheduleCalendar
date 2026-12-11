@@ -158,6 +158,12 @@ public class AuthService {
         return savedUser;
     }
 
+    @Transactional
+    public User saveSeasonalEventCountries(User user, String countries) {
+        user.setSeasonalEventCountries(countries);
+        return userRepository.save(user);
+    }
+
     public void seedDefaultEventsForUser(User user) {
         ZoneId userZone;
         try {

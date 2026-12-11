@@ -19,7 +19,7 @@ const List<String> kSupportedTimezones = [
 class UserAppSettings {
   final String timezone;
   final String language; // 'en' or 'ja'
-  final List<String> seasonalEventCountries;
+  final List<String>? seasonalEventCountries;
   final String email;
   final String birthday;
   final String currency;
@@ -39,7 +39,7 @@ class UserAppSettings {
   const UserAppSettings({
     this.timezone = 'America/Chicago',
     this.language = 'en',
-    this.seasonalEventCountries = const ['US'],
+    this.seasonalEventCountries,
     this.email = '',
     this.birthday = '',
     this.currency = 'USD',
@@ -61,13 +61,22 @@ class UserAppSettings {
     final timezone = json['timezone']?.toString() ?? 'America/Chicago';
     final language = json['language']?.toString() ?? 'en';
     final rawCountries = json['seasonalEventCountries'];
-    final countries = rawCountries is List
-        ? rawCountries
-            .map((value) => value.toString().trim().toUpperCase())
-            .where(_validSeasonalCountry)
-            .toSet()
-            .toList()
-        : defaultSeasonalEventCountries(timezone, language);
+    final List<String>? countries = switch (rawCountries) {
+      List values => values
+          .map((value) => value.toString().trim().toUpperCase())
+          .where(_validSeasonalCountry)
+          .toSet()
+          .toList(),
+      String value => value.isEmpty
+          ? <String>[]
+          : value
+              .split(',')
+              .map((country) => country.trim().toUpperCase())
+              .where(_validSeasonalCountry)
+              .toSet()
+              .toList(),
+      _ => null,
+    };
     final currency = (json['currency'] as String?)?.isNotEmpty == true
         ? json['currency'] as String
         : 'USD';
@@ -147,6 +156,7 @@ class UserAppSettings {
     String? timezone,
     String? language,
     List<String>? seasonalEventCountries,
+    bool clearSeasonalEventCountries = false,
     String? email,
     String? birthday,
     String? currency,
@@ -195,7 +205,9 @@ class UserAppSettings {
     return UserAppSettings(
       timezone: timezone ?? this.timezone,
       language: language ?? this.language,
-      seasonalEventCountries: seasonalEventCountries ?? this.seasonalEventCountries,
+      seasonalEventCountries: clearSeasonalEventCountries
+          ? null
+          : seasonalEventCountries ?? this.seasonalEventCountries,
       email: email ?? this.email,
       birthday: birthday ?? this.birthday,
       currency: nextCurrency,

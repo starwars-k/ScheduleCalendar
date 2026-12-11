@@ -2,6 +2,7 @@ package com.keito.calendar_backend;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.lang.reflect.Constructor;
@@ -27,6 +28,9 @@ class UserFeatureDefaultsTest {
         assertTrue(user.isEnableNotifications());
         assertTrue(user.isShowBirthdayAge());
         assertTrue(user.getPayrollTargetPeriod().equals("MONTHLY"));
+        assertNull(user.getSeasonalEventCountries());
+        user.setSeasonalEventCountries("");
+        assertTrue(user.getSeasonalEventCountries().isEmpty());
     }
 
     @Test

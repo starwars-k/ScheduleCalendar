@@ -72,7 +72,13 @@ public class AuthController {
         }
 
         try {
+            String seasonalCountries = request.containsKey("seasonalEventCountries")
+                    ? parseSeasonalCountries(request.get("seasonalEventCountries"))
+                    : null;
             User user = authService.register(username, email, password, language);
+            if (request.containsKey("seasonalEventCountries")) {
+                user = authService.saveSeasonalEventCountries(user, seasonalCountries);
+            }
             String token = authService.generateToken(user.getId());
             return ResponseEntity.status(HttpStatus.CREATED).body(buildAuthResponse(token, user));
         } catch (IllegalArgumentException e) {
@@ -97,6 +103,14 @@ public class AuthController {
         }
 
         User user = userOpt.get();
+        if (request.containsKey("seasonalEventCountries")) {
+            try {
+                user = authService.saveSeasonalEventCountries(
+                        user, parseSeasonalCountries(request.get("seasonalEventCountries")));
+            } catch (IllegalArgumentException e) {
+                return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+            }
+        }
         String token = authService.generateToken(user.getId());
         return ResponseEntity.ok(buildAuthResponse(token, user));
     }
@@ -181,25 +195,35 @@ public class AuthController {
                     enableTodoList, enablePayroll, enableNotifications, showBirthdayAge, setupComplete
             );
             if (request.containsKey("seasonalEventCountries")) {
-                updated.setSeasonalEventCountries(parseSeasonalCountries(request.get("seasonalEventCountries")));
+                updated = authService.saveSeasonalEventCountries(
+                        updated, parseSeasonalCountries(request.get("seasonalEventCountries")));
             }
             return ResponseEntity.ok(buildAuthResponse(token, updated));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
         }
+    }
 
-        private String parseSeasonalCountries(Object value) {
-            if (!(value instanceof List<?> values)) {
-                throw new IllegalArgumentException("seasonalEventCountries must be a list");
-            }
-            Set<String> valid = Set.of("JP", "US", "GB", "KR", "AU");
-            List<String> countries = values.stream().map(Object::toString).map(String::trim)
-                    .map(String::toUpperCase).distinct().toList();
-            if (!valid.containsAll(countries)) {
-                throw new IllegalArgumentException("Unsupported seasonal event country");
-            }
-            return String.join(",", countries);
+    private String parseSeasonalCountries(Object value) {
+        if (value == null) {
+            return null;
         }
+        List<?> values;
+        if (value instanceof List<?> list) {
+            values = list;
+        } else if (value instanceof String countries) {
+            values = countries.isBlank() ? List.of() : List.of(countries.split(",", -1));
+        } else {
+            throw new IllegalArgumentException(
+                    "seasonalEventCountries must be a list or comma-separated string");
+        }
+        Set<String> valid = Set.of("JP", "US", "GB", "KR", "AU");
+        List<String> countries = values.stream().map(Object::toString).map(String::trim)
+                .map(String::toUpperCase).distinct().toList();
+        if (!valid.containsAll(countries)) {
+            throw new IllegalArgumentException("Unsupported seasonal event country");
+        }
+        return String.join(",", countries);
     }
 
     @PostMapping("/change-password")

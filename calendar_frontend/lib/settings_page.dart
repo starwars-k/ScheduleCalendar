@@ -20,8 +20,9 @@ class SettingsPage extends StatefulWidget {
   final String backendBaseUrl;
   final String authToken;
   final String username;
+  final http.Client? httpClient;
   final UserAppSettings initialSettings;
-  final void Function(UserAppSettings updated) onSettingsUpdated;
+  final Future<void> Function(UserAppSettings updated) onSettingsUpdated;
   final VoidCallback onLogout;
   final AppThemePreset initialThemePreset;
   final Future<void> Function(AppThemePreset preset)? onThemePresetChanged;
@@ -31,6 +32,7 @@ class SettingsPage extends StatefulWidget {
     required this.backendBaseUrl,
     required this.authToken,
     required this.username,
+    this.httpClient,
     required this.initialSettings,
     required this.onSettingsUpdated,
     required this.onLogout,
@@ -46,7 +48,8 @@ class _SettingsPageState extends State<SettingsPage> {
   late String _timezone;
   late String _language;
   late String _currency;
-  late List<String> _seasonalEventCountries;
+  late List<String>? _seasonalEventCountries;
+  bool _isSavingSeasonalCountries = false;
   late bool _enableTodoList;
   late bool _enablePayroll;
   late bool _enableNotification;
@@ -76,6 +79,22 @@ class _SettingsPageState extends State<SettingsPage> {
     ...{..._commonTimezones, _timezone},
   ];
 
+  static const _japaneseTimezoneLabels = {
+    'Asia/Tokyo': '日本標準時 / 東京 (Asia/Tokyo)',
+    'America/New_York': '米国東部時間 / ニューヨーク (America/New_York)',
+    'America/Chicago': '米国中部時間 / シカゴ (America/Chicago)',
+    'America/Denver': '米国山岳部時間 / デンバー (America/Denver)',
+    'America/Los_Angeles': '米国太平洋時間 / ロサンゼルス (America/Los_Angeles)',
+    'Europe/London': 'イギリス時間 / ロンドン (Europe/London)',
+    'Asia/Seoul': '韓国標準時 / ソウル (Asia/Seoul)',
+    'Australia/Sydney':
+        'オーストラリア東部時間 / シドニー (Australia/Sydney)',
+    'UTC': '協定世界時 (UTC)',
+  };
+
+  String _timezoneLabel(String timezone) =>
+      _isJa ? (_japaneseTimezoneLabels[timezone] ?? timezone) : timezone;
+
   AppThemePalette get _palette => AppThemePalette.of(context);
   Color get appleRed => _palette.accent;
   Color get appleGroupedBg => _palette.groupedBackground;
@@ -85,6 +104,9 @@ class _SettingsPageState extends State<SettingsPage> {
   Color get appleText => _palette.text;
 
   bool get _isJa => _language == 'ja';
+  List<String> get _displaySeasonalEventCountries =>
+      _seasonalEventCountries ??
+      UserAppSettings.defaultSeasonalEventCountries(_timezone, _language);
 
   @override
   void initState() {
@@ -92,16 +114,11 @@ class _SettingsPageState extends State<SettingsPage> {
     _timezone = widget.initialSettings.timezone;
     _language = widget.initialSettings.language;
     _currency = widget.initialSettings.currency == 'JPY' ? 'JPY' : 'USD';
-    _seasonalEventCountries = List<String>.from(
-      widget.initialSettings.seasonalEventCountries,
-    );
+    _seasonalEventCountries = widget.initialSettings.seasonalEventCountries;
     _enableTodoList = widget.initialSettings.enableTodoList;
     _enablePayroll = widget.initialSettings.enablePayroll;
     _enableNotification = widget.initialSettings.enableNotifications;
     _showBirthdayAge = widget.initialSettings.showBirthdayAge;
-    _seasonalEventCountries = List<String>.from(
-      widget.initialSettings.seasonalEventCountries,
-    );
     _themePreset = widget.initialThemePreset;
     _savedUsername = widget.username;
     _savedEmail = widget.initialSettings.email;
@@ -401,7 +418,7 @@ class _SettingsPageState extends State<SettingsPage> {
         _enableTodoList = nextTodo;
         _enablePayroll = nextPayroll;
       });
-      widget.onSettingsUpdated(
+      await widget.onSettingsUpdated(
         UserAppSettings(
           timezone: nextTimezone,
           language: nextLanguage,
@@ -450,24 +467,24 @@ class _SettingsPageState extends State<SettingsPage> {
           _enablePayroll = nextPayroll;
           _enableNotification = nextNotification;
           _showBirthdayAge = nextShowBirthdayAge;
+          _seasonalEventCountries = nextSeasonalCountries;
           _birthday = effectiveBday;
         });
       }
-      widget.onSettingsUpdated(updated);
+      await widget.onSettingsUpdated(updated);
       if (showSuccessToast && mounted) {
         _showSnack(_isJa ? 'アカウント情報を更新しました。' : 'Account info updated.');
       }
       return true;
     }
     try {
-      final response = await http.put(
-        Uri.parse('${widget.backendBaseUrl}$settingsEndpoint'),
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': 'Bearer ${widget.authToken}',
-          'Accept-Language': nextLanguage,
-        },
-        body: jsonEncode({
+      final uri = Uri.parse('${widget.backendBaseUrl}$settingsEndpoint');
+      final headers = {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer ${widget.authToken}',
+        'Accept-Language': nextLanguage,
+      };
+      final body = jsonEncode({
           'username': nextUsername,
           'email': nextEmail,
           'birthday': bdayStr,
@@ -480,8 +497,10 @@ class _SettingsPageState extends State<SettingsPage> {
           'showBirthdayAge': nextShowBirthdayAge,
           'seasonalEventCountries': nextSeasonalCountries,
           'setupComplete': true,
-        }),
-      );
+        });
+      final response = widget.httpClient == null
+          ? await http.put(uri, headers: headers, body: body)
+          : await widget.httpClient!.put(uri, headers: headers, body: body);
 
       if (response.statusCode == 200) {
         final Map<String, dynamic> data = response.body.isNotEmpty
@@ -503,15 +522,13 @@ class _SettingsPageState extends State<SettingsPage> {
             _enablePayroll = updated.enablePayroll;
             _enableNotification = updated.enableNotifications;
             _showBirthdayAge = updated.showBirthdayAge;
-            _seasonalEventCountries = List<String>.from(
-              updated.seasonalEventCountries,
-            );
+            _seasonalEventCountries = updated.seasonalEventCountries;
             _birthday = updated.birthday.isNotEmpty
                 ? DateTime.tryParse(updated.birthday)
                 : null;
           });
         }
-        widget.onSettingsUpdated(updated);
+        await widget.onSettingsUpdated(updated);
         if (showSuccessToast && mounted) {
           _showSnack(_isJa ? 'アカウント情報を更新しました。' : 'Account info updated.');
         }
@@ -522,11 +539,11 @@ class _SettingsPageState extends State<SettingsPage> {
             _enableTodoList = prevTodo;
             _enablePayroll = prevPayroll;
           });
-          widget.onSettingsUpdated(previousSettings);
+          await widget.onSettingsUpdated(previousSettings);
         }
         if (seasonalEventCountriesOverride != null) {
           await previousSettings.saveToCache();
-          if (mounted) widget.onSettingsUpdated(previousSettings);
+          if (mounted) await widget.onSettingsUpdated(previousSettings);
         }
         _showSnack(
           _extractFriendlyError(
@@ -543,11 +560,11 @@ class _SettingsPageState extends State<SettingsPage> {
           _enableTodoList = prevTodo;
           _enablePayroll = prevPayroll;
         });
-        widget.onSettingsUpdated(previousSettings);
+        await widget.onSettingsUpdated(previousSettings);
       }
       if (seasonalEventCountriesOverride != null) {
         await previousSettings.saveToCache();
-        if (mounted) widget.onSettingsUpdated(previousSettings);
+        if (mounted) await widget.onSettingsUpdated(previousSettings);
       }
       _showSnack(
         _isJa ? 'サーバーに接続できませんでした: $e' : 'Could not reach server: $e',
@@ -575,6 +592,7 @@ class _SettingsPageState extends State<SettingsPage> {
           enablePayroll: _enablePayroll,
           enableNotifications: _enableNotification,
           showBirthdayAge: _showBirthdayAge,
+          seasonalEventCountries: _seasonalEventCountries,
           setupComplete: true,
         ),
         isJa: _isJa,
@@ -588,7 +606,7 @@ class _SettingsPageState extends State<SettingsPage> {
         _savedEmail = updated.email;
         _showBirthdayAge = updated.showBirthdayAge;
       });
-      widget.onSettingsUpdated(updated);
+      await widget.onSettingsUpdated(updated);
       _showSnack(_isJa ? 'アカウント情報を更新しました。' : 'Account info updated.');
     }
   }
@@ -687,7 +705,8 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   Future<void> _selectSeasonalEventCountries() async {
-      var selected = List<String>.from(_seasonalEventCountries);
+      if (_isSavingSeasonalCountries) return;
+      var selected = List<String>.from(_displaySeasonalEventCountries);
       final result = await showCupertinoModalPopup<List<String>>(
         context: context,
         builder: (sheetContext) => StatefulBuilder(
@@ -717,18 +736,27 @@ class _SettingsPageState extends State<SettingsPage> {
             ],
             cancelButton: CupertinoActionSheetAction(
               isDefaultAction: true,
-              onPressed: () => Navigator.pop(sheetContext, selected),
+              onPressed: () =>
+                  Navigator.pop(sheetContext, List<String>.from(selected)),
               child: Text(_isJa ? '完了' : 'Done'),
             ),
           ),
         ),
       );
       if (result == null || !mounted) return;
-      final previous = List<String>.from(_seasonalEventCountries);
-      setState(() => _seasonalEventCountries = result);
-      if (!await _autoSaveSettings(seasonalEventCountriesOverride: result) &&
-          mounted) {
-        setState(() => _seasonalEventCountries = previous);
+      final previous = _seasonalEventCountries == null
+          ? null
+          : List<String>.from(_seasonalEventCountries!);
+      setState(() {
+        _isSavingSeasonalCountries = true;
+      });
+      try {
+        if (!await _autoSaveSettings(seasonalEventCountriesOverride: result) &&
+            mounted) {
+          setState(() => _seasonalEventCountries = previous);
+        }
+      } finally {
+        if (mounted) setState(() => _isSavingSeasonalCountries = false);
       }
     }
   Future<void> _confirmBirthday() async {
@@ -1783,12 +1811,13 @@ class _SettingsPageState extends State<SettingsPage> {
                     ListTile(
                       leading: Icon(CupertinoIcons.time, color: appleRed),
                       title: Text(_isJa ? 'タイムゾーン' : 'Timezone'),
-                      trailing: _selectorValue(_timezone),
+                      trailing: _selectorValue(_timezoneLabel(_timezone)),
                       onTap: () async {
                         final selected = await _selectString(
                           _isJa ? 'タイムゾーン' : 'Timezone',
                           _timezones,
                           _timezone,
+                          _isJa ? _japaneseTimezoneLabels : null,
                         );
                         if (selected != null) unawaited(_selectTimezone(selected));
                       },
@@ -1800,15 +1829,27 @@ class _SettingsPageState extends State<SettingsPage> {
                       subtitle: Text(
                         _isJa ? '表示する国を選択' : 'Choose countries to display',
                       ),
-                      trailing: _selectorValue(
-                        _seasonalEventCountries.isEmpty
-                            ? (_isJa ? '未選択' : 'None')
-                            : _seasonalEventCountries
-                                .map((country) =>
-                                    SeasonalEventsService.countryLabel(country, _language))
-                                .join(', '),
-                      ),
-                      onTap: _selectSeasonalEventCountries,
+                      trailing: _isSavingSeasonalCountries
+                          ? const SizedBox(
+                              key: ValueKey('seasonal-countries-loading'),
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : _selectorValue(
+                              _displaySeasonalEventCountries.isEmpty
+                                  ? (_isJa ? '未選択' : 'None')
+                                  : _displaySeasonalEventCountries
+                                      .map((country) =>
+                                          SeasonalEventsService.countryLabel(
+                                            country,
+                                            _language,
+                                          ))
+                                      .join(', '),
+                            ),
+                      onTap: _isSavingSeasonalCountries
+                          ? null
+                          : _selectSeasonalEventCountries,
                     ),
                     if (_enablePayroll) ...[
                       Divider(height: 1, indent: 54, color: appleHairline),

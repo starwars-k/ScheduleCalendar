@@ -9,6 +9,7 @@ import static org.mockito.Mockito.verify;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.Map;
+import java.util.List;
 import java.util.Set;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -108,5 +109,24 @@ class AuthControllerTest {
         assertFalse(json.contains("TodoItem"));
         assertFalse(json.contains("Job"));
         assertFalse(json.contains("BonusPay"));
+    }
+
+    @Test
+    void registerPersistsExplicitSeasonalCountries() {
+        User user = new User("person", "internal-password-hash");
+        user.setId(7L);
+        when(authService.register("person", "person@example.com", "password", "en"))
+                .thenReturn(user);
+        when(authService.saveSeasonalEventCountries(user, "JP,US")).thenReturn(user);
+        when(authService.generateToken(7L)).thenReturn("signed-token");
+
+        ResponseEntity<?> response = authController.register(Map.of(
+                "username", "person",
+                "email", "person@example.com",
+                "password", "password",
+                "seasonalEventCountries", List.of("JP", "US")));
+
+        assertEquals(HttpStatus.CREATED, response.getStatusCode());
+        verify(authService).saveSeasonalEventCountries(user, "JP,US");
     }
 }
