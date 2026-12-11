@@ -106,6 +106,9 @@ public class DailyEvent {
             joinColumns = @JoinColumn(name = "event_id"))
     @Column(name = "minutes_before", nullable = false)
     private List<Integer> notificationTimes = new ArrayList<>();
+
+    @Column(name = "notified_at")
+    private LocalDateTime notifiedAt;
   
     public DailyEvent(){}
     
@@ -245,4 +248,7 @@ public class DailyEvent {
                 ? new ArrayList<>()
                 : new ArrayList<>(notificationTimes);
     }
+
+    public LocalDateTime getNotifiedAt() { return notifiedAt; }
+    public void setNotifiedAt(LocalDateTime notifiedAt) { this.notifiedAt = notifiedAt; }
 }

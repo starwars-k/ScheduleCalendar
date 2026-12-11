@@ -4,6 +4,8 @@
 
 ## Recently Completed
 
+- **Implement iOS PWA Web Push notifications** ([Issue #140](https://github.com/starwars-k/ScheduleCalendar/issues/140)) — added service-worker subscriptions, VAPID push delivery, and scheduled event reminders; backend targeted tests pass and Flutter checks remain unverified because the SDK is unavailable.
+
 - **Add five app color themes** ([Issue #138](https://github.com/starwars-k/ScheduleCalendar/issues/138)) — added Blue, Indigo, Coral, Lavender, and Amber to the theme palette and localized Settings selector while preserving the existing app icon choices and local persistence.
 
 - **Remove legacy Owner Settings condition and AI rule builder** ([Issue #125](https://github.com/starwars-k/ScheduleCalendar/issues/125)) — cleaned up remaining legacy references, updated test field assertions for monthly and yearly payroll targets, and configured test H2 datasource so all 57 backend tests pass.

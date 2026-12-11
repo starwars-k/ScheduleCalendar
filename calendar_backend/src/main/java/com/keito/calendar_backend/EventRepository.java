@@ -6,7 +6,6 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 //import org.springframework.stereotype.Repository;
-import java.util.logging.LogManager;
 
 //@Repository
 public interface EventRepository extends JpaRepository<DailyEvent, Long> {
@@ -23,6 +22,8 @@ public interface EventRepository extends JpaRepository<DailyEvent, Long> {
 
     List<DailyEvent> findBySeriesIdAndUserId(String seriesId, Long userId);
     List<DailyEvent> findByJobIdAndUserId(Long jobId, Long userId);
+
+    List<DailyEvent> findByIsNotificationEnabledTrueAndNotifiedAtIsNullAndStartTimeIsNotNull();
 
     @Transactional 
     void deleteByUserIdAndSeriesIdIsNullAndDescriptionIn(Long userId, List<String> descriptions);

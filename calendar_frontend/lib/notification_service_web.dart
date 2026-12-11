@@ -43,8 +43,8 @@ Future<Map<String, String>?> subscribeToWebPush(String vapidPublicKey) async {
   final auth = subscription.getKey('auth');
   if (keys == null || auth == null) return null;
   return {
-    'endpoint': subscription.endpoint,
-    'p256dh': base64UrlEncode(keys),
-    'auth': base64UrlEncode(auth),
+    'endpoint': subscription.endpoint ?? '',
+    'p256dh': base64UrlEncode(Uint8List.view(keys)),
+    'auth': base64UrlEncode(Uint8List.view(auth)),
   };
 }

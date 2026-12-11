@@ -780,6 +780,18 @@ public class EventController {
         }
 
         DailyEvent existing = existingOpt.get();
+        boolean notificationScheduleChanged =
+                !java.util.Objects.equals(existing.getStartTime(), updatedEvent.getStartTime())
+                || !java.util.Objects.equals(existing.getEndTime(), updatedEvent.getEndTime())
+                || existing.getIsNotificationEnabled()
+                    != Boolean.TRUE.equals(updatedEvent.getIsNotificationEnabled())
+                || !java.util.Objects.equals(
+                        existing.getNotificationMinutesBefore(),
+                        updatedEvent.getNotificationMinutesBefore())
+                || !existing.getNotificationTimes().equals(updatedEvent.getNotificationTimes());
+        if (notificationScheduleChanged) {
+            existing.setNotifiedAt(null);
+        }
         ZoneId userDefaultZone = resolveZoneId(user.getTimezone(), ZoneOffset.UTC);
         ZoneId baseZone = resolveZoneId(updatedEvent.getEventTimezone(), userDefaultZone);
         ZoneId startZone = resolveZoneId(updatedEvent.getStartTimezone(), baseZone);
