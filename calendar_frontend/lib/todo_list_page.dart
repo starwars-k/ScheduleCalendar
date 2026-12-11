@@ -416,10 +416,20 @@ class _TodoListPageState extends State<TodoListPage> {
         if (titleComparison != 0) return titleComparison;
       }
       if (_sortBy == 'Due Date') {
-        if (a.setDue != b.setDue) return a.setDue ? -1 : 1;
-        if (a.setDue) {
-          final aDate = DateTime(a.dueDate.year, a.dueDate.month, a.dueDate.day);
-          final bDate = DateTime(b.dueDate.year, b.dueDate.month, b.dueDate.day);
+        final now = DateUtils.dateOnly(DateTime.now());
+        final tomorrow = now.add(const Duration(days: 1));
+        int priority(TodoItem todo) {
+          if (!todo.setDue) return 3;
+          final day = DateUtils.dateOnly(todo.dueDate);
+          if (day == now) return 0;
+          if (day == tomorrow) return 1;
+          return 2;
+        }
+        final priorityComparison = priority(a).compareTo(priority(b));
+        if (priorityComparison != 0) return priorityComparison;
+        if (a.setDue && b.setDue) {
+          final aDate = DateUtils.dateOnly(a.dueDate);
+          final bDate = DateUtils.dateOnly(b.dueDate);
           final dateComparison = aDate.compareTo(bDate);
           if (dateComparison != 0) return dateComparison;
         }
@@ -938,6 +948,10 @@ class _TodoListPageState extends State<TodoListPage> {
             if (TrialModeService().isTrialMode) {
               if (isEditing) {
                 TrialModeService().updateTodo(todoItem);
+                final index = _todos.indexWhere((todo) => todo.id == todoItem.id);
+                if (index != -1) {
+                  setState(() => _todos[index] = todoItem);
+                }
               } else {
                 TrialModeService().addTodo(todoItem);
               }
@@ -963,6 +977,12 @@ class _TodoListPageState extends State<TodoListPage> {
                       body: jsonEncode(payload),
                     );
               if (response.statusCode == 200 || response.statusCode == 201) {
+                if (isEditing) {
+                  final index = _todos.indexWhere((todo) => todo.id == todoItem.id);
+                  if (index != -1) {
+                    setState(() => _todos[index] = todoItem);
+                  }
+                }
                 if (ctx.mounted) Navigator.pop(ctx);
                 await _fetchTodos();
                 await widget.onTodoChanged();
@@ -1577,6 +1597,8 @@ class _TodoListPageState extends State<TodoListPage> {
     String dueDateGroup(TodoItem todo) {
       if (!todo.setDue) return 'none';
       final day = DateUtils.dateOnly(todo.dueDate);
+      if (day == today) return 'today';
+      if (day == tomorrow) return 'tomorrow';
       return '${day.year}-${day.month}-${day.day}';
     }
 

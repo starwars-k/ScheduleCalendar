@@ -52,7 +52,9 @@ class TodoItem {
       priority: json['priority']?.toString().toUpperCase() ?? 'MEDIUM',
       isFavorite: json['isFavorite'] == true,
       isComplete: (json['isComplete'] ?? json['complete']) == true,
-      setDue: json.containsKey('dueDate')
+      setDue: json['setDue'] is bool
+          ? json['setDue'] as bool
+          : json.containsKey('dueDate')
           ? json['dueDate'] != null &&
               json['dueDate'].toString().isNotEmpty
           : json.containsKey('dueDateTimeUtc')

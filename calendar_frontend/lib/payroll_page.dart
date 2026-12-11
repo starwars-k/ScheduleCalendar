@@ -1659,21 +1659,6 @@ class PayrollPageState extends State<PayrollPage> {
         ),
         Divider(height: 1, color: _appleHairline),
       ],
-      if (unpaidShifts.isNotEmpty) ...[
-        tableRow(
-          _isJapanese ? '無給の予定' : 'Unpaid Job',
-          _formatMoney(0),
-          hoursLabel(
-            unpaidShifts.fold(
-              0.0,
-              (total, event) => total + calculateWorkShiftHours(event),
-            ),
-          ),
-          _formatMoney(0),
-          _formatMoney(0),
-        ),
-        Divider(height: 1, color: _appleHairline),
-      ],
       tableRow(
         _isJapanese ? '合計' : 'Total',
         '-',
@@ -1957,84 +1942,6 @@ class PayrollPageState extends State<PayrollPage> {
             },
           ),
           const SizedBox(height: 12),
-          Text(
-            _isJapanese ? '税金設定' : 'Tax',
-            style: TextStyle(
-              color: _appleSecondaryLabel,
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          const SizedBox(height: 6),
-          Container(
-            decoration: BoxDecoration(
-              color: _palette.surface,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            padding: const EdgeInsets.all(12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  _isJapanese
-                      ? '税金: ${_taxEnabled ? '有効' : '無効'}'
-                      : 'Tax: ${_taxEnabled ? 'Enabled' : 'Disabled'}',
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  _isJapanese
-                      ? '税率: $_taxRatePercent%'
-                      : 'Tax Rate: $_taxRatePercent%',
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  _isJapanese
-                      ? '固定月控除: $_fixedMonthlyDeduction'
-                      : 'Fixed Monthly Deduction: $_fixedMonthlyDeduction',
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 20),
-          Text(
-            _isJapanese ? '目標給与' : 'Target',
-            style: TextStyle(
-              color: _appleSecondaryLabel,
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          const SizedBox(height: 6),
-          Container(
-            decoration: BoxDecoration(
-              color: _palette.surface,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            padding: const EdgeInsets.all(12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  _isJapanese
-                      ? '目標期間: $_periodType'
-                      : 'Target Period: $_periodType',
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  _isJapanese
-                      ? '月間目標額: $_monthlyPayrollTarget'
-                      : 'Monthly Target: $_monthlyPayrollTarget',
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  _isJapanese
-                      ? '年間目標額: $_yearlyPayrollTarget'
-                      : 'Yearly Target: $_yearlyPayrollTarget',
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 12),
           _buildCircleSummary(),
           _buildPayrollTable(),
           const SizedBox(height: 20),
@@ -2094,6 +2001,46 @@ class PayrollPageState extends State<PayrollPage> {
               _buildJobCard(_jobs[index]),
               if (index < _jobs.length - 1) const SizedBox(height: 8),
             ],
+          const SizedBox(height: 20),
+          Text(
+            _isJapanese ? '税金設定' : 'Tax',
+            style: TextStyle(
+              color: _appleSecondaryLabel,
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              letterSpacing: 0.5,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Container(
+            decoration: BoxDecoration(
+              color: _palette.surface,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  _isJapanese
+                      ? '税金: ${_taxEnabled ? '有効' : '無効'}'
+                      : 'Tax: ${_taxEnabled ? 'Enabled' : 'Disabled'}',
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  _isJapanese
+                      ? '税率: $_taxRatePercent%'
+                      : 'Tax Rate: $_taxRatePercent%',
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  _isJapanese
+                      ? '固定月控除: $_fixedMonthlyDeduction'
+                      : 'Fixed Monthly Deduction: $_fixedMonthlyDeduction',
+                ),
+              ],
+            ),
+          ),
           const SizedBox(height: 20),
           Row(
             children: [

@@ -1268,7 +1268,39 @@ class _JobSettingPageState extends State<JobSettingPage> {
                                             decimal: true,
                                           ),
                                     ),
-                                    const SizedBox(height: 10),
+                                    const SizedBox(height: 8),
+                                    Align(
+                                      alignment: Alignment.centerRight,
+                                      child: CupertinoButton(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 12,
+                                        ),
+                                        onPressed: _isSavingTax
+                                            ? null
+                                            : _saveTaxSettings,
+                                        child: _isSavingTax
+                                            ? const CupertinoActivityIndicator()
+                                            : Text(
+                                                _ja ? '保存' : 'Save',
+                                                style: TextStyle(color: _red),
+                                              ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 20),
+                            _sectionTitle(
+                              _ja ? '目標' : 'Target',
+                              '',
+                              () {},
+                            ),
+                            _card(
+                              Padding(
+                                padding: const EdgeInsets.all(16),
+                                child: Column(
+                                  children: [
                                     _input(
                                       _monthlyTargetController,
                                       _ja
@@ -1283,7 +1315,9 @@ class _JobSettingPageState extends State<JobSettingPage> {
                                     const SizedBox(height: 10),
                                     _input(
                                       _yearlyTargetController,
-                                      _ja ? '年間給与目標額' : 'Yearly Payroll Target',
+                                      _ja
+                                          ? '年間給与目標額'
+                                          : 'Yearly Payroll Target',
                                       prefix: _symbol,
                                       keyboardType:
                                           const TextInputType.numberWithOptions(
