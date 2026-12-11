@@ -514,8 +514,9 @@ void main() {
     expect(salaryInput.enabled, isTrue);
     expect(
       find.byKey(const ValueKey('event-detail-paid-job-switch')),
-      findsOneWidget,
+      findsNothing,
     );
+    expect(find.text('Paid Job'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await _closeEventDetails(tester);
   });
@@ -576,7 +577,7 @@ void main() {
     await _closeEventDetails(tester);
   });
 
-  testWidgets('turning off paid job disables salary and saves the flag', (
+  testWidgets('paid job is read-only on the detail page and uses calendar color', (
     tester,
   ) async {
     final requests = <http.Request>[];
@@ -594,29 +595,43 @@ void main() {
       repeatType: 'None',
       isAllDay: false,
       isRepeating: false,
+      isPaidJob: false,
       shiftSalary: 420.5,
     );
 
     await _openEventDetails(tester, event, httpClient: client);
     await tester.scrollUntilVisible(find.text('Job Summary'), 300);
-    await tester.tap(
+
+    expect(
       find.byKey(const ValueKey('event-detail-paid-job-switch')),
+      findsNothing,
     );
-    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('event-detail-paid-job-status')),
+        matching: find.text('Unpaid Job'),
+      ),
+      findsOneWidget,
+    );
+    final badge = tester.widget<Container>(
+      find.byKey(const ValueKey('event-detail-paid-job-status')),
+    );
+    expect(
+      (badge.decoration as BoxDecoration).color,
+      resolveEventTypeColor('Job', Colors.black).withValues(alpha: 0.2),
+    );
 
     final salaryInput = tester.widget<CupertinoTextField>(
       find.byKey(const ValueKey('event-detail-shift-salary')),
     );
     expect(salaryInput.enabled, isFalse);
-    expect(requests, hasLength(1));
-    final payload = jsonDecode(requests.single.body) as Map<String, dynamic>;
-    expect(payload['isPaidJob'], isFalse);
-    expect(payload['shiftSalary'], 420.5);
+    expect(requests, isEmpty);
     expect(tester.takeException(), isNull);
 
     await _closeEventDetails(tester);
     client.close();
   });
+
 
   test(
     'loads and generates localized definitions from the seasonal asset',

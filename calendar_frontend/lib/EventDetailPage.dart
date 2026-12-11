@@ -57,7 +57,7 @@ class _EventDetailPageState extends State<EventDetailPage> {
   late String _eventTitle;
   late String _eventDescription;
   late int? _jobId;
-  late bool _isPaidJob;
+  bool get _isPaidJob => widget.event.isPaidJob;
   double? _customTotalPay;
   late TextEditingController _shiftSalaryController;
   late bool _isNotificationEnabled;
@@ -111,24 +111,8 @@ class _EventDetailPageState extends State<EventDetailPage> {
     return headers;
   }
 
-  Color _getEventColor(String type) {
-    switch (type) {
-      case 'Task':
-        return _palette.primary;
-      case 'Job':
-        return Color.lerp(_palette.primary, const Color(0xFF16A34A), 0.55)!;
-      case 'Class':
-        return Color.lerp(_palette.primary, const Color(0xFFEA580C), 0.55)!;
-      case 'Birthday':
-        return Color.lerp(_palette.primary, const Color(0xFFDB2777), 0.55)!;
-      case 'Personal':
-        return Color.lerp(_palette.primary, const Color(0xFF9333EA), 0.55)!;
-      case 'Seasonal':
-        return Colors.white;
-      default:
-        return _palette.secondaryText;
-    }
-  }
+  Color _getEventColor(String type) =>
+      resolveEventTypeColor(type, _palette.text);
 
   String _eventTypeLabel(String type) {
     if (!widget.isJapanese) return type;
@@ -165,7 +149,6 @@ class _EventDetailPageState extends State<EventDetailPage> {
     _eventTitle = widget.event.title;
     _eventDescription = widget.event.description;
     _jobId = widget.event.jobId;
-    _isPaidJob = widget.event.isPaidJob;
     final eventId = widget.event.id;
     if (eventId != null) {
       unawaited(
@@ -651,14 +634,6 @@ class _EventDetailPageState extends State<EventDetailPage> {
       ? '交通費 ${_formatMoney(transport)} • 手当 ${_formatMoney(allowance)}'
       : 'Transport ${_formatMoney(transport)} • Allowance ${_formatMoney(allowance)}';
 
-  Future<void> _setPaidJob(bool isPaid) async {
-    final previous = _isPaidJob;
-    setState(() => _isPaidJob = isPaid);
-    if (!await _updateEventOnServer() && mounted) {
-      setState(() => _isPaidJob = previous);
-    }
-  }
-
   Future<void> _saveShiftSalary() async {
     if (!_isPaidJob) return;
     final rawSalary = _shiftSalaryController.text.trim();
@@ -767,11 +742,28 @@ class _EventDetailPageState extends State<EventDetailPage> {
                     style: TextStyle(color: _palette.text),
                   ),
                 ),
-                CupertinoSwitch(
-                  key: const ValueKey('event-detail-paid-job-switch'),
-                  value: _isPaidJob,
-                  activeTrackColor: _appleRed,
-                  onChanged: _setPaidJob,
+                Container(
+                  key: const ValueKey('event-detail-paid-job-status'),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: _getEventColor('Job').withValues(alpha: 0.2),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    _isPaidJob
+                        ? (widget.isJapanese ? '給与計算対象' : 'Paid Job')
+                        : (widget.isJapanese ? '給与計算対象外' : 'Unpaid Job'),
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: _isPaidJob
+                          ? _palette.text
+                          : _appleSecondaryLabel,
+                    ),
+                  ),
                 ),
               ],
             ),

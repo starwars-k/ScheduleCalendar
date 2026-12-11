@@ -37,6 +37,27 @@ const String kBackendBaseUrl = String.fromEnvironment(
 );
 final ValueNotifier<bool> globalLoading = ValueNotifier<bool>(false);
 
+Color resolveEventTypeColor(String type, Color fallback) {
+  switch (type) {
+    case 'Task':
+      return Colors.blueAccent;
+    case 'Job':
+      return Colors.greenAccent;
+    case 'Class':
+      return Colors.orangeAccent;
+    case 'Birthday':
+      return Colors.pinkAccent;
+    case 'Personal':
+      return Colors.purpleAccent;
+    case 'Holiday':
+      return Colors.grey;
+    case 'Seasonal':
+      return Colors.white;
+    default:
+      return fallback;
+  }
+}
+
 DateTime resolveEffectivePayday(int year, int month, int paydayDay) {
   final lastDay = DateTime(year, month + 1, 0).day;
   final day = paydayDay.clamp(1, lastDay).toInt();
@@ -1263,26 +1284,8 @@ class _CalendarPageState extends State<CalendarPage> {
         .toSet();
   }
 
-  Color _getEventColor(String type) {
-    switch (type) {
-      case 'Task':
-        return Colors.blueAccent;
-      case 'Job':
-        return Colors.greenAccent;
-      case 'Class':
-        return Colors.orangeAccent;
-      case 'Birthday':
-        return Colors.pinkAccent;
-      case 'Personal':
-        return Colors.purpleAccent;
-      case 'Holiday':
-        return Colors.grey;
-      case 'Seasonal':
-        return Colors.white;
-      default:
-        return AppThemePalette.of(context).text;
-    }
-  }
+  Color _getEventColor(String type) =>
+      resolveEventTypeColor(type, AppThemePalette.of(context).text);
 
   String _eventTypeLabel(String type, bool isJapanese) {
     if (!isJapanese) return type;
@@ -4532,6 +4535,38 @@ class _CalendarPageState extends State<CalendarPage> {
                                             ),
                                           ],
                                         ),
+                                      ),
+                                    ),
+                                    Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 16,
+                                        vertical: 8,
+                                      ),
+                                      child: Row(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.spaceBetween,
+                                        children: [
+                                          Text(
+                                            isJapanese
+                                                ? '給与計算対象'
+                                                : 'Paid job',
+                                            style: TextStyle(
+                                              fontSize: 15,
+                                              color: themeColors.text,
+                                            ),
+                                          ),
+                                          CupertinoSwitch(
+                                            key: const ValueKey(
+                                              'edit-paid-job-switch',
+                                            ),
+                                            value: _isPaidJob,
+                                            onChanged: (val) {
+                                              setDialogState(
+                                                () => _isPaidJob = val,
+                                              );
+                                            },
+                                          ),
+                                        ],
                                       ),
                                     ),
                                   ]),
