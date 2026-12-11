@@ -1572,6 +1572,7 @@ class _TodoListPageState extends State<TodoListPage> {
     final visibleTodos = _filteredTodos;
     final groupByDueDate = _filter == 'Active' && _sortBy == 'Due Date';
     final today = DateUtils.dateOnly(DateTime.now());
+    final tomorrow = today.add(Duration(days: 1));
 
     String dueDateGroup(TodoItem todo) {
       if (!todo.setDue) return 'none';
@@ -1580,12 +1581,19 @@ class _TodoListPageState extends State<TodoListPage> {
     }
 
     String dueDateGroupLabel(TodoItem todo) {
-      if (!todo.setDue) return todoNoDueDateSectionLabel(isJapanese: widget.isJapanese);
-      return todoDueDateSectionLabel(
-        todo.dueDate,
-        isJapanese: widget.isJapanese,
-        today: today,
-      );
+      if (!todo.setDue) {
+        return widget.isJapanese ? '期限なし' : 'No Due Date';
+      }
+      final day = DateUtils.dateOnly(todo.dueDate);
+      if (day == today) {
+        return widget.isJapanese ? '今日が期限' : 'Due Today';
+      }
+      if (day == tomorrow) {
+        return widget.isJapanese ? '明日が期限' : 'Due Tomorrow';
+      }
+      return widget.isJapanese
+          ? '${day.month}月${day.day}日期限'
+          : 'Due ${day.month}/${day.day}';
     }
 
     String filterLabel(String key) {

@@ -1955,7 +1955,7 @@ class _SettingsPageState extends State<SettingsPage> {
                                 title: Text(_isJa ? '税金' : 'Tax'),
                                 trailing: CupertinoSwitch(
                                   activeTrackColor: appleRed,
-                                  value: widget.currentSettings.taxEnabled,
+                                  value: widget.initialSettings.taxEnabled,
                                   onChanged: null,
                                 ),
                               ),
@@ -1963,7 +1963,7 @@ class _SettingsPageState extends State<SettingsPage> {
                               ListTile(
                                 title: Text(_isJa ? '税率' : 'Tax Rate'),
                                 trailing: Text(
-                                  '${widget.currentSettings.taxRatePercent}%'),
+                                  '${widget.initialSettings.taxRatePercent}%'),
                               ),
                               Divider(height: 1, indent: 16, color: appleHairline),
                               ListTile(
@@ -1971,7 +1971,7 @@ class _SettingsPageState extends State<SettingsPage> {
                                   _isJa ? '固定月控除' : 'Fixed Monthly Deduction',
                                 ),
                                 trailing: Text(
-                                  '${widget.currentSettings.fixedMonthlyDeduction}',
+                                  '${widget.initialSettings.fixedMonthlyDeduction}',
                                 ),
                               ),
                             ],
@@ -1994,7 +1994,7 @@ class _SettingsPageState extends State<SettingsPage> {
                                   _isJa ? '目標期間' : 'Target Period',
                                 ),
                                 trailing: Text(
-                                  widget.currentSettings.payrollTargetPeriod,
+                                  widget.initialSettings.payrollTargetPeriod,
                                 ),
                               ),
                               Divider(height: 1, indent: 16, color: appleHairline),
@@ -2003,7 +2003,7 @@ class _SettingsPageState extends State<SettingsPage> {
                                   _isJa ? '月間目標額' : 'Monthly Target',
                                 ),
                                 trailing: Text(
-                                  '${widget.currentSettings.monthlyPayrollTarget}',
+                                  '${widget.initialSettings.monthlyPayrollTarget}',
                                 ),
                               ),
                               Divider(height: 1, indent: 16, color: appleHairline),
@@ -2012,7 +2012,7 @@ class _SettingsPageState extends State<SettingsPage> {
                                   _isJa ? '年間目標額' : 'Yearly Target',
                                 ),
                                 trailing: Text(
-                                  '${widget.currentSettings.yearlyPayrollTarget}',
+                                  '${widget.initialSettings.yearlyPayrollTarget}',
                                 ),
                               ),
                             ],
