@@ -52,4 +52,9 @@ jobs:
             echo "Refusing to merge a draft pull request." >&2
             exit 1
           fi
+          has_label="$(gh pr view "$PR_URL" --json labels --jq '[.labels[].name] | any(. == "bug" or . == "copilot-auto-update")')"
+          if [[ "$has_label" != "true" ]]; then
+            echo "Skipping auto-merge: pull request lacks the 'bug' or 'copilot-auto-update' label."
+            exit 0
+          fi
           gh pr merge "$PR_URL" --squash --delete-branch
