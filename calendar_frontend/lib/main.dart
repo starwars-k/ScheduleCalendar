@@ -110,6 +110,12 @@ double resolveShiftTotalPay({
   return hourlyRate * durationHours;
 }
 
+bool isNoDueDateTodoEvent(DailyEvent event) =>
+    event.isTodo && event.startTime == null && event.endTime == null;
+
+String calendarEventTypeVisibilityPreferenceKey(String eventType) =>
+    'calendar_event_type_visible_$eventType';
+
 double estimateEventTotalPay(
   DailyEvent event,
   PayrollJob? job, {
@@ -1046,12 +1052,14 @@ class _CalendarPageState extends State<CalendarPage> {
   bool _endOn = false;
   bool _isTodo = false;
   bool _setDueTime = false;
+  bool _noDueDateTodo = false;
   bool _isComplete = false;
   bool _isNotificationEnabled = false;
   int _notificationMinutesBefore = 15;
   List<int> _notificationTimes = [15];
   Timer? _notificationTimer;
   final Set<String> _sentNotificationKeys = {};
+  final Map<String, bool> _eventTypeVisibility = {};
   int _currentTabIndex = 0;
   late UserAppSettings _activeSettings;
   DateTime _repeatEndDate = DateTime.now().add(const Duration(days: 1));
@@ -1109,6 +1117,9 @@ class _CalendarPageState extends State<CalendarPage> {
 
   List<DailyEvent> get _selectedEvents {
     final list = _events.where((event) {
+      if (_isNoDueDateTodo(event) || !_isEventTypeVisible(event)) {
+        return false;
+      }
       if (event.isTodo) {
         return isSameDay(event.displayEndTime, _selectedDay);
       }
@@ -1321,6 +1332,7 @@ class _CalendarPageState extends State<CalendarPage> {
     _activeSettings = widget.appSettings;
     _startTimezone = _defaultUserTimezone();
     _endTimezone = _defaultUserTimezone();
+    unawaited(_loadEventTypeVisibility());
     WidgetsBinding.instance.addPostFrameCallback((_) {
       unawaited(_showStartupDialogs());
     });
@@ -1330,6 +1342,87 @@ class _CalendarPageState extends State<CalendarPage> {
     _dayTimelineTimer = Timer.periodic(const Duration(minutes: 1), (_) {
       if (mounted && _isDayView) setState(() {});
     });
+  }
+
+  Future<void> _loadEventTypeVisibility() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    setState(() {
+      for (final type in _searchEventTypes) {
+        _eventTypeVisibility[type] =
+            prefs.getBool('calendar_event_type_visible_$type') ?? true;
+      }
+    });
+  }
+
+  bool _isEventTypeVisible(DailyEvent event) =>
+      _eventTypeVisibility[event.eventType] ?? true;
+
+  bool _isNoDueDateTodo(DailyEvent event) =>
+      isNoDueDateTodoEvent(event);
+
+  Future<void> _showEventTypeFilterSheet(BuildContext context) async {
+    final isJapanese = _activeSettings.language == 'ja';
+    await showCupertinoModalPopup<void>(
+      context: context,
+      builder: (sheetContext) {
+        return StatefulBuilder(
+          builder: (context, setSheetState) {
+            return CupertinoActionSheet(
+              title: Text(
+                isJapanese ? 'イベントタイプを表示' : 'Event Type Visibility',
+              ),
+              message: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: _searchEventTypes.map((type) {
+                  final enabled = _eventTypeVisibility[type] ?? true;
+                  return Row(
+                    children: [
+                      Container(
+                        width: 10,
+                        height: 10,
+                        decoration: BoxDecoration(
+                          color: _getEventColor(type),
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          _eventTypeLabel(type, isJapanese),
+                          style: const TextStyle(fontSize: 16),
+                        ),
+                      ),
+                      CupertinoSwitch(
+                        key: ValueKey('event-type-filter-$type'),
+                        value: enabled,
+                        onChanged: (value) async {
+                          setSheetState(() {
+                            _eventTypeVisibility[type] = value;
+                          });
+                          setState(() {});
+                          final prefs =
+                              await SharedPreferences.getInstance();
+                          await prefs.setBool(
+                            'calendar_event_type_visible_$type',
+                            value,
+                          );
+                        },
+                      ),
+                    ],
+                  );
+                }).toList(),
+              ),
+              cancelButton: CupertinoActionSheetAction(
+                onPressed: () => Navigator.of(sheetContext).pop(),
+                isDefaultAction: true,
+                child: Text(isJapanese ? '完了' : 'Done'),
+              ),
+            );
+          },
+        );
+      },
+    );
   }
 
   Future<void> _showStartupDialogs() async {
@@ -2054,6 +2147,10 @@ class _CalendarPageState extends State<CalendarPage> {
         ? (isEditing ? eventToEdit.isTodo : false)
         : false;
     _setDueTime = (_isTodo && isEditing) ? !eventToEdit.isAllDay : false;
+    _noDueDateTodo = _isTodo &&
+        isEditing &&
+        eventToEdit.startTime == null &&
+        eventToEdit.endTime == null;
     _isComplete = isEditing ? eventToEdit.isComplete : false;
     _isNotificationEnabled = isEditing
         ? eventToEdit.isNotificationEnabled
@@ -2977,6 +3074,7 @@ class _CalendarPageState extends State<CalendarPage> {
                                       onChanged: (_) => setDialogState(() {}),
                                     ),
                                   ),
+                                  if (!(_isTodo && _noDueDateTodo))
                                   Padding(
                                     padding: const EdgeInsets.symmetric(
                                       horizontal: 16,
@@ -3090,6 +3188,57 @@ class _CalendarPageState extends State<CalendarPage> {
 
                                 // Card 3: All-day, Starts, Ends / Due Date & Timezone
                                 buildGroupedCard([
+                                  if (_isTodo)
+                                    Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 16,
+                                        vertical: 8,
+                                      ),
+                                      child: CupertinoButton(
+                                        key: const ValueKey(
+                                          'todo-no-due-date',
+                                        ),
+                                        padding: EdgeInsets.zero,
+                                        minimumSize: const Size(0, 36),
+                                        onPressed: () {
+                                          setDialogState(() {
+                                            _noDueDateTodo = !_noDueDateTodo;
+                                            if (_noDueDateTodo) {
+                                              _setDueTime = false;
+                                              _isAllDay = true;
+                                            }
+                                          });
+                                        },
+                                        child: Row(
+                                          children: [
+                                            Icon(
+                                              _noDueDateTodo
+                                                  ? CupertinoIcons
+                                                        .checkmark_circle_fill
+                                                  : CupertinoIcons.circle,
+                                              size: 20,
+                                              color: _noDueDateTodo
+                                                  ? CupertinoColors.systemRed
+                                                        .resolveFrom(context)
+                                                  : CupertinoColors.secondaryLabel
+                                                        .resolveFrom(context),
+                                            ),
+                                            const SizedBox(width: 8),
+                                            Expanded(
+                                              child: Text(
+                                                isJapanese
+                                                    ? '期限なし'
+                                                    : 'No Due Date',
+                                                style: TextStyle(
+                                                  fontSize: 15,
+                                                  color: themeColors.text,
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
                                   Padding(
                                     padding: const EdgeInsets.symmetric(
                                       horizontal: 16,
@@ -5483,7 +5632,12 @@ class _CalendarPageState extends State<CalendarPage> {
           : title,
       'description': sanitizeInputText(_memoController.text),
       'startTime': _isTodo ? null : _formatToBackendIso(startTime),
-      'endTime': _formatToBackendIso(endTime),
+      'dueDate': _isTodo && _noDueDateTodo
+          ? null
+          : (_isTodo
+                ? _formatToBackendIso(endTime)
+                : null),
+      'endTime': _isTodo && _noDueDateTodo ? null : _formatToBackendIso(endTime),
       'eventType': _eventType,
       'isPaidJob': _eventType == 'Job' ? _isPaidJob : true,
       'jobId': _eventType == 'Job' ? _jobId : null,
@@ -5970,6 +6124,9 @@ class _CalendarPageState extends State<CalendarPage> {
             child: StatefulBuilder(
               builder: (context, menuSetState) {
                 final suggestions = _events.where((event) {
+                  if (!_isEventTypeVisible(event) || _isNoDueDateTodo(event)) {
+                    return false;
+                  }
                   if (localQuery.isEmpty) return false;
                   if (isSearchByName) {
                     return event.title.toLowerCase().startsWith(
@@ -6533,6 +6690,24 @@ class _CalendarPageState extends State<CalendarPage> {
                               ),
                             ),
                           ),
+                          if (activeTab == 'calendar')
+                            CupertinoButton(
+                              key: const ValueKey(
+                                'calendar-event-type-filter',
+                              ),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 4,
+                              ),
+                              minSize: 44,
+                              onPressed: () =>
+                                  _showEventTypeFilterSheet(context),
+                              child: Icon(
+                                Icons.filter_list,
+                                color: appleRed,
+                                size: 24,
+                              ),
+                            ),
                           const SizedBox(width: 4),
                           CupertinoButton(
                             padding: const EdgeInsets.symmetric(
@@ -6655,6 +6830,9 @@ class _CalendarPageState extends State<CalendarPage> {
             final dayStart = DateTime(day.year, day.month, day.day, 0, 0, 0);
             final dayEnd = DateTime(day.year, day.month, day.day, 23, 59, 59);
             return _events.where((event) {
+              if (_isNoDueDateTodo(event) || !_isEventTypeVisible(event)) {
+                return false;
+              }
               if (event.isTodo) return isSameDay(event.displayEndTime, day);
               return event.displayEffectiveTime.isBefore(dayEnd) &&
                   event.displayEndTime.isAfter(dayStart);
@@ -7032,6 +7210,60 @@ class _CalendarPageState extends State<CalendarPage> {
                         final Color eventColor = _getEventColor(
                           event.eventType,
                         );
+                        if (event.isTodo || event.isAllDay) {
+                          return Material(
+                            key: ValueKey(
+                              'compact-calendar-row-${event.id ?? index}',
+                            ),
+                            color: appleSurface,
+                            borderRadius: BorderRadius.circular(10),
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(10),
+                              onTap: () =>
+                                  unawaited(_openEventDetails(context, event)),
+                              child: SizedBox(
+                                height: 40,
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Icon(
+                                        Icons.event,
+                                        size: 17,
+                                        color: eventColor,
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Expanded(
+                                        child: Text(
+                                          event.title,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontSize: 15,
+                                            fontWeight: FontWeight.w600,
+                                            color: themeColors.text,
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Text(
+                                        event.isTodo
+                                            ? 'Todo'
+                                            : (isJapanese ? '終日' : 'All-Day'),
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          color: appleSecondaryLabel,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          );
+                        }
                         final bool isHighPriorityTodo =
                             event.isTodo &&
                             event.id != null &&

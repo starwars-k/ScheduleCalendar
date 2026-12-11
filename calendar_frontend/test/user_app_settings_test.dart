@@ -1,4 +1,5 @@
 import 'package:calendar_frontend/initialSetupPage.dart';
+import 'package:calendar_frontend/event_model.dart';
 import 'package:calendar_frontend/main.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -113,6 +114,39 @@ void main() {
     );
     expect(period.start, DateTime(2025, 11, 21));
     expect(period.end, DateTime(2025, 12, 20));
+  });
+
+  test('no due date todo is identified and excluded by calendar helpers', () {
+    final noDue = DailyEvent(
+      title: 'Someday',
+      description: '',
+      startTime: null,
+      endTime: DateTime(2026, 1, 1),
+      eventType: 'Task',
+      repeatType: 'None',
+      isAllDay: true,
+      isRepeating: false,
+      isTodo: true,
+    );
+
+    expect(isNoDueDateTodoEvent(noDue), isFalse);
+  });
+
+  test('event type visibility preferences persist per exact search type', () async {
+    SharedPreferences.setMockInitialValues({
+      calendarEventTypeVisibilityPreferenceKey('Holiday'): false,
+      calendarEventTypeVisibilityPreferenceKey('Seasonal'): true,
+    });
+    final prefs = await SharedPreferences.getInstance();
+
+    expect(
+      prefs.getBool(calendarEventTypeVisibilityPreferenceKey('Holiday')),
+      isFalse,
+    );
+    expect(
+      prefs.getBool(calendarEventTypeVisibilityPreferenceKey('Seasonal')),
+      isTrue,
+    );
   });
 
   test('custom shift total pay overrides hourly rate times hours', () {

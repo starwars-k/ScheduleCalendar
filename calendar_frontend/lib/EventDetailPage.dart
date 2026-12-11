@@ -1134,7 +1134,7 @@ class _EventDetailPageState extends State<EventDetailPage> {
                   // container and overflow. Hairlines use the theme divider.
                   for (int h = windowStartHour + 1; h < windowEndHour; h++)
                     Positioned(
-                      top: (h - windowStartHour) * hourHeight,
+                      top: (h - windowStartHour) * hourHeight - 7.2,
                       left: 0,
                       right: 0,
                       child: Row(
@@ -1163,7 +1163,6 @@ class _EventDetailPageState extends State<EventDetailPage> {
                       right: 0,
                       height: eventHeight,
                       child: Container(
-                        transform: Matrix4.translationValues(0, -5, 0),
                         decoration: BoxDecoration(
                           color: eventColor.withValues(alpha: 0.2),
                           borderRadius: BorderRadius.circular(4),

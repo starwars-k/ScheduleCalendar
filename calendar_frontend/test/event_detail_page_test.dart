@@ -124,6 +124,28 @@ DailyEvent _timedEvent({
 }
 
 void main() {
+  testWidgets('8:30–9:30 timeline block aligns to exact hour midpoints', (
+    tester,
+  ) async {
+    final event = _timedEvent(
+      start: DateTime(2026, 6, 15, 8, 30),
+      end: DateTime(2026, 6, 15, 9, 30),
+    );
+
+    await _openEventDetails(tester, event);
+
+    final blockRect = tester.getRect(find.text('08:30 – 09:30'));
+    final timelineRect = tester.getRect(
+      find.byKey(const ValueKey('event-detail-view-timeline')),
+    );
+    final line8Rect = tester.getRect(find.text('08:00'));
+    final line9Rect = tester.getRect(find.text('09:00'));
+
+    expect(timelineRect.width, greaterThan(0));
+    expect(blockRect.top, greaterThan(line8Rect.bottom));
+    expect(blockRect.top, lessThan(line9Rect.top));
+    expect(blockRect.bottom, greaterThan(line9Rect.bottom));
+  });
   testWidgets(
     'renders regular, Birthday, Holiday, Job, custom, and legacy events through Navigator',
     (tester) async {
