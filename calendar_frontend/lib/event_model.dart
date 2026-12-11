@@ -47,6 +47,7 @@ class DailyEvent {
   final List<ShiftAllowanceEntry> allowanceEntries;
   final double? shiftSalary;
   final bool isTodo;
+  final bool setDue;
   final int? linkedTodoId;
   final bool isComplete;
   final bool isNotificationEnabled;
@@ -85,6 +86,7 @@ class DailyEvent {
     List<ShiftAllowanceEntry> allowanceEntries = const [],
     this.shiftSalary,
     this.isTodo = false,
+    bool? setDue,
     this.linkedTodoId,
     this.isComplete = false,
     this.isNotificationEnabled = false,
@@ -95,7 +97,8 @@ class DailyEvent {
              ? [notificationMinutesBefore]
              : notificationTimes,
        ),
-       allowanceEntries = List.unmodifiable(allowanceEntries);
+       allowanceEntries = List.unmodifiable(allowanceEntries),
+       setDue = setDue ?? (!isTodo || endTime != null);
 
   static List<int> _parseNotificationTimes(dynamic value, dynamic legacyValue) {
     final legacyMinutes = legacyValue is num
@@ -180,6 +183,9 @@ class DailyEvent {
           ? (json['shiftSalary'] as num).toDouble()
           : double.tryParse(json['shiftSalary']?.toString() ?? ''),
       isTodo: isTodoFlag,
+      setDue: json['setDue'] is bool
+          ? json['setDue'] as bool
+          : (!isTodoFlag || json['endTime'] != null),
       linkedTodoId: json['linkedTodoId'] is int
           ? json['linkedTodoId']
           : int.tryParse(json['linkedTodoId']?.toString() ?? ''),
@@ -340,6 +346,7 @@ class DailyEvent {
         .toList(),
     'shiftSalary': shiftSalary,
     'isTodo': isTodo,
+    'setDue': setDue,
     'linkedTodoId': linkedTodoId,
     'isComplete': isComplete,
     'isNotificationEnabled': isNotificationEnabled,

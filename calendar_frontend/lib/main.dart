@@ -2208,7 +2208,7 @@ class _CalendarPageState extends State<CalendarPage> {
         ? (isEditing ? eventToEdit.isTodo : false)
         : false;
     _setDue = _isTodo && isEditing
-        ? !isNoDueDateTodoEvent(eventToEdit)
+        ? (eventToEdit.setDue && !isNoDueDateTodoEvent(eventToEdit))
         : false;
     _setDueTime = (_isTodo && isEditing)
         ? (_setDue && !eventToEdit.isAllDay)
@@ -5855,6 +5855,42 @@ class _CalendarPageState extends State<CalendarPage> {
         );
         if (response.statusCode == 200 || response.statusCode == 204) {
           if (mounted) {
+            if (_isTodo && !_setDue) {
+              _events.removeWhere((event) => event.id == id);
+            } else if (_isTodo && _setDue) {
+              final index = _events.indexWhere((event) => event.id == id);
+              if (index >= 0) {
+                final existing = _events[index];
+                _events[index] = DailyEvent(
+                  id: existing.id,
+                  title: existing.title,
+                  description: existing.description,
+                  startTime: null,
+                  endTime: endTime.toUtc(),
+                  eventType: existing.eventType,
+                  timezone: existing.timezone,
+                  startTimezone: existing.startTimezone,
+                  endTimezone: existing.endTimezone,
+                  isAllDay: !_setDueTime,
+                  isRepeating: false,
+                  repeatType: 'None',
+                  isPaidJob: existing.isPaidJob,
+                  jobId: existing.jobId,
+                  breakMinutes: existing.breakMinutes,
+                  deductionAmount: existing.deductionAmount,
+                  allowanceType: existing.allowanceType,
+                  allowanceAmount: existing.allowanceAmount,
+                  shiftSalary: existing.shiftSalary,
+                  isTodo: true,
+                  setDue: true,
+                  linkedTodoId: existing.linkedTodoId,
+                  isComplete: existing.isComplete,
+                  isNotificationEnabled: existing.isNotificationEnabled,
+                  notificationMinutesBefore: existing.notificationMinutesBefore,
+                  notificationTimes: existing.notificationTimes,
+                );
+              }
+            }
             await fetchEventsFromJava();
           }
           isSuccess = true;

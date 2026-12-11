@@ -637,7 +637,7 @@ public class EventController {
         ZoneId endZone = resolveZoneId(event.getEndTimezone(), startZone);
 
         if (Boolean.TRUE.equals(event.getIsTodo())) {
-            boolean hasDue = Boolean.TRUE.equals(event.getSetDue());
+            boolean hasDue = event.getSetDue() != null ? event.getSetDue() : (event.getEndTime() != null);
             LocalDateTime dueUtc = null;
             if (hasDue) {
                 LocalDateTime dueLocal = event.getEndTime() != null ? event.getEndTime() : LocalDateTime.now(endZone);
@@ -656,29 +656,29 @@ public class EventController {
             event.setSeriesId(null);
             event.setIsTodo(true);
 
-            if (!hasDue) {
-                event.setEndTime(null);
-                event.setIsAllDay(true);
-            }
-            DailyEvent savedEvent = eventRepository.save(event);
-
             TodoItem todo = new TodoItem();
             todo.setUserId(user.getId());
-            todo.setTitle(savedEvent.getTitle());
-            todo.setDescription(savedEvent.getDescription() != null ? savedEvent.getDescription() : "");
-            todo.setCategory(savedEvent.getEventType() != null ? savedEvent.getEventType() : "Task");
+            todo.setTitle(event.getTitle());
+            todo.setDescription(event.getDescription() != null ? event.getDescription() : "");
+            todo.setCategory(event.getEventType() != null ? event.getEventType() : "Task");
             todo.setPriority("MEDIUM");
             todo.setIsFavorite(false);
-            todo.setIsComplete(savedEvent.getIsComplete());
+            todo.setIsComplete(event.getIsComplete());
             todo.setSetDue(hasDue);
-            todo.setDueTimeOn(hasDue && !savedEvent.getIsAllDay());
+            todo.setDueTimeOn(hasDue && !event.getIsAllDay());
             todo.setDueDateTimeUtc(dueUtc);
             if (!hasDue) {
                 todo.setDueTimeOn(false);
                 todo.setReminderUtc(null);
+                todo.setLinkedEventId(null);
+                TodoItem savedTodo = todoRepository.save(todo);
+                event.setSetDue(false);
+                event.setLinkedTodoId(savedTodo.getId());
+                return ResponseEntity.status(HttpStatus.CREATED).body(event);
             }
+            event.setSetDue(true);
+            DailyEvent savedEvent = eventRepository.save(event);
             todo.setLinkedEventId(savedEvent.getId());
-
             TodoItem savedTodo = todoRepository.save(todo);
             savedEvent.setLinkedTodoId(savedTodo.getId());
             savedEvent = eventRepository.save(savedEvent);
@@ -843,7 +843,7 @@ public class EventController {
         copyShiftPayrollFields(updatedEvent, existing);
 
         if (Boolean.TRUE.equals(updatedEvent.getIsTodo())) {
-            boolean hasDue = Boolean.TRUE.equals(updatedEvent.getSetDue());
+            boolean hasDue = updatedEvent.getSetDue() != null ? updatedEvent.getSetDue() : (updatedEvent.getEndTime() != null);
             LocalDateTime dueUtc = null;
             if (hasDue) {
                 LocalDateTime dueLocal = updatedEvent.getEndTime() != null ? updatedEvent.getEndTime() : LocalDateTime.now(endZone);
@@ -867,6 +867,21 @@ public class EventController {
             TodoItem linkedTodo = existing.getLinkedTodoId() != null
                     ? todoRepository.findByIdAndUserId(existing.getLinkedTodoId(), user.getId()).orElse(new TodoItem())
                     : todoRepository.findByLinkedEventIdAndUserId(existing.getId(), user.getId()).orElse(new TodoItem());
+            if (!hasDue) {
+                linkedTodo.setUserId(user.getId());
+                linkedTodo.setTitle(existing.getTitle());
+                linkedTodo.setDescription(existing.getDescription() != null ? existing.getDescription() : "");
+                linkedTodo.setCategory(existing.getEventType() != null ? existing.getEventType() : "Task");
+                linkedTodo.setIsComplete(existing.getIsComplete());
+                linkedTodo.setSetDue(false);
+                linkedTodo.setDueDateTimeUtc(null);
+                linkedTodo.setDueTimeOn(false);
+                linkedTodo.setReminderUtc(null);
+                linkedTodo.setLinkedEventId(null);
+                todoRepository.save(linkedTodo);
+                eventRepository.delete(existing);
+                return ResponseEntity.noContent().build();
+            }
             linkedTodo.setUserId(user.getId());
             linkedTodo.setTitle(existing.getTitle());
             linkedTodo.setDescription(existing.getDescription() != null ? existing.getDescription() : "");
