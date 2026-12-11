@@ -1066,9 +1066,9 @@ class _EventDetailPageState extends State<EventDetailPage> {
     // Determine the start/end DateTimes (display time already applied).
     final end = widget.event.displayEndTime;
     final start = widget.event.displayStartTime ?? end;
-    final isJa = widget.isJapanese;
     final eventColor = _getEventColor(_eventType);
     final isAllDay = widget.event.isAllDay;
+    if (isAllDay) return const SizedBox.shrink();
 
     // ---------------------------------------------------------------------
     // Compute the visible hour window (±1 hour) clamped to [0, 24].
@@ -1178,7 +1178,7 @@ class _EventDetailPageState extends State<EventDetailPage> {
                       child: Row(
                         children: [
                           SizedBox(
-                            width: 40,
+                            width: 48,
                             child: Text(
                               '${h.toString().padLeft(2, '0')}:00',
                               style: TextStyle(
@@ -1191,43 +1191,6 @@ class _EventDetailPageState extends State<EventDetailPage> {
                             child: Divider(height: 1, thickness: 0.5),
                           ),
                         ],
-                      ),
-                    ),
-                  // All-day events: tinted band spanning the visible day.
-                  if (isAllDay)
-                    Positioned(
-                      top: 8,
-                      bottom: 8,
-                      left: 0,
-                      right: 0,
-                      child: Container(
-                        decoration: BoxDecoration(
-                          color: eventColor.withValues(alpha: 0.18),
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(
-                            color: eventColor.withValues(alpha: 0.9),
-                          ),
-                        ),
-                        alignment: Alignment.center,
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(
-                              CupertinoIcons.sun_max,
-                              size: 14,
-                              color: eventColor.withValues(alpha: 0.9),
-                            ),
-                            const SizedBox(width: 8),
-                            Text(
-                              isJa ? '終日イベント' : 'All-day event',
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                                color: _palette.text,
-                              ),
-                            ),
-                          ],
-                        ),
                       ),
                     ),
                   // Event block
@@ -1276,7 +1239,7 @@ class _EventDetailPageState extends State<EventDetailPage> {
                       right: 0,
                       child: Row(
                         children: [
-                          const SizedBox(width: 40),
+                          const SizedBox(width: 48),
                           Expanded(
                             child: Container(
                               height: 1,
@@ -1600,8 +1563,11 @@ class _EventDetailPageState extends State<EventDetailPage> {
                         ),
                       ),
                       const SizedBox(height: 8),
-                      _buildTimelinePreviewCard(),
-                      const SizedBox(height: 16),
+                      if (!widget.event.isAllDay) ...[
+                        _buildTimelinePreviewCard(),
+                        const SizedBox(height: 16),
+                      ] else
+                        const SizedBox(height: 8),
 
                       // Card 2: Calendar / Event Type Picker
                       Container(

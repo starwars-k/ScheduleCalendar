@@ -84,7 +84,7 @@ Future<void> _openEventDetails(
   expect(find.text('日時ログ'), findsNothing);
   expect(
     find.byKey(const ValueKey('event-detail-view-timeline')),
-    findsOneWidget,
+    event.isAllDay ? findsNothing : findsOneWidget,
   );
   expect(
     find.text(isJapanese ? 'タイムラインプレビュー' : 'Timeline Preview'),
@@ -407,7 +407,7 @@ void main() {
     await _closeEventDetails(tester);
   });
 
-  testWidgets('timeline preview renders an all-day band', (tester) async {
+  testWidgets('timeline preview is hidden for all-day events', (tester) async {
     final event = DailyEvent(
       title: 'Anniversary',
       description: '',
@@ -422,8 +422,11 @@ void main() {
     await _openEventDetails(tester, event);
 
     expect(tester.takeException(), isNull);
-    expect(find.text('All-day event'), findsOneWidget);
-    // No timed event block is rendered for an all-day event.
+    expect(
+      find.byKey(const ValueKey('event-detail-view-timeline')),
+      findsNothing,
+    );
+    expect(find.text('All-day event'), findsNothing);
     expect(find.text('09:00 – 17:00'), findsNothing);
     await _closeEventDetails(tester);
   });
@@ -547,6 +550,28 @@ void main() {
       expect(typeSelector.onTap, isNull);
       await _closeEventDetails(tester);
     }
+  });
+
+  testWidgets('Seasonal event memo states its country scope', (tester) async {
+    await SeasonalEventsService.load();
+    final events = SeasonalEventsService.generate(
+      year: 2026,
+      language: 'ja',
+      timezone: 'Asia/Tokyo',
+      selectedCountries: const ['JP'],
+    );
+    final halloween = events.singleWhere((event) => event.title == 'ハロウィン');
+    final setsubun = events.singleWhere((event) => event.title == '節分');
+    expect(halloween.description, '共通の行事');
+    expect(setsubun.description, '日本の行事');
+
+    await _openEventDetails(tester, setsubun, isJapanese: true);
+    expect(find.text('日本の行事'), findsWidgets);
+    expect(
+      find.byKey(const ValueKey('event-detail-view-timeline')),
+      findsNothing,
+    );
+    await _closeEventDetails(tester);
   });
 
   testWidgets('turning off paid job disables salary and saves the flag', (

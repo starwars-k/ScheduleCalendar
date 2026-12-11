@@ -6231,10 +6231,16 @@ class _CalendarPageState extends State<CalendarPage> {
       );
       final dayEnd = dayStart.add(const Duration(days: 1));
       final allDayEvents = _selectedEvents
-          .where((event) => event.isAllDay)
+          .where((event) => event.isAllDay && !event.isTodo)
+          .toList();
+      final dueTodos = _selectedEvents
+          .where((event) => event.isTodo && !event.isComplete)
           .toList();
       final timedEvents =
-          _selectedEvents.where((event) => !event.isAllDay).toList()..sort(
+          _selectedEvents
+              .where((event) => !event.isAllDay && !event.isTodo)
+              .toList()
+            ..sort(
             (first, second) => first.displayEffectiveTime.compareTo(
               second.displayEffectiveTime,
             ),
@@ -6282,7 +6288,107 @@ class _CalendarPageState extends State<CalendarPage> {
           math.max(0, availableWidth - timeColumnWidth - 8) / laneCount;
       final now = DateTime.now();
       final showCurrentTime = isSameDay(_selectedDay, now);
-      final allDayLabel = isJapanese ? '終日' : 'All-day';
+      final allDayLabel = isJapanese ? '終日' : 'All-Day';
+
+      Widget buildPinnedChip(DailyEvent event) {
+        final color = _getEventColor(event.eventType);
+        return GestureDetector(
+          onTap: () => unawaited(_openEventDetails(context, event)),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+            decoration: BoxDecoration(
+              color: color.withOpacity(0.14),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Text(
+              event.title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: color,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        );
+      }
+
+      Widget buildPinnedRow(String label, List<DailyEvent> items) {
+        final visible = items.take(2).toList();
+        final remaining = items.length - visible.length;
+        return Container(
+          width: double.infinity,
+          height: 32,
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          decoration: BoxDecoration(
+            color: appleSurface,
+            border: Border(bottom: BorderSide(color: appleHairline, width: 0.5)),
+          ),
+          child: Row(
+            children: [
+              SizedBox(
+                width: timeColumnWidth - 12,
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: appleSecondaryLabel,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              for (final event in visible) ...[
+                Flexible(child: buildPinnedChip(event)),
+                const SizedBox(width: 6),
+              ],
+              if (remaining > 0)
+                GestureDetector(
+                  key: ValueKey('timeline-pinned-overflow-$label'),
+                  onTap: () => showModalBottomSheet<void>(
+                    context: context,
+                    builder: (sheetContext) => SafeArea(
+                      child: ListView(
+                        shrinkWrap: true,
+                        children: [
+                          for (final event in items)
+                            ListTile(
+                              dense: true,
+                              title: Text(event.title),
+                              onTap: () {
+                                Navigator.of(sheetContext).pop();
+                                unawaited(_openEventDetails(context, event));
+                              },
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: appleSecondaryLabel.withOpacity(0.16),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      '+$remaining',
+                      style: TextStyle(
+                        color: appleSecondaryLabel,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        );
+      }
 
       return Container(
         color: appleBg,
@@ -6290,59 +6396,8 @@ class _CalendarPageState extends State<CalendarPage> {
         child: Column(
           children: [
             if (allDayEvents.isNotEmpty)
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-                decoration: BoxDecoration(
-                  color: appleSurface,
-                  border: Border(
-                    bottom: BorderSide(color: appleHairline, width: 0.5),
-                  ),
-                ),
-                child: Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    Text(
-                      allDayLabel,
-                      style: TextStyle(
-                        color: appleSecondaryLabel,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    for (final event in allDayEvents)
-                      GestureDetector(
-                        onTap: () =>
-                            unawaited(_openEventDetails(context, event)),
-                        child: Container(
-                          constraints: const BoxConstraints(maxWidth: 240),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: _getEventColor(
-                              event.eventType,
-                            ).withOpacity(0.14),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Text(
-                            event.title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: _getEventColor(event.eventType),
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
+              buildPinnedRow(allDayLabel, allDayEvents),
+            if (dueTodos.isNotEmpty) buildPinnedRow('Todo', dueTodos),
             Expanded(
               child: SingleChildScrollView(
                 child: GestureDetector(

@@ -3,105 +3,123 @@
     {
       "scope": "common",
       "rule": { "type": "fixed", "month": 2, "day": 14 },
-      "title": { "en": "Valentine’s Day", "ja": "バレンタインデー" }
+      "title": { "en": "Valentine’s Day", "ja": "バレンタインデー" },
+      "memo": { "en": "Common Seasonal Event", "ja": "共通の行事" }
     },
     {
       "scope": "common",
       "rule": { "type": "fixed", "month": 10, "day": 31 },
-      "title": { "en": "Halloween", "ja": "ハロウィン" }
+      "title": { "en": "Halloween", "ja": "ハロウィン" },
+      "memo": { "en": "Common Seasonal Event", "ja": "共通の行事" }
     },
     {
       "scope": "common",
       "rule": { "type": "fixed", "month": 12, "day": 24 },
-      "title": { "en": "Christmas Eve", "ja": "クリスマスイブ" }
+      "title": { "en": "Christmas Eve", "ja": "クリスマスイブ" },
+      "memo": { "en": "Common Seasonal Event", "ja": "共通の行事" }
     },
     {
       "scope": "common",
       "rule": { "type": "fixed", "month": 12, "day": 25 },
-      "title": { "en": "Christmas", "ja": "クリスマス" }
+      "title": { "en": "Christmas", "ja": "クリスマス" },
+      "memo": { "en": "Common Seasonal Event", "ja": "共通の行事" }
     },
     {
       "scope": "common",
       "rule": { "type": "fixed", "month": 12, "day": 31 },
-      "title": { "en": "New Year’s Eve", "ja": "大晦日" }
+      "title": { "en": "New Year’s Eve", "ja": "大晦日" },
+      "memo": { "en": "Common Seasonal Event", "ja": "共通の行事" }
     },
     {
       "scope": "JP",
       "countries": ["JP"],
       "rule": { "type": "fixed", "month": 2, "day": 3 },
-      "title": { "en": "Setsubun", "ja": "節分" }
+      "title": { "en": "Setsubun", "ja": "節分" },
+      "memo": { "en": "Japan Cultural Event", "ja": "日本の行事" }
     },
     {
       "scope": "JP",
       "countries": ["JP"],
       "rule": { "type": "fixed", "month": 3, "day": 3 },
-      "title": { "en": "Hinamatsuri", "ja": "ひな祭り" }
+      "title": { "en": "Hinamatsuri", "ja": "ひな祭り" },
+      "memo": { "en": "Japan Cultural Event", "ja": "日本の行事" }
     },
     {
       "scope": "JP",
       "countries": ["JP"],
       "rule": { "type": "fixed", "month": 3, "day": 14 },
-      "title": { "en": "White Day", "ja": "ホワイトデー" }
+      "title": { "en": "White Day", "ja": "ホワイトデー" },
+      "memo": { "en": "Japan Cultural Event", "ja": "日本の行事" }
     },
     {
       "scope": "JP",
       "countries": ["JP"],
       "rule": { "type": "nthWeekday", "month": 5, "weekday": 7, "occurrence": 2 },
-      "title": { "en": "Mother’s Day", "ja": "母の日" }
+      "title": { "en": "Mother’s Day", "ja": "母の日" },
+      "memo": { "en": "Japan Cultural Event", "ja": "日本の行事" }
     },
     {
       "scope": "JP",
       "countries": ["JP"],
       "rule": { "type": "nthWeekday", "month": 6, "weekday": 7, "occurrence": 3 },
-      "title": { "en": "Father’s Day", "ja": "父の日" }
+      "title": { "en": "Father’s Day", "ja": "父の日" },
+      "memo": { "en": "Japan Cultural Event", "ja": "日本の行事" }
     },
     {
       "scope": "JP",
       "countries": ["JP"],
       "rule": { "type": "fixed", "month": 7, "day": 7 },
-      "title": { "en": "Tanabata", "ja": "七夕" }
+      "title": { "en": "Tanabata", "ja": "七夕" },
+      "memo": { "en": "Japan Cultural Event", "ja": "日本の行事" }
     },
     {
       "scope": "JP",
       "countries": ["JP"],
       "rule": { "type": "fixed", "month": 8, "day": 15 },
-      "title": { "en": "Obon", "ja": "お盆" }
+      "title": { "en": "Obon", "ja": "お盆" },
+      "memo": { "en": "Japan Cultural Event", "ja": "日本の行事" }
     },
     {
       "scope": "JP",
       "countries": ["JP"],
       "rule": { "type": "fixed", "month": 11, "day": 15 },
-      "title": { "en": "Shichi-Go-San", "ja": "七五三" }
+      "title": { "en": "Shichi-Go-San", "ja": "七五三" },
+      "memo": { "en": "Japan Cultural Event", "ja": "日本の行事" }
     },
     {
       "scope": "US",
       "countries": ["US"],
       "rule": { "type": "fixed", "month": 3, "day": 17 },
-      "title": { "en": "St. Patrick’s Day", "ja": "セントパトリックスデー" }
+      "title": { "en": "St. Patrick’s Day", "ja": "セントパトリックスデー" },
+      "memo": { "en": "US Cultural Event", "ja": "アメリカの行事" }
     },
     {
       "scope": "US",
       "countries": ["US"],
       "rule": { "type": "easterOffset", "offsetDays": 0 },
-      "title": { "en": "Easter Sunday", "ja": "イースター" }
+      "title": { "en": "Easter Sunday", "ja": "イースター" },
+      "memo": { "en": "US Cultural Event", "ja": "アメリカの行事" }
     },
     {
       "scope": "US",
       "countries": ["US"],
       "rule": { "type": "nthWeekday", "month": 5, "weekday": 7, "occurrence": 2 },
-      "title": { "en": "Mother’s Day", "ja": "母の日" }
+      "title": { "en": "Mother’s Day", "ja": "母の日" },
+      "memo": { "en": "US Cultural Event", "ja": "アメリカの行事" }
     },
     {
       "scope": "US",
       "countries": ["US"],
       "rule": { "type": "nthWeekday", "month": 6, "weekday": 7, "occurrence": 3 },
-      "title": { "en": "Father’s Day", "ja": "父の日" }
+      "title": { "en": "Father’s Day", "ja": "父の日" },
+      "memo": { "en": "US Cultural Event", "ja": "アメリカの行事" }
     },
     {
       "scope": "US",
       "countries": ["US"],
       "rule": { "type": "nthWeekday", "month": 11, "weekday": 4, "occurrence": 4 },
-      "title": { "en": "Thanksgiving", "ja": "感謝祭" }
+      "title": { "en": "Thanksgiving", "ja": "感謝祭" },
+      "memo": { "en": "US Cultural Event", "ja": "アメリカの行事" }
     },
     {
       "scope": "US",
@@ -113,7 +131,8 @@
         "occurrence": 4,
         "offsetDays": 1
       },
-      "title": { "en": "Black Friday", "ja": "ブラックフライデー" }
+      "title": { "en": "Black Friday", "ja": "ブラックフライデー" },
+      "memo": { "en": "US Cultural Event", "ja": "アメリカの行事" }
     },
     {
       "scope": "US",
@@ -125,31 +144,36 @@
         "occurrence": 4,
         "offsetDays": 4
       },
-      "title": { "en": "Cyber Monday", "ja": "サイバーマンデー" }
+      "title": { "en": "Cyber Monday", "ja": "サイバーマンデー" },
+      "memo": { "en": "US Cultural Event", "ja": "アメリカの行事" }
     },
     {
       "scope": "GB",
       "countries": ["GB"],
       "rule": { "type": "easterOffset", "offsetDays": -21 },
-      "title": { "en": "Mothering Sunday", "ja": "マザリングサンデー" }
+      "title": { "en": "Mothering Sunday", "ja": "マザリングサンデー" },
+      "memo": { "en": "UK Cultural Event", "ja": "イギリスの行事" }
     },
     {
       "scope": "GB",
       "countries": ["GB"],
       "rule": { "type": "easterOffset", "offsetDays": 0 },
-      "title": { "en": "Easter Sunday", "ja": "イースター" }
+      "title": { "en": "Easter Sunday", "ja": "イースター" },
+      "memo": { "en": "UK Cultural Event", "ja": "イギリスの行事" }
     },
     {
       "scope": "GB",
       "countries": ["GB"],
       "rule": { "type": "nthWeekday", "month": 6, "weekday": 7, "occurrence": 3 },
-      "title": { "en": "Father’s Day", "ja": "父の日" }
+      "title": { "en": "Father’s Day", "ja": "父の日" },
+      "memo": { "en": "UK Cultural Event", "ja": "イギリスの行事" }
     },
     {
       "scope": "GB",
       "countries": ["GB"],
       "rule": { "type": "fixed", "month": 11, "day": 5 },
-      "title": { "en": "Guy Fawkes Night", "ja": "ガイ・フォークス・ナイト" }
+      "title": { "en": "Guy Fawkes Night", "ja": "ガイ・フォークス・ナイト" },
+      "memo": { "en": "UK Cultural Event", "ja": "イギリスの行事" }
     },
     {
       "scope": "GB",
@@ -161,43 +185,50 @@
         "occurrence": 4,
         "offsetDays": 1
       },
-      "title": { "en": "Black Friday", "ja": "ブラックフライデー" }
+      "title": { "en": "Black Friday", "ja": "ブラックフライデー" },
+      "memo": { "en": "UK Cultural Event", "ja": "イギリスの行事" }
     },
     {
       "scope": "KR",
       "countries": ["KR"],
       "rule": { "type": "fixed", "month": 3, "day": 14 },
-      "title": { "en": "White Day", "ja": "화이트데이" }
+      "title": { "en": "White Day", "ja": "화이트데이" },
+      "memo": { "en": "Korea Cultural Event", "ja": "韓国の行事" }
     },
     {
       "scope": "KR",
       "countries": ["KR"],
       "rule": { "type": "fixed", "month": 5, "day": 8 },
-      "title": { "en": "Parents’ Day", "ja": "両親の日" }
+      "title": { "en": "Parents’ Day", "ja": "両親の日" },
+      "memo": { "en": "Korea Cultural Event", "ja": "韓国の行事" }
     },
     {
       "scope": "KR",
       "countries": ["KR"],
       "rule": { "type": "fixed", "month": 11, "day": 11 },
-      "title": { "en": "Pepero Day", "ja": "ペペロデー" }
+      "title": { "en": "Pepero Day", "ja": "ペペロデー" },
+      "memo": { "en": "Korea Cultural Event", "ja": "韓国の行事" }
     },
     {
       "scope": "AU",
       "countries": ["AU"],
       "rule": { "type": "easterOffset", "offsetDays": 0 },
-      "title": { "en": "Easter Sunday", "ja": "イースター" }
+      "title": { "en": "Easter Sunday", "ja": "イースター" },
+      "memo": { "en": "Australia Cultural Event", "ja": "オーストラリアの行事" }
     },
     {
       "scope": "AU",
       "countries": ["AU"],
       "rule": { "type": "nthWeekday", "month": 5, "weekday": 7, "occurrence": 2 },
-      "title": { "en": "Mother’s Day", "ja": "母の日" }
+      "title": { "en": "Mother’s Day", "ja": "母の日" },
+      "memo": { "en": "Australia Cultural Event", "ja": "オーストラリアの行事" }
     },
     {
       "scope": "AU",
       "countries": ["AU"],
       "rule": { "type": "nthWeekday", "month": 9, "weekday": 7, "occurrence": 1 },
-      "title": { "en": "Father’s Day", "ja": "父の日" }
+      "title": { "en": "Father’s Day", "ja": "父の日" },
+      "memo": { "en": "Australia Cultural Event", "ja": "オーストラリアの行事" }
     },
     {
       "scope": "AU",
@@ -209,7 +240,8 @@
         "occurrence": 4,
         "offsetDays": 1
       },
-      "title": { "en": "Black Friday", "ja": "ブラックフライデー" }
+      "title": { "en": "Black Friday", "ja": "ブラックフライデー" },
+      "memo": { "en": "Australia Cultural Event", "ja": "オーストラリアの行事" }
     }
   ]
 }

@@ -26,6 +26,18 @@ class SeasonalEventsService {
 
   static const eventType = 'Seasonal';
 
+  static String scopeMemo(String scope, String language) {
+    final isJapanese = language == 'ja';
+    return switch (scope) {
+      'JP' => isJapanese ? '日本の行事' : 'Japan Cultural Event',
+      'US' => isJapanese ? 'アメリカの行事' : 'US Cultural Event',
+      'GB' => isJapanese ? 'イギリスの行事' : 'UK Cultural Event',
+      'KR' => isJapanese ? '韓国の行事' : 'Korea Cultural Event',
+      'AU' => isJapanese ? 'オーストラリアの行事' : 'Australia Cultural Event',
+      _ => isJapanese ? '共通の行事' : 'Common Seasonal Event',
+    };
+  }
+
   static String typeLabel(String language) =>
       language == 'ja' ? '行事' : 'Seasonal';
 
@@ -49,6 +61,18 @@ class SeasonalEventsService {
     _definitions = (decoded['events'] as List)
         .map((event) => Map<String, dynamic>.from(event as Map))
         .toList(growable: false);
+  }
+
+  static String _memoFor(
+    Map<String, dynamic> definition,
+    String scope,
+    String language,
+  ) {
+    final memo = definition['memo'];
+    if (memo is Map && memo[language == 'ja' ? 'ja' : 'en'] is String) {
+      return memo[language == 'ja' ? 'ja' : 'en'] as String;
+    }
+    return scopeMemo(scope, language);
   }
 
   static List<DailyEvent> generate({
@@ -91,7 +115,7 @@ class SeasonalEventsService {
       result.add(
         DailyEvent.fromJson({
           'title': title,
-          'description': title,
+          'description': _memoFor(definition, scope, language),
           'eventType': eventType,
           'startTime': start.toIso8601String(),
           'endTime': start.add(const Duration(days: 1)).toIso8601String(),
