@@ -196,6 +196,7 @@ class _TodoListPageState extends State<TodoListPage> {
       priority: todo.priority,
       isFavorite: todo.isFavorite,
       isComplete: nextComplete,
+      setDue: todo.setDue,
       dueTimeOn: todo.dueTimeOn,
       dueDate: todo.dueDate,
       dueTime: todo.dueTime,
@@ -297,6 +298,7 @@ class _TodoListPageState extends State<TodoListPage> {
         priority: todo.priority,
         isFavorite: !todo.isFavorite,
         isComplete: todo.isComplete,
+        setDue: todo.setDue,
         dueTimeOn: todo.dueTimeOn,
         dueDate: todo.dueDate,
         dueTime: todo.dueTime,
@@ -413,8 +415,18 @@ class _TodoListPageState extends State<TodoListPage> {
         );
         if (titleComparison != 0) return titleComparison;
       }
-      final dateComparison = a.dueDate.compareTo(b.dueDate);
-      if (dateComparison != 0) return dateComparison;
+      if (_sortBy == 'Due Date') {
+        if (a.setDue != b.setDue) return a.setDue ? -1 : 1;
+        if (a.setDue) {
+          final aDate = DateTime(a.dueDate.year, a.dueDate.month, a.dueDate.day);
+          final bDate = DateTime(b.dueDate.year, b.dueDate.month, b.dueDate.day);
+          final dateComparison = aDate.compareTo(bDate);
+          if (dateComparison != 0) return dateComparison;
+        }
+      } else {
+        final dateComparison = a.dueDate.compareTo(b.dueDate);
+        if (dateComparison != 0) return dateComparison;
+      }
       final timeComparison = (a.dueTime ?? '').compareTo(b.dueTime ?? '');
       return timeComparison != 0
           ? timeComparison
@@ -717,7 +729,7 @@ class _TodoListPageState extends State<TodoListPage> {
       0,
     );
     DateTime dueDate = isEditing ? existing.dueDate : defaultNewDue;
-    var dueDatePickerExpanded = false;
+    bool setDue = isEditing ? existing.setDue : false;
     bool dueTimeOn = isEditing ? existing.dueTimeOn : false;
     TimeOfDay dueTime =
         previousDueTime ?? TimeOfDay.fromDateTime(defaultNewDue);
@@ -910,10 +922,11 @@ class _TodoListPageState extends State<TodoListPage> {
               priority: priority,
               isFavorite: isFavorite,
               isComplete: isComplete,
-              dueTimeOn: dueTimeOn,
+              setDue: setDue,
+              dueTimeOn: setDue ? dueTimeOn : false,
               dueDate: dueDate,
-              dueTime: dueTimeOn ? formattedDueTime : null,
-              reminder: notificationOn
+              dueTime: (setDue && dueTimeOn) ? formattedDueTime : null,
+              reminder: (setDue && notificationOn)
                   ? reminderAnchor.subtract(
                       Duration(minutes: notificationMinutesBefore),
                     )
@@ -1382,55 +1395,6 @@ class _TodoListPageState extends State<TodoListPage> {
                             ]),
                             const SizedBox(height: 16),
                             buildGroupedCard([
-                              InkWell(
-                                onTap: () => setModalState(
-                                  () => dueDatePickerExpanded =
-                                      !dueDatePickerExpanded,
-                                ),
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 16,
-                                    vertical: 10,
-                                  ),
-                                  child: Row(
-                                    mainAxisAlignment:
-                                        MainAxisAlignment.spaceBetween,
-                                    children: [
-                                      Text(
-                                        widget.isJapanese ? '期限日' : 'Due Date',
-                                        style: TextStyle(fontSize: 15),
-                                      ),
-                                      Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Text(
-                                            DateFormat(dateFmt).format(dueDate),
-                                            style: TextStyle(
-                                              fontSize: 13,
-                                              color: appleSecondaryLabel,
-                                            ),
-                                          ),
-                                          const SizedBox(width: 4),
-                                          Icon(
-                                            dueDatePickerExpanded
-                                                ? Icons.expand_less
-                                                : Icons.expand_more,
-                                            color: appleSecondaryLabel,
-                                            size: 20,
-                                          ),
-                                        ],
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                              InlineCalendarDatePicker(
-                                selectedDate: dueDate,
-                                isJapanese: widget.isJapanese,
-                                expanded: dueDatePickerExpanded,
-                                onDateChanged: (date) =>
-                                    setModalState(() => dueDate = date),
-                              ),
                               Padding(
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 16,
@@ -1442,59 +1406,99 @@ class _TodoListPageState extends State<TodoListPage> {
                                   children: [
                                     Text(
                                       widget.isJapanese
-                                          ? '期限時刻を設定'
-                                          : 'Due Time',
+                                          ? '期限を設定'
+                                          : 'Set Due',
                                       style: TextStyle(fontSize: 15),
                                     ),
-                                    Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        if (dueTimeOn) ...[
-                                          buildApplePill(
-                                            label:
-                                                '${dueTime.hour.toString().padLeft(2, '0')}:${dueTime.minute.toString().padLeft(2, '0')}',
-                                            isActive: false,
-                                            onTap: () async {
-                                              final picked =
-                                                  await showAppleHybridTimePicker(
-                                                    context: ctx,
-                                                    initialTime: dueTime,
-                                                    isJa: widget.isJapanese,
-                                                  );
-                                              if (picked != null &&
-                                                  ctx.mounted) {
-                                                setModalState(() {
-                                                  hasUserPickedDueTime = true;
-                                                  dueTime = picked;
-                                                });
-                                              }
-                                            },
-                                          ),
-                                          const SizedBox(width: 8),
-                                        ],
-                                        CupertinoSwitch(
-                                          value: dueTimeOn,
-                                          activeTrackColor: appleRed,
-                                          onChanged: (val) => setModalState(() {
-                                            dueTimeOn = val;
-                                            if (val && !hasUserPickedDueTime) {
-                                              final target = DateTime.now().add(
-                                                const Duration(hours: 1),
-                                              );
-                                              dueTime =
-                                                  previousDueTime ??
-                                                  TimeOfDay(
-                                                    hour: target.hour,
-                                                    minute: 0,
-                                                  );
-                                            }
-                                          }),
-                                        ),
-                                      ],
+                                    CupertinoSwitch(
+                                      value: setDue,
+                                      activeTrackColor: appleRed,
+                                      onChanged: (val) => setModalState(() {
+                                        setDue = val;
+                                        if (!val) {
+                                          dueTimeOn = false;
+                                          notificationOn = false;
+                                        }
+                                      }),
                                     ),
                                   ],
                                 ),
                               ),
+                              if (setDue) ...[
+                                InlineCalendarDatePicker(
+                                  selectedDate: dueDate,
+                                  onDateChanged: (date) =>
+                                      setModalState(() => dueDate = date),
+                                  isJapanese: widget.isJapanese,
+                                  expanded: true,
+                                ),
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 16,
+                                    vertical: 8,
+                                  ),
+                                  child: Row(
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      Text(
+                                        widget.isJapanese
+                                            ? '期限時刻を設定'
+                                            : 'Due Time',
+                                        style: TextStyle(fontSize: 15),
+                                      ),
+                                      Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          if (dueTimeOn) ...[
+                                            buildApplePill(
+                                              label:
+                                                  '${dueTime.hour.toString().padLeft(2, '0')}:${dueTime.minute.toString().padLeft(2, '0')}',
+                                              isActive: false,
+                                              onTap: () async {
+                                                final picked =
+                                                    await showAppleHybridTimePicker(
+                                                      context: ctx,
+                                                      initialTime: dueTime,
+                                                      isJa: widget.isJapanese,
+                                                    );
+                                                if (picked != null &&
+                                                    ctx.mounted) {
+                                                  setModalState(() {
+                                                    hasUserPickedDueTime = true;
+                                                    dueTime = picked;
+                                                  });
+                                                }
+                                              },
+                                            ),
+                                            const SizedBox(width: 8),
+                                          ],
+                                          CupertinoSwitch(
+                                            value: dueTimeOn,
+                                            activeTrackColor: appleRed,
+                                            onChanged: (val) =>
+                                                setModalState(() {
+                                              dueTimeOn = val;
+                                              if (val &&
+                                                  !hasUserPickedDueTime) {
+                                                final target =
+                                                    DateTime.now().add(
+                                                  const Duration(hours: 1),
+                                                );
+                                                dueTime = previousDueTime ??
+                                                    TimeOfDay(
+                                                      hour: target.hour,
+                                                      minute: 0,
+                                                    );
+                                              }
+                                            }),
+                                          ),
+                                        ],
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
                               Padding(
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 16,
@@ -1569,26 +1573,19 @@ class _TodoListPageState extends State<TodoListPage> {
     final groupByDueDate = _filter == 'Active' && _sortBy == 'Due Date';
     final today = DateUtils.dateOnly(DateTime.now());
 
-    int dueDateGroup(DateTime date) {
-      final day = DateUtils.dateOnly(date);
-      if (!day.isAfter(today)) return 0;
-      if (day.isAtSameMomentAs(today.add(const Duration(days: 1)))) return 1;
-      return 2;
+    String dueDateGroup(TodoItem todo) {
+      if (!todo.setDue) return 'none';
+      final day = DateUtils.dateOnly(todo.dueDate);
+      return '${day.year}-${day.month}-${day.day}';
     }
 
-    String dueDateGroupLabel(int group) {
-      if (widget.isJapanese) {
-        return switch (group) {
-          0 => '期限',
-          1 => '明日',
-          _ => 'それ以降',
-        };
-      }
-      return switch (group) {
-        0 => 'Due',
-        1 => 'Tomorrow',
-        _ => 'Later',
-      };
+    String dueDateGroupLabel(TodoItem todo) {
+      if (!todo.setDue) return todoNoDueDateSectionLabel(isJapanese: widget.isJapanese);
+      return todoDueDateSectionLabel(
+        todo.dueDate,
+        isJapanese: widget.isJapanese,
+        today: today,
+      );
     }
 
     String filterLabel(String key) {
@@ -1781,10 +1778,10 @@ class _TodoListPageState extends State<TodoListPage> {
                               if (groupByDueDate &&
                                   (index == 0 ||
                                       dueDateGroup(
-                                            visibleTodos[index - 1].dueDate,
+                                            visibleTodos[index - 1],
                                           ) !=
                                           dueDateGroup(
-                                            visibleTodos[index].dueDate,
+                                            visibleTodos[index],
                                           )))
                                 Padding(
                                   padding: EdgeInsets.fromLTRB(
@@ -1797,9 +1794,7 @@ class _TodoListPageState extends State<TodoListPage> {
                                     alignment: Alignment.centerLeft,
                                     child: Text(
                                       dueDateGroupLabel(
-                                        dueDateGroup(
-                                          visibleTodos[index].dueDate,
-                                        ),
+                                        visibleTodos[index],
                                       ),
                                       style: TextStyle(
                                         color: appleSecondaryLabel,
@@ -1816,7 +1811,11 @@ class _TodoListPageState extends State<TodoListPage> {
                                       ? 'yyyy/MM/dd'
                                       : 'MMM d, yyyy';
                                   final dueLabel =
-                                      todo.dueTimeOn && todo.dueTime != null
+                                      !todo.setDue
+                                      ? (widget.isJapanese
+                                          ? '期限なし'
+                                          : 'No Due Date')
+                                      : todo.dueTimeOn && todo.dueTime != null
                                       ? '${DateFormat(dueDateFormat).format(todo.dueDate)} • ${todo.dueTime}'
                                       : DateFormat(
                                           dueDateFormat,
@@ -1998,10 +1997,10 @@ class _TodoListPageState extends State<TodoListPage> {
                               if (index < visibleTodos.length - 1 &&
                                   (!groupByDueDate ||
                                       dueDateGroup(
-                                            visibleTodos[index].dueDate,
+                                            visibleTodos[index],
                                           ) ==
                                           dueDateGroup(
-                                            visibleTodos[index + 1].dueDate,
+                                            visibleTodos[index + 1],
                                           )))
                                 Divider(
                                   height: 1,

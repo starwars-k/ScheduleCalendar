@@ -1957,6 +1957,84 @@ class PayrollPageState extends State<PayrollPage> {
             },
           ),
           const SizedBox(height: 12),
+          Text(
+            _isJapanese ? '税金設定' : 'Tax',
+            style: TextStyle(
+              color: _appleSecondaryLabel,
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Container(
+            decoration: BoxDecoration(
+              color: _palette.surface,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  _isJapanese
+                      ? '税金: ${_taxEnabled ? '有効' : '無効'}'
+                      : 'Tax: ${_taxEnabled ? 'Enabled' : 'Disabled'}',
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  _isJapanese
+                      ? '税率: $_taxRatePercent%'
+                      : 'Tax Rate: $_taxRatePercent%',
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  _isJapanese
+                      ? '固定月控除: $_fixedMonthlyDeduction'
+                      : 'Fixed Monthly Deduction: $_fixedMonthlyDeduction',
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 20),
+          Text(
+            _isJapanese ? '目標給与' : 'Target',
+            style: TextStyle(
+              color: _appleSecondaryLabel,
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Container(
+            decoration: BoxDecoration(
+              color: _palette.surface,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  _isJapanese
+                      ? '目標期間: $_periodType'
+                      : 'Target Period: $_periodType',
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  _isJapanese
+                      ? '月間目標額: $_monthlyPayrollTarget'
+                      : 'Monthly Target: $_monthlyPayrollTarget',
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  _isJapanese
+                      ? '年間目標額: $_yearlyPayrollTarget'
+                      : 'Yearly Target: $_yearlyPayrollTarget',
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
           _buildCircleSummary(),
           _buildPayrollTable(),
           const SizedBox(height: 20),

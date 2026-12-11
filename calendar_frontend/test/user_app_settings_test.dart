@@ -177,6 +177,22 @@ void main() {
     expect(withDue.setDue, isTrue);
     expect(withoutDue.setDue, isFalse);
     expect(withoutDue.toJson()['dueDate'], isNull);
+    expect(
+      TodoItem.fromJson({
+        'title': 'Restored due',
+        'dueDate': '2026-12-15',
+        'setDue': true,
+      }).setDue,
+      isTrue,
+    );
+    expect(
+      TodoItem.fromJson({
+        'title': 'Restored without due',
+        'dueDate': null,
+        'setDue': false,
+      }).setDue,
+      isFalse,
+    );
   });
 
   test('selected-day sorting puts all-day and todo events above timed events', () {

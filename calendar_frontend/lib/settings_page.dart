@@ -1940,6 +1940,85 @@ class _SettingsPageState extends State<SettingsPage> {
                           }
                         },
                       ),
+                      const SizedBox(height: 16),
+                      _sectionHeader(_isJa ? '税金設定' : 'Tax'),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: appleSurface,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Column(
+                            children: [
+                              ListTile(
+                                title: Text(_isJa ? '税金' : 'Tax'),
+                                trailing: CupertinoSwitch(
+                                  activeTrackColor: appleRed,
+                                  value: widget.currentSettings.taxEnabled,
+                                  onChanged: null,
+                                ),
+                              ),
+                              Divider(height: 1, indent: 16, color: appleHairline),
+                              ListTile(
+                                title: Text(_isJa ? '税率' : 'Tax Rate'),
+                                trailing: Text(
+                                  '${widget.currentSettings.taxRatePercent}%'),
+                              ),
+                              Divider(height: 1, indent: 16, color: appleHairline),
+                              ListTile(
+                                title: Text(
+                                  _isJa ? '固定月控除' : 'Fixed Monthly Deduction',
+                                ),
+                                trailing: Text(
+                                  '${widget.currentSettings.fixedMonthlyDeduction}',
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 20),
+                      _sectionHeader(_isJa ? '目標給与' : 'Target'),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: appleSurface,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Column(
+                            children: [
+                              ListTile(
+                                title: Text(
+                                  _isJa ? '目標期間' : 'Target Period',
+                                ),
+                                trailing: Text(
+                                  widget.currentSettings.payrollTargetPeriod,
+                                ),
+                              ),
+                              Divider(height: 1, indent: 16, color: appleHairline),
+                              ListTile(
+                                title: Text(
+                                  _isJa ? '月間目標額' : 'Monthly Target',
+                                ),
+                                trailing: Text(
+                                  '${widget.currentSettings.monthlyPayrollTarget}',
+                                ),
+                              ),
+                              Divider(height: 1, indent: 16, color: appleHairline),
+                              ListTile(
+                                title: Text(
+                                  _isJa ? '年間目標額' : 'Yearly Target',
+                                ),
+                                trailing: Text(
+                                  '${widget.currentSettings.yearlyPayrollTarget}',
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
                     ],
                   ],
                 ),
