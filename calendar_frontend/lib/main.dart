@@ -113,6 +113,19 @@ double resolveShiftTotalPay({
 bool isNoDueDateTodoEvent(DailyEvent event) =>
     event.isTodo && event.startTime == null && event.endTime == null;
 
+List<DailyEvent> sortSelectedDayEvents(List<DailyEvent> events) {
+  final sorted = events.toList();
+  sorted.sort((first, second) {
+    final firstIsTop = first.isAllDay || first.isTodo;
+    final secondIsTop = second.isAllDay || second.isTodo;
+    if (firstIsTop != secondIsTop) {
+      return firstIsTop ? -1 : 1;
+    }
+    return first.displayEffectiveTime.compareTo(second.displayEffectiveTime);
+  });
+  return sorted;
+}
+
 String calendarEventTypeVisibilityPreferenceKey(String eventType) =>
     'calendar_event_type_visible_$eventType';
 
@@ -1142,10 +1155,7 @@ class _CalendarPageState extends State<CalendarPage> {
       return event.displayEffectiveTime.isBefore(dayEnd) &&
           event.displayEndTime.isAfter(dayStart);
     }).toList();
-    list.sort(
-      (a, b) => a.displayEffectiveTime.compareTo(b.displayEffectiveTime),
-    );
-    return list;
+    return sortSelectedDayEvents(list);
   }
 
   final List<String> _eventTypes = [
@@ -3074,7 +3084,6 @@ class _CalendarPageState extends State<CalendarPage> {
                                       onChanged: (_) => setDialogState(() {}),
                                     ),
                                   ),
-                                  if (!(_isTodo && _noDueDateTodo))
                                   Padding(
                                     padding: const EdgeInsets.symmetric(
                                       horizontal: 16,
@@ -3194,51 +3203,55 @@ class _CalendarPageState extends State<CalendarPage> {
                                         horizontal: 16,
                                         vertical: 8,
                                       ),
-                                      child: CupertinoButton(
+                                      child: Row(
                                         key: const ValueKey(
                                           'todo-no-due-date',
                                         ),
-                                        padding: EdgeInsets.zero,
-                                        minimumSize: const Size(0, 36),
-                                        onPressed: () {
-                                          setDialogState(() {
-                                            _noDueDateTodo = !_noDueDateTodo;
-                                            if (_noDueDateTodo) {
-                                              _setDueTime = false;
-                                              _isAllDay = true;
-                                            }
-                                          });
-                                        },
-                                        child: Row(
-                                          children: [
-                                            Icon(
-                                              _noDueDateTodo
-                                                  ? CupertinoIcons
-                                                        .checkmark_circle_fill
-                                                  : CupertinoIcons.circle,
-                                              size: 20,
-                                              color: _noDueDateTodo
-                                                  ? CupertinoColors.systemRed
-                                                        .resolveFrom(context)
-                                                  : CupertinoColors.secondaryLabel
-                                                        .resolveFrom(context),
-                                            ),
-                                            const SizedBox(width: 8),
-                                            Expanded(
-                                              child: Text(
-                                                isJapanese
-                                                    ? '期限なし'
-                                                    : 'No Due Date',
-                                                style: TextStyle(
-                                                  fontSize: 15,
-                                                  color: themeColors.text,
-                                                ),
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.spaceBetween,
+                                        children: [
+                                          Expanded(
+                                            child: Text(
+                                              isJapanese
+                                                  ? '期限なし'
+                                                  : 'No Due Date',
+                                              style: TextStyle(
+                                                fontSize: 15,
+                                                color: themeColors.text,
                                               ),
                                             ),
-                                          ],
-                                        ),
+                                          ),
+                                          CupertinoSwitch(
+                                            value: _noDueDateTodo,
+                                            onChanged: (value) {
+                                              setDialogState(() {
+                                                _noDueDateTodo = value;
+                                                if (value) {
+                                                  _setDueTime = false;
+                                                  _isAllDay = true;
+                                                  activePicker = null;
+                                                } else {
+                                                  _isAllDay = !_setDueTime;
+                                                  if (_endTime.year < 2000) {
+                                                    final now = DateTime.now();
+                                                    _endTime = DateTime(
+                                                      now.year,
+                                                      now.month,
+                                                      now.day,
+                                                      _setDueTime
+                                                          ? 12
+                                                          : 23,
+                                                      _setDueTime ? 0 : 59,
+                                                    );
+                                                  }
+                                                }
+                                              });
+                                            },
+                                          ),
+                                        ],
                                       ),
                                     ),
+                                  if (!_isTodo || !_noDueDateTodo)
                                   Padding(
                                     padding: const EdgeInsets.symmetric(
                                       horizontal: 16,
@@ -3472,6 +3485,7 @@ class _CalendarPageState extends State<CalendarPage> {
                                   ],
 
                                   // Ends / Due Row
+                                  if (!_isTodo || !_noDueDateTodo) ...[
                                   buildResponsivePickerRow(
                                     label: _isTodo
                                         ? (isJapanese ? '期限' : 'Due')
@@ -3585,6 +3599,7 @@ class _CalendarPageState extends State<CalendarPage> {
                                         });
                                       },
                                     ),
+                                  ],
                                 ]),
                                 const SizedBox(height: 16),
 

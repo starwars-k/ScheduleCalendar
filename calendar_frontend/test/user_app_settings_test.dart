@@ -132,6 +132,50 @@ void main() {
     expect(isNoDueDateTodoEvent(noDue), isFalse);
   });
 
+  test('selected-day sorting puts all-day and todo events above timed events', () {
+    final timed = DailyEvent(
+      title: 'Timed',
+      description: 'memo hidden',
+      startTime: DateTime(2026, 1, 1, 8),
+      endTime: DateTime(2026, 1, 1, 9),
+      eventType: 'Task',
+      repeatType: 'None',
+      isAllDay: false,
+      isRepeating: false,
+      isTodo: false,
+    );
+    final todo = DailyEvent(
+      title: 'Todo',
+      description: 'todo memo',
+      startTime: null,
+      endTime: DateTime(2026, 1, 1, 12),
+      eventType: 'Task',
+      repeatType: 'None',
+      isAllDay: true,
+      isRepeating: false,
+      isTodo: true,
+    );
+    final allDay = DailyEvent(
+      title: 'All Day',
+      description: 'all-day memo',
+      startTime: DateTime(2026, 1, 1),
+      endTime: DateTime(2026, 1, 2),
+      eventType: 'Holiday',
+      repeatType: 'None',
+      isAllDay: true,
+      isRepeating: false,
+      isTodo: false,
+    );
+
+    final sorted = sortSelectedDayEvents([timed, todo, allDay]);
+
+    expect(
+      sorted.take(2).map((event) => event.title).toSet(),
+      {'All Day', 'Todo'},
+    );
+    expect(sorted.last, same(timed));
+  });
+
   test('event type visibility preferences persist per exact search type', () async {
     SharedPreferences.setMockInitialValues({
       calendarEventTypeVisibilityPreferenceKey('Holiday'): false,
