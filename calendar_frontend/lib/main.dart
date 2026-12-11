@@ -302,6 +302,8 @@ class _AuthGatePageState extends State<AuthGatePage> {
         authToken: _token!,
         username: _username ?? '',
         initialSettings: _appSettings,
+        themePreset: widget.themePreset,
+        onThemePresetChanged: widget.onThemePresetChanged,
         onSetupComplete: (updatedSettings) {
           setState(() {
             _appSettings = updatedSettings;
@@ -433,26 +435,6 @@ class _CalendarPageState extends State<CalendarPage> {
       headers['Content-Type'] = 'application/json';
     }
     return headers;
-  }
-
-  Future<void> _subscribeToWebPush() async {
-    final permissionGranted = await requestBrowserNotificationPermission();
-    if (!permissionGranted) return;
-    final keyResponse = await http.get(
-      Uri.parse('$kBackendBaseUrl/api/push/vapid-public-key'),
-      headers: _authHeaders(),
-    );
-    if (keyResponse.statusCode != 200) return;
-    final publicKey = (jsonDecode(keyResponse.body)
-        as Map<String, dynamic>)['publicKey'] as String?;
-    if (publicKey == null || publicKey.isEmpty) return;
-    final subscription = await subscribeToWebPush(publicKey);
-    if (subscription == null) return;
-    await http.post(
-      Uri.parse('$kBackendBaseUrl/api/push/subscribe'),
-      headers: _authHeaders(json: true),
-      body: jsonEncode(subscription),
-    );
   }
 
   List<DailyEvent> get _selectedEvents {
@@ -3886,7 +3868,7 @@ class _CalendarPageState extends State<CalendarPage> {
                                             if (val &&
                                                 _activeSettings
                                                     .enableNotifications) {
-                                              await _subscribeToWebPush();
+                                              await requestBrowserNotificationPermission();
                                             }
                                           },
                                         ),

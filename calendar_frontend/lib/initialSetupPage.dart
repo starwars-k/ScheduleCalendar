@@ -214,6 +214,8 @@ class InitialSetupPage extends StatefulWidget {
   final String username;
   final UserAppSettings initialSettings;
   final void Function(UserAppSettings updatedSettings) onSetupComplete;
+  final AppThemePreset themePreset;
+  final Future<void> Function(AppThemePreset preset)? onThemePresetChanged;
 
   const InitialSetupPage({
     super.key,
@@ -222,6 +224,8 @@ class InitialSetupPage extends StatefulWidget {
     required this.username,
     required this.initialSettings,
     required this.onSetupComplete,
+    this.themePreset = AppThemePreset.system,
+    this.onThemePresetChanged,
   });
 
   @override
@@ -236,6 +240,7 @@ class _InitialSetupPageState extends State<InitialSetupPage> {
 
   late String _selectedTimezone;
   late String _selectedLanguage;
+  late AppThemePreset _selectedTheme;
   late bool _enableTodoList;
   late bool _enablePayroll;
   late bool _enableNotifications;
@@ -306,6 +311,7 @@ class _InitialSetupPageState extends State<InitialSetupPage> {
         _languageOptions.containsKey(widget.initialSettings.language)
         ? widget.initialSettings.language
         : 'en';
+    _selectedTheme = widget.themePreset;
     final isFirstSetup = !widget.initialSettings.setupComplete;
     _enableTodoList = isFirstSetup
         ? true
@@ -520,6 +526,123 @@ class _InitialSetupPageState extends State<InitialSetupPage> {
                                   Text(
                                     _languageOptions[_selectedLanguage] ??
                                         'English',
+                                    style: TextStyle(
+                                      fontSize: 15,
+                                      color: appleSecondaryLabel,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Icon(
+                                    CupertinoIcons.chevron_up_chevron_down,
+                                    size: 16,
+                                    color: appleSecondaryLabel,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          Divider(
+                            height: 1,
+                            thickness: 0.5,
+                            indent: 50,
+                            color: appleHairline,
+                          ),
+                          GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: widget.onThemePresetChanged == null
+                                ? null
+                                : () async {
+                                    final selected =
+                                        await showCupertinoModalPopup<
+                                          AppThemePreset
+                                        >(
+                                          context: context,
+                                          builder: (ctx) => CupertinoActionSheet(
+                                            title: Text(
+                                              _isJapanese
+                                                  ? 'テーマを選択'
+                                                  : 'Select Theme',
+                                            ),
+                                            actions: [
+                                              for (final preset
+                                                  in AppThemePreset.values)
+                                                CupertinoActionSheetAction(
+                                                  onPressed: () =>
+                                                      Navigator.of(ctx).pop(
+                                                        preset,
+                                                      ),
+                                                  child: Row(
+                                                    mainAxisAlignment:
+                                                        MainAxisAlignment
+                                                            .center,
+                                                    children: [
+                                                      Text(
+                                                        preset.label(
+                                                          _isJapanese,
+                                                        ),
+                                                      ),
+                                                      if (_selectedTheme ==
+                                                          preset) ...[
+                                                        const SizedBox(
+                                                          width: 8,
+                                                        ),
+                                                        Icon(
+                                                          CupertinoIcons
+                                                              .checkmark,
+                                                          size: 17,
+                                                          color: appleRed,
+                                                        ),
+                                                      ],
+                                                    ],
+                                                  ),
+                                                ),
+                                            ],
+                                            cancelButton:
+                                                CupertinoActionSheetAction(
+                                                  isDefaultAction: true,
+                                                  onPressed: () =>
+                                                      Navigator.of(ctx).pop(),
+                                                  child: Text(
+                                                    _isJapanese
+                                                        ? 'キャンセル'
+                                                        : 'Cancel',
+                                                  ),
+                                                ),
+                                          ),
+                                        );
+                                    if (selected != null && mounted) {
+                                      await widget.onThemePresetChanged!(
+                                        selected,
+                                      );
+                                      if (mounted) {
+                                        setState(() => _selectedTheme = selected);
+                                      }
+                                    }
+                                  },
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 13,
+                              ),
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    CupertinoIcons.paintbrush,
+                                    color: appleRed,
+                                    size: 22,
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Text(
+                                      _isJapanese ? 'テーマ' : 'Theme',
+                                      style: TextStyle(
+                                        fontSize: 15,
+                                        color: palette.text,
+                                      ),
+                                    ),
+                                  ),
+                                  Text(
+                                    _selectedTheme.label(_isJapanese),
                                     style: TextStyle(
                                       fontSize: 15,
                                       color: appleSecondaryLabel,

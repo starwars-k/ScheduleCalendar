@@ -29,6 +29,23 @@ void main() {
       expect(AppThemePreset.coral.label(true), 'コーラル');
       expect(AppThemePreset.lavender.label(true), 'ラベンダー');
       expect(AppThemePreset.amber.label(true), 'アンバー');
+
+      expect(
+        AppThemePalette.forPreset(AppThemePreset.blue),
+        isA<AppThemePalette>()
+            .having((palette) => palette.primary, 'primary', const Color(0xFF2563EB))
+            .having((palette) => palette.surface, 'surface', const Color(0xFFF8FAFC))
+            .having((palette) => palette.accent, 'accent', const Color(0xFF1D4ED8))
+            .having((palette) => palette.text, 'text', const Color(0xFF0F172A)),
+      );
+      expect(
+        AppThemePalette.forPreset(AppThemePreset.indigo),
+        isA<AppThemePalette>()
+            .having((palette) => palette.primary, 'primary', const Color(0xFF6366F1))
+            .having((palette) => palette.surface, 'surface', const Color(0xFF0F172A))
+            .having((palette) => palette.accent, 'accent', const Color(0xFF818CF8))
+            .having((palette) => palette.text, 'text', const Color(0xFFF8FAFC)),
+      );
     },
   );
 
