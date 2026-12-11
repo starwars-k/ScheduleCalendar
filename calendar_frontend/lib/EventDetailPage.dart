@@ -111,17 +111,17 @@ class _EventDetailPageState extends State<EventDetailPage> {
   Color _getEventColor(String type) {
     switch (type) {
       case 'Task':
-        return Colors.blueAccent;
+        return _palette.primary;
       case 'Job':
-        return Colors.greenAccent;
+        return Color.lerp(_palette.primary, const Color(0xFF16A34A), 0.55)!;
       case 'Class':
-        return Colors.orangeAccent;
+        return Color.lerp(_palette.primary, const Color(0xFFEA580C), 0.55)!;
       case 'Birthday':
-        return Colors.pinkAccent;
+        return Color.lerp(_palette.primary, const Color(0xFFDB2777), 0.55)!;
       case 'Personal':
-        return Colors.purpleAccent;
+        return Color.lerp(_palette.primary, const Color(0xFF9333EA), 0.55)!;
       default:
-        return Colors.grey;
+        return _palette.secondaryText;
     }
   }
 
@@ -1168,15 +1168,18 @@ class _EventDetailPageState extends State<EventDetailPage> {
                         children: [
                           const SizedBox(width: 40),
                           Expanded(
-                            child: Container(height: 1, color: Colors.red),
+                            child: Container(
+                              height: 1,
+                              color: _palette.accent,
+                            ),
                           ),
                           const SizedBox(width: 4),
                           Container(
                             width: 6,
                             height: 6,
-                            decoration: const BoxDecoration(
+                            decoration: BoxDecoration(
                               shape: BoxShape.circle,
-                              color: Colors.red,
+                              color: _palette.accent,
                             ),
                           ),
                         ],

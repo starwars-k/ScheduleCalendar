@@ -437,6 +437,37 @@ class _CalendarPageState extends State<CalendarPage> {
     return headers;
   }
 
+  Future<void> _registerWebPushSubscription() async {
+    if (widget.authToken.isEmpty || widget.authToken == 'TRIAL_MODE') return;
+    final headers = _authHeaders();
+    final vapidResponse = await http.get(
+      Uri.parse('$kBackendBaseUrl/api/push/vapid-public-key'),
+      headers: headers,
+    );
+    if (vapidResponse.statusCode != 200) {
+      throw StateError(
+        'Could not fetch the Web Push public key (${vapidResponse.statusCode}).',
+      );
+    }
+    final publicKey =
+        (jsonDecode(vapidResponse.body) as Map<String, dynamic>)['publicKey'];
+    if (publicKey is! String || publicKey.isEmpty) {
+      throw StateError('The Web Push public key was missing.');
+    }
+    final subscription = await subscribeToWebPush(publicKey);
+    if (subscription == null) return;
+    final response = await http.post(
+      Uri.parse('$kBackendBaseUrl/api/push/subscribe'),
+      headers: _authHeaders(json: true),
+      body: jsonEncode(subscription),
+    );
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw StateError(
+        'Could not register the Web Push subscription (${response.statusCode}).',
+      );
+    }
+  }
+
   List<DailyEvent> get _selectedEvents {
     final list = _events.where((event) {
       if (event.isTodo) {
@@ -3868,7 +3899,25 @@ class _CalendarPageState extends State<CalendarPage> {
                                             if (val &&
                                                 _activeSettings
                                                     .enableNotifications) {
-                                              await requestBrowserNotificationPermission();
+                                              final granted =
+                                                  await requestBrowserNotificationPermission();
+                                              if (granted) {
+                                                try {
+                                                  await _registerWebPushSubscription();
+                                                } catch (error) {
+                                                  if (!mounted) return;
+                                                  ScaffoldMessenger.of(context)
+                                                      .showSnackBar(
+                                                    SnackBar(
+                                                      content: Text(
+                                                        isJapanese
+                                                            ? 'プッシュ通知を登録できませんでした: $error'
+                                                            : 'Could not register push notifications: $error',
+                                                      ),
+                                                    ),
+                                                  );
+                                                }
+                                              }
                                             }
                                           },
                                         ),
