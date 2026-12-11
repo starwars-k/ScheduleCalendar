@@ -91,7 +91,6 @@ public class TodoController {
             } else {
                 todo.setDueTime(null);
             }
-        }
             if (todo.getReminderUtc() != null) {
                 todo.setReminder(fromUtc(todo.getReminderUtc(), userZone));
             } else {
