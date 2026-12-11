@@ -79,6 +79,11 @@ class _SettingsPageState extends State<SettingsPage> {
     ...{..._commonTimezones, _timezone},
   ];
 
+  static const _languageLabels = {
+    'ja': '日本語 (Japanese)',
+    'en': '英語 (English)',
+  };
+
   static const _japaneseTimezoneLabels = {
     'Asia/Tokyo': '日本標準時 / 東京 (Asia/Tokyo)',
     'America/New_York': '米国東部時間 / ニューヨーク (America/New_York)',
@@ -656,10 +661,18 @@ class _SettingsPageState extends State<SettingsPage> {
     }
   }
 
-  Widget _selectorValue(String value) => Row(
+  Widget _selectorValue(String value) => ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 220),
+        child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(value, style: TextStyle(color: appleSecondaryLabel, fontSize: 15)),
+            Flexible(
+              child: Text(
+                value,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: appleSecondaryLabel, fontSize: 15),
+              ),
+            ),
             const SizedBox(width: 6),
             Icon(
               CupertinoIcons.chevron_up_chevron_down,
@@ -667,7 +680,8 @@ class _SettingsPageState extends State<SettingsPage> {
               color: appleSecondaryLabel,
             ),
           ],
-        );
+        ),
+      );
 
   Future<String?> _selectString(
     String title,
@@ -686,7 +700,12 @@ class _SettingsPageState extends State<SettingsPage> {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Text(labels?[value] ?? value),
+                    Flexible(
+                      child: Text(
+                        labels?[value] ?? value,
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
                     if (value == current) ...[
                       const SizedBox(width: 8),
                       Icon(CupertinoIcons.checkmark, size: 17, color: appleRed),
@@ -1444,10 +1463,11 @@ class _SettingsPageState extends State<SettingsPage> {
                   ],
                 ),
               ),
-              Container(
+              Card(
                 margin: const EdgeInsets.symmetric(horizontal: 16),
-                decoration: BoxDecoration(
-                  color: appleSurface,
+                elevation: 0,
+                color: appleSurface,
+                shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Column(
@@ -1622,10 +1642,11 @@ class _SettingsPageState extends State<SettingsPage> {
 
               // PREFERENCES
               _sectionHeader(_isJa ? '一般' : 'General'),
-              Container(
+              Card(
                 margin: const EdgeInsets.symmetric(horizontal: 16),
-                decoration: BoxDecoration(
-                  color: appleSurface,
+                elevation: 0,
+                color: appleSurface,
+                shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Column(
@@ -1780,10 +1801,11 @@ class _SettingsPageState extends State<SettingsPage> {
               ),
 
               _sectionHeader(_isJa ? '国' : 'Country & Region'),
-              Container(
+              Card(
                 margin: const EdgeInsets.symmetric(horizontal: 16),
-                decoration: BoxDecoration(
-                  color: appleSurface,
+                elevation: 0,
+                color: appleSurface,
+                shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Column(
@@ -1791,12 +1813,13 @@ class _SettingsPageState extends State<SettingsPage> {
                     ListTile(
                       leading: Icon(CupertinoIcons.globe, color: appleRed),
                       title: Text(_isJa ? '言語' : 'Language'),
-                      trailing: _selectorValue(_isJa ? '日本語' : 'English'),
+                      trailing: _selectorValue(_languageLabels[_language] ?? _language),
                       onTap: () async {
                         final selected = await _selectString(
                           _isJa ? '言語' : 'Language',
                           const ['ja', 'en'],
                           _language,
+                          _languageLabels,
                         );
                         if (selected == null || selected == _language) return;
                         final previous = _language;
@@ -1925,10 +1948,11 @@ class _SettingsPageState extends State<SettingsPage> {
                     ? 'セキュリティ・アカウント管理'
                     : 'Security & Account Management',
               ),
-              Container(
+              Card(
                 margin: const EdgeInsets.symmetric(horizontal: 16),
-                decoration: BoxDecoration(
-                  color: appleSurface,
+                elevation: 0,
+                color: appleSurface,
+                shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Column(

@@ -1,7 +1,16 @@
+import 'dart:convert';
+
+import 'package:flutter/services.dart';
+
 import 'event_model.dart';
 
 class SeasonalEventsService {
   static const countries = ['JP', 'US', 'GB', 'KR', 'AU'];
+  static const assetPath = 'assets/data/seasonal_events.json';
+
+  static List<Map<String, dynamic>>? _definitions;
+  static Future<void>? _loadFuture;
+  static bool get isLoaded => _definitions != null;
 
   static String countryLabel(String country, String language) {
     final isJapanese = language == 'ja';
@@ -15,6 +24,33 @@ class SeasonalEventsService {
     };
   }
 
+  static const eventType = 'Seasonal';
+
+  static String typeLabel(String language) =>
+      language == 'ja' ? '行事' : 'Seasonal';
+
+  static Future<void> load() async {
+    if (_definitions != null) return;
+    await (_loadFuture ??= _loadAsset());
+  }
+
+  // Never throws; generate() falls back to built-in rules if the asset fails.
+  static Future<void> ensureLoaded() async {
+    try {
+      await load();
+    } catch (_) {}
+  }
+
+  static Future<void> _loadAsset() async {
+    final decoded = jsonDecode(await rootBundle.loadString(assetPath));
+    if (decoded is! Map<String, dynamic> || decoded['events'] is! List) {
+      throw const FormatException('Invalid seasonal events asset format.');
+    }
+    _definitions = (decoded['events'] as List)
+        .map((event) => Map<String, dynamic>.from(event as Map))
+        .toList(growable: false);
+  }
+
   static List<DailyEvent> generate({
     required int year,
     required String language,
@@ -22,91 +58,312 @@ class SeasonalEventsService {
     required List<String> selectedCountries,
     List<DailyEvent> existing = const [],
   }) {
-    final ja = language == 'ja';
+    final isJapanese = language == 'ja';
+    final definitions = _definitions ?? _fallbackDefinitions;
     final result = <DailyEvent>[];
-    void add(DateTime date, String en, String jp) {
-      if (existing.any((event) =>
-          event.displayEffectiveTime.year == date.year &&
-          event.displayEffectiveTime.month == date.month &&
-          event.displayEffectiveTime.day == date.day &&
-          event.title.toLowerCase() == en.toLowerCase())) return;
-      result.add(DailyEvent.fromJson({
-        'title': ja ? jp : en,
-        'description': ja ? jp : en,
-        'eventType': 'Seasonal',
-        'startTime': '${date.toIso8601String()}Z',
-        'endTime': '${date.add(const Duration(days: 1)).toIso8601String()}Z',
-        'timezone': timezone,
-        'isAllDay': true,
-        'isTodo': false,
-        'isRepeating': false,
-      }));
-    }
-    final common = <String, String>{
-      '02-14': 'Valentine’s Day|バレンタインデー',
-      '10-31': 'Halloween|ハロウィン',
-      '12-24': 'Christmas Eve|クリスマスイブ',
-      '12-25': 'Christmas|クリスマス',
-      '12-31': 'New Year’s Eve|大晦日',
-    };
-    for (final entry in common.entries) {
-      final parts = entry.key.split('-');
-      final names = entry.value.split('|');
-      add(DateTime(year, int.parse(parts[0]), int.parse(parts[1])), names[0], names[1]);
-    }
-    DateTime nthSunday(int month, int n) {
-      final first = DateTime(year, month, 1);
-      return first.add(Duration(days: ((7 - first.weekday) % 7) + (n - 1) * 7));
-    }
-    DateTime easter() {
-      final a = year % 19, b = year ~/ 100, c = year % 100;
-      final d = b ~/ 4, e = b % 4, f = (b + 8) ~/ 25, g = (b - f + 1) ~/ 3;
-      final h = (19 * a + b - d - g + 15) % 30, i = c ~/ 4, k = c % 4;
-      final l = (32 + 2 * e + 2 * i - h - k) % 7, m = (a + 11 * h + 22 * l) ~/ 451;
-      final month = (h + l - 7 * m + 114) ~/ 31;
-      final day = ((h + l - 7 * m + 114) % 31) + 1;
-      return DateTime(year, month, day);
-    }
-    final easterDay = easter();
-    if (selectedCountries.contains('JP')) {
-      add(DateTime(year, 2, 3), 'Setsubun', '節分');
-      add(DateTime(year, 3, 3), 'Hinamatsuri', 'ひな祭り');
-      add(DateTime(year, 3, 14), 'White Day', 'ホワイトデー');
-      add(nthSunday(5, 2), 'Mother’s Day', '母の日');
-      add(nthSunday(6, 3), 'Father’s Day', '父の日');
-      add(DateTime(year, 7, 7), 'Tanabata', '七夕');
-      add(DateTime(year, 8, 15), 'Obon', 'お盆');
-      add(DateTime(year, 11, 15), 'Shichi-Go-San', '七五三');
-    }
-    if (selectedCountries.contains('US')) {
-      add(DateTime(year, 3, 17), 'St. Patrick’s Day', 'セントパトリックスデー');
-      add(easterDay, 'Easter Sunday', 'イースター');
-      add(nthSunday(5, 2), 'Mother’s Day', '母の日');
-      add(nthSunday(6, 3), 'Father’s Day', '父の日');
-      final thanksgiving = DateTime(year, 11, 1).add(Duration(days: (4 - DateTime(year, 11, 1).weekday + 7) % 7 + 21));
-      add(thanksgiving.add(const Duration(days: 1)), 'Black Friday', 'ブラックフライデー');
-      add(thanksgiving.add(const Duration(days: 4)), 'Cyber Monday', 'サイバーマンデー');
-    }
-    if (selectedCountries.contains('GB')) {
-      add(easterDay.subtract(const Duration(days: 21)), 'Mothering Sunday', 'マザリングサンデー');
-      add(easterDay, 'Easter Sunday', 'イースター');
-      add(nthSunday(6, 3), 'Father’s Day', '父の日');
-      add(DateTime(year, 11, 5), 'Guy Fawkes Night', 'ガイ・フォークス・ナイト');
-      final thanksgiving = DateTime(year, 11, 1).add(Duration(days: (4 - DateTime(year, 11, 1).weekday + 7) % 7 + 21));
-      add(thanksgiving.add(const Duration(days: 1)), 'Black Friday', 'ブラックフライデー');
-    }
-    if (selectedCountries.contains('KR')) {
-      add(DateTime(year, 3, 14), 'White Day', '화이트데이');
-      add(DateTime(year, 5, 8), 'Parents’ Day', '両親の日');
-      add(DateTime(year, 11, 11), 'Pepero Day', 'ペペロデー');
-    }
-    if (selectedCountries.contains('AU')) {
-      add(easterDay, 'Easter Sunday', 'イースター');
-      add(nthSunday(5, 2), 'Mother’s Day', '母の日');
-      add(nthSunday(9, 1), 'Father’s Day', '父の日');
-      final thanksgiving = DateTime(year, 11, 1).add(Duration(days: (4 - DateTime(year, 11, 1).weekday + 7) % 7 + 21));
-      add(thanksgiving.add(const Duration(days: 1)), 'Black Friday', 'ブラックフライデー');
+
+    for (final definition in definitions) {
+      final scope = definition['scope'] as String;
+      final applicableCountries =
+          (definition['countries'] as List?)?.cast<String>() ?? const [];
+      if (scope != 'common' &&
+          !applicableCountries.any(selectedCountries.contains)) {
+        continue;
+      }
+
+      final rule = Map<String, dynamic>.from(definition['rule'] as Map);
+      final date = _dateForRule(year, rule);
+      final titles = Map<String, dynamic>.from(definition['title'] as Map);
+      final englishTitle = titles['en'] as String;
+      final japaneseTitle = titles['ja'] as String;
+      final title = isJapanese ? japaneseTitle : englishTitle;
+      final duplicate = [...existing, ...result].any((event) {
+        final eventDate = event.displayEffectiveTime;
+        return eventDate.year == date.year &&
+            eventDate.month == date.month &&
+            eventDate.day == date.day &&
+            (event.title.toLowerCase() == englishTitle.toLowerCase() ||
+                event.title.toLowerCase() == japaneseTitle.toLowerCase());
+      });
+      if (duplicate) continue;
+
+      final start = DateTime.utc(date.year, date.month, date.day);
+      result.add(
+        DailyEvent.fromJson({
+          'title': title,
+          'description': title,
+          'eventType': eventType,
+          'startTime': start.toIso8601String(),
+          'endTime': start.add(const Duration(days: 1)).toIso8601String(),
+          'timezone': timezone,
+          'isAllDay': true,
+          'isTodo': false,
+          'isRepeating': false,
+        }),
+      );
     }
     return result;
   }
+
+  static DateTime _dateForRule(int year, Map<String, dynamic> rule) {
+    switch (rule['type']) {
+      case 'fixed':
+        return DateTime(year, rule['month'] as int, rule['day'] as int);
+      case 'nthWeekday':
+        final month = rule['month'] as int;
+        final weekday = rule['weekday'] as int;
+        final occurrence = rule['occurrence'] as int;
+        final firstDay = DateTime(year, month, 1);
+        final offset = (weekday - firstDay.weekday + 7) % 7;
+        return firstDay.add(Duration(days: offset + (occurrence - 1) * 7));
+      case 'nthWeekdayOffset':
+        final anchor = _dateForRule(year, {...rule, 'type': 'nthWeekday'});
+        return anchor.add(Duration(days: rule['offsetDays'] as int));
+      case 'easterOffset':
+        return _easterSunday(
+          year,
+        ).add(Duration(days: rule['offsetDays'] as int));
+      default:
+        throw FormatException(
+          'Unsupported seasonal event rule: ${rule['type']}',
+        );
+    }
+  }
+
+  static DateTime _easterSunday(int year) {
+    final a = year % 19;
+    final b = year ~/ 100;
+    final c = year % 100;
+    final d = b ~/ 4;
+    final e = b % 4;
+    final f = (b + 8) ~/ 25;
+    final g = (b - f + 1) ~/ 3;
+    final h = (19 * a + b - d - g + 15) % 30;
+    final i = c ~/ 4;
+    final k = c % 4;
+    final l = (32 + 2 * e + 2 * i - h - k) % 7;
+    final m = (a + 11 * h + 22 * l) ~/ 451;
+    final month = (h + l - 7 * m + 114) ~/ 31;
+    final day = ((h + l - 7 * m + 114) % 31) + 1;
+    return DateTime(year, month, day);
+  }
+
+  static const List<Map<String, dynamic>> _fallbackDefinitions = [
+    {
+      'scope': 'common',
+      'rule': {'type': 'fixed', 'month': 2, 'day': 14},
+      'title': {'en': 'Valentine’s Day', 'ja': 'バレンタインデー'},
+    },
+    {
+      'scope': 'common',
+      'rule': {'type': 'fixed', 'month': 10, 'day': 31},
+      'title': {'en': 'Halloween', 'ja': 'ハロウィン'},
+    },
+    {
+      'scope': 'common',
+      'rule': {'type': 'fixed', 'month': 12, 'day': 24},
+      'title': {'en': 'Christmas Eve', 'ja': 'クリスマスイブ'},
+    },
+    {
+      'scope': 'common',
+      'rule': {'type': 'fixed', 'month': 12, 'day': 25},
+      'title': {'en': 'Christmas', 'ja': 'クリスマス'},
+    },
+    {
+      'scope': 'common',
+      'rule': {'type': 'fixed', 'month': 12, 'day': 31},
+      'title': {'en': 'New Year’s Eve', 'ja': '大晦日'},
+    },
+    {
+      'scope': 'JP',
+      'countries': ['JP'],
+      'rule': {'type': 'fixed', 'month': 2, 'day': 3},
+      'title': {'en': 'Setsubun', 'ja': '節分'},
+    },
+    {
+      'scope': 'JP',
+      'countries': ['JP'],
+      'rule': {'type': 'fixed', 'month': 3, 'day': 3},
+      'title': {'en': 'Hinamatsuri', 'ja': 'ひな祭り'},
+    },
+    {
+      'scope': 'JP',
+      'countries': ['JP'],
+      'rule': {'type': 'fixed', 'month': 3, 'day': 14},
+      'title': {'en': 'White Day', 'ja': 'ホワイトデー'},
+    },
+    {
+      'scope': 'JP',
+      'countries': ['JP'],
+      'rule': {'type': 'nthWeekday', 'month': 5, 'weekday': 7, 'occurrence': 2},
+      'title': {'en': 'Mother’s Day', 'ja': '母の日'},
+    },
+    {
+      'scope': 'JP',
+      'countries': ['JP'],
+      'rule': {'type': 'nthWeekday', 'month': 6, 'weekday': 7, 'occurrence': 3},
+      'title': {'en': 'Father’s Day', 'ja': '父の日'},
+    },
+    {
+      'scope': 'JP',
+      'countries': ['JP'],
+      'rule': {'type': 'fixed', 'month': 7, 'day': 7},
+      'title': {'en': 'Tanabata', 'ja': '七夕'},
+    },
+    {
+      'scope': 'JP',
+      'countries': ['JP'],
+      'rule': {'type': 'fixed', 'month': 8, 'day': 15},
+      'title': {'en': 'Obon', 'ja': 'お盆'},
+    },
+    {
+      'scope': 'JP',
+      'countries': ['JP'],
+      'rule': {'type': 'fixed', 'month': 11, 'day': 15},
+      'title': {'en': 'Shichi-Go-San', 'ja': '七五三'},
+    },
+    {
+      'scope': 'US',
+      'countries': ['US'],
+      'rule': {'type': 'fixed', 'month': 3, 'day': 17},
+      'title': {'en': 'St. Patrick’s Day', 'ja': 'セントパトリックスデー'},
+    },
+    {
+      'scope': 'US',
+      'countries': ['US'],
+      'rule': {'type': 'easterOffset', 'offsetDays': 0},
+      'title': {'en': 'Easter Sunday', 'ja': 'イースター'},
+    },
+    {
+      'scope': 'US',
+      'countries': ['US'],
+      'rule': {'type': 'nthWeekday', 'month': 5, 'weekday': 7, 'occurrence': 2},
+      'title': {'en': 'Mother’s Day', 'ja': '母の日'},
+    },
+    {
+      'scope': 'US',
+      'countries': ['US'],
+      'rule': {'type': 'nthWeekday', 'month': 6, 'weekday': 7, 'occurrence': 3},
+      'title': {'en': 'Father’s Day', 'ja': '父の日'},
+    },
+    {
+      'scope': 'US',
+      'countries': ['US'],
+      'rule': {
+        'type': 'nthWeekday',
+        'month': 11,
+        'weekday': 4,
+        'occurrence': 4,
+      },
+      'title': {'en': 'Thanksgiving', 'ja': '感謝祭'},
+    },
+    {
+      'scope': 'US',
+      'countries': ['US'],
+      'rule': {
+        'type': 'nthWeekdayOffset',
+        'month': 11,
+        'weekday': 4,
+        'occurrence': 4,
+        'offsetDays': 1,
+      },
+      'title': {'en': 'Black Friday', 'ja': 'ブラックフライデー'},
+    },
+    {
+      'scope': 'US',
+      'countries': ['US'],
+      'rule': {
+        'type': 'nthWeekdayOffset',
+        'month': 11,
+        'weekday': 4,
+        'occurrence': 4,
+        'offsetDays': 4,
+      },
+      'title': {'en': 'Cyber Monday', 'ja': 'サイバーマンデー'},
+    },
+    {
+      'scope': 'GB',
+      'countries': ['GB'],
+      'rule': {'type': 'easterOffset', 'offsetDays': -21},
+      'title': {'en': 'Mothering Sunday', 'ja': 'マザリングサンデー'},
+    },
+    {
+      'scope': 'GB',
+      'countries': ['GB'],
+      'rule': {'type': 'easterOffset', 'offsetDays': 0},
+      'title': {'en': 'Easter Sunday', 'ja': 'イースター'},
+    },
+    {
+      'scope': 'GB',
+      'countries': ['GB'],
+      'rule': {'type': 'nthWeekday', 'month': 6, 'weekday': 7, 'occurrence': 3},
+      'title': {'en': 'Father’s Day', 'ja': '父の日'},
+    },
+    {
+      'scope': 'GB',
+      'countries': ['GB'],
+      'rule': {'type': 'fixed', 'month': 11, 'day': 5},
+      'title': {'en': 'Guy Fawkes Night', 'ja': 'ガイ・フォークス・ナイト'},
+    },
+    {
+      'scope': 'GB',
+      'countries': ['GB'],
+      'rule': {
+        'type': 'nthWeekdayOffset',
+        'month': 11,
+        'weekday': 4,
+        'occurrence': 4,
+        'offsetDays': 1,
+      },
+      'title': {'en': 'Black Friday', 'ja': 'ブラックフライデー'},
+    },
+    {
+      'scope': 'KR',
+      'countries': ['KR'],
+      'rule': {'type': 'fixed', 'month': 3, 'day': 14},
+      'title': {'en': 'White Day', 'ja': '화이트데이'},
+    },
+    {
+      'scope': 'KR',
+      'countries': ['KR'],
+      'rule': {'type': 'fixed', 'month': 5, 'day': 8},
+      'title': {'en': 'Parents’ Day', 'ja': '両親の日'},
+    },
+    {
+      'scope': 'KR',
+      'countries': ['KR'],
+      'rule': {'type': 'fixed', 'month': 11, 'day': 11},
+      'title': {'en': 'Pepero Day', 'ja': 'ペペロデー'},
+    },
+    {
+      'scope': 'AU',
+      'countries': ['AU'],
+      'rule': {'type': 'easterOffset', 'offsetDays': 0},
+      'title': {'en': 'Easter Sunday', 'ja': 'イースター'},
+    },
+    {
+      'scope': 'AU',
+      'countries': ['AU'],
+      'rule': {'type': 'nthWeekday', 'month': 5, 'weekday': 7, 'occurrence': 2},
+      'title': {'en': 'Mother’s Day', 'ja': '母の日'},
+    },
+    {
+      'scope': 'AU',
+      'countries': ['AU'],
+      'rule': {'type': 'nthWeekday', 'month': 9, 'weekday': 7, 'occurrence': 1},
+      'title': {'en': 'Father’s Day', 'ja': '父の日'},
+    },
+    {
+      'scope': 'AU',
+      'countries': ['AU'],
+      'rule': {
+        'type': 'nthWeekdayOffset',
+        'month': 11,
+        'weekday': 4,
+        'occurrence': 4,
+        'offsetDays': 1,
+      },
+      'title': {'en': 'Black Friday', 'ja': 'ブラックフライデー'},
+    },
+  ];
 }

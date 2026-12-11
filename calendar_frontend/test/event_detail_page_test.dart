@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:calendar_frontend/EventDetailPage.dart';
 import 'package:calendar_frontend/app_theme.dart';
 import 'package:calendar_frontend/event_model.dart';
+import 'package:calendar_frontend/seasonal_events_service.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -70,7 +71,14 @@ Future<void> _openEventDetails(
 
   expect(tester.takeException(), isNull);
   expect(find.byKey(const ValueKey('event-detail-sheet')), findsNothing);
-  expect(find.text(isJapanese ? '予定の詳細' : 'Event Details'), findsOneWidget);
+  expect(
+    find.text(
+      event.eventType == 'Seasonal'
+          ? (isJapanese ? '行事 ⭐' : 'Seasonal Event ⭐')
+          : (isJapanese ? '予定の詳細' : 'Event Details'),
+    ),
+    findsOneWidget,
+  );
   expect(find.text(isJapanese ? '編集' : 'Edit'), findsOneWidget);
   expect(find.text('Day/Time Log'), findsNothing);
   expect(find.text('日時ログ'), findsNothing);
@@ -468,9 +476,7 @@ void main() {
     }
   });
 
-  testWidgets('Job details are read-only and show the shift summary', (
-    tester,
-  ) async {
+  testWidgets('Job details show an editable paid salary field', (tester) async {
     final event = DailyEvent(
       title: 'Job shift',
       description: 'Cafe',
@@ -497,10 +503,117 @@ void main() {
     expect(find.text('Estimated Earnings for the Day'), findsOneWidget);
     expect(find.text('Shift Payroll'), findsNothing);
     expect(find.text('Save Shift Payroll'), findsNothing);
-    expect(find.byType(CupertinoTextField), findsNothing);
+    final salaryInput = tester.widget<CupertinoTextField>(
+      find.byKey(const ValueKey('event-detail-shift-salary')),
+    );
+    expect(salaryInput.enabled, isTrue);
+    expect(
+      find.byKey(const ValueKey('event-detail-paid-job-switch')),
+      findsOneWidget,
+    );
     expect(tester.takeException(), isNull);
     await _closeEventDetails(tester);
   });
+
+  testWidgets('Japanese Holiday and Seasonal event types are locked', (
+    tester,
+  ) async {
+    for (final (eventType, label) in [('Holiday', '祝日'), ('Seasonal', '行事')]) {
+      final event = DailyEvent(
+        title: '$eventType event',
+        description: '',
+        startTime: DateTime.utc(2026, 3, 14),
+        endTime: DateTime.utc(2026, 3, 14),
+        eventType: eventType,
+        repeatType: 'None',
+        isAllDay: true,
+        isRepeating: false,
+      );
+      await _openEventDetails(
+        tester,
+        event,
+        isJapanese: true,
+        eventTypes: const ['Task', 'Holiday', 'Seasonal'],
+      );
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('event-detail-event-type')),
+        300,
+      );
+
+      expect(find.text(label), findsOneWidget);
+      final typeSelector = tester.widget<InkWell>(
+        find.byKey(const ValueKey('event-detail-event-type')),
+      );
+      expect(typeSelector.onTap, isNull);
+      await _closeEventDetails(tester);
+    }
+  });
+
+  testWidgets('turning off paid job disables salary and saves the flag', (
+    tester,
+  ) async {
+    final requests = <http.Request>[];
+    final client = MockClient((request) async {
+      requests.add(request);
+      return http.Response('', 200);
+    });
+    final event = DailyEvent(
+      id: 27,
+      title: 'Unpaid shift',
+      description: 'Cafe',
+      startTime: DateTime.utc(2026, 3, 14, 9),
+      endTime: DateTime.utc(2026, 3, 14, 17),
+      eventType: 'Job',
+      repeatType: 'None',
+      isAllDay: false,
+      isRepeating: false,
+      shiftSalary: 420.5,
+    );
+
+    await _openEventDetails(tester, event, httpClient: client);
+    await tester.scrollUntilVisible(find.text('Job Summary'), 300);
+    await tester.tap(
+      find.byKey(const ValueKey('event-detail-paid-job-switch')),
+    );
+    await tester.pumpAndSettle();
+
+    final salaryInput = tester.widget<CupertinoTextField>(
+      find.byKey(const ValueKey('event-detail-shift-salary')),
+    );
+    expect(salaryInput.enabled, isFalse);
+    expect(requests, hasLength(1));
+    final payload = jsonDecode(requests.single.body) as Map<String, dynamic>;
+    expect(payload['isPaidJob'], isFalse);
+    expect(payload['shiftSalary'], 420.5);
+    expect(tester.takeException(), isNull);
+
+    await _closeEventDetails(tester);
+    client.close();
+  });
+
+  test(
+    'loads and generates localized definitions from the seasonal asset',
+    () async {
+      await SeasonalEventsService.load();
+
+      expect(SeasonalEventsService.isLoaded, isTrue);
+      final events = SeasonalEventsService.generate(
+        year: 2026,
+        language: 'ja',
+        timezone: 'Asia/Tokyo',
+        selectedCountries: const ['JP'],
+      );
+      expect(events.map((event) => event.title), contains('ハロウィン'));
+      expect(events.map((event) => event.title), contains('七夕'));
+      expect(events.every((event) => event.eventType == 'Seasonal'), isTrue);
+      final mothersDay = events
+          .singleWhere((event) => event.title == '母の日')
+          .displayEffectiveTime;
+      expect(mothersDay.year, 2026);
+      expect(mothersDay.month, 5);
+      expect(mothersDay.day, 10);
+    },
+  );
 
   testWidgets('linked Job summary includes workplace and estimated pay', (
     tester,

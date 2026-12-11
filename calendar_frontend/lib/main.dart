@@ -47,6 +47,7 @@ Future<void> main() async {
         .timeout(const Duration(seconds: 90))
         .catchError((_) => http.Response('', 503)),
   );
+  unawaited(SeasonalEventsService.ensureLoaded());
   runApp(const ScheduleCalendarApp());
 }
 
@@ -508,8 +509,8 @@ class _CalendarPageState extends State<CalendarPage> {
     'Class',
     'Birthday',
     'Personal',
-    'Holiday',
   ];
+  List<String> get _searchEventTypes => [..._eventTypes, 'Holiday', 'Seasonal'];
   final List<String> _repeatOptions = [
     'Daily',
     'Weekly',
@@ -686,7 +687,7 @@ class _CalendarPageState extends State<CalendarPage> {
       case 'Holiday':
         return '祝日';
       case 'Seasonal':
-        return '季節・文化';
+        return '行事';
       default:
         return type;
     }
@@ -708,6 +709,7 @@ class _CalendarPageState extends State<CalendarPage> {
       unawaited(_showStartupDialogs());
     });
     _initLoadEvents();
+    unawaited(_loadSeasonalEventAsset());
     _startNotificationChecker();
     _dayTimelineTimer = Timer.periodic(const Duration(minutes: 1), (_) {
       if (mounted && _isDayView) setState(() {});
@@ -983,8 +985,82 @@ class _CalendarPageState extends State<CalendarPage> {
   }
 
   Future<void> _initLoadEvents() async {
-    final bool hasCache = await _loadCachedEvents(_focusedDay.year);
-    await fetchEventsFromJava(silent: hasCache);
+    await _loadCachedEvents(_focusedDay.year);
+    if (!mounted || TrialModeService().isTrialMode) {
+      await fetchEventsFromJava(silent: true);
+      return;
+    }
+    final settingsChanged = (await Future.wait<bool>([
+      _refreshSettingsSilently(),
+      fetchEventsFromJava(silent: true).then((_) => false),
+    ])).first;
+    if (settingsChanged && mounted) {
+      _yearlyEventsCache.clear();
+      await fetchEventsFromJava(silent: true);
+    }
+  }
+
+  Future<bool> _refreshSettingsSilently() async {
+    try {
+      final response = await http.get(
+        Uri.parse('$kBackendBaseUrl/api/user/settings'),
+        headers: _authHeaders(),
+      );
+      if (response.statusCode == 401) {
+        if (mounted) await widget.onLogout();
+        return false;
+      }
+      if (response.statusCode != 200 || !mounted) return false;
+      final fresh = UserAppSettings.fromJson(
+        jsonDecode(response.body) as Map<String, dynamic>,
+      );
+      await fresh.saveToCache();
+      if (!mounted ||
+          jsonEncode(fresh.toJson()) == jsonEncode(_activeSettings.toJson())) {
+        return false;
+      }
+      setState(() => _activeSettings = fresh);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> _loadSeasonalEventAsset() async {
+    await SeasonalEventsService.ensureLoaded();
+    if (!mounted) return;
+
+    final years = {..._yearlyEventsCache.keys, _focusedDay.year};
+    setState(() {
+      for (final year in years) {
+        final currentEvents = year == _focusedDay.year
+            ? _events
+            : _yearlyEventsCache[year] ?? const <DailyEvent>[];
+        final existing = currentEvents
+            .where(
+              (event) =>
+                  event.eventType != 'Seasonal' ||
+                  (event.id != null && event.id != 0),
+            )
+            .toList();
+        final updated = [
+          ...existing,
+          ...SeasonalEventsService.generate(
+            year: year,
+            language: _activeSettings.language,
+            timezone: _activeSettings.timezone,
+            selectedCountries: _activeSettings.seasonalEventCountries ??
+                UserAppSettings.defaultSeasonalEventCountries(
+                  _activeSettings.timezone,
+                  _activeSettings.language,
+                ),
+            existing: existing,
+          ),
+        ];
+        _yearlyEventsCache[year] = List<DailyEvent>.from(updated);
+        if (year == _focusedDay.year) _events = updated;
+      }
+    });
   }
 
   Future<bool> _loadCachedEvents(int year) async {
@@ -997,8 +1073,9 @@ class _CalendarPageState extends State<CalendarPage> {
     try {
       final prefs = await SharedPreferences.getInstance();
       final raw = prefs.getString('cached_events_$year');
-      if (raw == null || raw.isEmpty) return false;
-      final List<dynamic> decoded = jsonDecode(raw) as List<dynamic>;
+      final List<dynamic> decoded = raw == null || raw.isEmpty
+          ? const []
+          : jsonDecode(raw) as List<dynamic>;
       final cached = decoded
           .map((item) => DailyEvent.fromJson(item as Map<String, dynamic>))
           .toList();
@@ -1203,6 +1280,7 @@ class _CalendarPageState extends State<CalendarPage> {
         initialJob?.place ?? (isEditing ? eventToEdit.description : '');
     _jobId = initialJob?.id ?? (isEditing ? eventToEdit.jobId : null);
     _selectedPayrollJob = initialJob;
+    _isPaidJob = isEditing ? eventToEdit.isPaidJob : true;
     _isTodo = _activeSettings.enableTodoList
         ? (isEditing ? eventToEdit.isTodo : false)
         : false;
@@ -1672,7 +1750,8 @@ class _CalendarPageState extends State<CalendarPage> {
                   !deduction.isFinite ||
                   deduction < 0 ||
                   allowances.contains(null) ||
-                  (_jobId == null &&
+                  (_isPaidJob &&
+                      _jobId == null &&
                       shiftSalaryText.isNotEmpty &&
                       (shiftSalary == null ||
                           !shiftSalary.isFinite ||
@@ -3427,13 +3506,13 @@ class _CalendarPageState extends State<CalendarPage> {
                                   // Calendar / Event Type Picker
                                   GestureDetector(
                                     behavior: HitTestBehavior.opaque,
-                                    onTap: () async {
+                                    onTap:
+                                        (_eventType == 'Holiday' ||
+                                            _eventType == 'Seasonal')
+                                        ? null
+                                        : () async {
                                       setDialogState(() => activePicker = null);
-                                      final allTypes = <String>[
-                                        ..._eventTypes,
-                                        if (!_eventTypes.contains('Holiday'))
-                                          'Holiday',
-                                      ];
+                                      final allTypes = _eventTypes;
                                       final currentType =
                                           allTypes.contains(_eventType)
                                           ? _eventType
@@ -3515,6 +3594,7 @@ class _CalendarPageState extends State<CalendarPage> {
                                         if (_eventType != 'Job') {
                                           setDialogState(() {
                                             _eventType = 'Job';
+                                            _isPaidJob = true;
                                             _jobId = null;
                                             _selectedPayrollJob = null;
                                             _selectedJobSummary = null;
@@ -3580,14 +3660,17 @@ class _CalendarPageState extends State<CalendarPage> {
                                                       themeColors.secondaryText,
                                                 ),
                                               ),
-                                              const SizedBox(width: 6),
-                                              Icon(
-                                                CupertinoIcons
-                                                    .chevron_up_chevron_down,
-                                                size: 16,
-                                                color:
-                                                    themeColors.secondaryText,
-                                              ),
+                                              if (_eventType != 'Holiday' &&
+                                                  _eventType != 'Seasonal') ...[
+                                                const SizedBox(width: 6),
+                                                Icon(
+                                                  CupertinoIcons
+                                                      .chevron_up_chevron_down,
+                                                  size: 16,
+                                                  color: themeColors
+                                                      .secondaryText,
+                                                ),
+                                              ],
                                             ],
                                           ),
                                         ],
@@ -3674,6 +3757,7 @@ class _CalendarPageState extends State<CalendarPage> {
                                               child: CupertinoTextField(
                                                 controller:
                                                     _shiftSalaryController,
+                                                enabled: _isPaidJob,
                                                 onChanged: (_) =>
                                                     setDialogState(() {}),
                                                 textAlign: TextAlign.right,
@@ -3684,6 +3768,12 @@ class _CalendarPageState extends State<CalendarPage> {
                                                 placeholder: '0',
                                                 decoration:
                                                     const BoxDecoration(),
+                                                style: TextStyle(
+                                                  color: _isPaidJob
+                                                      ? themeColors.text
+                                                      : themeColors
+                                                            .secondaryText,
+                                                ),
                                               ),
                                             ),
                                           ],
@@ -4260,10 +4350,16 @@ class _CalendarPageState extends State<CalendarPage> {
           );
           await _saveCachedEvents(yearToLoad, loadedEvents);
           if (yearToLoad == _focusedDay.year) {
-            setState(() {
-              _events = loadedEvents;
-              _highPriorityTodoEventIds = highPriorityIds;
-            });
+            final unchanged =
+                setEquals(highPriorityIds, _highPriorityTodoEventIds) &&
+                jsonEncode(loadedEvents.map((e) => e.toJson()).toList()) ==
+                    jsonEncode(_events.map((e) => e.toJson()).toList());
+            if (!unchanged) {
+              setState(() {
+                _events = loadedEvents;
+                _highPriorityTodoEventIds = highPriorityIds;
+              });
+            }
           }
         } else if (response.statusCode == 401) {
           await widget.onLogout();
@@ -4401,6 +4497,7 @@ class _CalendarPageState extends State<CalendarPage> {
       'startTime': _isTodo ? null : _formatToBackendIso(startTime),
       'endTime': _formatToBackendIso(endTime),
       'eventType': _eventType,
+      'isPaidJob': _eventType == 'Job' ? _isPaidJob : true,
       'jobId': _eventType == 'Job' ? _jobId : null,
       'shiftSalary': _eventType == 'Job' && !_isTodo && _jobId == null
           ? double.tryParse(_shiftSalaryController.text.trim())
@@ -4962,7 +5059,7 @@ class _CalendarPageState extends State<CalendarPage> {
                                                     ? '種類を選択'
                                                     : 'Select a type',
                                               ),
-                                              actions: _eventTypes.map((
+                                              actions: _searchEventTypes.map((
                                                 String typeName,
                                               ) {
                                                 return CupertinoActionSheetAction(

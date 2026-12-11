@@ -12,10 +12,17 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+void _useTallViewport(WidgetTester tester) {
+  tester.view.devicePixelRatio = 1;
+  tester.view.physicalSize = const Size(800, 4000);
+  addTearDown(tester.view.reset);
+}
+
 void main() {
   testWidgets('Japanese timezone labels preserve IANA values in settings', (
     tester,
   ) async {
+    _useTallViewport(tester);
     SharedPreferences.setMockInitialValues({});
     Map<String, dynamic>? requestBody;
     final client = MockClient((request) async {
@@ -76,9 +83,61 @@ void main() {
     expect(find.text('米国東部時間 / ニューヨーク (America/New_York)'), findsOneWidget);
   });
 
+  testWidgets('language labels show Japanese and English names', (
+    tester,
+  ) async {
+    _useTallViewport(tester);
+    SharedPreferences.setMockInitialValues({});
+    Map<String, dynamic>? requestBody;
+    final client = MockClient((request) async {
+      requestBody = jsonDecode(request.body) as Map<String, dynamic>;
+      return http.Response(
+        jsonEncode({...requestBody!, 'username': 'test-user'}),
+        200,
+      );
+    });
+    addTearDown(client.close);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SettingsPage(
+          backendBaseUrl: 'https://example.test',
+          authToken: 'test-token',
+          username: 'test-user',
+          httpClient: client,
+          initialSettings: const UserAppSettings(
+            timezone: 'Asia/Tokyo',
+            language: 'ja',
+            seasonalEventCountries: ['JP'],
+          ),
+          onSettingsUpdated: (_) async {},
+          onLogout: () {},
+        ),
+      ),
+    );
+
+    final languageTile = find.ancestor(
+      of: find.text('言語'),
+      matching: find.byType(ListTile),
+    );
+    await tester.ensureVisible(languageTile);
+    expect(find.text('日本語 (Japanese)'), findsOneWidget);
+    await tester.tap(languageTile);
+    await tester.pumpAndSettle();
+
+    expect(find.text('日本語 (Japanese)'), findsNWidgets(2));
+    expect(find.text('英語 (English)'), findsOneWidget);
+
+    await tester.tap(find.text('英語 (English)'));
+    await tester.pumpAndSettle();
+    expect(requestBody?['language'], 'en');
+    expect(find.text('英語 (English)'), findsOneWidget);
+  });
+
   testWidgets('shows loading indicator until country settings sync completes', (
     tester,
   ) async {
+    _useTallViewport(tester);
     SharedPreferences.setMockInitialValues({});
     final settingsUpdated = Completer<void>();
     final callbackStarted = Completer<void>();

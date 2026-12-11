@@ -57,6 +57,8 @@ class _EventDetailPageState extends State<EventDetailPage> {
   late String _eventTitle;
   late String _eventDescription;
   late int? _jobId;
+  late bool _isPaidJob;
+  late TextEditingController _shiftSalaryController;
   late bool _isNotificationEnabled;
   late List<int?> _notificationSlots;
   Future<PayrollJob?>? _linkedJobFuture;
@@ -143,7 +145,7 @@ class _EventDetailPageState extends State<EventDetailPage> {
       case 'Holiday':
         return '祝日';
       case 'Seasonal':
-        return '季節・文化';
+        return '行事';
       default:
         return type;
     }
@@ -162,6 +164,10 @@ class _EventDetailPageState extends State<EventDetailPage> {
     _eventTitle = widget.event.title;
     _eventDescription = widget.event.description;
     _jobId = widget.event.jobId;
+    _isPaidJob = widget.event.isPaidJob;
+    _shiftSalaryController = TextEditingController(
+      text: widget.event.shiftSalary?.toString() ?? '',
+    );
     _isNotificationEnabled = widget.event.isNotificationEnabled;
     _notificationSlots = [
       ...widget.event.notificationTimes.toSet().toList()..sort(),
@@ -174,6 +180,7 @@ class _EventDetailPageState extends State<EventDetailPage> {
 
   @override
   void dispose() {
+    _shiftSalaryController.dispose();
     super.dispose();
   }
 
@@ -463,8 +470,14 @@ class _EventDetailPageState extends State<EventDetailPage> {
               : title,
           'description': sanitizeInputText(_eventDescription),
           'eventType': _eventType,
+          'isPaidJob': _eventType == 'Job' ? _isPaidJob : true,
           'jobId': _eventType == 'Job' ? _jobId : null,
-          'shiftSalary': _eventType == 'Job' ? widget.event.shiftSalary : null,
+          'shiftSalary': _eventType == 'Job'
+              ? (_shiftSalaryController.text.trim().isEmpty
+                    ? null
+                    : double.tryParse(_shiftSalaryController.text.trim()) ??
+                          widget.event.shiftSalary)
+              : null,
           'breakMinutes': _eventType == 'Job' ? widget.event.breakMinutes : 0,
           'deductionAmount': _eventType == 'Job'
               ? widget.event.deductionAmount
@@ -670,24 +683,90 @@ class _EventDetailPageState extends State<EventDetailPage> {
       ? '交通費 ${_formatMoney(transport)} • 手当 ${_formatMoney(allowance)}'
       : 'Transport ${_formatMoney(transport)} • Allowance ${_formatMoney(allowance)}';
 
+  Future<void> _setPaidJob(bool isPaid) async {
+    final previous = _isPaidJob;
+    setState(() => _isPaidJob = isPaid);
+    if (!await _updateEventOnServer() && mounted) {
+      setState(() => _isPaidJob = previous);
+    }
+  }
+
+  Future<void> _saveShiftSalary() async {
+    if (!_isPaidJob) return;
+    final rawSalary = _shiftSalaryController.text.trim();
+    final salary = rawSalary.isEmpty ? null : double.tryParse(rawSalary);
+    if (rawSalary.isNotEmpty &&
+        (salary == null || !salary.isFinite || salary < 0)) {
+      _showNotificationMessage(
+        widget.isJapanese
+            ? '0以上の給与額を入力してください'
+            : 'Enter a valid non-negative salary.',
+      );
+      return;
+    }
+    await _updateEventOnServer();
+  }
+
   Widget _buildJobSummaryCard() {
-    Widget detail(String label, String value) => Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: Text(label, style: TextStyle(color: _palette.text)),
-          ),
-          const SizedBox(width: 12),
-          Flexible(
-            child: Text(
-              value,
-              textAlign: TextAlign.right,
-              style: TextStyle(color: _appleSecondaryLabel),
+    Widget detail(String label, String value, {bool enabled = true}) =>
+        Opacity(
+          opacity: enabled ? 1 : 0.45,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Text(label, style: TextStyle(color: _palette.text)),
+                ),
+                const SizedBox(width: 12),
+                Flexible(
+                  child: Text(
+                    value,
+                    textAlign: TextAlign.right,
+                    style: TextStyle(color: _appleSecondaryLabel),
+                  ),
+                ),
+              ],
             ),
           ),
-        ],
+        );
+
+    Widget shiftSalaryField() => Opacity(
+      opacity: _isPaidJob ? 1 : 0.45,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                widget.isJapanese ? '給与' : 'Salary',
+                style: TextStyle(color: _palette.text),
+              ),
+            ),
+            SizedBox(
+              width: 120,
+              child: CupertinoTextField(
+                key: const ValueKey('event-detail-shift-salary'),
+                controller: _shiftSalaryController,
+                enabled: _isPaidJob,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                textAlign: TextAlign.right,
+                prefix: Text(widget.currency == 'JPY' ? '¥' : r'$'),
+                onSubmitted: (_) => _saveShiftSalary(),
+                placeholder: '0',
+              ),
+            ),
+            CupertinoButton(
+              key: const ValueKey('event-detail-save-salary'),
+              padding: const EdgeInsets.only(left: 8),
+              onPressed: _isPaidJob ? _saveShiftSalary : null,
+              child: Text(widget.isJapanese ? '保存' : 'Save'),
+            ),
+          ],
+        ),
       ),
     );
 
@@ -710,17 +789,31 @@ class _EventDetailPageState extends State<EventDetailPage> {
               ),
             ),
           ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    widget.isJapanese ? '有給の仕事' : 'Paid job',
+                    style: TextStyle(color: _palette.text),
+                  ),
+                ),
+                CupertinoSwitch(
+                  key: const ValueKey('event-detail-paid-job-switch'),
+                  value: _isPaidJob,
+                  activeTrackColor: _appleRed,
+                  onChanged: _setPaidJob,
+                ),
+              ],
+            ),
+          ),
           if (_jobId == null) ...[
             detail(
               widget.isJapanese ? '勤務先' : 'Workplace',
               _eventDescription.isEmpty ? _eventTitle : _eventDescription,
             ),
-            detail(
-              widget.isJapanese ? '給与' : 'Salary',
-              widget.event.shiftSalary == null
-                  ? (widget.isJapanese ? '未設定' : 'Not set')
-                  : _formatMoney(widget.event.shiftSalary!),
-            ),
+            shiftSalaryField(),
             detail(
               widget.isJapanese ? '休憩時間' : 'Break Time',
               widget.isJapanese
@@ -728,7 +821,11 @@ class _EventDetailPageState extends State<EventDetailPage> {
                   : '${widget.event.breakMinutes} min',
             ),
             for (final entry in widget.event.allowanceEntries)
-              detail(entry.name, _formatMoney(entry.amount)),
+              detail(
+                entry.name,
+                _formatMoney(entry.amount),
+                enabled: _isPaidJob,
+              ),
             detail(
               widget.isJapanese ? '交通費・手当' : 'Transportation & Allowances',
               _transportAllowanceSummary(
@@ -737,10 +834,12 @@ class _EventDetailPageState extends State<EventDetailPage> {
                     ? 0
                     : widget.event.allowanceAmount,
               ),
+              enabled: _isPaidJob,
             ),
             detail(
               widget.isJapanese ? '当日の推定収入' : 'Estimated Earnings for the Day',
               _formatMoney(_estimatedShiftEarnings(null)),
+              enabled: _isPaidJob,
             ),
           ] else
             FutureBuilder<PayrollJob?>(
@@ -795,6 +894,7 @@ class _EventDetailPageState extends State<EventDetailPage> {
                     detail(
                       widget.isJapanese ? '給与' : 'Salary',
                       '${_salaryTypeLabel(job.salaryType)} • ${_formatMoney(job.salaryAmount)} $salaryUnit',
+                      enabled: _isPaidJob,
                     ),
                     detail(
                       widget.isJapanese ? '休憩時間' : 'Break Time',
@@ -803,18 +903,24 @@ class _EventDetailPageState extends State<EventDetailPage> {
                           : '${widget.event.breakMinutes} min',
                     ),
                     for (final entry in widget.event.allowanceEntries)
-                      detail(entry.name, _formatMoney(entry.amount)),
+                      detail(
+                        entry.name,
+                        _formatMoney(entry.amount),
+                        enabled: _isPaidJob,
+                      ),
                     detail(
                       widget.isJapanese
                           ? '交通費・手当'
                           : 'Transportation & Allowances',
                       _transportAllowanceSummary(transport, allowance),
+                      enabled: _isPaidJob,
                     ),
                     detail(
                       widget.isJapanese
                           ? '当日の推定収入'
                           : 'Estimated Earnings for the Day',
                       _formatMoney(_estimatedShiftEarnings(job)),
+                      enabled: _isPaidJob,
                     ),
                   ],
                 );
@@ -1337,7 +1443,7 @@ class _EventDetailPageState extends State<EventDetailPage> {
                           child: Text(
                             key: const ValueKey('event-detail-header-title'),
                             widget.event.eventType == 'Seasonal'
-                                ? '${widget.isJapanese ? '季節イベント' : 'Seasonal Event'} ⭐'
+                                ? '${widget.isJapanese ? '行事' : 'Seasonal Event'} ⭐'
                                 : (widget.isJapanese ? '予定の詳細' : 'Event Details'),
                             maxLines: 1,
                             softWrap: false,
@@ -1504,9 +1610,19 @@ class _EventDetailPageState extends State<EventDetailPage> {
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: InkWell(
+                          key: const ValueKey('event-detail-event-type'),
                           borderRadius: BorderRadius.circular(12),
-                          onTap: () async {
+                          onTap: _eventType == 'Holiday' ||
+                                  _eventType == 'Seasonal'
+                              ? null
+                              : () async {
                             final currentType = _displayEventType;
+                            final selectableTypes = widget.allEventTypes
+                                .where(
+                                  (type) =>
+                                      type != 'Holiday' && type != 'Seasonal',
+                                )
+                                .toList();
                             final selected =
                                 await showCupertinoModalPopup<String>(
                                   context: context,
@@ -1516,9 +1632,7 @@ class _EventDetailPageState extends State<EventDetailPage> {
                                           ? 'カレンダーを選択'
                                           : 'Select Calendar',
                                     ),
-                                    actions: widget.allEventTypes.map((
-                                      String type,
-                                    ) {
+                                    actions: selectableTypes.map((String type) {
                                       return CupertinoActionSheetAction(
                                         onPressed: () =>
                                             Navigator.of(ctx).pop(type),
@@ -1663,12 +1777,16 @@ class _EventDetailPageState extends State<EventDetailPage> {
                                         color: _appleSecondaryLabel,
                                       ),
                                     ),
-                                    const SizedBox(width: 6),
-                                    Icon(
-                                      CupertinoIcons.chevron_up_chevron_down,
-                                      size: 16,
-                                      color: _appleSecondaryLabel,
-                                    ),
+                                    if (_eventType != 'Holiday' &&
+                                        _eventType != 'Seasonal') ...[
+                                      const SizedBox(width: 6),
+                                      Icon(
+                                        CupertinoIcons
+                                            .chevron_up_chevron_down,
+                                        size: 16,
+                                        color: _appleSecondaryLabel,
+                                      ),
+                                    ],
                                   ],
                                 ),
                               ],
