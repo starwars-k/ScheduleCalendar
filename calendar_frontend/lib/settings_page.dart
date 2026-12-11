@@ -2175,7 +2175,7 @@ class _EditAccountDialogState extends State<_EditAccountDialog> {
         headers: {
           'Content-Type': 'application/json',
           'Authorization': 'Bearer ${widget.authToken}',
-          'Accept-Language': widget.isJa ? 'ja' : 'en',
+          'Accept-Language': widget.isJa ? '日本語(JA)' : '英語(EN)',
         },
         body: jsonEncode({
           'username': nextUsername,
