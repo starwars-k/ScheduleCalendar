@@ -95,12 +95,12 @@ class TodoItem {
       'isFavorite': isFavorite,
       'isComplete': isComplete,
       'setDue': setDue,
-      'dueTimeOn': dueTimeOn,
+      'dueTimeOn': setDue ? dueTimeOn : false,
       'dueDate': setDue
           ? '${dueDate.year}-${twoDigits(dueDate.month)}-${twoDigits(dueDate.day)}'
           : null,
-      'dueTime': dueTimeOn ? dueTime : null,
-      'reminder': reminder != null ? formatIso(reminder!) : null,
+      'dueTime': (setDue && dueTimeOn) ? dueTime : null,
+      'reminder': (setDue && reminder != null) ? formatIso(reminder!) : null,
     };
   }
 }

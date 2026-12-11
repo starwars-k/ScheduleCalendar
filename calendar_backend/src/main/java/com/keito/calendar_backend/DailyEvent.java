@@ -87,6 +87,9 @@ public class DailyEvent {
     @JsonProperty("isTodo")
     @Column(nullable = false, columnDefinition = "boolean default false")
     private boolean isTodo = false;
+    @Transient
+    @JsonProperty("setDue")
+    private Boolean setDue;
     private Long linkedTodoId;
     @JsonProperty("isComplete")
     @Column(nullable = false, columnDefinition = "boolean default false")
@@ -224,6 +227,8 @@ public class DailyEvent {
 
     public boolean getIsTodo(){return isTodo;}
     public void setIsTodo(boolean isTodo) { this.isTodo = isTodo; }
+    public Boolean getSetDue(){return setDue;}
+    public void setSetDue(Boolean setDue){this.setDue=setDue;}
 
     public Long getLinkedTodoId() { return linkedTodoId; }
     public void setLinkedTodoId(Long linkedTodoId) { this.linkedTodoId = linkedTodoId; }

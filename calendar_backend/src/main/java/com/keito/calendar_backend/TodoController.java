@@ -78,7 +78,12 @@ public class TodoController {
 
     private void populateDisplayFields(TodoItem todo, ZoneId userZone) {
         todo.setTimezone(userZone.getId());
-        if (todo.getDueDateTimeUtc() != null) {
+        if (todo.getDueDateTimeUtc() == null || !todo.isDueSet()) {
+            todo.setSetDue(false);
+            todo.setDueDate(null);
+            todo.setDueTime(null);
+            todo.setReminder(null);
+        } else {
             LocalDateTime localDue = fromUtc(todo.getDueDateTimeUtc(), userZone);
             todo.setDueDate(localDue.toLocalDate());
             if (todo.getDueTimeOn()) {
@@ -87,14 +92,23 @@ public class TodoController {
                 todo.setDueTime(null);
             }
         }
-        if (todo.getReminderUtc() != null) {
-            todo.setReminder(fromUtc(todo.getReminderUtc(), userZone));
-        } else {
-            todo.setReminder(null);
+            if (todo.getReminderUtc() != null) {
+                todo.setReminder(fromUtc(todo.getReminderUtc(), userZone));
+            } else {
+                todo.setReminder(null);
+            }
         }
     }
 
     private void syncLinkedCalendarEvent(TodoItem todo, User user, ZoneId userZone) {
+        if (!todo.isDueSet()) {
+            if (todo.getLinkedEventId() != null) {
+                eventRepository.findByIdAndUserId(todo.getLinkedEventId(), user.getId()).ifPresent(eventRepository::delete);
+                todo.setLinkedEventId(null);
+                todoRepository.save(todo);
+            }
+            return;
+        }
         DailyEvent linkedEvent = null;
         if (todo.getLinkedEventId() != null) {
             linkedEvent = eventRepository.findByIdAndUserId(todo.getLinkedEventId(), user.getId()).orElse(null);
@@ -177,11 +191,16 @@ public class TodoController {
 
         User user = userOpt.get();
         ZoneId userZone = resolveUserZone(user);
-
-        LocalDate targetDate = request.getDueDate() != null ? request.getDueDate() : LocalDate.now(userZone);
-        boolean dueTimeOn = request.getDueTimeOn();
-        LocalTime targetTime = dueTimeOn ? parseDueTime(request.getDueTime()) : LocalTime.of(23, 59, 59);
-        LocalDateTime localDue = LocalDateTime.of(targetDate, targetTime);
+        boolean hasDue = request.getSetDue() != null ? request.getSetDue() : (request.getDueDate() != null);
+        boolean dueTimeOn = hasDue && request.getDueTimeOn();
+        LocalDateTime dueDateTimeUtc = null;
+        if (hasDue) {
+            LocalDate targetDate = request.getDueDate();
+            if (targetDate != null) {
+                LocalTime targetTime = dueTimeOn ? parseDueTime(request.getDueTime()) : LocalTime.of(23, 59, 59);
+                dueDateTimeUtc = toUtc(LocalDateTime.of(targetDate, targetTime), userZone);
+            }
+        }
 
         TodoItem todo = new TodoItem();
         todo.setUserId(user.getId());
@@ -191,9 +210,10 @@ public class TodoController {
         todo.setPriority((request.getPriority() != null && !request.getPriority().isBlank()) ? request.getPriority().toUpperCase() : "MEDIUM");
         todo.setIsFavorite(request.getIsFavorite());
         todo.setIsComplete(request.getIsComplete());
+        todo.setSetDue(hasDue);
         todo.setDueTimeOn(dueTimeOn);
-        todo.setDueDateTimeUtc(toUtc(localDue, userZone));
-        todo.setReminderUtc(toUtc(request.getReminder(), userZone));
+        todo.setDueDateTimeUtc(dueDateTimeUtc);
+        todo.setReminderUtc(hasDue ? toUtc(request.getReminder(), userZone) : null);
 
         TodoItem savedTodo = todoRepository.save(todo);
         syncLinkedCalendarEvent(savedTodo, user, userZone);
@@ -228,13 +248,16 @@ public class TodoController {
             return ResponseEntity.badRequest().body(Map.of("error", "Title is too long"));
         }
 
-        LocalDate fallbackDate = existing.getDueDateTimeUtc() != null
-                ? fromUtc(existing.getDueDateTimeUtc(), userZone).toLocalDate()
-                : LocalDate.now(userZone);
-        LocalDate targetDate = request.getDueDate() != null ? request.getDueDate() : fallbackDate;
-        boolean dueTimeOn = request.getDueTimeOn();
-        LocalTime targetTime = dueTimeOn ? parseDueTime(request.getDueTime()) : LocalTime.of(23, 59, 59);
-        LocalDateTime localDue = LocalDateTime.of(targetDate, targetTime);
+        boolean hasDue = request.getSetDue() != null ? request.getSetDue() : (request.getDueDate() != null);
+        boolean dueTimeOn = hasDue && request.getDueTimeOn();
+        LocalDateTime dueDateTimeUtc = null;
+        if (hasDue) {
+            LocalDate targetDate = request.getDueDate();
+            if (targetDate != null) {
+                LocalTime targetTime = dueTimeOn ? parseDueTime(request.getDueTime()) : LocalTime.of(23, 59, 59);
+                dueDateTimeUtc = toUtc(LocalDateTime.of(targetDate, targetTime), userZone);
+            }
+        }
 
         if (title != null && !title.isBlank()) {
             existing.setTitle(title);
@@ -248,9 +271,10 @@ public class TodoController {
         }
         existing.setIsFavorite(request.getIsFavorite());
         existing.setIsComplete(request.getIsComplete());
+        existing.setSetDue(hasDue);
         existing.setDueTimeOn(dueTimeOn);
-        existing.setDueDateTimeUtc(toUtc(localDue, userZone));
-        existing.setReminderUtc(toUtc(request.getReminder(), userZone));
+        existing.setDueDateTimeUtc(dueDateTimeUtc);
+        existing.setReminderUtc(hasDue ? toUtc(request.getReminder(), userZone) : null);
 
         TodoItem savedTodo = todoRepository.save(existing);
         syncLinkedCalendarEvent(savedTodo, user, userZone);

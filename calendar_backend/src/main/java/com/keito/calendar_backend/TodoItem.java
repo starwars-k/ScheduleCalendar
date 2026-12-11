@@ -45,6 +45,10 @@ public class TodoItem {
     @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd'T'HH:mm:ss.SSS")
     private LocalDateTime dueDateTimeUtc;
 
+    @JsonProperty("setDue")
+    @Column(name = "set_due")
+    private Boolean setDue;
+
     @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd'T'HH:mm:ss.SSS")
     private LocalDateTime reminderUtc;
 
@@ -96,6 +100,10 @@ public class TodoItem {
 
     public LocalDateTime getDueDateTimeUtc() { return dueDateTimeUtc; }
     public void setDueDateTimeUtc(LocalDateTime dueDateTimeUtc) { this.dueDateTimeUtc = dueDateTimeUtc; }
+
+    public Boolean getSetDue() { return setDue; }
+    public void setSetDue(Boolean setDue) { this.setDue = setDue; }
+    public boolean isDueSet() { return setDue != null ? setDue : (dueDateTimeUtc != null || dueDate != null); }
 
     public LocalDateTime getReminderUtc() { return reminderUtc; }
     public void setReminderUtc(LocalDateTime reminderUtc) { this.reminderUtc = reminderUtc; }

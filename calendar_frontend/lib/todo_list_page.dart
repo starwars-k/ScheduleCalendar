@@ -745,6 +745,11 @@ class _TodoListPageState extends State<TodoListPage> {
         previousDueTime ?? TimeOfDay.fromDateTime(defaultNewDue);
     bool hasUserPickedDueTime = false;
     bool notificationOn = isEditing && existing.reminder != null;
+    bool duePickerOpen = false;
+    bool reminderPickerOpen = false;
+    if (!setDue) {
+      notificationOn = false;
+    }
     final notificationAnchor = DateTime(
       dueDate.year,
       dueDate.month,
@@ -1438,6 +1443,8 @@ class _TodoListPageState extends State<TodoListPage> {
                                         if (!val) {
                                           dueTimeOn = false;
                                           notificationOn = false;
+                                          duePickerOpen = false;
+                                          reminderPickerOpen = false;
                                         }
                                       }),
                                     ),
@@ -1475,21 +1482,9 @@ class _TodoListPageState extends State<TodoListPage> {
                                               label:
                                                   '${dueTime.hour.toString().padLeft(2, '0')}:${dueTime.minute.toString().padLeft(2, '0')}',
                                               isActive: false,
-                                              onTap: () async {
-                                                final picked =
-                                                    await showAppleHybridTimePicker(
-                                                      context: ctx,
-                                                      initialTime: dueTime,
-                                                      isJa: widget.isJapanese,
-                                                    );
-                                                if (picked != null &&
-                                                    ctx.mounted) {
-                                                  setModalState(() {
-                                                    hasUserPickedDueTime = true;
-                                                    dueTime = picked;
-                                                  });
-                                                }
-                                              },
+                                              onTap: () => setModalState(
+                                                () => duePickerOpen = !duePickerOpen,
+                                              ),
                                             ),
                                             const SizedBox(width: 8),
                                           ],
@@ -1518,7 +1513,36 @@ class _TodoListPageState extends State<TodoListPage> {
                                     ],
                                   ),
                                 ),
+                                AnimatedSize(
+                                  duration: const Duration(milliseconds: 180),
+                                  child: duePickerOpen && dueTimeOn
+                                      ? SizedBox(
+                                          height: 180,
+                                          child: CupertinoDatePicker(
+                                            mode: CupertinoDatePickerMode.time,
+                                            initialDateTime: DateTime(
+                                              dueDate.year,
+                                              dueDate.month,
+                                              dueDate.day,
+                                              dueTime.hour,
+                                              dueTime.minute,
+                                            ),
+                                            use24hFormat: true,
+                                            onDateTimeChanged: (value) {
+                                              setModalState(() {
+                                                hasUserPickedDueTime = true;
+                                                dueTime = TimeOfDay(
+                                                  hour: value.hour,
+                                                  minute: value.minute,
+                                                );
+                                              });
+                                            },
+                                          ),
+                                        )
+                                      : const SizedBox.shrink(),
+                                ),
                               ],
+                              if (setDue)
                               Padding(
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 16,

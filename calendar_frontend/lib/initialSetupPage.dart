@@ -32,6 +32,7 @@ class UserAppSettings {
   final double fixedMonthlyDeduction;
   final double payrollTargetAmount;
   final double monthlyPayrollTarget;
+  final double dailyPayrollTarget;
   final double yearlyPayrollTarget;
   final String payrollTargetPeriod;
   final bool setupComplete;
@@ -52,6 +53,7 @@ class UserAppSettings {
     this.fixedMonthlyDeduction = 0,
     this.payrollTargetAmount = 1000,
     this.monthlyPayrollTarget = 1000,
+    this.dailyPayrollTarget = 34,
     this.yearlyPayrollTarget = 12000,
     this.payrollTargetPeriod = 'MONTHLY',
     this.setupComplete = false,
@@ -88,6 +90,9 @@ class UserAppSettings {
     final yearlyTarget =
         (json['yearlyPayrollTarget'] as num?)?.toDouble() ??
         (monthlyTarget * 12);
+    final dailyTarget =
+        (json['dailyPayrollTarget'] as num?)?.toDouble() ??
+        (monthlyTarget / 30);
     return UserAppSettings(
       timezone: timezone,
       language: language,
@@ -111,6 +116,7 @@ class UserAppSettings {
           (json['fixedMonthlyDeduction'] as num?)?.toDouble() ?? 0,
       payrollTargetAmount: legacyTarget,
       monthlyPayrollTarget: monthlyTarget,
+      dailyPayrollTarget: dailyTarget,
       yearlyPayrollTarget: yearlyTarget,
       payrollTargetPeriod: json['payrollTargetPeriod']?.toString() == 'YEARLY'
           ? 'YEARLY'
@@ -147,6 +153,7 @@ class UserAppSettings {
     'fixedMonthlyDeduction': fixedMonthlyDeduction,
     'payrollTargetAmount': payrollTargetAmount,
     'monthlyPayrollTarget': monthlyPayrollTarget,
+    'dailyPayrollTarget': dailyPayrollTarget,
     'yearlyPayrollTarget': yearlyPayrollTarget,
     'payrollTargetPeriod': payrollTargetPeriod,
     'setupComplete': setupComplete,
@@ -169,6 +176,7 @@ class UserAppSettings {
     double? fixedMonthlyDeduction,
     double? payrollTargetAmount,
     double? monthlyPayrollTarget,
+    double? dailyPayrollTarget,
     double? yearlyPayrollTarget,
     String? payrollTargetPeriod,
     bool? setupComplete,
@@ -221,6 +229,8 @@ class UserAppSettings {
           fixedMonthlyDeduction ?? this.fixedMonthlyDeduction,
       payrollTargetAmount: nextTarget,
       monthlyPayrollTarget: nextMonthlyTarget,
+      dailyPayrollTarget: dailyPayrollTarget ??
+          (currencyChanged ? nextMonthlyTarget / 30 : this.dailyPayrollTarget),
       yearlyPayrollTarget: nextYearlyTarget,
       payrollTargetPeriod: payrollTargetPeriod ?? this.payrollTargetPeriod,
       setupComplete: setupComplete ?? this.setupComplete,

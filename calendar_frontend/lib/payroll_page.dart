@@ -128,6 +128,7 @@ class PayrollPageState extends State<PayrollPage> {
   double _fixedMonthlyDeduction = 0;
   double _payrollTargetAmount = 1000;
   double _monthlyPayrollTarget = 1000;
+  double _dailyPayrollTarget = 34;
   double _yearlyPayrollTarget = 12000;
   List<PayrollJob> _jobs = [];
   bool _isLoadingJobs = true;
@@ -144,7 +145,10 @@ class PayrollPageState extends State<PayrollPage> {
   String get _currencySymbol => _isYen ? '¥' : '\$';
 
   String _normalizePeriodType(String? raw) {
-    return raw?.trim().toLowerCase() == 'yearly' ? 'yearly' : 'monthly';
+    final period = raw?.trim().toLowerCase();
+    if (period == 'yearly') return 'yearly';
+    if (period == 'daily') return 'daily';
+    return 'monthly';
   }
 
   Future<void> _openJobSettings() async {
@@ -176,6 +180,7 @@ class PayrollPageState extends State<PayrollPage> {
         _taxRatePercent = settings.taxRatePercent;
         _fixedMonthlyDeduction = settings.fixedMonthlyDeduction;
         _monthlyPayrollTarget = settings.monthlyPayrollTarget;
+        _dailyPayrollTarget = settings.dailyPayrollTarget;
         _yearlyPayrollTarget = settings.yearlyPayrollTarget;
         _payrollTargetAmount = settings.monthlyPayrollTarget;
         _periodType = _normalizePeriodType(settings.payrollTargetPeriod);
@@ -204,6 +209,7 @@ class PayrollPageState extends State<PayrollPage> {
         _taxRatePercent = settings.taxRatePercent;
         _fixedMonthlyDeduction = settings.fixedMonthlyDeduction;
         _monthlyPayrollTarget = settings.monthlyPayrollTarget;
+        _dailyPayrollTarget = settings.dailyPayrollTarget;
         _yearlyPayrollTarget = settings.yearlyPayrollTarget;
         _payrollTargetAmount = settings.monthlyPayrollTarget;
         _periodType = _normalizePeriodType(settings.payrollTargetPeriod);
@@ -230,6 +236,7 @@ class PayrollPageState extends State<PayrollPage> {
     super.initState();
     _payrollTargetAmount = _isYen ? 50000 : 1000;
     _monthlyPayrollTarget = _payrollTargetAmount;
+    _dailyPayrollTarget = _payrollTargetAmount / 30;
     _yearlyPayrollTarget = _payrollTargetAmount * 12;
     _loadManualEarnedOverrides();
     _loadJobs();
@@ -684,8 +691,7 @@ class PayrollPageState extends State<PayrollPage> {
 
   double get _targetForPeriod => switch (_periodType) {
     'yearly' => _yearlyPayrollTarget,
-    'daily' =>
-      _monthlyPayrollTarget / DateTime(_month.year, _month.month + 1, 0).day,
+    'daily' => _dailyPayrollTarget,
     _ => _monthlyPayrollTarget,
   };
 
@@ -1935,6 +1941,13 @@ class PayrollPageState extends State<PayrollPage> {
                   vertical: 8,
                 ),
                 child: Text(_isJapanese ? '月給' : 'Monthly'),
+              ),
+              'daily': Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
+                child: Text(_isJapanese ? '日給' : 'Daily'),
               ),
             },
             onValueChanged: (value) {

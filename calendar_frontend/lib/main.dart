@@ -1192,6 +1192,8 @@ class _CalendarPageState extends State<CalendarPage> {
   DateTime _repeatEndDate = DateTime.now().add(const Duration(days: 1));
   bool _isYearView = false;
   bool _isDayView = false;
+  bool _timelineTodosExpanded = false;
+  bool _timelineAllDayExpanded = false;
   DailyEvent? _timelineReturnEvent;
   ScrollController? _yearScrollController;
   Timer? _dayTimelineTimer;
@@ -2213,7 +2215,7 @@ class _CalendarPageState extends State<CalendarPage> {
         : false;
     _isComplete = isEditing ? eventToEdit.isComplete : false;
     _isNotificationEnabled = isEditing
-        ? eventToEdit.isNotificationEnabled
+        ? (!(_isTodo && !_setDue) && eventToEdit.isNotificationEnabled)
         : false;
     _notificationMinutesBefore = isEditing
         ? (eventToEdit.notificationTimes.toList()..sort()).first
@@ -3283,6 +3285,8 @@ class _CalendarPageState extends State<CalendarPage> {
                                                   _setDueTime = false;
                                                   _isAllDay = true;
                                                   activePicker = null;
+                                                  _isNotificationEnabled = false;
+                                                  _notificationTimes = [15];
                                                 }
                                               });
                                             },
@@ -3432,45 +3436,12 @@ class _CalendarPageState extends State<CalendarPage> {
                                               'HH:mm',
                                             ).format(_startTime),
                                             isActive: false,
-                                            onTap: () async {
-                                              setDialogState(
-                                                () => activePicker = null,
-                                              );
-                                              final picked =
-                                                  await showAppleHybridTimePicker(
-                                                    context: context,
-                                                    initialTime:
-                                                        TimeOfDay.fromDateTime(
-                                                          _startTime,
-                                                        ),
-                                                    isJa: isJapanese,
-                                                  );
-                                              if (picked != null &&
-                                                  context.mounted) {
-                                                final Duration
-                                                previousDuration = _endTime
-                                                    .difference(_startTime);
-                                                final Duration
-                                                effectiveDuration =
-                                                    previousDuration.isNegative
-                                                    ? const Duration(hours: 1)
-                                                    : previousDuration;
-                                                final DateTime newStartTime =
-                                                    DateTime(
-                                                      _startTime.year,
-                                                      _startTime.month,
-                                                      _startTime.day,
-                                                      picked.hour,
-                                                      picked.minute,
-                                                    );
-                                                setDialogState(() {
-                                                  _startTime = newStartTime;
-                                                  _endTime = newStartTime.add(
-                                                    effectiveDuration,
-                                                  );
-                                                });
-                                              }
-                                            },
+                                            onTap: () => setDialogState(
+                                              () => activePicker =
+                                                  activePicker == 'startTime'
+                                                      ? null
+                                                      : 'startTime',
+                                            ),
                                           ),
                                         buildApplePill(
                                           icon: Icons.public,
@@ -3510,6 +3481,36 @@ class _CalendarPageState extends State<CalendarPage> {
                                         });
                                       },
                                     ),
+                                    AnimatedSize(
+                                      duration: const Duration(milliseconds: 180),
+                                      child: activePicker == 'startTime'
+                                          ? SizedBox(
+                                              height: 180,
+                                              child: CupertinoDatePicker(
+                                                mode: CupertinoDatePickerMode.time,
+                                                initialDateTime: _startTime,
+                                                use24hFormat: true,
+                                                onDateTimeChanged: (value) {
+                                                  setDialogState(() {
+                                                    final duration = _endTime.difference(_startTime);
+                                                    _startTime = DateTime(
+                                                      _startTime.year,
+                                                      _startTime.month,
+                                                      _startTime.day,
+                                                      value.hour,
+                                                      value.minute,
+                                                    );
+                                                    _endTime = _startTime.add(
+                                                      duration.isNegative
+                                                          ? const Duration(hours: 1)
+                                                          : duration,
+                                                    );
+                                                  });
+                                                },
+                                              ),
+                                            )
+                                          : const SizedBox.shrink(),
+                                    ),
                                     // Start Timezone Picker
                                     if (activePicker == 'startTz')
                                       buildInlineWheelTimezonePicker(
@@ -3545,43 +3546,12 @@ class _CalendarPageState extends State<CalendarPage> {
                                             'HH:mm',
                                           ).format(_endTime),
                                           isActive: false,
-                                          onTap: () async {
-                                            setDialogState(
-                                              () => activePicker = null,
-                                            );
-                                            final picked =
-                                                await showAppleHybridTimePicker(
-                                                  context: context,
-                                                  initialTime:
-                                                      TimeOfDay.fromDateTime(
-                                                        _endTime,
-                                                      ),
-                                                  isJa: isJapanese,
-                                                );
-                                            if (picked != null &&
-                                                context.mounted) {
-                                              setDialogState(() {
-                                                _endTime = DateTime(
-                                                  _endTime.year,
-                                                  _endTime.month,
-                                                  _endTime.day,
-                                                  picked.hour,
-                                                  picked.minute,
-                                                );
-                                                if (!_isTodo &&
-                                                    _startTime.isAfter(
-                                                      _endTime,
-                                                    )) {
-                                                  _startTime = _endTime
-                                                      .subtract(
-                                                        const Duration(
-                                                          hours: 1,
-                                                        ),
-                                                      );
-                                                }
-                                              });
-                                            }
-                                          },
+                                          onTap: () => setDialogState(
+                                            () => activePicker =
+                                                activePicker == 'endTime'
+                                                    ? null
+                                                    : 'endTime',
+                                          ),
                                         ),
                                       buildApplePill(
                                         icon: Icons.public,
@@ -3626,6 +3596,30 @@ class _CalendarPageState extends State<CalendarPage> {
                                       });
                                     },
                                   ),
+                                   AnimatedSize(
+                                     duration: const Duration(milliseconds: 180),
+                                     child: activePicker == 'endTime'
+                                         ? SizedBox(
+                                             height: 180,
+                                             child: CupertinoDatePicker(
+                                               mode: CupertinoDatePickerMode.time,
+                                               initialDateTime: _endTime,
+                                               use24hFormat: true,
+                                               onDateTimeChanged: (value) {
+                                                 setDialogState(() {
+                                                   _endTime = DateTime(
+                                                     _endTime.year,
+                                                     _endTime.month,
+                                                     _endTime.day,
+                                                     value.hour,
+                                                     value.minute,
+                                                   );
+                                                 });
+                                               },
+                                             ),
+                                           )
+                                         : const SizedBox.shrink(),
+                                   ),
                                   // End / Due Timezone Picker
                                   if (activePicker == 'endTz')
                                     buildInlineWheelTimezonePicker(
@@ -5251,6 +5245,7 @@ class _CalendarPageState extends State<CalendarPage> {
                                 const SizedBox(height: 16),
 
                                 // Card 6: Per-Event Notification Setting
+                                if (!_isTodo || _setDue)
                                 buildGroupedCard([
                                   Padding(
                                     padding: const EdgeInsets.symmetric(
@@ -5782,7 +5777,7 @@ class _CalendarPageState extends State<CalendarPage> {
           : null,
       'isTodo': _isTodo,
       'isComplete': _isTodo ? _isComplete : false,
-      'isNotificationEnabled': _isNotificationEnabled,
+      'isNotificationEnabled': (!_isTodo || _setDue) && _isNotificationEnabled,
       'notificationMinutesBefore': _notificationTimes.first,
       'notificationTimes': _notificationTimes,
     };
@@ -7593,9 +7588,14 @@ class _CalendarPageState extends State<CalendarPage> {
         );
       }
 
-      Widget buildPinnedRow(String label, List<DailyEvent> items) {
-        final visible = items.take(2).toList();
-        final remaining = items.length - visible.length;
+      Widget buildPinnedRow(
+        String label,
+        List<DailyEvent> items,
+        bool expanded,
+        VoidCallback onToggle,
+      ) {
+        final visible = expanded ? items : items.take(3).toList();
+        final remaining = expanded ? 0 : items.length - visible.length;
         return Container(
           width: double.infinity,
           height: 32,
@@ -7626,25 +7626,7 @@ class _CalendarPageState extends State<CalendarPage> {
               if (remaining > 0)
                 GestureDetector(
                   key: ValueKey('timeline-pinned-overflow-$label'),
-                  onTap: () => showModalBottomSheet<void>(
-                    context: context,
-                    builder: (sheetContext) => SafeArea(
-                      child: ListView(
-                        shrinkWrap: true,
-                        children: [
-                          for (final event in items)
-                            ListTile(
-                              dense: true,
-                              title: Text(event.title),
-                              onTap: () {
-                                Navigator.of(sheetContext).pop();
-                                unawaited(_openEventDetails(context, event));
-                              },
-                            ),
-                        ],
-                      ),
-                    ),
-                  ),
+                  onTap: onToggle,
                   child: Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 8,
@@ -7664,6 +7646,25 @@ class _CalendarPageState extends State<CalendarPage> {
                     ),
                   ),
                 ),
+              if (expanded && items.length > 3)
+                  GestureDetector(
+                    onTap: onToggle,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: appleSecondaryLabel.withOpacity(0.16),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        '-',
+                        style: TextStyle(
+                          color: appleSecondaryLabel,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ),
             ],
           ),
         );
@@ -7675,8 +7676,21 @@ class _CalendarPageState extends State<CalendarPage> {
         child: Column(
           children: [
             if (allDayEvents.isNotEmpty)
-              buildPinnedRow(allDayLabel, allDayEvents),
-            if (dueTodos.isNotEmpty) buildPinnedRow('Todo', dueTodos),
+              buildPinnedRow(
+                allDayLabel,
+                allDayEvents,
+                _timelineAllDayExpanded,
+                () => setState(() =>
+                    _timelineAllDayExpanded = !_timelineAllDayExpanded),
+              ),
+            if (dueTodos.isNotEmpty)
+              buildPinnedRow(
+                'Todo',
+                dueTodos,
+                _timelineTodosExpanded,
+                () => setState(() =>
+                    _timelineTodosExpanded = !_timelineTodosExpanded),
+              ),
             Expanded(
               child: SingleChildScrollView(
                 child: GestureDetector(

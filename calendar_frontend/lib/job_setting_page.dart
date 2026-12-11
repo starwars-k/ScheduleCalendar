@@ -41,12 +41,14 @@ class _JobSettingPageState extends State<JobSettingPage> {
   final _taxRateController = TextEditingController();
   final _deductionController = TextEditingController();
   final _monthlyTargetController = TextEditingController();
+  final _dailyTargetController = TextEditingController();
   final _yearlyTargetController = TextEditingController();
   List<PayrollJob> _jobs = [];
   List<PayrollBonus> _bonuses = [];
   bool _isLoading = true;
   bool _taxEnabled = true;
   bool _isSavingTax = false;
+  bool _isSavingTarget = false;
   String? _loadError;
 
   bool get _ja => widget.isJapanese;
@@ -69,6 +71,7 @@ class _JobSettingPageState extends State<JobSettingPage> {
     _taxRateController.dispose();
     _deductionController.dispose();
     _monthlyTargetController.dispose();
+    _dailyTargetController.dispose();
     _yearlyTargetController.dispose();
     super.dispose();
   }
@@ -88,6 +91,8 @@ class _JobSettingPageState extends State<JobSettingPage> {
         _deductionController.text = settings.fixedMonthlyDeduction
             .toStringAsFixed(_yen ? 0 : 2);
         _monthlyTargetController.text = settings.monthlyPayrollTarget
+            .toStringAsFixed(_yen ? 0 : 2);
+        _dailyTargetController.text = settings.dailyPayrollTarget
             .toStringAsFixed(_yen ? 0 : 2);
         _yearlyTargetController.text = settings.yearlyPayrollTarget
             .toStringAsFixed(_yen ? 0 : 2);
@@ -137,6 +142,8 @@ class _JobSettingPageState extends State<JobSettingPage> {
         _deductionController.text = settings.fixedMonthlyDeduction
             .toStringAsFixed(_yen ? 0 : 2);
         _monthlyTargetController.text = settings.monthlyPayrollTarget
+            .toStringAsFixed(_yen ? 0 : 2);
+        _dailyTargetController.text = settings.dailyPayrollTarget
             .toStringAsFixed(_yen ? 0 : 2);
         _yearlyTargetController.text = settings.yearlyPayrollTarget
             .toStringAsFixed(_yen ? 0 : 2);
@@ -636,39 +643,20 @@ class _JobSettingPageState extends State<JobSettingPage> {
   Future<void> _saveTaxSettings() async {
     final taxRate = double.tryParse(_taxRateController.text.trim());
     final deduction = double.tryParse(_deductionController.text.trim());
-    final monthlyText = _monthlyTargetController.text.trim();
-    final yearlyText = _yearlyTargetController.text.trim();
-    final parsedMonthly = monthlyText.isEmpty
-        ? null
-        : double.tryParse(monthlyText);
-    final parsedYearly = yearlyText.isEmpty
-        ? null
-        : double.tryParse(yearlyText);
     if (taxRate == null ||
         !taxRate.isFinite ||
         taxRate < 0 ||
         taxRate > 100 ||
         deduction == null ||
         !deduction.isFinite ||
-        deduction < 0 ||
-        (monthlyText.isEmpty && yearlyText.isEmpty) ||
-        (monthlyText.isNotEmpty &&
-            (parsedMonthly == null ||
-                !parsedMonthly.isFinite ||
-                parsedMonthly < 0)) ||
-        (yearlyText.isNotEmpty &&
-            (parsedYearly == null ||
-                !parsedYearly.isFinite ||
-                parsedYearly < 0))) {
+        deduction < 0) {
       _showMessage(
         _ja
-            ? '税率は0〜100%、控除額と目標額は0以上で入力してください。'
-            : 'Enter a tax rate from 0-100% and non-negative deduction and target amounts.',
+            ? '税率は0〜100%、控除額は0以上で入力してください。'
+            : 'Enter a tax rate from 0-100% and a non-negative deduction.',
       );
       return;
     }
-    final double monthlyTarget = parsedMonthly ?? (parsedYearly! / 12);
-    final double yearlyTarget = parsedYearly ?? (parsedMonthly! * 12);
     setState(() => _isSavingTax = true);
     if (TrialModeService().isTrialMode) {
       final current = TrialModeService().appSettings;
@@ -679,20 +667,15 @@ class _JobSettingPageState extends State<JobSettingPage> {
           taxEnabled: _taxEnabled,
           taxRatePercent: taxRate,
           fixedMonthlyDeduction: deduction,
-          monthlyPayrollTarget: monthlyTarget,
-          yearlyPayrollTarget: yearlyTarget,
-          payrollTargetPeriod: 'MONTHLY',
+          monthlyPayrollTarget: current.monthlyPayrollTarget,
+          dailyPayrollTarget: current.dailyPayrollTarget,
+          yearlyPayrollTarget: current.yearlyPayrollTarget,
+          payrollTargetPeriod: current.payrollTargetPeriod,
           setupComplete: current.setupComplete,
         ),
       );
       if (mounted) {
         setState(() {
-          _monthlyTargetController.text = monthlyTarget.toStringAsFixed(
-            _yen ? 0 : 2,
-          );
-          _yearlyTargetController.text = yearlyTarget.toStringAsFixed(
-            _yen ? 0 : 2,
-          );
           _isSavingTax = false;
         });
       }
@@ -707,10 +690,6 @@ class _JobSettingPageState extends State<JobSettingPage> {
           'taxEnabled': _taxEnabled,
           'taxRatePercent': taxRate,
           'fixedMonthlyDeduction': deduction,
-          'monthlyPayrollTarget': monthlyTarget,
-          'yearlyPayrollTarget': yearlyTarget,
-          'payrollTargetAmount': monthlyTarget,
-          'payrollTargetPeriod': 'MONTHLY',
         }),
       );
       if (response.statusCode != 200) {
@@ -720,20 +699,64 @@ class _JobSettingPageState extends State<JobSettingPage> {
         jsonDecode(response.body) as Map<String, dynamic>,
       ).saveToCache();
       if (mounted) {
-        setState(() {
-          _monthlyTargetController.text = monthlyTarget.toStringAsFixed(
-            _yen ? 0 : 2,
-          );
-          _yearlyTargetController.text = yearlyTarget.toStringAsFixed(
-            _yen ? 0 : 2,
-          );
-        });
+        setState(() {});
       }
       _showMessage(_ja ? '税金・給与設定を保存しました。' : 'Payroll settings saved.');
     } catch (e) {
       _showMessage(_ja ? '設定を保存できませんでした: $e' : 'Could not save settings: $e');
     } finally {
       if (mounted) setState(() => _isSavingTax = false);
+    }
+  }
+
+  Future<void> _saveTargetSettings() async {
+    final monthly = double.tryParse(_monthlyTargetController.text.trim());
+    final daily = double.tryParse(_dailyTargetController.text.trim());
+    final yearly = double.tryParse(_yearlyTargetController.text.trim());
+    if ((monthly != null && (!monthly.isFinite || monthly < 0)) ||
+        (daily != null && (!daily.isFinite || daily < 0)) ||
+        (yearly != null && (!yearly.isFinite || yearly < 0)) ||
+        (monthly == null && daily == null && yearly == null)) {
+      _showMessage(_ja ? '目標額は0以上で入力してください。' : 'Enter non-negative target amounts.');
+      return;
+    }
+    final monthlyTarget = monthly ?? ((daily ?? (yearly ?? 0) / 12) * (daily != null ? 30 : 12));
+    final dailyTarget = daily ?? monthlyTarget / 30;
+    final yearlyTarget = yearly ?? monthlyTarget * 12;
+    setState(() => _isSavingTarget = true);
+    if (TrialModeService().isTrialMode) {
+      final current = TrialModeService().appSettings;
+      TrialModeService().updateSettings(current.copyWith(
+        monthlyPayrollTarget: monthlyTarget,
+        dailyPayrollTarget: dailyTarget,
+        yearlyPayrollTarget: yearlyTarget,
+        payrollTargetPeriod: 'MONTHLY',
+      ));
+      if (mounted) setState(() => _isSavingTarget = false);
+      _showMessage(_ja ? '目標を保存しました。' : 'Target saved.');
+      return;
+    }
+    try {
+      final response = await http.put(
+        Uri.parse('${widget.backendBaseUrl}/api/user/settings'),
+        headers: _headers,
+        body: jsonEncode({
+          'monthlyPayrollTarget': monthlyTarget,
+          'dailyPayrollTarget': dailyTarget,
+          'yearlyPayrollTarget': yearlyTarget,
+          'payrollTargetAmount': monthlyTarget,
+          'payrollTargetPeriod': 'MONTHLY',
+        }),
+      );
+      if (response.statusCode != 200) throw Exception('HTTP ${response.statusCode}: ${response.body}');
+      final settings = UserAppSettings.fromJson(jsonDecode(response.body) as Map<String, dynamic>)
+          .copyWith(dailyPayrollTarget: dailyTarget);
+      await settings.saveToCache();
+      _showMessage(_ja ? '目標を保存しました。' : 'Target saved.');
+    } catch (e) {
+      _showMessage(_ja ? '目標を保存できませんでした: $e' : 'Could not save target: $e');
+    } finally {
+      if (mounted) setState(() => _isSavingTarget = false);
     }
   }
 
@@ -1301,6 +1324,8 @@ class _JobSettingPageState extends State<JobSettingPage> {
                                 padding: const EdgeInsets.all(16),
                                 child: Column(
                                   children: [
+                                    Text('Monthly', style: TextStyle(color: _secondary, fontSize: 13)),
+                                    const SizedBox(height: 6),
                                     _input(
                                       _monthlyTargetController,
                                       _ja
@@ -1311,6 +1336,15 @@ class _JobSettingPageState extends State<JobSettingPage> {
                                           const TextInputType.numberWithOptions(
                                             decimal: true,
                                           ),
+                                    ),
+                                    const SizedBox(height: 10),
+                                    Text('Daily', style: TextStyle(color: _secondary, fontSize: 13)),
+                                    const SizedBox(height: 6),
+                                    _input(
+                                      _dailyTargetController,
+                                      _ja ? '日間給与目標額' : 'Daily Payroll Target',
+                                      prefix: _symbol,
+                                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
                                     ),
                                     const SizedBox(height: 10),
                                     _input(
@@ -1331,10 +1365,10 @@ class _JobSettingPageState extends State<JobSettingPage> {
                                         padding: const EdgeInsets.symmetric(
                                           horizontal: 12,
                                         ),
-                                        onPressed: _isSavingTax
+                                        onPressed: _isSavingTarget
                                             ? null
-                                            : _saveTaxSettings,
-                                        child: _isSavingTax
+                                            : _saveTargetSettings,
+                                        child: _isSavingTarget
                                             ? const CupertinoActivityIndicator()
                                             : Text(
                                                 _ja ? '保存' : 'Save',

@@ -637,8 +637,12 @@ public class EventController {
         ZoneId endZone = resolveZoneId(event.getEndTimezone(), startZone);
 
         if (Boolean.TRUE.equals(event.getIsTodo())) {
-            LocalDateTime dueLocal = event.getEndTime() != null ? event.getEndTime() : LocalDateTime.now(endZone);
-            LocalDateTime dueUtc = toUtc(dueLocal, endZone);
+            boolean hasDue = Boolean.TRUE.equals(event.getSetDue());
+            LocalDateTime dueUtc = null;
+            if (hasDue) {
+                LocalDateTime dueLocal = event.getEndTime() != null ? event.getEndTime() : LocalDateTime.now(endZone);
+                dueUtc = toUtc(dueLocal, endZone);
+            }
             event.setUserId(user.getId());
             event.setStartTime(null);
             event.setEndTime(dueUtc);
@@ -652,6 +656,10 @@ public class EventController {
             event.setSeriesId(null);
             event.setIsTodo(true);
 
+            if (!hasDue) {
+                event.setEndTime(null);
+                event.setIsAllDay(true);
+            }
             DailyEvent savedEvent = eventRepository.save(event);
 
             TodoItem todo = new TodoItem();
@@ -662,8 +670,13 @@ public class EventController {
             todo.setPriority("MEDIUM");
             todo.setIsFavorite(false);
             todo.setIsComplete(savedEvent.getIsComplete());
-            todo.setDueTimeOn(!savedEvent.getIsAllDay());
+            todo.setSetDue(hasDue);
+            todo.setDueTimeOn(hasDue && !savedEvent.getIsAllDay());
             todo.setDueDateTimeUtc(dueUtc);
+            if (!hasDue) {
+                todo.setDueTimeOn(false);
+                todo.setReminderUtc(null);
+            }
             todo.setLinkedEventId(savedEvent.getId());
 
             TodoItem savedTodo = todoRepository.save(todo);
@@ -830,10 +843,16 @@ public class EventController {
         copyShiftPayrollFields(updatedEvent, existing);
 
         if (Boolean.TRUE.equals(updatedEvent.getIsTodo())) {
-            LocalDateTime dueLocal = updatedEvent.getEndTime() != null ? updatedEvent.getEndTime() : LocalDateTime.now(endZone);
-            LocalDateTime dueUtc = toUtc(dueLocal, endZone);
+            boolean hasDue = Boolean.TRUE.equals(updatedEvent.getSetDue());
+            LocalDateTime dueUtc = null;
+            if (hasDue) {
+                LocalDateTime dueLocal = updatedEvent.getEndTime() != null ? updatedEvent.getEndTime() : LocalDateTime.now(endZone);
+                dueUtc = toUtc(dueLocal, endZone);
+            }
             existing.setStartTime(null);
-            existing.setEndTime(dueUtc);
+            existing.setEndTime(hasDue ? dueUtc : null);
+            existing.setIsAllDay(hasDue ? updatedEvent.getIsAllDay() : true);
+            existing.setIsNotificationEnabled(hasDue && Boolean.TRUE.equals(updatedEvent.getIsNotificationEnabled()));
             existing.setEventTimezone(endZone.getId());
             existing.setStartTimezone(endZone.getId());
             existing.setEndTimezone(endZone.getId());
@@ -853,8 +872,10 @@ public class EventController {
             linkedTodo.setDescription(existing.getDescription() != null ? existing.getDescription() : "");
             linkedTodo.setCategory(existing.getEventType() != null ? existing.getEventType() : "Task");
             linkedTodo.setIsComplete(existing.getIsComplete());
-            linkedTodo.setDueTimeOn(!existing.getIsAllDay());
-            linkedTodo.setDueDateTimeUtc(dueUtc);
+            linkedTodo.setSetDue(hasDue);
+            linkedTodo.setDueTimeOn(hasDue && !existing.getIsAllDay());
+            linkedTodo.setDueDateTimeUtc(hasDue ? dueUtc : null);
+            linkedTodo.setReminderUtc(null);
             linkedTodo.setLinkedEventId(existing.getId());
 
             TodoItem savedTodo = todoRepository.save(linkedTodo);
