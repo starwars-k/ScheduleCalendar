@@ -1,4 +1,5 @@
 import 'package:calendar_frontend/initialSetupPage.dart';
+import 'package:calendar_frontend/main.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -63,6 +64,74 @@ void main() {
     expect(
       (await UserAppSettings.loadFromCache()).seasonalEventCountries,
       ['JP', 'US'],
+    );
+  });
+
+  test('resolveEffectivePayday rolls weekends back to Friday', () {
+    expect(resolveEffectivePayday(2025, 12, 25), DateTime(2025, 12, 25));
+    expect(resolveEffectivePayday(2025, 11, 15), DateTime(2025, 11, 14));
+    expect(resolveEffectivePayday(2025, 11, 30), DateTime(2025, 11, 28));
+    expect(resolveEffectivePayday(2026, 2, 31), DateTime(2026, 2, 27));
+  });
+
+  test('resolveEffectivePayday rolls back across month boundaries', () {
+    expect(resolveEffectivePayday(2026, 2, 1), DateTime(2026, 1, 30));
+    expect(resolveEffectivePayday(2022, 5, 1), DateTime(2022, 4, 29));
+    expect(resolveEffectivePayday(2025, 3, 1), DateTime(2025, 2, 28));
+  });
+
+  test('resolvePayPeriodForPayday handles end-of-month cutoff', () {
+    for (final cutoff in [null, 0]) {
+      final period = resolvePayPeriodForPayday(
+        payYear: 2026,
+        payMonth: 1,
+        paydayDay: 25,
+        cutoffDay: cutoff,
+      );
+      expect(period.start, DateTime(2025, 12, 1));
+      expect(period.end, DateTime(2025, 12, 31));
+    }
+  });
+
+  test('resolvePayPeriodForPayday handles same-month payday', () {
+    final period = resolvePayPeriodForPayday(
+      payYear: 2025,
+      payMonth: 12,
+      paydayDay: 25,
+      cutoffDay: 15,
+    );
+    expect(period.start, DateTime(2025, 11, 16));
+    expect(period.end, DateTime(2025, 12, 15));
+  });
+
+  test('resolvePayPeriodForPayday handles next-month payday', () {
+    final period = resolvePayPeriodForPayday(
+      payYear: 2026,
+      payMonth: 1,
+      paydayDay: 5,
+      cutoffDay: 20,
+    );
+    expect(period.start, DateTime(2025, 11, 21));
+    expect(period.end, DateTime(2025, 12, 20));
+  });
+
+  test('custom shift total pay overrides hourly rate times hours', () {
+    expect(resolveShiftTotalPay(hourlyRate: 1200, durationHours: 5), 6000);
+    expect(
+      resolveShiftTotalPay(
+        hourlyRate: 1200,
+        durationHours: 5,
+        customTotalPay: 7500,
+      ),
+      7500,
+    );
+    expect(
+      resolveShiftTotalPay(
+        hourlyRate: 1200,
+        durationHours: 5,
+        customTotalPay: -1,
+      ),
+      6000,
     );
   });
 }

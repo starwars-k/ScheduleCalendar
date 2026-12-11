@@ -3,12 +3,14 @@ import 'dart:convert';
 import 'package:calendar_frontend/EventDetailPage.dart';
 import 'package:calendar_frontend/app_theme.dart';
 import 'package:calendar_frontend/event_model.dart';
+import 'package:calendar_frontend/main.dart';
 import 'package:calendar_frontend/seasonal_events_service.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 const _eventTypes = ['Task', 'Job', 'Class', 'Personal'];
 
@@ -684,6 +686,49 @@ void main() {
     expect(find.text('\$163.00'), findsOneWidget);
     expect(find.byType(CupertinoTextField), findsNothing);
     expect(tester.takeException(), isNull);
+
+    await _closeEventDetails(tester);
+    client.close();
+  });
+
+  testWidgets('linked Job summary uses the custom total pay override', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({
+      ShiftPayOverrideStore.prefsKey: jsonEncode({'7': 250.0}),
+    });
+    final client = MockClient((request) async {
+      return http.Response(
+        jsonEncode([
+          {
+            'id': 42,
+            'title': 'Cafe',
+            'place': 'Uptown',
+            'salaryType': 'HOURLY',
+            'salaryAmount': 20,
+          },
+        ]),
+        200,
+      );
+    });
+    final event = DailyEvent(
+      id: 7,
+      title: 'Cafe shift',
+      description: 'Uptown',
+      startTime: DateTime.utc(2026, 3, 14, 9),
+      endTime: DateTime.utc(2026, 3, 14, 17),
+      eventType: 'Job',
+      repeatType: 'None',
+      isAllDay: false,
+      isRepeating: false,
+      jobId: 42,
+    );
+
+    await _openEventDetails(tester, event, httpClient: client);
+    await tester.scrollUntilVisible(find.text('Job Summary'), 300);
+
+    expect(find.text('\$250.00'), findsOneWidget);
+    expect(find.text('\$160.00'), findsNothing);
 
     await _closeEventDetails(tester);
     client.close();

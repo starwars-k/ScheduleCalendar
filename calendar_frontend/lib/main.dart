@@ -37,6 +37,616 @@ const String kBackendBaseUrl = String.fromEnvironment(
 );
 final ValueNotifier<bool> globalLoading = ValueNotifier<bool>(false);
 
+DateTime resolveEffectivePayday(int year, int month, int paydayDay) {
+  final lastDay = DateTime(year, month + 1, 0).day;
+  final day = paydayDay.clamp(1, lastDay).toInt();
+  final scheduled = DateTime(year, month, day);
+  return switch (scheduled.weekday) {
+    DateTime.saturday => DateTime(year, month, day - 1),
+    DateTime.sunday => DateTime(year, month, day - 2),
+    _ => scheduled,
+  };
+}
+
+DateTime _resolveCutoffDate(int year, int month, int cutoffDay) {
+  final lastDay = DateTime(year, month + 1, 0).day;
+  return DateTime(year, month, cutoffDay.clamp(1, lastDay).toInt());
+}
+
+DateTimeRange resolvePayPeriodForPayday({
+  required int payYear,
+  required int payMonth,
+  required int paydayDay,
+  int? cutoffDay,
+}) {
+  if (cutoffDay == null || cutoffDay == 0) {
+    return DateTimeRange(
+      start: DateTime(payYear, payMonth - 1, 1),
+      end: DateTime(payYear, payMonth, 0),
+    );
+  }
+  final cycleMonth = paydayDay > cutoffDay ? payMonth : payMonth - 1;
+  final end = _resolveCutoffDate(payYear, cycleMonth, cutoffDay);
+  final previousCutoff = _resolveCutoffDate(payYear, cycleMonth - 1, cutoffDay);
+  return DateTimeRange(
+    start: DateTime(
+      previousCutoff.year,
+      previousCutoff.month,
+      previousCutoff.day + 1,
+    ),
+    end: end,
+  );
+}
+
+double resolveShiftTotalPay({
+  required double hourlyRate,
+  required double durationHours,
+  double? customTotalPay,
+}) {
+  if (customTotalPay != null && customTotalPay.isFinite && customTotalPay >= 0) {
+    return customTotalPay;
+  }
+  return hourlyRate * durationHours;
+}
+
+double estimateEventTotalPay(
+  DailyEvent event,
+  PayrollJob? job, {
+  double? customTotalPay,
+}) {
+  if (customTotalPay != null && customTotalPay.isFinite && customTotalPay >= 0) {
+    return customTotalPay;
+  }
+  final start = event.displayStartTime ?? event.displayEndTime;
+  final end = event.displayEndTime;
+  final shiftDurationMinutes =
+      DateTime.utc(end.year, end.month, end.day, end.hour, end.minute)
+          .difference(
+            DateTime.utc(
+              start.year,
+              start.month,
+              start.day,
+              start.hour,
+              start.minute,
+            ),
+          )
+          .inMinutes;
+  final durationMinutes = shiftDurationMinutes < 0 ? 0 : shiftDurationMinutes;
+  final paidMinutes =
+      durationMinutes - event.breakMinutes.clamp(0, durationMinutes);
+  final daysInMonth = DateTime(start.year, start.month + 1, 0).day;
+  final daysInYear = DateTime(
+    start.year + 1,
+    1,
+    1,
+  ).difference(DateTime(start.year, 1, 1)).inDays;
+  final double salary;
+  if (job == null) {
+    salary = event.shiftSalary ?? 0;
+  } else {
+    salary = switch (job.salaryType) {
+      'YEARLY' => job.salaryAmount / daysInYear,
+      'MONTHLY' => job.salaryAmount / daysInMonth,
+      'DAILY' => job.salaryAmount,
+      _ => resolveShiftTotalPay(
+        hourlyRate: job.salaryAmount,
+        durationHours: paidMinutes / 60,
+      ),
+    };
+  }
+  final transport = job == null
+      ? 0.0
+      : switch (job.transportType) {
+          'PER_SHIFT' => job.transportAmount,
+          'MONTHLY' => job.transportAmount / daysInMonth,
+          _ => 0.0,
+        };
+  final allowance = event.allowanceType == 'NONE' ? 0.0 : event.allowanceAmount;
+  return salary + transport + allowance;
+}
+
+class WorkplacePaySettings {
+  final int? cutoffDay;
+  final int? paydayDay;
+
+  const WorkplacePaySettings({this.cutoffDay, this.paydayDay});
+
+  factory WorkplacePaySettings.fromJson(Map<String, dynamic> json) {
+    int? readDay(dynamic value, int min) {
+      final day = value is num ? value.toInt() : int.tryParse('$value');
+      return day != null && day >= min && day <= 31 ? day : null;
+    }
+
+    final cutoff = readDay(json['cutoffDay'], 0);
+    return WorkplacePaySettings(
+      cutoffDay: cutoff == 0 ? null : cutoff,
+      paydayDay: readDay(json['paydayDay'], 1),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'cutoffDay': cutoffDay,
+    'paydayDay': paydayDay,
+  };
+}
+
+class WorkplacePayStore {
+  static const prefsKey = 'workplace_pay_settings_v1';
+
+  static Future<Map<int, WorkplacePaySettings>> loadAll() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(prefsKey);
+      if (raw == null || raw.isEmpty) return {};
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map<String, dynamic>) return {};
+      final result = <int, WorkplacePaySettings>{};
+      for (final entry in decoded.entries) {
+        final id = int.tryParse(entry.key);
+        final value = entry.value;
+        if (id != null && value is Map<String, dynamic>) {
+          result[id] = WorkplacePaySettings.fromJson(value);
+        }
+      }
+      return result;
+    } catch (_) {
+      return {};
+    }
+  }
+
+  static Future<WorkplacePaySettings> load(int jobId) async =>
+      (await loadAll())[jobId] ?? const WorkplacePaySettings();
+
+  static Future<void> save(int jobId, WorkplacePaySettings settings) async {
+    try {
+      final all = await loadAll();
+      all[jobId] = settings;
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        prefsKey,
+        jsonEncode({
+          for (final entry in all.entries) '${entry.key}': entry.value.toJson(),
+        }),
+      );
+    } catch (_) {}
+  }
+}
+
+class ShiftPayOverrideStore {
+  static const prefsKey = 'shift_total_pay_overrides_v1';
+
+  static Future<Map<int, double>> loadAll() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(prefsKey);
+      if (raw == null || raw.isEmpty) return {};
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map<String, dynamic>) return {};
+      final result = <int, double>{};
+      for (final entry in decoded.entries) {
+        final id = int.tryParse(entry.key);
+        final value = entry.value;
+        if (id != null && value is num && value.isFinite && value >= 0) {
+          result[id] = value.toDouble();
+        }
+      }
+      return result;
+    } catch (_) {
+      return {};
+    }
+  }
+
+  static Future<double?> get(int eventId) async => (await loadAll())[eventId];
+
+  static Future<void> set(int eventId, double? totalPay) async {
+    try {
+      final all = await loadAll();
+      if (totalPay == null) {
+        all.remove(eventId);
+      } else {
+        all[eventId] = totalPay;
+      }
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        prefsKey,
+        jsonEncode({
+          for (final entry in all.entries) '${entry.key}': entry.value,
+        }),
+      );
+    } catch (_) {}
+  }
+}
+
+String formatWorkplacePaySummary(
+  WorkplacePaySettings settings, {
+  required bool isJapanese,
+  DateTime? now,
+}) {
+  final cutoff = settings.cutoffDay;
+  final payday = settings.paydayDay;
+  final cutoffLabel = isJapanese
+      ? (cutoff == null || cutoff == 0 ? '月末締め' : '$cutoff日締め')
+      : (cutoff == null || cutoff == 0
+            ? 'Cutoff: end of month'
+            : 'Cutoff: day $cutoff');
+  if (payday == null) {
+    return isJapanese
+        ? '$cutoffLabel / 給料日 未設定'
+        : '$cutoffLabel / Payday not set';
+  }
+  final today = now ?? DateTime.now();
+  final effective = resolveEffectivePayday(today.year, today.month, payday);
+  final lastDay = DateTime(today.year, today.month + 1, 0).day;
+  final nominal = DateTime(
+    today.year,
+    today.month,
+    payday.clamp(1, lastDay).toInt(),
+  );
+  var summary = isJapanese
+      ? '$cutoffLabel / $payday日払い'
+      : '$cutoffLabel / Payday: day $payday';
+  if (effective != nominal) {
+    const weekdaysJa = ['月', '火', '水', '木', '金', '土', '日'];
+    const weekdaysEn = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    final sameMonth = effective.month == today.month;
+    summary += isJapanese
+        ? ' (今月は${sameMonth ? '' : '${effective.month}月'}${effective.day}日(${weekdaysJa[effective.weekday - 1]})支給)'
+        : ' (this month: ${weekdaysEn[effective.weekday - 1]} ${effective.month}/${effective.day})';
+  }
+  return summary;
+}
+
+Future<WorkplacePaySettings?> showWorkplacePaySettingsSheet(
+  BuildContext context, {
+  required WorkplacePaySettings initial,
+  required bool isJapanese,
+}) {
+  final palette = AppThemePalette.of(context);
+  var cutoff = initial.cutoffDay ?? 0;
+  var payday = initial.paydayDay ?? 0;
+  final cutoffController = FixedExtentScrollController(initialItem: cutoff);
+  final paydayController = FixedExtentScrollController(initialItem: payday);
+
+  Widget buildColumn(
+    String label,
+    FixedExtentScrollController controller,
+    List<String> items,
+    ValueChanged<int> onChanged,
+  ) => Expanded(
+    child: Column(
+      children: [
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+            color: palette.secondaryText,
+          ),
+        ),
+        SizedBox(
+          height: 180,
+          child: CupertinoPicker(
+            scrollController: controller,
+            itemExtent: 36,
+            onSelectedItemChanged: onChanged,
+            children: [
+              for (final item in items)
+                Center(
+                  child: Text(
+                    item,
+                    style: TextStyle(fontSize: 20, color: palette.text),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
+
+  return showCupertinoModalPopup<WorkplacePaySettings>(
+    context: context,
+    builder: (sheetContext) => Material(
+      color: palette.groupedBackground,
+      child: SafeArea(
+        top: false,
+        child: SizedBox(
+          height: 310,
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    CupertinoButton(
+                      onPressed: () => Navigator.pop(sheetContext),
+                      child: Text(isJapanese ? 'キャンセル' : 'Cancel'),
+                    ),
+                    Text(
+                      isJapanese ? '締め日・給料日' : 'Cutoff & Payday',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                        color: palette.text,
+                      ),
+                    ),
+                    CupertinoButton(
+                      onPressed: () => Navigator.pop(
+                        sheetContext,
+                        WorkplacePaySettings(
+                          cutoffDay: cutoff == 0 ? null : cutoff,
+                          paydayDay: payday == 0 ? null : payday,
+                        ),
+                      ),
+                      child: Text(isJapanese ? '完了' : 'Done'),
+                    ),
+                  ],
+                ),
+              ),
+              Row(
+                children: [
+                  buildColumn(
+                    isJapanese ? '締め日' : 'Cutoff Day',
+                    cutoffController,
+                    [
+                      isJapanese ? '月末' : 'End of month',
+                      for (var day = 1; day <= 31; day++)
+                        isJapanese ? '$day日' : '$day',
+                    ],
+                    (index) => cutoff = index,
+                  ),
+                  buildColumn(
+                    isJapanese ? '給料日' : 'Payday',
+                    paydayController,
+                    [
+                      isJapanese ? '未設定' : 'Not set',
+                      for (var day = 1; day <= 31; day++)
+                        isJapanese ? '$day日' : '$day',
+                    ],
+                    (index) => payday = index,
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  ).whenComplete(() {
+    cutoffController.dispose();
+    paydayController.dispose();
+  });
+}
+
+String _formatPayAmount(
+  double amount, {
+  required String currency,
+  required bool isJapanese,
+  bool signed = false,
+}) {
+  final formatted = NumberFormat.currency(
+    locale: isJapanese ? 'ja_JP' : 'en_US',
+    name: currency,
+    symbol: currency == 'JPY' ? '¥' : '\$',
+    decimalDigits: currency == 'JPY' ? 0 : 2,
+  ).format(amount.abs());
+  if (!signed) return amount < 0 ? '-$formatted' : formatted;
+  return '${amount < 0 ? '-' : '+'}$formatted';
+}
+
+class _PaydayCelebrationDialog extends StatefulWidget {
+  final String workplaceName;
+  final DateTimeRange period;
+  final double total;
+  final double previousTotal;
+  final String currency;
+  final bool isJapanese;
+
+  const _PaydayCelebrationDialog({
+    required this.workplaceName,
+    required this.period,
+    required this.total,
+    required this.previousTotal,
+    required this.currency,
+    required this.isJapanese,
+  });
+
+  @override
+  State<_PaydayCelebrationDialog> createState() =>
+      _PaydayCelebrationDialogState();
+}
+
+class _PaydayCelebrationDialogState extends State<_PaydayCelebrationDialog>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 6),
+    )..repeat();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ja = widget.isJapanese;
+    final diff = widget.total - widget.previousTotal;
+    final percent = widget.previousTotal > 0
+        ? diff / widget.previousTotal * 100
+        : null;
+    final positive = diff >= 0;
+    final period = widget.period;
+    final periodLabel = ja
+        ? '${period.start.month}/${period.start.day} 〜 ${period.end.month}/${period.end.day} 締め分'
+        : 'Pay period ${period.start.month}/${period.start.day} – ${period.end.month}/${period.end.day}';
+    final diffText =
+        '${ja ? '先月比' : 'vs last period'} '
+        '${_formatPayAmount(diff, currency: widget.currency, isJapanese: ja, signed: true)}'
+        '${percent == null ? '' : ' (${percent >= 0 ? '+' : ''}${percent.toStringAsFixed(1)}%)'}'
+        ' ${positive ? '↗' : '↘'}';
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: IgnorePointer(
+            child: CustomPaint(painter: _PaydayConfettiPainter(_controller)),
+          ),
+        ),
+        Center(
+          child: Material(
+            color: Colors.transparent,
+            child: Container(
+              key: const ValueKey('payday-celebration-card'),
+              constraints: const BoxConstraints(maxWidth: 360),
+              margin: const EdgeInsets.all(24),
+              padding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    Color(0xFFF7C948),
+                    Color(0xFF1FB57F),
+                    Color(0xFF0B7A55),
+                  ],
+                ),
+                borderRadius: BorderRadius.circular(28),
+                boxShadow: const [
+                  BoxShadow(
+                    color: Color(0x66000000),
+                    blurRadius: 30,
+                    offset: Offset(0, 12),
+                  ),
+                ],
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text('🎉 💰 🎉', style: TextStyle(fontSize: 38)),
+                  const SizedBox(height: 8),
+                  Text(
+                    ja ? '給料日です！' : 'It\'s Payday!',
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    widget.workplaceName,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 24,
+                      fontWeight: FontWeight.w800,
+                      color: Colors.white,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    periodLabel,
+                    style: const TextStyle(fontSize: 13, color: Colors.white),
+                  ),
+                  const SizedBox(height: 16),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      _formatPayAmount(
+                        widget.total,
+                        currency: widget.currency,
+                        isJapanese: ja,
+                      ),
+                      key: const ValueKey('payday-celebration-total'),
+                      style: const TextStyle(
+                        fontSize: 42,
+                        fontWeight: FontWeight.w900,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Container(
+                    key: const ValueKey('payday-celebration-comparison'),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 7,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withOpacity(0.94),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Text(
+                      diffText,
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        color: positive
+                            ? const Color(0xFF047857)
+                            : const Color(0xFFC62828),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  TextButton(
+                    onPressed: () => Navigator.pop(context),
+                    style: TextButton.styleFrom(foregroundColor: Colors.white),
+                    child: Text(ja ? '閉じる' : 'Close'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _PaydayConfettiPainter extends CustomPainter {
+  final Animation<double> animation;
+
+  _PaydayConfettiPainter(this.animation) : super(repaint: animation);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const colors = [
+      Color(0xFFF7C948),
+      Color(0xFF1FB57F),
+      Color(0xFFFF6B6B),
+      Color(0xFF4D96FF),
+      Colors.white,
+    ];
+    final random = math.Random(11);
+    for (var i = 0; i < 70; i++) {
+      final speed = 0.5 + random.nextDouble();
+      final progress = (animation.value * speed + random.nextDouble()) % 1;
+      final x =
+          size.width * random.nextDouble() +
+          math.sin(progress * math.pi * 4 + i) * 14;
+      final y = size.height * progress;
+      canvas.save();
+      canvas.translate(x, y);
+      canvas.rotate(progress * math.pi * 6 + i);
+      canvas.drawRect(
+        const Rect.fromLTWH(-4, -2, 8, 4),
+        Paint()..color = colors[i % colors.length],
+      );
+      canvas.restore();
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _PaydayConfettiPainter oldDelegate) => false;
+}
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await initializeDateFormatting('ja');
@@ -391,6 +1001,9 @@ class _CalendarPageState extends State<CalendarPage> {
   bool _isPaidJob = true;
   PayrollJob? _selectedPayrollJob;
   String? _selectedJobSummary;
+  WorkplacePaySettings _workplacePay = const WorkplacePaySettings();
+  int? _workplacePayLoadedJobId;
+  final TextEditingController _totalPayController = TextEditingController();
   int _breakMinutes = 0;
   late String _startTimezone;
   late String _endTimezone;
@@ -718,7 +1331,159 @@ class _CalendarPageState extends State<CalendarPage> {
 
   Future<void> _showStartupDialogs() async {
     await _showBirthdayIfNeeded();
+    if (mounted) await _showPaydayCelebrationsIfNeeded();
     if (mounted) await _showWhatsNewIfNeeded();
+  }
+
+  Future<List<PayrollJob>> _fetchAllPayrollJobs() async {
+    if (TrialModeService().isTrialMode) {
+      return List<PayrollJob>.from(TrialModeService().jobs);
+    }
+    final response = await http.get(
+      Uri.parse('$kBackendBaseUrl/api/jobs'),
+      headers: _authHeaders(),
+    );
+    if (response.statusCode != 200) {
+      throw Exception('HTTP ${response.statusCode}: ${response.body}');
+    }
+    return (jsonDecode(response.body) as List<dynamic>)
+        .map((item) => PayrollJob.fromJson(item as Map<String, dynamic>))
+        .toList();
+  }
+
+  Future<List<DailyEvent>> _loadEventsForPayYear(int year) async {
+    if (TrialModeService().isTrialMode) {
+      return List<DailyEvent>.from(TrialModeService().events);
+    }
+    try {
+      final response = await http.get(
+        Uri.parse('$kBackendBaseUrl/api/events?targetYear=$year'),
+        headers: _authHeaders(),
+      );
+      if (response.statusCode == 200) {
+        return (jsonDecode(response.body) as List<dynamic>)
+            .map((item) => DailyEvent.fromJson(item as Map<String, dynamic>))
+            .toList();
+      }
+    } catch (_) {}
+    return _yearlyEventsCache[year] ?? const <DailyEvent>[];
+  }
+
+  Future<double> _workplacePeriodEarnings(
+    PayrollJob job,
+    DateTimeRange period,
+    Map<int, double> overrides,
+    Map<int, List<DailyEvent>> eventsByYear,
+  ) async {
+    final seen = <String>{};
+    var total = 0.0;
+    for (var year = period.start.year; year <= period.end.year; year++) {
+      final events = eventsByYear[year] ??= await _loadEventsForPayYear(year);
+      for (final event in events) {
+        if (event.eventType != 'Job' ||
+            event.isTodo ||
+            !event.isPaidJob ||
+            event.jobId != job.id) {
+          continue;
+        }
+        final effective = event.displayEffectiveTime;
+        final date = DateTime(effective.year, effective.month, effective.day);
+        if (date.isBefore(period.start) || date.isAfter(period.end)) continue;
+        if (!seen.add('${event.id}_${date.toIso8601String()}')) continue;
+        total += estimateEventTotalPay(
+          event,
+          job,
+          customTotalPay: event.id == null ? null : overrides[event.id],
+        );
+      }
+    }
+    return total;
+  }
+
+  Future<void> _showPaydayCelebrationsIfNeeded() async {
+    if (!mounted || !_activeSettings.enablePayroll) return;
+    final settingsByJob = await WorkplacePayStore.loadAll();
+    final configured = settingsByJob.entries
+        .where((entry) => entry.value.paydayDay != null)
+        .toList();
+    if (configured.isEmpty) return;
+    final List<PayrollJob> jobs;
+    try {
+      jobs = await _fetchAllPayrollJobs();
+    } catch (_) {
+      return;
+    }
+    final prefs = await SharedPreferences.getInstance();
+    final overrides = await ShiftPayOverrideStore.loadAll();
+    final eventsByYear = <int, List<DailyEvent>>{};
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final dateKey =
+        '${today.year.toString().padLeft(4, '0')}_${today.month.toString().padLeft(2, '0')}_${today.day.toString().padLeft(2, '0')}';
+    for (final entry in configured) {
+      if (!mounted) return;
+      final job = jobs.where((candidate) => candidate.id == entry.key);
+      if (job.isEmpty) continue;
+      final paydayDay = entry.value.paydayDay!;
+      DateTime? payMonth;
+      for (final offset in [0, 1]) {
+        final candidate = DateTime(today.year, today.month + offset);
+        if (resolveEffectivePayday(
+              candidate.year,
+              candidate.month,
+              paydayDay,
+            ) ==
+            today) {
+          payMonth = candidate;
+          break;
+        }
+      }
+      if (payMonth == null) continue;
+      final key = 'payday_celebrated_${entry.key}_$dateKey';
+      if (prefs.getBool(key) == true) continue;
+      try {
+        final period = resolvePayPeriodForPayday(
+          payYear: payMonth.year,
+          payMonth: payMonth.month,
+          paydayDay: paydayDay,
+          cutoffDay: entry.value.cutoffDay,
+        );
+        final previousPeriod = resolvePayPeriodForPayday(
+          payYear: payMonth.year,
+          payMonth: payMonth.month - 1,
+          paydayDay: paydayDay,
+          cutoffDay: entry.value.cutoffDay,
+        );
+        final total = await _workplacePeriodEarnings(
+          job.first,
+          period,
+          overrides,
+          eventsByYear,
+        );
+        final previousTotal = await _workplacePeriodEarnings(
+          job.first,
+          previousPeriod,
+          overrides,
+          eventsByYear,
+        );
+        if (!mounted) return;
+        await showDialog<void>(
+          context: context,
+          barrierDismissible: false,
+          builder: (_) => _PaydayCelebrationDialog(
+            workplaceName: job.first.title,
+            period: period,
+            total: total,
+            previousTotal: previousTotal,
+            currency: _activeSettings.currency,
+            isJapanese: _activeSettings.language == 'ja',
+          ),
+        );
+        await prefs.setBool(key, true);
+      } catch (error) {
+        debugPrint('Payday celebration skipped: $error');
+      }
+    }
   }
 
   Future<void> _showBirthdayIfNeeded() async {
@@ -833,6 +1598,7 @@ class _CalendarPageState extends State<CalendarPage> {
       entry.dispose();
     }
     _shiftSalaryController.dispose();
+    _totalPayController.dispose();
     super.dispose();
   }
 
@@ -1330,6 +2096,18 @@ class _CalendarPageState extends State<CalendarPage> {
     _shiftSalaryController.text = isEditing && eventToEdit.shiftSalary != null
         ? _formatPayrollAmount(eventToEdit.shiftSalary!)
         : '';
+    _totalPayController.clear();
+    _workplacePay = const WorkplacePaySettings();
+    _workplacePayLoadedJobId = null;
+    if (isEditing && eventToEdit.id != null) {
+      unawaited(
+        ShiftPayOverrideStore.get(eventToEdit.id!).then((value) {
+          if (value != null) {
+            _totalPayController.text = _formatPayrollAmount(value);
+          }
+        }),
+      );
+    }
     final DateTime now = DateTime.now();
     final DateTime? previousStartTime = (isEditing && !eventToEdit.isAllDay)
         ? (eventToEdit.displayStartTime ??
@@ -1746,10 +2524,19 @@ class _CalendarPageState extends State<CalendarPage> {
               final shiftSalary = shiftSalaryText.isEmpty
                   ? null
                   : double.tryParse(shiftSalaryText);
+              final totalPayText = _totalPayController.text.trim();
+              final totalPay = totalPayText.isEmpty
+                  ? null
+                  : double.tryParse(totalPayText);
               if (deduction == null ||
                   !deduction.isFinite ||
                   deduction < 0 ||
                   allowances.contains(null) ||
+                  (_isPaidJob &&
+                      totalPayText.isNotEmpty &&
+                      (totalPay == null ||
+                          !totalPay.isFinite ||
+                          totalPay < 0)) ||
                   (_isPaidJob &&
                       _jobId == null &&
                       shiftSalaryText.isNotEmpty &&
@@ -1810,6 +2597,8 @@ class _CalendarPageState extends State<CalendarPage> {
                 _endTime,
               );
               if (success && context.mounted) {
+                await _persistTotalPayOverride(eventToEdit.id);
+                if (!context.mounted) return;
                 Navigator.pop(context, true);
               }
             } else {
@@ -2019,6 +2808,31 @@ class _CalendarPageState extends State<CalendarPage> {
                 );
               }
             }());
+          }
+
+          if (_jobId != null && _workplacePayLoadedJobId != _jobId) {
+            final payJobId = _jobId!;
+            _workplacePayLoadedJobId = payJobId;
+            unawaited(
+              WorkplacePayStore.load(payJobId).then((settings) {
+                if (!context.mounted || _jobId != payJobId) return;
+                setDialogState(() => _workplacePay = settings);
+              }),
+            );
+          }
+
+          Future<void> chooseWorkplacePay() async {
+            final jobId = _jobId;
+            if (jobId == null) return;
+            final result = await showWorkplacePaySettingsSheet(
+              context,
+              initial: _workplacePay,
+              isJapanese: isJapanese,
+            );
+            if (result == null) return;
+            await WorkplacePayStore.save(jobId, result);
+            if (!context.mounted) return;
+            setDialogState(() => _workplacePay = result);
           }
 
           return Padding(
@@ -3721,6 +4535,62 @@ class _CalendarPageState extends State<CalendarPage> {
                                       ),
                                     ),
                                   ]),
+                                  if (_jobId != null) ...[
+                                    const SizedBox(height: 8),
+                                    buildGroupedCard([
+                                      GestureDetector(
+                                        key: const ValueKey(
+                                          'workplace-pay-settings-tile',
+                                        ),
+                                        behavior: HitTestBehavior.opaque,
+                                        onTap: chooseWorkplacePay,
+                                        child: Padding(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 16,
+                                            vertical: 13,
+                                          ),
+                                          child: Row(
+                                            children: [
+                                              Icon(
+                                                CupertinoIcons.calendar,
+                                                color: themeColors.accent,
+                                                size: 18,
+                                              ),
+                                              const SizedBox(width: 10),
+                                              Expanded(
+                                                child: Text(
+                                                  _workplacePay.paydayDay ==
+                                                              null &&
+                                                          _workplacePay
+                                                                  .cutoffDay ==
+                                                              null
+                                                      ? (isJapanese
+                                                            ? '締め日・給料日を設定'
+                                                            : 'Set cutoff & payday')
+                                                      : formatWorkplacePaySummary(
+                                                          _workplacePay,
+                                                          isJapanese:
+                                                              isJapanese,
+                                                        ),
+                                                  style: TextStyle(
+                                                    fontSize: 15,
+                                                    color: themeColors
+                                                        .secondaryText,
+                                                  ),
+                                                ),
+                                              ),
+                                              Icon(
+                                                CupertinoIcons.chevron_right,
+                                                size: 16,
+                                                color:
+                                                    themeColors.secondaryText,
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                    ]),
+                                  ],
                                   if (!_isTodo && _jobId == null) ...[
                                     const SizedBox(height: 8),
                                     buildGroupedCard([
@@ -3766,6 +4636,72 @@ class _CalendarPageState extends State<CalendarPage> {
                                                       decimal: true,
                                                     ),
                                                 placeholder: '0',
+                                                decoration:
+                                                    const BoxDecoration(),
+                                                style: TextStyle(
+                                                  color: _isPaidJob
+                                                      ? themeColors.text
+                                                      : themeColors
+                                                            .secondaryText,
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ]),
+                                  ],
+                                  if (!_isTodo) ...[
+                                    const SizedBox(height: 8),
+                                    buildGroupedCard([
+                                      Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 16,
+                                          vertical: 8,
+                                        ),
+                                        child: Row(
+                                          children: [
+                                            Expanded(
+                                              child: Text(
+                                                isJapanese
+                                                    ? '給与総額'
+                                                    : 'Total Pay',
+                                                style: TextStyle(
+                                                  fontSize: 15,
+                                                  color: themeColors.text,
+                                                ),
+                                              ),
+                                            ),
+                                            Text(
+                                              _activeSettings.currency == 'JPY'
+                                                  ? '¥'
+                                                  : '\$',
+                                              style: TextStyle(
+                                                color:
+                                                    themeColors.secondaryText,
+                                              ),
+                                            ),
+                                            const SizedBox(width: 6),
+                                            SizedBox(
+                                              width: 124,
+                                              child: CupertinoTextField(
+                                                key: const ValueKey(
+                                                  'shift-total-pay-field',
+                                                ),
+                                                controller:
+                                                    _totalPayController,
+                                                enabled: _isPaidJob,
+                                                onChanged: (_) =>
+                                                    setDialogState(() {}),
+                                                textAlign: TextAlign.right,
+                                                keyboardType:
+                                                    const TextInputType.numberWithOptions(
+                                                      decimal: true,
+                                                    ),
+                                                placeholder:
+                                                    _formatPayrollAmount(
+                                                      _shiftEarningsPreview(),
+                                                    ),
                                                 decoration:
                                                     const BoxDecoration(),
                                                 style: TextStyle(
@@ -4587,10 +5523,23 @@ class _CalendarPageState extends State<CalendarPage> {
     };
   }
 
+  Future<void> _persistTotalPayOverride(int? eventId) async {
+    if (eventId == null) return;
+    final value =
+        _eventType == 'Job' && !_isTodo && _isPaidJob
+        ? double.tryParse(_totalPayController.text.trim())
+        : null;
+    await ShiftPayOverrideStore.set(
+      eventId,
+      value != null && value.isFinite && value >= 0 ? value : null,
+    );
+  }
+
   Future<void> _makeNewEvents(DateTime startTime, DateTime endTime) async {
     if (TrialModeService().isTrialMode) {
       final payload = _buildEventPayload(startTime, endTime);
-      TrialModeService().addEvent(DailyEvent.fromJson(payload));
+      final created = TrialModeService().addEvent(DailyEvent.fromJson(payload));
+      await _persistTotalPayOverride(created.id);
       await fetchEventsFromJava();
       if (mounted) Navigator.pop(context, true);
       return;
@@ -4603,6 +5552,13 @@ class _CalendarPageState extends State<CalendarPage> {
           body: jsonEncode(_buildEventPayload(startTime, endTime)),
         );
         if (response.statusCode == 200 || response.statusCode == 201) {
+          try {
+            final decoded = jsonDecode(response.body);
+            final createdId = decoded is Map<String, dynamic>
+                ? (decoded['id'] as num?)?.toInt()
+                : null;
+            await _persistTotalPayOverride(createdId);
+          } catch (_) {}
           await fetchEventsFromJava();
           if (mounted) Navigator.pop(context, true);
         } else {

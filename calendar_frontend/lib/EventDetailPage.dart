@@ -58,6 +58,7 @@ class _EventDetailPageState extends State<EventDetailPage> {
   late String _eventDescription;
   late int? _jobId;
   late bool _isPaidJob;
+  double? _customTotalPay;
   late TextEditingController _shiftSalaryController;
   late bool _isNotificationEnabled;
   late List<int?> _notificationSlots;
@@ -165,6 +166,16 @@ class _EventDetailPageState extends State<EventDetailPage> {
     _eventDescription = widget.event.description;
     _jobId = widget.event.jobId;
     _isPaidJob = widget.event.isPaidJob;
+    final eventId = widget.event.id;
+    if (eventId != null) {
+      unawaited(
+        ShiftPayOverrideStore.get(eventId).then((value) {
+          if (mounted && value != null) {
+            setState(() => _customTotalPay = value);
+          }
+        }),
+      );
+    }
     _shiftSalaryController = TextEditingController(
       text: widget.event.shiftSalary?.toString() ?? '',
     );
@@ -622,54 +633,11 @@ class _EventDetailPageState extends State<EventDetailPage> {
     decimalDigits: widget.currency == 'JPY' ? 0 : 2,
   ).format(amount);
 
-  double _estimatedShiftEarnings(PayrollJob? job) {
-    final event = widget.event;
-    final start = event.displayStartTime ?? event.displayEndTime;
-    final end = event.displayEndTime;
-    final shiftDurationMinutes =
-        DateTime.utc(end.year, end.month, end.day, end.hour, end.minute)
-            .difference(
-              DateTime.utc(
-                start.year,
-                start.month,
-                start.day,
-                start.hour,
-                start.minute,
-              ),
-            )
-            .inMinutes;
-    final durationMinutes = shiftDurationMinutes < 0 ? 0 : shiftDurationMinutes;
-    final paidMinutes =
-        durationMinutes - event.breakMinutes.clamp(0, durationMinutes);
-    final daysInMonth = DateTime(start.year, start.month + 1, 0).day;
-    final daysInYear = DateTime(
-      start.year + 1,
-      1,
-      1,
-    ).difference(DateTime(start.year, 1, 1)).inDays;
-    double salary;
-    if (job == null) {
-      salary = event.shiftSalary ?? 0;
-    } else {
-      salary = switch (job.salaryType) {
-        'YEARLY' => job.salaryAmount / daysInYear,
-        'MONTHLY' => job.salaryAmount / daysInMonth,
-        'DAILY' => job.salaryAmount,
-        _ => job.salaryAmount * paidMinutes / 60,
-      };
-    }
-    final transport = job == null
-        ? 0.0
-        : switch (job.transportType) {
-            'PER_SHIFT' => job.transportAmount,
-            'MONTHLY' => job.transportAmount / daysInMonth,
-            _ => 0.0,
-          };
-    final allowance = event.allowanceType == 'NONE'
-        ? 0.0
-        : event.allowanceAmount;
-    return salary + transport + allowance;
-  }
+  double _estimatedShiftEarnings(PayrollJob? job) => estimateEventTotalPay(
+    widget.event,
+    job,
+    customTotalPay: _customTotalPay,
+  );
 
   String _salaryTypeLabel(String salaryType) => switch (salaryType) {
     'YEARLY' => widget.isJapanese ? '年給' : 'Yearly',
