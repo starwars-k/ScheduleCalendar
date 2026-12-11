@@ -10,6 +10,9 @@ import com.keito.calendar_backend.User;
 
 import java.util.Map;
 import java.util.Optional;
+import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/api/auth")
@@ -32,6 +35,10 @@ public class AuthController {
         res.put("userId", user.getId());
         res.put("timezone", user.getTimezone());
         res.put("language", user.getLanguage());
+        res.put("seasonalEventCountries", user.getSeasonalEventCountries() == null ? null :
+                user.getSeasonalEventCountries().isBlank() ? List.of() :
+                List.of(user.getSeasonalEventCountries().split(",")).stream()
+                        .map(String::trim).filter(s -> !s.isEmpty()).toList());
         res.put("enableTodoList", user.isEnableTodoList());
         res.put("enablePayroll", user.isEnablePayroll());
         res.put("enableNotifications", user.isEnableNotifications());
@@ -173,9 +180,25 @@ public class AuthController {
                     userId, username, email, birthday, currency, timezone, language,
                     enableTodoList, enablePayroll, enableNotifications, showBirthdayAge, setupComplete
             );
+            if (request.containsKey("seasonalEventCountries")) {
+                updated.setSeasonalEventCountries(parseSeasonalCountries(request.get("seasonalEventCountries")));
+            }
             return ResponseEntity.ok(buildAuthResponse(token, updated));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
+
+        private String parseSeasonalCountries(Object value) {
+            if (!(value instanceof List<?> values)) {
+                throw new IllegalArgumentException("seasonalEventCountries must be a list");
+            }
+            Set<String> valid = Set.of("JP", "US", "GB", "KR", "AU");
+            List<String> countries = values.stream().map(Object::toString).map(String::trim)
+                    .map(String::toUpperCase).distinct().toList();
+            if (!valid.containsAll(countries)) {
+                throw new IllegalArgumentException("Unsupported seasonal event country");
+            }
+            return String.join(",", countries);
         }
     }
 

@@ -87,6 +87,7 @@ class AuthControllerTest {
                 "userId",
                 "timezone",
                 "language",
+                "seasonalEventCountries",
                 "enableTodoList",
                 "enablePayroll",
                 "enableNotifications",

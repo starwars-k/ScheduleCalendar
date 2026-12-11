@@ -19,6 +19,7 @@ const List<String> kSupportedTimezones = [
 class UserAppSettings {
   final String timezone;
   final String language; // 'en' or 'ja'
+  final List<String> seasonalEventCountries;
   final String email;
   final String birthday;
   final String currency;
@@ -38,6 +39,7 @@ class UserAppSettings {
   const UserAppSettings({
     this.timezone = 'America/Chicago',
     this.language = 'en',
+    this.seasonalEventCountries = const ['US'],
     this.email = '',
     this.birthday = '',
     this.currency = 'USD',
@@ -56,6 +58,12 @@ class UserAppSettings {
   });
 
   factory UserAppSettings.fromJson(Map<String, dynamic> json) {
+    final timezone = json['timezone']?.toString() ?? 'America/Chicago';
+    final language = json['language']?.toString() ?? 'en';
+    final rawCountries = json['seasonalEventCountries'];
+    final countries = rawCountries is List
+        ? rawCountries.map((value) => value.toString()).where(_validSeasonalCountry).toSet().toList()
+        : defaultSeasonalEventCountries(timezone, language);
     final currency = (json['currency'] as String?)?.isNotEmpty == true
         ? json['currency'] as String
         : 'USD';
@@ -68,8 +76,9 @@ class UserAppSettings {
         (json['yearlyPayrollTarget'] as num?)?.toDouble() ??
         (monthlyTarget * 12);
     return UserAppSettings(
-      timezone: json['timezone']?.toString() ?? 'America/Chicago',
-      language: json['language']?.toString() ?? 'en',
+      timezone: timezone,
+      language: language,
+      seasonalEventCountries: countries,
       email: (json['email'] as String?) ?? '',
       birthday: (json['birthday'] as String?) ?? '',
       currency: currency,
@@ -99,9 +108,20 @@ class UserAppSettings {
     );
   }
 
+  static bool _validSeasonalCountry(String value) =>
+      const {'JP', 'US', 'GB', 'KR', 'AU'}.contains(value);
+
+  static List<String> defaultSeasonalEventCountries(String timezone, String language) {
+    if (timezone == 'Asia/Tokyo' || language == 'ja') return ['JP'];
+    if (timezone.startsWith('America/')) return ['US'];
+    if (timezone == 'Europe/London') return ['GB'];
+    return ['US'];
+  }
+
   Map<String, dynamic> toJson() => {
     'timezone': timezone,
     'language': language,
+    'seasonalEventCountries': seasonalEventCountries,
     'email': email,
     'birthday': birthday,
     'currency': currency,
@@ -122,6 +142,7 @@ class UserAppSettings {
   UserAppSettings copyWith({
     String? timezone,
     String? language,
+    List<String>? seasonalEventCountries,
     String? email,
     String? birthday,
     String? currency,
@@ -170,6 +191,7 @@ class UserAppSettings {
     return UserAppSettings(
       timezone: timezone ?? this.timezone,
       language: language ?? this.language,
+      seasonalEventCountries: seasonalEventCountries ?? this.seasonalEventCountries,
       email: email ?? this.email,
       birthday: birthday ?? this.birthday,
       currency: nextCurrency,
@@ -343,6 +365,8 @@ class _InitialSetupPageState extends State<InitialSetupPage> {
         body: jsonEncode({
           'timezone': _selectedTimezone,
           'language': _selectedLanguage,
+          'seasonalEventCountries':
+              widget.initialSettings.seasonalEventCountries,
           'enableTodoList': _enableTodoList,
           'enablePayroll': _enablePayroll,
           'enableNotifications': _enableNotifications,

@@ -46,6 +46,7 @@ class _SettingsPageState extends State<SettingsPage> {
   late String _timezone;
   late String _language;
   late String _currency;
+  late List<String> _seasonalEventCountries;
   late bool _enableTodoList;
   late bool _enablePayroll;
   late bool _enableNotification;
@@ -75,6 +76,9 @@ class _SettingsPageState extends State<SettingsPage> {
     _timezone = widget.initialSettings.timezone;
     _language = widget.initialSettings.language;
     _currency = widget.initialSettings.currency == 'JPY' ? 'JPY' : 'USD';
+    _seasonalEventCountries = List<String>.from(
+      widget.initialSettings.seasonalEventCountries,
+    );
     _enableTodoList = widget.initialSettings.enableTodoList;
     _enablePayroll = widget.initialSettings.enablePayroll;
     _enableNotification = widget.initialSettings.enableNotifications;
@@ -327,6 +331,7 @@ class _SettingsPageState extends State<SettingsPage> {
     bool? enablePayrollOverride,
     bool? enableNotificationsOverride,
     bool? showBirthdayAgeOverride,
+    List<String>? seasonalEventCountriesOverride,
     bool showSuccessToast = false,
   }) async {
     final nextUsername = (usernameOverride ?? _savedUsername).trim();
@@ -361,6 +366,8 @@ class _SettingsPageState extends State<SettingsPage> {
     final nextPayroll = enablePayrollOverride ?? _enablePayroll;
     final nextNotification = enableNotificationsOverride ?? _enableNotification;
     final nextShowBirthdayAge = showBirthdayAgeOverride ?? _showBirthdayAge;
+    final nextSeasonalCountries =
+        seasonalEventCountriesOverride ?? _seasonalEventCountries;
     final isFeatureToggle =
         enableTodoListOverride != null || enablePayrollOverride != null;
     final prevTodo = _enableTodoList;
@@ -375,6 +382,7 @@ class _SettingsPageState extends State<SettingsPage> {
       enablePayroll: prevPayroll,
       enableNotifications: _enableNotification,
       showBirthdayAge: _showBirthdayAge,
+      seasonalEventCountries: _seasonalEventCountries,
       setupComplete: true,
     );
 
@@ -394,6 +402,7 @@ class _SettingsPageState extends State<SettingsPage> {
           enablePayroll: nextPayroll,
           enableNotifications: nextNotification,
           showBirthdayAge: nextShowBirthdayAge,
+          seasonalEventCountries: nextSeasonalCountries,
           setupComplete: true,
         ),
       );
@@ -410,6 +419,7 @@ class _SettingsPageState extends State<SettingsPage> {
         enablePayroll: nextPayroll,
         enableNotifications: nextNotification,
         showBirthdayAge: nextShowBirthdayAge,
+        seasonalEventCountries: nextSeasonalCountries,
         taxEnabled: current.taxEnabled,
         taxRatePercent: current.taxRatePercent,
         fixedMonthlyDeduction: current.fixedMonthlyDeduction,
@@ -457,6 +467,7 @@ class _SettingsPageState extends State<SettingsPage> {
           'enablePayroll': nextPayroll,
           'enableNotifications': nextNotification,
           'showBirthdayAge': nextShowBirthdayAge,
+          'seasonalEventCountries': nextSeasonalCountries,
           'setupComplete': true,
         }),
       );
@@ -480,6 +491,9 @@ class _SettingsPageState extends State<SettingsPage> {
             _enablePayroll = updated.enablePayroll;
             _enableNotification = updated.enableNotifications;
             _showBirthdayAge = updated.showBirthdayAge;
+            _seasonalEventCountries = List<String>.from(
+              updated.seasonalEventCountries,
+            );
             _birthday = updated.birthday.isNotEmpty
                 ? DateTime.tryParse(updated.birthday)
                 : null;
@@ -1564,6 +1578,66 @@ class _SettingsPageState extends State<SettingsPage> {
 
                     Divider(height: 1, indent: 54, color: appleHairline),
                     ListTile(
+                      leading: Icon(CupertinoIcons.sparkles, color: appleRed),
+                      title: Text(
+                        _isJa ? '季節・文化イベント' : 'Seasonal & Cultural Events',
+                      ),
+                      subtitle: Text(
+                        _isJa ? '表示する国を選択' : 'Choose countries to display',
+                      ),
+                      trailing: DropdownButton<String>(
+                        value: null,
+                        hint: Text(
+                          _seasonalEventCountries.isEmpty
+                              ? (_isJa ? 'なし' : 'None')
+                              : _seasonalEventCountries.join(', '),
+                        ),
+                        underline: const SizedBox.shrink(),
+                        items: [
+                          for (final country in const [
+                            'JP',
+                            'US',
+                            'GB',
+                            'KR',
+                            'AU',
+                          ])
+                            DropdownMenuItem(
+                              value: country,
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Checkbox(
+                                    value: _seasonalEventCountries.contains(
+                                      country,
+                                    ),
+                                    onChanged: null,
+                                  ),
+                                  Text(country),
+                                ],
+                              ),
+                            ),
+                        ],
+                        onChanged: (country) async {
+                          if (country == null) return;
+                          final previous = List<String>.from(
+                            _seasonalEventCountries,
+                          );
+                          final next = List<String>.from(previous);
+                          next.contains(country)
+                              ? next.remove(country)
+                              : next.add(country);
+                          setState(() => _seasonalEventCountries = next);
+                          if (!await _autoSaveSettings(
+                                seasonalEventCountriesOverride: next,
+                              ) &&
+                              mounted) {
+                            setState(() => _seasonalEventCountries = previous);
+                          }
+                        },
+                      ),
+                    ),
+                    Divider(height: 1, indent: 54, color: appleHairline),
+                    ListTile(
                       leading: Icon(CupertinoIcons.sun_max, color: appleRed),
                       title: Text(_isJa ? 'テーマ設定' : 'Theme'),
                       trailing: Row(
@@ -2116,6 +2190,7 @@ class _EditAccountDialogState extends State<_EditAccountDialog> {
         enablePayroll: widget.currentSettings.enablePayroll,
         enableNotifications: widget.currentSettings.enableNotifications,
         showBirthdayAge: widget.currentSettings.showBirthdayAge,
+        seasonalEventCountries: widget.currentSettings.seasonalEventCountries,
         taxEnabled: current.taxEnabled,
         taxRatePercent: current.taxRatePercent,
         fixedMonthlyDeduction: current.fixedMonthlyDeduction,
@@ -2151,6 +2226,8 @@ class _EditAccountDialogState extends State<_EditAccountDialog> {
           'enablePayroll': widget.currentSettings.enablePayroll,
           'enableNotifications': widget.currentSettings.enableNotifications,
           'showBirthdayAge': widget.currentSettings.showBirthdayAge,
+          'seasonalEventCountries':
+              widget.currentSettings.seasonalEventCountries,
           'setupComplete': true,
         }),
       );

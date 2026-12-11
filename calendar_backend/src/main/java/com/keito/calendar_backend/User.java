@@ -25,6 +25,9 @@ public class User {
 
     private String language = "en";
 
+    @Column(name = "seasonal_event_countries")
+    private String seasonalEventCountries;
+
     @Column(nullable = false, columnDefinition = "boolean default true")
     private Boolean enableTodoList = true;
 
@@ -106,6 +109,11 @@ public class User {
 
     public String getLanguage() {return language != null ? language : "en";}
     public void setLanguage(String language) {this.language = language;}
+
+    public String getSeasonalEventCountries() {return seasonalEventCountries;}
+    public void setSeasonalEventCountries(String seasonalEventCountries) {
+        this.seasonalEventCountries = seasonalEventCountries;
+    }
 
     public boolean isEnableTodoList() {return Boolean.TRUE.equals(enableTodoList);}
     public Boolean getEnableTodoList() {return enableTodoList;}

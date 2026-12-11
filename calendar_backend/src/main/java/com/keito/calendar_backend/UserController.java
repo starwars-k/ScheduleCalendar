@@ -51,6 +51,10 @@ public class UserController {
         res.put("currency", user.getCurrency() != null ? user.getCurrency() : "USD");
         res.put("timezone", user.getTimezone());
         res.put("language", user.getLanguage());
+        res.put("seasonalEventCountries", user.getSeasonalEventCountries() == null ? null :
+                user.getSeasonalEventCountries().isBlank() ? List.of() :
+                List.of(user.getSeasonalEventCountries().split(",")).stream()
+                        .map(String::trim).filter(s -> !s.isEmpty()).toList());
         res.put("enableTodoList", user.isEnableTodoList());
         res.put("enablePayroll", user.isEnablePayroll());
         res.put("enableNotifications", user.isEnableNotifications());
@@ -88,6 +92,19 @@ public class UserController {
         }
 
         User user = userOpt.get();
+
+        if (request.containsKey("seasonalEventCountries")) {
+            if (!(request.get("seasonalEventCountries") instanceof List<?> values)) {
+                return ResponseEntity.badRequest().body(Map.of("error", "seasonalEventCountries must be a list"));
+            }
+            Set<String> valid = Set.of("JP", "US", "GB", "KR", "AU");
+            List<String> countries = values.stream().map(Object::toString).map(String::trim)
+                    .map(String::toUpperCase).distinct().toList();
+            if (!valid.containsAll(countries)) {
+                return ResponseEntity.badRequest().body(Map.of("error", "Unsupported seasonal event country"));
+            }
+            user.setSeasonalEventCountries(String.join(",", countries));
+        }
 
         // 1. タイムゾーン更新 & 既存イベントの時刻変換
         if (request.get("timezone") != null) {

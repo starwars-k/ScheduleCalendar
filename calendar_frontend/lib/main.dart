@@ -13,6 +13,8 @@ import 'package:calendar_frontend/app_theme.dart';
 import 'package:calendar_frontend/input_limits.dart';
 import 'package:calendar_frontend/inline_calendar_date_picker.dart';
 import 'package:calendar_frontend/trial_mode_service.dart';
+import 'package:calendar_frontend/seasonal_events_service.dart';
+import 'package:calendar_frontend/birthday_celebration_dialog.dart';
 
 import 'package:table_calendar/table_calendar.dart';
 import 'package:http/http.dart' as http;
@@ -236,7 +238,7 @@ class _AuthGatePageState extends State<AuthGatePage> {
   }
 
   Future<void> _logout() async {
-    if(_isTrialActive) {
+    if (_isTrialActive) {
       TrialModeService().exitTrial();
       if (!mounted) return;
       setState(() {
@@ -280,7 +282,7 @@ class _AuthGatePageState extends State<AuthGatePage> {
         appSettings: _appSettings,
         onLogout: _logout,
         themePreset: widget.themePreset,
-        onThemePresetChanged: widget.onThemePresetChanged
+        onThemePresetChanged: widget.onThemePresetChanged,
       );
     }
     if (_token == null) {
@@ -662,6 +664,8 @@ class _CalendarPageState extends State<CalendarPage> {
         return Colors.purpleAccent;
       case 'Holiday':
         return Colors.grey;
+      case 'Seasonal':
+        return Colors.white;
       default:
         return AppThemePalette.of(context).text;
     }
@@ -682,6 +686,8 @@ class _CalendarPageState extends State<CalendarPage> {
         return '個人';
       case 'Holiday':
         return '祝日';
+      case 'Seasonal':
+        return '季節・文化';
       default:
         return type;
     }
@@ -700,13 +706,53 @@ class _CalendarPageState extends State<CalendarPage> {
     _startTimezone = _defaultUserTimezone();
     _endTimezone = _defaultUserTimezone();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      unawaited(_showWhatsNewIfNeeded());
+      unawaited(_showStartupDialogs());
     });
     _initLoadEvents();
     _startNotificationChecker();
     _dayTimelineTimer = Timer.periodic(const Duration(minutes: 1), (_) {
       if (mounted && _isDayView) setState(() {});
     });
+  }
+
+  Future<void> _showStartupDialogs() async {
+    await _showBirthdayIfNeeded();
+    if (mounted) await _showWhatsNewIfNeeded();
+  }
+
+  Future<void> _showBirthdayIfNeeded() async {
+    final parsed = DateTime.tryParse(_activeSettings.birthday);
+    if (parsed == null || !mounted) return;
+    final now = DateTime.now();
+    final isBirthday =
+        parsed.month == now.month &&
+        (parsed.day == now.day ||
+            (parsed.month == 2 &&
+                parsed.day == 29 &&
+                now.month == 2 &&
+                now.day == 28 &&
+                DateTime(
+                      now.year + 1,
+                      1,
+                      1,
+                    ).difference(DateTime(now.year, 1, 1)).inDays !=
+                    366));
+    if (!isBirthday) return;
+    final dateKey =
+        '${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+    final key = 'birthday_celebrated_${widget.username}_$dateKey';
+    final prefs = await SharedPreferences.getInstance();
+    if (prefs.getBool(key) == true || !mounted) return;
+    final age = _activeSettings.showBirthdayAge
+        ? (now.year - parsed.year).toString()
+        : null;
+    await showBirthdayCelebrationDialog(
+      context,
+      username: widget.username,
+      isJapanese: _activeSettings.language == 'ja',
+      age: age,
+    );
+    await prefs.setBool(key, true);
   }
 
   Future<void> _showWhatsNewIfNeeded() async {
@@ -727,9 +773,7 @@ class _CalendarPageState extends State<CalendarPage> {
         child: AlertDialog(
           title: Row(
             children: [
-              Expanded(
-                child: Text(isJapanese ? '新機能のお知らせ' : "What's New"),
-              ),
+              Expanded(child: Text(isJapanese ? '新機能のお知らせ' : "What's New")),
               IconButton(
                 tooltip: isJapanese ? '閉じる' : 'Close',
                 onPressed: () => _dismissWhatsNew(dialogContext),
@@ -959,6 +1003,15 @@ class _CalendarPageState extends State<CalendarPage> {
       final cached = decoded
           .map((item) => DailyEvent.fromJson(item as Map<String, dynamic>))
           .toList();
+      cached.addAll(
+        SeasonalEventsService.generate(
+          year: year,
+          language: _activeSettings.language,
+          timezone: _activeSettings.timezone,
+          selectedCountries: _activeSettings.seasonalEventCountries,
+          existing: cached,
+        ),
+      );
       _yearlyEventsCache[year] = List<DailyEvent>.from(cached);
       if (!mounted) return false;
       setState(() => _events = cached);
@@ -3979,8 +4032,9 @@ class _CalendarPageState extends State<CalendarPage> {
                                                   await _registerWebPushSubscription();
                                                 } catch (error) {
                                                   if (!mounted) return;
-                                                  ScaffoldMessenger.of(context)
-                                                      .showSnackBar(
+                                                  ScaffoldMessenger.of(
+                                                    context,
+                                                  ).showSnackBar(
                                                     SnackBar(
                                                       content: Text(
                                                         isJapanese
@@ -4125,9 +4179,22 @@ class _CalendarPageState extends State<CalendarPage> {
     if (TrialModeService().isTrialMode) {
       if (!mounted) return;
       setState(() {
-        _events = List<DailyEvent>.from(TrialModeService().events);
+        final base = List<DailyEvent>.from(TrialModeService().events);
+        _events = [
+          ...base,
+          ...SeasonalEventsService.generate(
+            year: targetYear ?? _focusedDay.year,
+            language: _activeSettings.language,
+            timezone: _activeSettings.timezone,
+            selectedCountries: _activeSettings.seasonalEventCountries,
+            existing: base,
+          ),
+        ];
         _highPriorityTodoEventIds = TrialModeService().todos
-            .where((t) => t.priority.toUpperCase() == 'HIGH' && t.linkedEventId != null)
+            .where(
+              (t) =>
+                  t.priority.toUpperCase() == 'HIGH' && t.linkedEventId != null,
+            )
             .map((t) => t.linkedEventId!)
             .toSet();
       });
@@ -4171,6 +4238,15 @@ class _CalendarPageState extends State<CalendarPage> {
               .map((dynamic item) => DailyEvent.fromJson(item))
               .cast<DailyEvent>()
               .toList();
+          loadedEvents.addAll(
+            SeasonalEventsService.generate(
+              year: yearToLoad,
+              language: _activeSettings.language,
+              timezone: _activeSettings.timezone,
+              selectedCountries: _activeSettings.seasonalEventCountries,
+              existing: loadedEvents,
+            ),
+          );
           await _saveCachedEvents(yearToLoad, loadedEvents);
           if (yearToLoad == _focusedDay.year) {
             setState(() {
@@ -5539,6 +5615,23 @@ class _CalendarPageState extends State<CalendarPage> {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: events.take(3).map((dailyEvent) {
+                    if (dailyEvent.eventType == 'Seasonal') {
+                      return Container(
+                        margin: const EdgeInsets.symmetric(horizontal: 1.5),
+                        width: 14,
+                        height: 14,
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: Colors.black26, width: 0.6),
+                        ),
+                        child: const Icon(
+                          Icons.star_rounded,
+                          size: 10,
+                          color: Colors.black87,
+                        ),
+                      );
+                    }
                     return Container(
                       margin: const EdgeInsets.symmetric(horizontal: 1.5),
                       width: 5.5,
@@ -5881,6 +5974,26 @@ class _CalendarPageState extends State<CalendarPage> {
                                       children: [
                                         Row(
                                           children: [
+                                            if (event.eventType ==
+                                                'Seasonal') ...[
+                                              Container(
+                                                width: 20,
+                                                height: 20,
+                                                decoration: BoxDecoration(
+                                                  color: Colors.white,
+                                                  shape: BoxShape.circle,
+                                                  border: Border.all(
+                                                    color: Colors.black26,
+                                                  ),
+                                                ),
+                                                child: const Icon(
+                                                  Icons.star_rounded,
+                                                  size: 14,
+                                                  color: Colors.black87,
+                                                ),
+                                              ),
+                                              const SizedBox(width: 6),
+                                            ],
                                             if (event.isTodo) ...[
                                               Icon(
                                                 event.isComplete

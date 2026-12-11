@@ -120,6 +120,8 @@ class _EventDetailPageState extends State<EventDetailPage> {
         return Color.lerp(_palette.primary, const Color(0xFFDB2777), 0.55)!;
       case 'Personal':
         return Color.lerp(_palette.primary, const Color(0xFF9333EA), 0.55)!;
+      case 'Seasonal':
+        return Colors.white;
       default:
         return _palette.secondaryText;
     }
@@ -140,6 +142,8 @@ class _EventDetailPageState extends State<EventDetailPage> {
         return '個人';
       case 'Holiday':
         return '祝日';
+      case 'Seasonal':
+        return '季節・文化';
       default:
         return type;
     }
@@ -1332,7 +1336,9 @@ class _EventDetailPageState extends State<EventDetailPage> {
                           padding: const EdgeInsets.symmetric(horizontal: 8),
                           child: Text(
                             key: const ValueKey('event-detail-header-title'),
-                            widget.isJapanese ? '予定の詳細' : 'Event Details',
+                            widget.event.eventType == 'Seasonal'
+                                ? '${widget.isJapanese ? '季節イベント' : 'Seasonal Event'} ⭐'
+                                : (widget.isJapanese ? '予定の詳細' : 'Event Details'),
                             maxLines: 1,
                             softWrap: false,
                             overflow: TextOverflow.ellipsis,
@@ -1351,7 +1357,9 @@ class _EventDetailPageState extends State<EventDetailPage> {
                           alignment: Alignment.centerRight,
                           child: CupertinoButton(
                             padding: const EdgeInsets.symmetric(horizontal: 14),
-                            onPressed: () => widget.onEdit(_eventType),
+                            onPressed: widget.event.eventType == 'Seasonal'
+                                ? null
+                                : () => widget.onEdit(_eventType),
                             child: Text(
                               widget.isJapanese ? '編集' : 'Edit',
                               style: TextStyle(
@@ -1848,6 +1856,7 @@ class _EventDetailPageState extends State<EventDetailPage> {
 
                       const SizedBox(height: 24),
 
+                      if (widget.event.eventType != 'Seasonal')
                       // Card 4: Apple Calendar Full-Width Red Delete Row
                       Container(
                         decoration: BoxDecoration(
