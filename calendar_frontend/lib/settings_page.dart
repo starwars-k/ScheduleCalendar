@@ -184,6 +184,23 @@ class _SettingsPageState extends State<SettingsPage> {
         isError: true,
       );
     }
+    if (seasonalEventCountriesOverride != null) {
+      final optimistic = UserAppSettings(
+        timezone: nextTimezone,
+        language: nextLanguage,
+        email: nextEmail,
+        birthday: bdayStr,
+        currency: nextCurrency,
+        enableTodoList: nextTodo,
+        enablePayroll: nextPayroll,
+        enableNotifications: nextNotification,
+        showBirthdayAge: nextShowBirthdayAge,
+        seasonalEventCountries: List<String>.from(nextSeasonalCountries),
+        setupComplete: true,
+      );
+      await optimistic.saveToCache();
+      widget.onSettingsUpdated(optimistic);
+    }
   }
 
   Future<void> _selectAppIcon() async {
@@ -525,6 +542,10 @@ class _SettingsPageState extends State<SettingsPage> {
           });
           widget.onSettingsUpdated(previousSettings);
         }
+        if (seasonalEventCountriesOverride != null) {
+          await previousSettings.saveToCache();
+          if (mounted) widget.onSettingsUpdated(previousSettings);
+        }
         _showSnack(
           _extractFriendlyError(
             response,
@@ -541,6 +562,10 @@ class _SettingsPageState extends State<SettingsPage> {
           _enablePayroll = prevPayroll;
         });
         widget.onSettingsUpdated(previousSettings);
+      }
+      if (seasonalEventCountriesOverride != null) {
+        await previousSettings.saveToCache();
+        if (mounted) widget.onSettingsUpdated(previousSettings);
       }
       _showSnack(
         _isJa ? 'サーバーに接続できませんでした: $e' : 'Could not reach server: $e',
@@ -628,6 +653,100 @@ class _SettingsPageState extends State<SettingsPage> {
     final ok = await _autoSaveSettings(showBirthdayAgeOverride: selected);
     if (!ok && mounted) {
       setState(() => _showBirthdayAge = previous);
+    }
+
+    Widget _selectorValue(String value) => Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(value, style: TextStyle(color: appleSecondaryLabel, fontSize: 15)),
+            const SizedBox(width: 6),
+            Icon(
+              CupertinoIcons.chevron_up_chevron_down,
+              size: 16,
+              color: appleSecondaryLabel,
+            ),
+          ],
+        );
+
+    Future<String?> _selectString(
+      String title,
+      List<String> values,
+      String current,
+      [Map<String, String>? labels],
+    ) {
+      return showCupertinoModalPopup<String>(
+        context: context,
+        builder: (sheetContext) => CupertinoActionSheet(
+          title: Text(title),
+          actions: [
+            for (final value in values)
+              CupertinoActionSheetAction(
+                onPressed: () => Navigator.pop(sheetContext, value),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(labels?[value] ?? value),
+                    if (value == current) ...[
+                      const SizedBox(width: 8),
+                      Icon(CupertinoIcons.checkmark, size: 17, color: appleRed),
+                    ],
+                  ],
+                ),
+              ),
+          ],
+          cancelButton: CupertinoActionSheetAction(
+            isDefaultAction: true,
+            onPressed: () => Navigator.pop(sheetContext),
+            child: Text(_isJa ? 'キャンセル' : 'Cancel'),
+          ),
+        ),
+      );
+    }
+
+    Future<void> _selectSeasonalEventCountries() async {
+      var selected = List<String>.from(_seasonalEventCountries);
+      final result = await showCupertinoModalPopup<List<String>>(
+        context: context,
+        builder: (sheetContext) => StatefulBuilder(
+          builder: (context, setSheetState) => CupertinoActionSheet(
+            title: Text(_isJa ? 'イベント' : 'Events'),
+            actions: [
+              for (final country in SeasonalEventsService.countries)
+                CupertinoActionSheetAction(
+                  onPressed: () {
+                    setSheetState(() {
+                      selected.contains(country)
+                          ? selected.remove(country)
+                          : selected.add(country);
+                    });
+                  },
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(SeasonalEventsService.countryLabel(country, _language)),
+                      if (selected.contains(country)) ...[
+                        const SizedBox(width: 8),
+                        Icon(CupertinoIcons.checkmark, size: 17, color: appleRed),
+                      ],
+                    ],
+                  ),
+                ),
+            ],
+            cancelButton: CupertinoActionSheetAction(
+              isDefaultAction: true,
+              onPressed: () => Navigator.pop(sheetContext, selected),
+              child: Text(_isJa ? '完了' : 'Done'),
+            ),
+          ),
+        ),
+      );
+      if (result == null || !mounted) return;
+      final previous = List<String>.from(_seasonalEventCountries);
+      setState(() => _seasonalEventCountries = result);
+      if (!await _autoSaveSettings(seasonalEventCountriesOverride: result) &&
+          mounted) {
+        setState(() => _seasonalEventCountries = previous);
+      }
     }
   }
 
@@ -1663,44 +1782,35 @@ class _SettingsPageState extends State<SettingsPage> {
                     ListTile(
                       leading: Icon(CupertinoIcons.globe, color: appleRed),
                       title: Text(_isJa ? '言語' : 'Language'),
-                      trailing: DropdownButton<String>(
-                        value: _language,
-                        underline: const SizedBox.shrink(),
-                        items: const [
-                          DropdownMenuItem(value: 'ja', child: Text('日本語')),
-                          DropdownMenuItem(value: 'en', child: Text('English')),
-                        ],
-                        onChanged: (selected) async {
-                          if (selected == null || selected == _language) return;
-                          final previous = _language;
-                          setState(() => _language = selected);
-                          if (!await _autoSaveSettings(
-                                languageOverride: selected,
-                              ) &&
-                              mounted) {
-                            setState(() => _language = previous);
-                          }
-                        },
+                      trailing: _selectorValue(_isJa ? '日本語' : 'English'),
+                      onTap: () async {
+                        final selected = await _selectString(
+                          _isJa ? '言語' : 'Language',
+                          const ['ja', 'en'],
+                          _language,
+                        );
+                        if (selected == null || selected == _language) return;
+                        final previous = _language;
+                        setState(() => _language = selected);
+                        if (!await _autoSaveSettings(languageOverride: selected) &&
+                            mounted) {
+                          setState(() => _language = previous);
+                        }
                       ),
                     ),
                     Divider(height: 1, indent: 54, color: appleHairline),
                     ListTile(
                       leading: Icon(CupertinoIcons.time, color: appleRed),
                       title: Text(_isJa ? 'タイムゾーン' : 'Timezone'),
-                      trailing: DropdownButton<String>(
-                        value: _timezone,
-                        underline: const SizedBox.shrink(),
-                        items: [
-                          for (final timezone in _timezones)
-                            DropdownMenuItem(
-                              value: timezone,
-                              child: Text(timezone),
-                            ),
-                        ],
-                        onChanged: (selected) {
-                          if (selected != null) unawaited(_selectTimezone(selected));
-                        },
-                      ),
+                      trailing: _selectorValue(_timezone),
+                      onTap: () async {
+                        final selected = await _selectString(
+                          _isJa ? 'タイムゾーン' : 'Timezone',
+                          _timezones,
+                          _timezone,
+                        );
+                        if (selected != null) unawaited(_selectTimezone(selected));
+                      },
                     ),
                     Divider(height: 1, indent: 54, color: appleHairline),
                     ListTile(
@@ -1709,63 +1819,15 @@ class _SettingsPageState extends State<SettingsPage> {
                       subtitle: Text(
                         _isJa ? '表示する国を選択' : 'Choose countries to display',
                       ),
-                      trailing: DropdownButton<String>(
-                        value: null,
-                        hint: Text(
-                          _seasonalEventCountries.isEmpty
-                              ? (_isJa ? '未選択' : 'None')
-                              : _seasonalEventCountries
-                                    .map(
-                                      (country) =>
-                                          SeasonalEventsService.countryLabel(
-                                            country,
-                                            _language,
-                                          ),
-                                    )
-                                    .join(', '),
-                        ),
-                        underline: const SizedBox.shrink(),
-                        items: [
-                          for (final country in SeasonalEventsService.countries)
-                            DropdownMenuItem(
-                              value: country,
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Checkbox(
-                                    value: _seasonalEventCountries.contains(
-                                      country,
-                                    ),
-                                    onChanged: null,
-                                  ),
-                                  Text(
-                                    SeasonalEventsService.countryLabel(
-                                      country,
-                                      _language,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                        ],
-                        onChanged: (country) async {
-                          if (country == null) return;
-                          final previous = List<String>.from(
-                            _seasonalEventCountries,
-                          );
-                          final next = List<String>.from(previous);
-                          next.contains(country)
-                              ? next.remove(country)
-                              : next.add(country);
-                          setState(() => _seasonalEventCountries = next);
-                          final ok = await _autoSaveSettings(
-                            seasonalEventCountriesOverride: next,
-                          );
-                          if (!ok && mounted) {
-                            setState(() => _seasonalEventCountries = previous);
-                          }
-                        },
+                      trailing: _selectorValue(
+                        _seasonalEventCountries.isEmpty
+                            ? (_isJa ? '未選択' : 'None')
+                            : _seasonalEventCountries
+                                .map((country) =>
+                                    SeasonalEventsService.countryLabel(country, _language))
+                                .join(', '),
                       ),
+                      onTap: _selectSeasonalEventCountries,
                     ),
                     if (_enablePayroll) ...[
                       Divider(height: 1, indent: 54, color: appleHairline),
@@ -1775,30 +1837,29 @@ class _SettingsPageState extends State<SettingsPage> {
                           color: appleRed,
                         ),
                         title: Text(_isJa ? '通貨' : 'Currency'),
-                        trailing: DropdownButton<String>(
-                          value: _currency,
-                          underline: const SizedBox.shrink(),
-                          items: const [
-                            DropdownMenuItem(
-                              value: 'USD',
-                              child: Text('\$'),
-                            ),
-                            DropdownMenuItem(value: 'JPY', child: Text('¥')),
-                          ],
-                          onChanged: (selected) async {
-                            if (selected == null || selected == _currency) {
-                              return;
-                            }
-                            final previous = _currency;
-                            setState(() => _currency = selected);
-                            if (!await _autoSaveSettings(
-                                  currencyOverride: selected,
-                                ) &&
-                                mounted) {
-                              setState(() => _currency = previous);
-                            }
-                          },
+                        trailing: _selectorValue(
+                          _currency == 'JPY'
+                              ? (_isJa ? '¥ (円)' : '¥ (JPY)')
+                              : (_isJa ? r'$ (ドル)' : r'$ (USD)'),
                         ),
+                        onTap: () async {
+                          final selected = await _selectString(
+                            _isJa ? '通貨' : 'Currency',
+                            const ['USD', 'JPY'],
+                            _currency,
+                            {
+                              'USD': _isJa ? r'$ (ドル)' : r'$ (USD)',
+                              'JPY': _isJa ? '¥ (円)' : '¥ (JPY)',
+                            },
+                          );
+                          if (selected == null || selected == _currency) return;
+                          final previous = _currency;
+                          setState(() => _currency = selected);
+                          if (!await _autoSaveSettings(currencyOverride: selected) &&
+                              mounted) {
+                            setState(() => _currency = previous);
+                          }
+                        },
                       ),
                     ],
                   ],
@@ -1839,7 +1900,7 @@ class _SettingsPageState extends State<SettingsPage> {
               // SECURITY & ACCOUNT MANAGEMENT
               _sectionHeader(
                 _isJa
-                    ? 'セキュリティ、アカウント管理'
+                    ? 'セキュリティ・アカウント管理'
                     : 'Security & Account Management',
               ),
               Container(
@@ -1857,21 +1918,6 @@ class _SettingsPageState extends State<SettingsPage> {
                         color: appleRed,
                       ),
                       title: Text(_isJa ? 'パスワードを変更' : 'Change Password'),
-                      trailing: Icon(
-                        CupertinoIcons.chevron_forward,
-                        size: 16,
-                        color: appleSecondaryLabel,
-                      ),
-                      onTap: _showChangePasswordDialog,
-                    ),
-
-                    Divider(height: 1, indent: 54, color: appleHairline),
-                    ListTile(
-                      leading: Icon(
-                        CupertinoIcons.lock_shield,
-                        color: appleRed,
-                      ),
-                      title: Text(_isJa ? 'パスワードをリセット' : 'Reset Password'),
                       trailing: Icon(
                         CupertinoIcons.chevron_forward,
                         size: 16,

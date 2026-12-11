@@ -19,4 +19,19 @@ void main() {
     expect(settings.enableNotifications, isTrue);
     expect(settings.showBirthdayAge, isTrue);
   });
+
+  test('preserves explicit seasonal country selections', () {
+    expect(
+      UserAppSettings.fromJson({
+        'seasonalEventCountries': ['JP', 'US'],
+      }).seasonalEventCountries,
+      ['JP', 'US'],
+    );
+    expect(
+      UserAppSettings.fromJson({
+        'seasonalEventCountries': [],
+      }).seasonalEventCountries,
+      isEmpty,
+    );
+  });
 }

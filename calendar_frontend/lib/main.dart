@@ -227,9 +227,7 @@ class _AuthGatePageState extends State<AuthGatePage> {
             jsonDecode(response.body) as Map<String, dynamic>,
           );
           await freshSettings.saveToCache();
-          setState(() {
-            _appSettings = freshSettings;
-          });
+          if (mounted) setState(() => _appSettings = freshSettings);
         } else if (response.statusCode == 401 && mounted) {
           await _logout();
         }

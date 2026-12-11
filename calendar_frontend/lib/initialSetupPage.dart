@@ -62,7 +62,11 @@ class UserAppSettings {
     final language = json['language']?.toString() ?? 'en';
     final rawCountries = json['seasonalEventCountries'];
     final countries = rawCountries is List
-        ? rawCountries.map((value) => value.toString()).where(_validSeasonalCountry).toSet().toList()
+        ? rawCountries
+            .map((value) => value.toString().trim().toUpperCase())
+            .where(_validSeasonalCountry)
+            .toSet()
+            .toList()
         : defaultSeasonalEventCountries(timezone, language);
     final currency = (json['currency'] as String?)?.isNotEmpty == true
         ? json['currency'] as String
