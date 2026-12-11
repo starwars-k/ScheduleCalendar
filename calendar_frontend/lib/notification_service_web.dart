@@ -1,62 +1,47 @@
-// ignore: avoid_web_libraries_in_flutter, deprecated_member_use
-import 'dart:html' as html;
 import 'dart:convert';
-import 'dart:js_util' as js_util;
+import 'dart:js_interop';
+import 'dart:js_interop_unsafe';
 import 'dart:typed_data';
 
+import 'package:web/web.dart' as web;
+
 Future<bool> requestBrowserNotificationPermission() async {
-  if (!html.Notification.supported) return false;
-  if (html.Notification.permission == 'granted') return true;
-  final permission = await html.Notification.requestPermission();
-  return permission == 'granted';
+  try {
+    if (web.Notification.permission == 'granted') return true;
+    final permission = await web.Notification.requestPermission().toDart;
+    return permission.toDart == 'granted';
+  } catch (_) {
+    return false;
+  }
 }
 
 Future<Map<String, String>?> subscribeToWebPush(String vapidPublicKey) async {
-  final serviceWorker = js_util.getProperty<Object?>(
-    html.window.navigator,
-    'serviceWorker',
-  );
-  if (serviceWorker == null) return null;
+  try {
+    final navigator = web.window.navigator;
+    if (navigator.getProperty<JSAny?>('serviceWorker'.toJS) == null) return null;
+    final registration = await navigator.serviceWorker.ready.toDart;
+    if (registration.getProperty<JSAny?>('pushManager'.toJS) == null) return null;
 
-  final ready = js_util.getProperty<Object>(serviceWorker, 'ready');
-  final registration = await js_util.promiseToFuture<Object>(ready);
-  final pushManager = js_util.getProperty<Object?>(registration, 'pushManager');
-  if (pushManager == null) return null;
+    final pushManager = registration.pushManager;
+    final applicationServerKey = _decodeBase64Url(vapidPublicKey);
+    final options = web.PushSubscriptionOptionsInit(
+      userVisibleOnly: true,
+      applicationServerKey: applicationServerKey.toJS,
+    );
+    final subscription = await pushManager.subscribe(options).toDart;
+    final keys = <String, String>{};
 
-  final applicationServerKey = _decodeBase64Url(vapidPublicKey);
-  final uint8Array = js_util.callConstructor(
-    js_util.getProperty<Object>(html.window, 'Uint8Array'),
-    [applicationServerKey],
-  );
-  final options = js_util.jsify({
-    'userVisibleOnly': true,
-    'applicationServerKey': uint8Array,
-  });
-  final subscriptionPromise = js_util.callMethod<Object>(
-    pushManager,
-    'subscribe',
-    [options],
-  );
-  final subscription = await js_util.promiseToFuture<Object>(
-    subscriptionPromise,
-  );
-  final endpoint = js_util.getProperty<String>(subscription, 'endpoint');
-  final keys = <String, String>{};
-  for (final name in ['p256dh', 'auth']) {
-    final key = js_util.callMethod<Object?>(subscription, 'getKey', [name]);
-    if (key == null) return null;
-    final value = js_util.dartify(key);
-    final bytes = value is ByteBuffer
-        ? value.asUint8List()
-        : value is Uint8List
-        ? value
-        : value is List
-        ? Uint8List.fromList(value.cast<int>())
-        : null;
-    if (bytes == null) return null;
-    keys[name] = base64UrlEncode(bytes).replaceAll('=', '');
+    for (final name in ['p256dh', 'auth']) {
+      final key = subscription.getKey(name);
+      if (key == null) return null;
+      final bytes = key.toDart.asUint8List();
+      keys[name] = base64UrlEncode(bytes).replaceAll('=', '');
+    }
+
+    return {'endpoint': subscription.endpoint, ...keys};
+  } catch (_) {
+    return null;
   }
-  return {'endpoint': endpoint, ...keys};
 }
 
 Uint8List _decodeBase64Url(String value) {
@@ -66,8 +51,11 @@ Uint8List _decodeBase64Url(String value) {
 }
 
 void showBrowserNotification(String title, String body) {
-  if (!html.Notification.supported) return;
-  if (html.Notification.permission == 'granted') {
-    html.Notification(title, body: body);
+  try {
+    if (web.Notification.permission == 'granted') {
+      web.Notification(title, web.NotificationOptions(body: body));
+    }
+  } catch (_) {
+    // Notifications may be unavailable in the current browser.
   }
 }
