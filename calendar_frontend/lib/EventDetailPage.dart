@@ -59,7 +59,6 @@ class _EventDetailPageState extends State<EventDetailPage> {
   late int? _jobId;
   bool get _isPaidJob => widget.event.isPaidJob;
   double? _customTotalPay;
-  late TextEditingController _shiftSalaryController;
   late bool _isNotificationEnabled;
   late List<int?> _notificationSlots;
   Future<PayrollJob?>? _linkedJobFuture;
@@ -159,9 +158,6 @@ class _EventDetailPageState extends State<EventDetailPage> {
         }),
       );
     }
-    _shiftSalaryController = TextEditingController(
-      text: widget.event.shiftSalary?.toString() ?? '',
-    );
     _isNotificationEnabled = widget.event.isNotificationEnabled;
     _notificationSlots = [
       ...widget.event.notificationTimes.toSet().toList()..sort(),
@@ -174,7 +170,6 @@ class _EventDetailPageState extends State<EventDetailPage> {
 
   @override
   void dispose() {
-    _shiftSalaryController.dispose();
     super.dispose();
   }
 
@@ -466,12 +461,7 @@ class _EventDetailPageState extends State<EventDetailPage> {
           'eventType': _eventType,
           'isPaidJob': _eventType == 'Job' ? _isPaidJob : true,
           'jobId': _eventType == 'Job' ? _jobId : null,
-          'shiftSalary': _eventType == 'Job'
-              ? (_shiftSalaryController.text.trim().isEmpty
-                    ? null
-                    : double.tryParse(_shiftSalaryController.text.trim()) ??
-                          widget.event.shiftSalary)
-              : null,
+          'shiftSalary': widget.event.shiftSalary,
           'breakMinutes': _eventType == 'Job' ? widget.event.breakMinutes : 0,
           'deductionAmount': _eventType == 'Job'
               ? widget.event.deductionAmount
@@ -634,22 +624,6 @@ class _EventDetailPageState extends State<EventDetailPage> {
       ? '交通費 ${_formatMoney(transport)} • 手当 ${_formatMoney(allowance)}'
       : 'Transport ${_formatMoney(transport)} • Allowance ${_formatMoney(allowance)}';
 
-  Future<void> _saveShiftSalary() async {
-    if (!_isPaidJob) return;
-    final rawSalary = _shiftSalaryController.text.trim();
-    final salary = rawSalary.isEmpty ? null : double.tryParse(rawSalary);
-    if (rawSalary.isNotEmpty &&
-        (salary == null || !salary.isFinite || salary < 0)) {
-      _showNotificationMessage(
-        widget.isJapanese
-            ? '0以上の給与額を入力してください'
-            : 'Enter a valid non-negative salary.',
-      );
-      return;
-    }
-    await _updateEventOnServer();
-  }
-
   Widget _buildJobSummaryCard() {
     Widget detail(String label, String value, {bool enabled = true}) =>
         Opacity(
@@ -674,44 +648,6 @@ class _EventDetailPageState extends State<EventDetailPage> {
             ),
           ),
         );
-
-    Widget shiftSalaryField() => Opacity(
-      opacity: _isPaidJob ? 1 : 0.45,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(
-                widget.isJapanese ? '給与' : 'Salary',
-                style: TextStyle(color: _palette.text),
-              ),
-            ),
-            SizedBox(
-              width: 120,
-              child: CupertinoTextField(
-                key: const ValueKey('event-detail-shift-salary'),
-                controller: _shiftSalaryController,
-                enabled: _isPaidJob,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
-                ),
-                textAlign: TextAlign.right,
-                prefix: Text(widget.currency == 'JPY' ? '¥' : r'$'),
-                onSubmitted: (_) => _saveShiftSalary(),
-                placeholder: '0',
-              ),
-            ),
-            CupertinoButton(
-              key: const ValueKey('event-detail-save-salary'),
-              padding: const EdgeInsets.only(left: 8),
-              onPressed: _isPaidJob ? _saveShiftSalary : null,
-              child: Text(widget.isJapanese ? '保存' : 'Save'),
-            ),
-          ],
-        ),
-      ),
-    );
 
     return Container(
       decoration: BoxDecoration(
@@ -775,7 +711,6 @@ class _EventDetailPageState extends State<EventDetailPage> {
               widget.isJapanese ? '勤務先' : 'Workplace',
               _eventDescription.isEmpty ? _eventTitle : _eventDescription,
             ),
-            shiftSalaryField(),
             detail(
               widget.isJapanese ? '休憩時間' : 'Break Time',
               widget.isJapanese

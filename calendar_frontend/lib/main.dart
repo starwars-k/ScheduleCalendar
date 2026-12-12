@@ -183,8 +183,10 @@ double estimateEventTotalPay(
     1,
   ).difference(DateTime(start.year, 1, 1)).inDays;
   final double salary;
-  if (job == null) {
-    salary = event.shiftSalary ?? 0;
+  if (event.shiftSalary != null) {
+    salary = event.shiftSalary!;
+  } else if (job == null) {
+    salary = 0;
   } else {
     salary = switch (job.salaryType) {
       'YEARLY' => job.salaryAmount / daysInYear,
@@ -1784,8 +1786,14 @@ class _CalendarPageState extends State<CalendarPage> {
       1,
     ).difference(DateTime(start.year, 1, 1)).inDays;
     final job = _selectedPayrollJob;
-    final salary = job == null
-        ? (double.tryParse(_shiftSalaryController.text.trim()) ?? 0)
+    final salaryText = _shiftSalaryController.text.trim();
+    final salaryOverride = salaryText.isEmpty
+        ? null
+        : double.tryParse(salaryText);
+    final salary = salaryText.isNotEmpty
+        ? (salaryOverride ?? 0)
+        : job == null
+        ? 0
         : switch (job.salaryType) {
             'YEARLY' => job.salaryAmount / daysInYear,
             'MONTHLY' => job.salaryAmount / daysInMonth,
@@ -2271,11 +2279,15 @@ class _CalendarPageState extends State<CalendarPage> {
       );
     }
     final DateTime now = DateTime.now();
-    final DateTime? previousStartTime = (isEditing && !eventToEdit.isAllDay)
-        ? (eventToEdit.displayStartTime ??
-              eventToEdit.displayEndTime.subtract(const Duration(hours: 1)))
+    final DateTime? previousStartTime = isEditing && !eventToEdit.isTodo
+        ? eventToEdit.isAllDay
+              ? eventToEdit.displayStartTime
+              : (eventToEdit.displayStartTime ??
+                    eventToEdit.displayEndTime.subtract(
+                      const Duration(hours: 1),
+                    ))
         : null;
-    final DateTime? previousEndTime = (isEditing && !eventToEdit.isAllDay)
+    final DateTime? previousEndTime = isEditing && !eventToEdit.isTodo
         ? eventToEdit.displayEndTime
         : null;
     _startTime =
@@ -2700,7 +2712,6 @@ class _CalendarPageState extends State<CalendarPage> {
                           !totalPay.isFinite ||
                           totalPay < 0)) ||
                   (_isPaidJob &&
-                      _jobId == null &&
                       shiftSalaryText.isNotEmpty &&
                       (shiftSalary == null ||
                           !shiftSalary.isFinite ||
@@ -4835,7 +4846,9 @@ class _CalendarPageState extends State<CalendarPage> {
                                       ),
                                     ]),
                                   ],
-                                  if (!_isTodo && _jobId == null) ...[
+                                  if (!_isTodo &&
+                                      _eventType == 'Job' &&
+                                      _isPaidJob) ...[
                                     const SizedBox(height: 8),
                                     buildGroupedCard([
                                       Padding(
@@ -5654,6 +5667,14 @@ class _CalendarPageState extends State<CalendarPage> {
     return '$base.$ms';
   }
 
+  String _formatAllDayIso(DateTime dateTime, {bool endOfDay = false}) {
+    final date =
+        '${dateTime.year.toString().padLeft(4, '0')}-'
+        '${dateTime.month.toString().padLeft(2, '0')}-'
+        '${dateTime.day.toString().padLeft(2, '0')}';
+    return '${date}T${endOfDay ? '23:59:59' : '00:00:00'}.000';
+  }
+
   String _formatPayrollAmount(double amount) {
     return amount.toStringAsFixed(_activeSettings.currency == 'JPY' ? 0 : 2);
   }
@@ -5662,6 +5683,7 @@ class _CalendarPageState extends State<CalendarPage> {
     DateTime startTime,
     DateTime endTime,
   ) {
+    final isAllDayEvent = _isTodo ? !_setDueTime : _isAllDay;
     final title = sanitizeInputText(_titleController.text);
     final allowanceEntries = _allowanceDrafts
         .map(
@@ -5680,13 +5702,23 @@ class _CalendarPageState extends State<CalendarPage> {
           ? (_activeSettings.language == 'ja' ? '新規予定' : 'New Event')
           : title,
       'description': sanitizeInputText(_memoController.text),
-      'startTime': _isTodo ? null : _formatToBackendIso(startTime),
+      'startTime': _isTodo
+          ? null
+          : isAllDayEvent
+          ? _formatAllDayIso(startTime)
+          : _formatToBackendIso(startTime),
       'dueDate': _isTodo && !_setDue
           ? null
           : (_isTodo
-                ? _formatToBackendIso(endTime)
+                ? (isAllDayEvent
+                      ? _formatAllDayIso(endTime, endOfDay: true)
+                      : _formatToBackendIso(endTime))
                 : null),
-      'endTime': _isTodo && !_setDue ? null : _formatToBackendIso(endTime),
+      'endTime': _isTodo && !_setDue
+          ? null
+          : isAllDayEvent
+          ? _formatAllDayIso(endTime, endOfDay: true)
+          : _formatToBackendIso(endTime),
       'setDue': _isTodo ? _setDue : false,
       'dueTimeOn': _isTodo ? (_setDue && _setDueTime) : false,
       'dueTime': _isTodo && _setDue && _setDueTime
@@ -5695,7 +5727,7 @@ class _CalendarPageState extends State<CalendarPage> {
       'eventType': _eventType,
       'isPaidJob': _eventType == 'Job' ? _isPaidJob : true,
       'jobId': _eventType == 'Job' ? _jobId : null,
-      'shiftSalary': _eventType == 'Job' && !_isTodo && _jobId == null
+      'shiftSalary': _eventType == 'Job' && !_isTodo && _isPaidJob
           ? double.tryParse(_shiftSalaryController.text.trim())
           : null,
       'breakMinutes': _eventType == 'Job' && !_isTodo ? _breakMinutes : 0,

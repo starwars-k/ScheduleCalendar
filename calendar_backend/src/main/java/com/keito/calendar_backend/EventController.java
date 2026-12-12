@@ -598,9 +598,6 @@ public class EventController {
             event.setShiftSalary(null);
             return;
         }
-        if (event.getJobId() != null) {
-            event.setShiftSalary(null);
-        }
     }
 
     // 2. 新規イベント作成（isAllDayも含め、timezoneを保存し時刻をUTCに統一して保存）

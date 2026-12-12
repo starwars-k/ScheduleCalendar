@@ -53,9 +53,9 @@ double calculatePaidWorkShiftHours(
   double? linkedJobSalaryAmount,
 }) {
   if (!event.isPaidJob) return 0;
-  final salaryAmount = event.jobId == null
-      ? event.shiftSalary ?? 0
-      : linkedJobSalaryAmount ?? 0;
+  final salaryAmount =
+      event.shiftSalary ??
+      (event.jobId == null ? 0 : linkedJobSalaryAmount ?? 0);
   if (!salaryAmount.isFinite || salaryAmount <= 0) return 0;
   return calculateWorkShiftHours(event);
 }
@@ -486,34 +486,48 @@ class PayrollPageState extends State<PayrollPage> {
         ),
   );
 
+  List<DailyEvent> _rateBasedShifts(Iterable<DailyEvent> shifts) => shifts
+      .where((event) => event.shiftSalary == null)
+      .toList();
+
+  double _shiftSalaryOverrides(Iterable<DailyEvent> shifts) => shifts.fold(
+    0.0,
+    (total, event) =>
+        total + (event.isPaidJob ? (event.shiftSalary ?? 0) : 0),
+  );
+
   double _jobMonthlyPay(PayrollJob job) {
     final shifts = _shiftsForMonth(jobId: job.id);
-    return switch (job.salaryType) {
+    final rateBasedShifts = _rateBasedShifts(shifts);
+    final rateBasedPay = switch (job.salaryType) {
       'YEARLY' => job.salaryAmount / 12,
       'MONTHLY' => job.salaryAmount,
-      'DAILY' => job.salaryAmount * _workedDays(shifts),
-      _ => job.salaryAmount * _hours(shifts),
+      'DAILY' => job.salaryAmount * _workedDays(rateBasedShifts),
+      _ => job.salaryAmount * _hours(rateBasedShifts),
     };
+    return rateBasedPay + _shiftSalaryOverrides(shifts);
   }
 
   double _jobPayForPeriod(PayrollJob job) {
     final shifts = _shiftsForPeriod(jobId: job.id);
-    return switch (_periodType) {
+    final rateBasedShifts = _rateBasedShifts(shifts);
+    final rateBasedPay = switch (_periodType) {
       'yearly' => switch (job.salaryType) {
         'YEARLY' => job.salaryAmount,
         'MONTHLY' => job.salaryAmount * 12,
-        'DAILY' => job.salaryAmount * _workedDays(shifts),
-        _ => job.salaryAmount * _hours(shifts),
+        'DAILY' => job.salaryAmount * _workedDays(rateBasedShifts),
+        _ => job.salaryAmount * _hours(rateBasedShifts),
       },
       'daily' => switch (job.salaryType) {
         'YEARLY' => job.salaryAmount / (_isLeapYear(_month.year) ? 366 : 365),
         'MONTHLY' =>
           job.salaryAmount / DateTime(_month.year, _month.month + 1, 0).day,
-        'DAILY' => job.salaryAmount * _workedDays(shifts),
-        _ => job.salaryAmount * _hours(shifts),
+        'DAILY' => job.salaryAmount * _workedDays(rateBasedShifts),
+        _ => job.salaryAmount * _hours(rateBasedShifts),
       },
-      _ => _jobMonthlyPay(job),
+      _ => _jobMonthlyPay(job) - _shiftSalaryOverrides(shifts),
     };
+    return rateBasedPay + _shiftSalaryOverrides(shifts);
   }
 
   bool _isLeapYear(int year) =>
@@ -732,13 +746,18 @@ class PayrollPageState extends State<PayrollPage> {
 
   double _earnedJobPay(PayrollJob job) {
     if (job.salaryType == 'MONTHLY' || job.salaryType == 'YEARLY') {
-      return _jobPayForPeriod(job) * _earnedFractionForPeriod;
+      final shifts = _shiftsForPeriod(jobId: job.id);
+      return (_jobPayForPeriod(job) - _shiftSalaryOverrides(shifts)) *
+              _earnedFractionForPeriod +
+          _shiftSalaryOverrides(_pastShiftsForPeriod(jobId: job.id));
     }
     final shifts = _pastShiftsForPeriod(jobId: job.id);
-    return switch (job.salaryType) {
-      'DAILY' => job.salaryAmount * _workedDays(shifts),
-      _ => job.salaryAmount * _hours(shifts),
+    final rateBasedShifts = _rateBasedShifts(shifts);
+    final rateBasedPay = switch (job.salaryType) {
+      'DAILY' => job.salaryAmount * _workedDays(rateBasedShifts),
+      _ => job.salaryAmount * _hours(rateBasedShifts),
     };
+    return rateBasedPay + _shiftSalaryOverrides(shifts);
   }
 
   double _earnedTransportPay(PayrollJob job) {

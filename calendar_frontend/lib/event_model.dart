@@ -114,11 +114,46 @@ class DailyEvent {
     return parsed.isEmpty ? [legacyMinutes] : parsed;
   }
 
+  static DateTime? _parseEventDateTime(
+    dynamic value, {
+    required bool preserveCalendarDate,
+    required String timezone,
+    required bool isStoredUtc,
+  }) {
+    if (value == null) return null;
+    final raw = value.toString();
+    if (preserveCalendarDate) {
+      if (isStoredUtc && raw.length > 10) {
+        final storedTime = DateTime.parse(raw);
+        final configuredTime = convertUtcToTimezone(storedTime, timezone);
+        return DateTime(
+          configuredTime.year,
+          configuredTime.month,
+          configuredTime.day,
+        );
+      }
+      final match = RegExp(r'^(\d{4})-(\d{2})-(\d{2})').firstMatch(raw);
+      if (match != null) {
+        final year = int.parse(match.group(1)!);
+        final month = int.parse(match.group(2)!);
+        final day = int.parse(match.group(3)!);
+        final date = DateTime(year, month, day);
+        if (date.year == year && date.month == month && date.day == day) {
+          return date;
+        }
+      }
+    }
+    return DateTime.parse(raw);
+  }
+
   factory DailyEvent.fromJson(Map<String, dynamic> json) {
-    final fallbackTz = json['timezone']?.toString() ?? 'UTC';
+    final storedEventTimezone = json['eventTimezone']?.toString();
+    final fallbackTz =
+        storedEventTimezone ?? json['timezone']?.toString() ?? 'UTC';
     final startTz = json['startTimezone']?.toString() ?? fallbackTz;
     final endTz = json['endTimezone']?.toString() ?? startTz;
     final bool isTodoFlag = json['isTodo'] == true;
+    final bool isAllDayFlag = json['isAllDay'] == true;
 
     return DailyEvent(
       id: json['id'] is int
@@ -126,17 +161,26 @@ class DailyEvent {
           : (int.tryParse(json['id']?.toString() ?? '0') ?? 0),
       title: json['title'] ?? 'No Title',
       description: json['description']?.toString() ?? '',
-      startTime: json['startTime'] != null
-          ? DateTime.parse(json['startTime'].toString())
-          : (isTodoFlag ? null : DateTime.now()),
-      endTime: json['endTime'] != null
-          ? DateTime.parse(json['endTime'].toString())
-          : DateTime.now(),
+      startTime: _parseEventDateTime(
+            json['startTime'],
+            preserveCalendarDate: isAllDayFlag,
+            timezone: startTz,
+            isStoredUtc: storedEventTimezone != null,
+          ) ??
+          (isTodoFlag ? null : DateTime.now()),
+      endTime:
+          _parseEventDateTime(
+            json['endTime'],
+            preserveCalendarDate: isAllDayFlag,
+            timezone: endTz,
+            isStoredUtc: storedEventTimezone != null,
+          ) ??
+          DateTime.now(),
       eventType: json['eventType']?.toString() ?? 'Unknown',
       timezone: fallbackTz,
       startTimezone: startTz,
       endTimezone: endTz,
-      isAllDay: json['isAllDay'] ?? false,
+      isAllDay: isAllDayFlag,
       isRepeating: json['isRepeating'] ?? false,
       repeatType: json['repeatType']?.toString(),
       repeatDays: json['repeatDays']?.toString(),
@@ -288,10 +332,14 @@ class DailyEvent {
     );
   }
 
-  DateTime? get displayStartTime => startTime != null
-      ? convertUtcToTimezone(startTime!, startTimezone)
-      : null;
-  DateTime get displayEndTime => convertUtcToTimezone(endTime, endTimezone);
+  DateTime? get displayStartTime => startTime == null
+      ? null
+      : isAllDay
+      ? DateTime(startTime!.year, startTime!.month, startTime!.day)
+      : convertUtcToTimezone(startTime!, startTimezone);
+  DateTime get displayEndTime => isAllDay
+      ? DateTime(endTime.year, endTime.month, endTime.day)
+      : convertUtcToTimezone(endTime, endTimezone);
   DateTime get displayEffectiveTime =>
       isTodo ? displayEndTime : (displayStartTime ?? displayEndTime);
 
