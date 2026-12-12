@@ -7344,6 +7344,7 @@ class _CalendarPageState extends State<CalendarPage> {
       return Container(
         color: appleGroupedBg,
         child: Column(
+          mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Container(
@@ -7380,43 +7381,53 @@ class _CalendarPageState extends State<CalendarPage> {
                 ],
               ),
             ),
-            Expanded(
-              child: _selectedEvents.isEmpty
-                  ? Center(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            isJapanese ? '予定なし' : 'No Events',
-                            style: TextStyle(
-                              fontSize: 17,
-                              fontWeight: FontWeight.w500,
-                              color: appleSecondaryLabel,
+            _selectedEvents.isEmpty
+                  ? Padding(
+                      padding: const EdgeInsets.symmetric(
+                        vertical: 36,
+                        horizontal: 16,
+                      ),
+                      child: Center(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              isJapanese ? '予定なし' : 'No Events',
+                              style: TextStyle(
+                                fontSize: 17,
+                                fontWeight: FontWeight.w500,
+                                color: appleSecondaryLabel,
+                              ),
                             ),
-                          ),
-                          const SizedBox(height: 6),
-                          CupertinoButton(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 4,
+                            const SizedBox(height: 6),
+                            CupertinoButton(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 4,
+                              ),
+                              onPressed: globalLoading.value
+                                  ? null
+                                  : () => _showCalendarAddActions(
+                                      context,
+                                      _selectedDay,
+                                    ),
+                              child: Text(
+                                isJapanese ? '+ 予定を追加' : '+ New Event',
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  color: appleRed,
+                                ),
+                              ),
                             ),
-                            onPressed: globalLoading.value
-                                ? null
-                                : () => _showCalendarAddActions(
-                                    context,
-                                    _selectedDay,
-                                  ),
-                            child: Text(
-                              isJapanese ? '+ 予定を追加' : '+ New Event',
-                              style: TextStyle(fontSize: 14, color: appleRed),
-                            ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     )
                   : ListView.separated(
                       padding: const EdgeInsets.fromLTRB(14, 10, 14, 100),
                       itemCount: _selectedEvents.length,
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
                       separatorBuilder: (_, __) => const SizedBox(height: 8),
                       itemBuilder: (context, index) {
                         final event = _selectedEvents[index];
@@ -8325,14 +8336,22 @@ class _CalendarPageState extends State<CalendarPage> {
                           physics: const AlwaysScrollableScrollPhysics(
                             parent: BouncingScrollPhysics(),
                           ),
-                          child: Padding(
-                            padding: EdgeInsets.only(top: headerHeight),
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                buildAppleMonthGrid(constraints.maxWidth),
-                                buildSelectedDayAgenda(),
-                              ],
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(
+                              minHeight: constraints.maxHeight,
+                            ),
+                            child: ColoredBox(
+                              color: appleGroupedBg,
+                              child: Padding(
+                                padding: EdgeInsets.only(top: headerHeight),
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    buildAppleMonthGrid(constraints.maxWidth),
+                                    buildSelectedDayAgenda(),
+                                  ],
+                                ),
+                              ),
                             ),
                           ),
                         ),
