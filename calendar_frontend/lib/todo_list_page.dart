@@ -80,7 +80,7 @@ class _TodoListPageState extends State<TodoListPage> {
     }
   }
 
-  Future<void> _fetchTodos() async {
+  Future<void> _fetchTodos({bool showLoading = true}) async {
     if (TrialModeService().isTrialMode) {
       if (!mounted) return;
       setState(() {
@@ -89,7 +89,7 @@ class _TodoListPageState extends State<TodoListPage> {
       });
       return;
     }
-    setState(() => _isLoading = true);
+    if (showLoading) setState(() => _isLoading = true);
     try {
       final response = await http.get(
         Uri.parse('${widget.backendBaseUrl}/api/todos'),
@@ -112,6 +112,10 @@ class _TodoListPageState extends State<TodoListPage> {
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
+  }
+
+  Future<void> _refreshTodos() async {
+    await _fetchTodos(showLoading: false);
   }
 
   void _showMessage(String english, String japanese, {SnackBarAction? action}) {
@@ -1787,13 +1791,31 @@ class _TodoListPageState extends State<TodoListPage> {
             ),
           ),
           Expanded(
-            child: _isLoading
-                ? const Center(child: CupertinoActivityIndicator(radius: 14))
-                : visibleTodos.isEmpty
-                ? Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
+            child: RefreshIndicator.adaptive(
+              onRefresh: _refreshTodos,
+              child: _isLoading
+                  ? SingleChildScrollView(
+                      physics: const AlwaysScrollableScrollPhysics(
+                        parent: BouncingScrollPhysics(),
+                      ),
+                      child: SizedBox(
+                        height: MediaQuery.sizeOf(context).height,
+                        child: const Center(
+                          child: CupertinoActivityIndicator(radius: 14),
+                        ),
+                      ),
+                    )
+                  : visibleTodos.isEmpty
+                  ? SingleChildScrollView(
+                      physics: const AlwaysScrollableScrollPhysics(
+                        parent: BouncingScrollPhysics(),
+                      ),
+                      child: SizedBox(
+                        height: MediaQuery.sizeOf(context).height * 0.7,
+                        child: Center(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
                         Text(
                           widget.isJapanese ? 'タスクがありません' : 'No Reminders',
                           style: TextStyle(
@@ -1810,11 +1832,16 @@ class _TodoListPageState extends State<TodoListPage> {
                             style: TextStyle(color: appleRed, fontSize: 14),
                           ),
                         ),
-                      ],
-                    ),
-                  )
-                : ListView.builder(
+                            ],
+                          ),
+                        ),
+                      ),
+                    )
+                  : ListView.builder(
                     padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
+                    physics: const AlwaysScrollableScrollPhysics(
+                      parent: BouncingScrollPhysics(),
+                    ),
                     itemCount: 1,
                     itemBuilder: (context, _) {
                       return Container(
@@ -2068,6 +2095,7 @@ class _TodoListPageState extends State<TodoListPage> {
                       );
                     },
                   ),
+          ),
           ),
         ],
       ),

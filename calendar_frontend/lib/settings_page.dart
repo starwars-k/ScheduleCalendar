@@ -176,6 +176,47 @@ class _SettingsPageState extends State<SettingsPage> {
     if (mounted) setState(() => _appIconStyle = style);
   }
 
+  Future<void> _refreshSettingsData() async {
+    if (TrialModeService().isTrialMode) {
+      await _loadAppIconPreference();
+      return;
+    }
+    final uri = Uri.parse(
+      '${widget.backendBaseUrl}/api/auth/settings',
+    );
+    final headers = <String, String>{
+      'Authorization': 'Bearer ${widget.authToken}',
+      'Accept-Language': _isJa ? 'ja' : 'en',
+    };
+    final response = widget.httpClient == null
+        ? await http.get(uri, headers: headers)
+        : await widget.httpClient!.get(uri, headers: headers);
+    if (response.statusCode == 200 && mounted) {
+      final data = response.body.isNotEmpty
+          ? jsonDecode(response.body) as Map<String, dynamic>
+          : <String, dynamic>{};
+      final updated = UserAppSettings.fromJson(data);
+      await updated.saveToCache();
+      setState(() {
+        _timezone = updated.timezone;
+        _language = updated.language;
+        _currency = updated.currency == 'JPY' ? 'JPY' : 'USD';
+        _seasonalEventCountries = updated.seasonalEventCountries;
+        _enableTodoList = updated.enableTodoList;
+        _enablePayroll = updated.enablePayroll;
+        _enableNotification = updated.enableNotifications;
+        _showBirthdayAge = updated.showBirthdayAge;
+        _savedEmail = updated.email;
+        _birthday = updated.birthday.isEmpty
+            ? null
+            : DateTime.tryParse(updated.birthday);
+        _birthdayDraft = _birthday ?? DateTime.now();
+      });
+      await widget.onSettingsUpdated(updated);
+    }
+    await _loadAppIconPreference();
+  }
+
   Future<void> _selectThemePreset() async {
     final selected = await showCupertinoModalPopup<AppThemePreset>(
       context: context,
@@ -1421,8 +1462,8 @@ class _SettingsPageState extends State<SettingsPage> {
                       ),
                     ],
                   ),
+                  ),
                 ),
-              ),
             );
           },
         ),
@@ -1455,7 +1496,12 @@ class _SettingsPageState extends State<SettingsPage> {
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 560),
-          child: ListView(
+          child: RefreshIndicator.adaptive(
+            onRefresh: _refreshSettingsData,
+            child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(
+              parent: BouncingScrollPhysics(),
+            ),
             padding: const EdgeInsets.only(bottom: 40),
             children: [
               // ACCOUNT & PROFILE (Single shared Edit button for Username & Email)
@@ -2046,6 +2092,7 @@ class _SettingsPageState extends State<SettingsPage> {
             ],
           ),
         ),
+      ),
       ),
     );
   }

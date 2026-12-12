@@ -1472,6 +1472,15 @@ class _CalendarPageState extends State<CalendarPage> {
     });
   }
 
+  Future<void> _refreshCalendarData() async {
+    await fetchEventsFromJava(targetYear: _focusedDay.year);
+    if (!mounted) return;
+    await Future.wait([
+      _loadEventTypeVisibility(),
+      _loadSeasonalEventAsset(),
+    ]);
+  }
+
   Future<void> _loadEventTypeVisibility() async {
     final prefs = await SharedPreferences.getInstance();
     if (!mounted) return;
@@ -7200,6 +7209,9 @@ class _CalendarPageState extends State<CalendarPage> {
         child: ListView.builder(
           padding: EdgeInsets.only(top: topPadding),
           controller: _yearScrollController,
+          physics: const AlwaysScrollableScrollPhysics(
+            parent: BouncingScrollPhysics(),
+          ),
           itemExtent: yearBlockHeight,
           itemCount: maxYear - minYear + 1,
           itemBuilder: (context, index) {
@@ -7761,6 +7773,9 @@ class _CalendarPageState extends State<CalendarPage> {
               ),
             Expanded(
               child: SingleChildScrollView(
+                physics: const AlwaysScrollableScrollPhysics(
+                  parent: BouncingScrollPhysics(),
+                ),
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   onTapUp: (details) {
@@ -8210,22 +8225,37 @@ class _CalendarPageState extends State<CalendarPage> {
                         ),
                       )
                     : _isYearView
-                    ? buildAppleYearGrid(
-                        constraints.maxWidth,
-                        topPadding: headerHeight,
+                    ? RefreshIndicator.adaptive(
+                        onRefresh: _refreshCalendarData,
+                        child: buildAppleYearGrid(
+                          constraints.maxWidth,
+                          topPadding: headerHeight,
+                        ),
                       )
                     : _isDayView
-                    ? buildDayTimeline(
-                        constraints.maxWidth,
-                        topPadding: headerHeight,
+                    ? RefreshIndicator.adaptive(
+                        onRefresh: _refreshCalendarData,
+                        child: buildDayTimeline(
+                          constraints.maxWidth,
+                          topPadding: headerHeight,
+                        ),
                       )
-                    : Padding(
-                        padding: EdgeInsets.only(top: headerHeight),
-                        child: Column(
-                          children: [
-                            buildAppleMonthGrid(constraints.maxWidth),
-                            Expanded(child: buildSelectedDayAgenda()),
-                          ],
+                    : RefreshIndicator.adaptive(
+                        onRefresh: _refreshCalendarData,
+                        child: SingleChildScrollView(
+                          physics: const AlwaysScrollableScrollPhysics(
+                            parent: BouncingScrollPhysics(),
+                          ),
+                          child: Padding(
+                            padding: EdgeInsets.only(top: headerHeight),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                buildAppleMonthGrid(constraints.maxWidth),
+                                buildSelectedDayAgenda(),
+                              ],
+                            ),
+                          ),
                         ),
                       ),
               ),

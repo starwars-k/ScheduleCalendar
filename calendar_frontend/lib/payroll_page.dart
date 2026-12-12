@@ -243,6 +243,16 @@ class PayrollPageState extends State<PayrollPage> {
     _loadPayrollSettings();
   }
 
+  Future<void> _refreshPayrollData() async {
+    await Future.wait([
+      _loadPayrollSettings(),
+      _loadJobs(),
+      _loadBonuses(),
+      _loadManualEarnedOverrides(),
+    ]);
+    if (mounted) await widget.onYearChanged(_month.year);
+  }
+
   @override
   void didUpdateWidget(covariant PayrollPage oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -1908,9 +1918,14 @@ class PayrollPageState extends State<PayrollPage> {
 
     return Container(
       color: _appleGroupedBg,
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
-        children: [
+      child: RefreshIndicator.adaptive(
+        onRefresh: _refreshPayrollData,
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(
+            parent: BouncingScrollPhysics(),
+          ),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+          children: [
           Row(
             children: [
               CupertinoButton(
@@ -2199,6 +2214,7 @@ class PayrollPageState extends State<PayrollPage> {
             ),
           ),
         ],
+      ),
       ),
     );
   }
