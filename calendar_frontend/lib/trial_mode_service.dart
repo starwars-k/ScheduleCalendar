@@ -14,6 +14,7 @@ class TrialModeService {
 
   bool isTrialMode = false;
   int remainingSeconds = 1200;
+  int dataRevision = 0;
   Timer? _timer;
   VoidCallback? onExpired;
   VoidCallback? onUpdate;
@@ -29,6 +30,7 @@ class TrialModeService {
     monthlyPayrollTarget: 150000,
     yearlyPayrollTarget: 1800000,
     setupComplete: true,
+    timezone: 'Asia/Tokyo',
   );
 
   void startTrial({VoidCallback? onExpiredCb, VoidCallback? onUpdateCb}) {
@@ -64,6 +66,7 @@ class TrialModeService {
     jobs.clear();
     bonuses.clear();
     todos.clear();
+    dataRevision++;
     onUpdate?.call();
   }
 
@@ -117,6 +120,9 @@ class TrialModeService {
         isPaidJob: true,
         jobId: 1,
         shiftSalary: 1200,
+        timezone: appSettings.timezone,
+        startTimezone: appSettings.timezone,
+        endTimezone: appSettings.timezone,
       ),
       DailyEvent(
         id: 2,
@@ -131,6 +137,9 @@ class TrialModeService {
         isPaidJob: true,
         jobId: 1,
         shiftSalary: 1200,
+        timezone: appSettings.timezone,
+        startTimezone: appSettings.timezone,
+        endTimezone: appSettings.timezone,
       ),
       DailyEvent(
         id: 3,
@@ -145,6 +154,23 @@ class TrialModeService {
         isPaidJob: true,
         jobId: 1,
         shiftSalary: 1200,
+        timezone: appSettings.timezone,
+        startTimezone: appSettings.timezone,
+        endTimezone: appSettings.timezone,
+      ),
+      DailyEvent(
+        id: 4,
+        title: 'お試し版へようこそ',
+        description: 'お試し版では画面を閉じるとデータがリセットされます。',
+        startTime: DateTime(y, m, now.day),
+        endTime: DateTime(y, m, now.day, 23, 59),
+        eventType: 'Personal',
+        repeatType: null,
+        isAllDay: true,
+        isRepeating: false,
+        timezone: appSettings.timezone,
+        startTimezone: appSettings.timezone,
+        endTimezone: appSettings.timezone,
       ),
     ];
 
@@ -156,6 +182,7 @@ class TrialModeService {
         priority: 'HIGH',
         dueDate: now.add(const Duration(days: 1)),
         isComplete: false,
+        dueTimeOn: false,
       ),
       TodoItem(
         id: 2,
@@ -164,8 +191,13 @@ class TrialModeService {
         priority: 'MEDIUM',
         dueDate: now.add(const Duration(days: 3)),
         isComplete: false,
+        dueTimeOn: false,
       ),
     ];
+    for (final todo in List<TodoItem>.from(todos)) {
+      _syncTodoEvent(todo);
+    }
+    dataRevision++;
   }
 
   int _nextId = 100;
@@ -186,7 +218,7 @@ class TrialModeService {
   DailyEvent addEvent(DailyEvent ev) {
     final c = _cloneEvent(ev, id: _nextId++);
     events.add(c);
-    onUpdate?.call();
+    _notifyDataChanged();
     return c;
   }
 
@@ -194,13 +226,13 @@ class TrialModeService {
     final i = events.indexWhere((e) => e.id == ev.id);
     if (i != -1) {
       events[i] = ev;
-      onUpdate?.call();
+      _notifyDataChanged();
     }
   }
 
   void deleteEvent(int id) {
     events.removeWhere((e) => e.id == id);
-    onUpdate?.call();
+    _notifyDataChanged();
   }
 
   PayrollJob addJob(PayrollJob j) {
@@ -212,7 +244,7 @@ class TrialModeService {
       salaryAmount: j.salaryAmount,
     );
     jobs.add(c);
-    onUpdate?.call();
+    _notifyDataChanged();
     return c;
   }
 
@@ -220,7 +252,7 @@ class TrialModeService {
     final i = jobs.indexWhere((job) => job.id == j.id);
     if (i != -1) {
       jobs[i] = j;
-      onUpdate?.call();
+      _notifyDataChanged();
     }
   }
 
@@ -232,7 +264,7 @@ class TrialModeService {
         events[i] = _cloneEvent(events[i], jobId: null, isPaidJob: false);
       }
     }
-    onUpdate?.call();
+    _notifyDataChanged();
   }
 
   PayrollBonus addBonus(PayrollBonus b) {
@@ -245,7 +277,7 @@ class TrialModeService {
       memo: b.memo,
     );
     bonuses.add(c);
-    onUpdate?.call();
+    _notifyDataChanged();
     return c;
   }
 
@@ -253,13 +285,13 @@ class TrialModeService {
     final i = bonuses.indexWhere((x) => x.id == b.id);
     if (i != -1) {
       bonuses[i] = b;
-      onUpdate?.call();
+      _notifyDataChanged();
     }
   }
 
   void deleteBonus(int id) {
     bonuses.removeWhere((b) => b.id == id);
-    onUpdate?.call();
+    _notifyDataChanged();
   }
 
   TodoItem addTodo(TodoItem t) {
@@ -277,24 +309,33 @@ class TrialModeService {
       dueTime: t.dueTime,
       reminder: t.reminder,
       timezone: t.timezone,
-      linkedEventId: t.linkedEventId
+      linkedEventId: t.linkedEventId,
     );
     todos.add(c);
-    onUpdate?.call();
-    return c;
+    final syncedTodo = _syncTodoEvent(c);
+    _notifyDataChanged();
+    return syncedTodo;
   }
 
   void updateTodo(TodoItem t) {
     final i = todos.indexWhere((x) => x.id == t.id);
     if (i != -1) {
       todos[i] = t;
-      onUpdate?.call();
+      _syncTodoEvent(t);
+      _notifyDataChanged();
     }
   }
 
   void deleteTodo(int id) {
+    final todoIndex = todos.indexWhere((todo) => todo.id == id);
+    if (todoIndex == -1) return;
+    final todo = todos[todoIndex];
     todos.removeWhere((t) => t.id == id);
-    onUpdate?.call();
+    events.removeWhere(
+      (event) =>
+          event.linkedTodoId == id || event.id == todo.linkedEventId,
+    );
+    _notifyDataChanged();
   }
 
   void toggleTodo(int id) {
@@ -317,12 +358,95 @@ class TrialModeService {
         linkedEventId: old.linkedEventId,
         isComplete: !old.isComplete,
       );
-      onUpdate?.call();
+      _syncTodoEvent(todos[i]);
+      _notifyDataChanged();
     }
   }
 
   void updateSettings(UserAppSettings s) {
     appSettings = s;
+    _notifyDataChanged();
+  }
+
+  TodoItem _syncTodoEvent(TodoItem todo) {
+    DailyEvent? existingEvent;
+    for (final event in events) {
+      if (event.linkedTodoId == todo.id) {
+        existingEvent = event;
+        break;
+      }
+    }
+    events.removeWhere(
+      (event) =>
+          event.linkedTodoId == todo.id ||
+          (todo.linkedEventId != null && event.id == todo.linkedEventId),
+    );
+    final linkedEventId = todo.dueDate == null
+        ? null
+        : existingEvent?.id ?? todo.linkedEventId ?? _nextId++;
+    final syncedTodo = TodoItem(
+      id: todo.id,
+      title: todo.title,
+      description: todo.description,
+      category: todo.category,
+      priority: todo.priority,
+      isFavorite: todo.isFavorite,
+      dueDate: todo.dueDate,
+      setDue: todo.setDue,
+      isComplete: todo.isComplete,
+      dueTimeOn: todo.dueTimeOn,
+      dueTime: todo.dueTime,
+      reminder: todo.reminder,
+      timezone: todo.timezone,
+      linkedEventId: linkedEventId,
+    );
+    final todoIndex = todos.indexWhere((item) => item.id == todo.id);
+    if (todoIndex != -1) todos[todoIndex] = syncedTodo;
+
+    if (linkedEventId != null) {
+      final dueDate = todo.dueDate!;
+      var endTime = DateTime(dueDate.year, dueDate.month, dueDate.day, 23, 59);
+      if (todo.dueTimeOn && todo.dueTime != null) {
+        final timeParts = todo.dueTime!.split(':');
+        final hour = timeParts.isNotEmpty ? int.tryParse(timeParts[0]) : null;
+        final minute = timeParts.length > 1
+            ? int.tryParse(timeParts[1])
+            : null;
+        if (hour != null && minute != null) {
+          endTime = DateTime(
+            dueDate.year,
+            dueDate.month,
+            dueDate.day,
+            hour,
+            minute,
+          );
+        }
+      }
+      events.add(
+        DailyEvent(
+          id: linkedEventId,
+          title: todo.title,
+          description: todo.description ?? '',
+          startTime: DateTime(dueDate.year, dueDate.month, dueDate.day),
+          endTime: endTime,
+          eventType: todo.category,
+          repeatType: null,
+          isAllDay: !todo.dueTimeOn,
+          isRepeating: false,
+          isTodo: true,
+          isComplete: todo.isComplete,
+          linkedTodoId: todo.id,
+          timezone: appSettings.timezone,
+          startTimezone: appSettings.timezone,
+          endTimezone: appSettings.timezone,
+        ),
+      );
+    }
+    return syncedTodo;
+  }
+
+  void _notifyDataChanged() {
+    dataRevision++;
     onUpdate?.call();
   }
 }

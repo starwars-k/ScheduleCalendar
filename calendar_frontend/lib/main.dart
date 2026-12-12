@@ -1201,6 +1201,7 @@ class _CalendarPageState extends State<CalendarPage> {
   Timer? _dayTimelineTimer;
   List<DailyEvent> _events = [];
   Set<int> _highPriorityTodoEventIds = {};
+  int _lastTrialDataRevision = -1;
   DailyEvent? _lastDeletedTodoEvent;
   final Map<int, List<DailyEvent>> _yearlyEventsCache = {};
 
@@ -1460,6 +1461,9 @@ class _CalendarPageState extends State<CalendarPage> {
     _activeSettings = widget.appSettings;
     _startTimezone = _defaultUserTimezone();
     _endTimezone = _defaultUserTimezone();
+    if (TrialModeService().isTrialMode) {
+      _syncTrialEventsFromMemory();
+    }
     unawaited(_loadEventTypeVisibility());
     WidgetsBinding.instance.addPostFrameCallback((_) {
       unawaited(_showStartupDialogs());
@@ -1472,7 +1476,21 @@ class _CalendarPageState extends State<CalendarPage> {
     });
   }
 
+  @override
+  void didUpdateWidget(covariant CalendarPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final trialService = TrialModeService();
+    if (trialService.isTrialMode &&
+        trialService.dataRevision != _lastTrialDataRevision) {
+      _syncTrialEventsFromMemory();
+    }
+  }
+
   Future<void> _refreshCalendarData() async {
+    if (TrialModeService().isTrialMode) {
+      _syncTrialEventsFromMemory();
+      return;
+    }
     await fetchEventsFromJava(targetYear: _focusedDay.year);
     if (!mounted) return;
     await Future.wait([
@@ -1925,11 +1943,12 @@ class _CalendarPageState extends State<CalendarPage> {
   }
 
   Future<void> _initLoadEvents() async {
-    await _loadCachedEvents(_focusedDay.year);
-    if (!mounted || TrialModeService().isTrialMode) {
-      await fetchEventsFromJava(silent: true);
+    if (TrialModeService().isTrialMode) {
+      _syncTrialEventsFromMemory();
       return;
     }
+    await _loadCachedEvents(_focusedDay.year);
+    if (!mounted) return;
     final settingsChanged = (await Future.wait<bool>([
       _refreshSettingsSilently(),
       fetchEventsFromJava(silent: true).then((_) => false),
@@ -1969,6 +1988,10 @@ class _CalendarPageState extends State<CalendarPage> {
   Future<void> _loadSeasonalEventAsset() async {
     await SeasonalEventsService.ensureLoaded();
     if (!mounted) return;
+    if (TrialModeService().isTrialMode) {
+      _syncTrialEventsFromMemory();
+      return;
+    }
 
     final years = {..._yearlyEventsCache.keys, _focusedDay.year};
     setState(() {
@@ -5478,31 +5501,7 @@ class _CalendarPageState extends State<CalendarPage> {
     bool silent = false,
   }) async {
     if (TrialModeService().isTrialMode) {
-      if (!mounted) return;
-      setState(() {
-        final base = List<DailyEvent>.from(TrialModeService().events);
-        _events = [
-          ...base,
-          ...SeasonalEventsService.generate(
-            year: targetYear ?? _focusedDay.year,
-            language: _activeSettings.language,
-            timezone: _activeSettings.timezone,
-            selectedCountries: _activeSettings.seasonalEventCountries ??
-                UserAppSettings.defaultSeasonalEventCountries(
-                  _activeSettings.timezone,
-                  _activeSettings.language,
-                ),
-            existing: base,
-          ),
-        ];
-        _highPriorityTodoEventIds = TrialModeService().todos
-            .where(
-              (t) =>
-                  t.priority.toUpperCase() == 'HIGH' && t.linkedEventId != null,
-            )
-            .map((t) => t.linkedEventId!)
-            .toSet();
-      });
+      _syncTrialEventsFromMemory(targetYear: targetYear);
       return;
     }
     Future<void> loadTask() async {
@@ -5588,6 +5587,45 @@ class _CalendarPageState extends State<CalendarPage> {
     }
   }
 
+  void _syncTrialEventsFromMemory({int? targetYear}) {
+    final trialService = TrialModeService();
+    if (!trialService.isTrialMode) return;
+    final base = List<DailyEvent>.from(trialService.events);
+    final year = targetYear ?? _focusedDay.year;
+    final syncedEvents = [
+      ...base,
+      ...SeasonalEventsService.generate(
+        year: year,
+        language: _activeSettings.language,
+        timezone: _activeSettings.timezone,
+        selectedCountries: _activeSettings.seasonalEventCountries ??
+            UserAppSettings.defaultSeasonalEventCountries(
+              _activeSettings.timezone,
+              _activeSettings.language,
+            ),
+        existing: base,
+      ),
+    ];
+    final highPriorityIds = trialService.todos
+        .where(
+          (todo) =>
+              todo.priority.toUpperCase() == 'HIGH' &&
+              todo.linkedEventId != null,
+        )
+        .map((todo) => todo.linkedEventId!)
+        .toSet();
+    final unchanged =
+        setEquals(highPriorityIds, _highPriorityTodoEventIds) &&
+        jsonEncode(syncedEvents.map((event) => event.toJson()).toList()) ==
+            jsonEncode(_events.map((event) => event.toJson()).toList());
+    _lastTrialDataRevision = trialService.dataRevision;
+    if (unchanged || !mounted) return;
+    setState(() {
+      _events = syncedEvents;
+      _highPriorityTodoEventIds = highPriorityIds;
+    });
+  }
+
   void _applyTodoCompletionLocally(int? linkedEventId, bool isComplete) {
     if (linkedEventId == null || !mounted) return;
     final index = _events.indexWhere((event) => event.id == linkedEventId);
@@ -5599,7 +5637,9 @@ class _CalendarPageState extends State<CalendarPage> {
     setState(() {
       _events[index] = updatedEvent;
     });
-    unawaited(_saveCachedEvents(_focusedDay.year, _events));
+    if (!TrialModeService().isTrialMode) {
+      unawaited(_saveCachedEvents(_focusedDay.year, _events));
+    }
   }
 
   DailyEvent? _removeTodoEventLocally(int? linkedEventId) {
@@ -5611,7 +5651,9 @@ class _CalendarPageState extends State<CalendarPage> {
       _events.removeAt(index);
       _highPriorityTodoEventIds.remove(linkedEventId);
     });
-    unawaited(_saveCachedEvents(_focusedDay.year, _events));
+    if (!TrialModeService().isTrialMode) {
+      unawaited(_saveCachedEvents(_focusedDay.year, _events));
+    }
     return removed;
   }
 
@@ -5627,13 +5669,15 @@ class _CalendarPageState extends State<CalendarPage> {
         _highPriorityTodoEventIds.add(event.id!);
       }
     });
-    unawaited(_saveCachedEvents(_focusedDay.year, _events));
+    if (!TrialModeService().isTrialMode) {
+      unawaited(_saveCachedEvents(_focusedDay.year, _events));
+    }
   }
 
   Future<void> _deleteEvent(int id) async {
     if (TrialModeService().isTrialMode) {
       TrialModeService().deleteEvent(id);
-      await fetchEventsFromJava();
+      _syncTrialEventsFromMemory();
       return;
     }
     await showLoadingIfNeeded(() async {
@@ -5825,7 +5869,7 @@ class _CalendarPageState extends State<CalendarPage> {
   }
 
   Future<void> _persistTotalPayOverride(int? eventId) async {
-    if (eventId == null) return;
+    if (eventId == null || TrialModeService().isTrialMode) return;
     final value =
         _eventType == 'Job' && !_isTodo && _isPaidJob
         ? double.tryParse(_totalPayController.text.trim())
@@ -5839,9 +5883,8 @@ class _CalendarPageState extends State<CalendarPage> {
   Future<void> _makeNewEvents(DateTime startTime, DateTime endTime) async {
     if (TrialModeService().isTrialMode) {
       final payload = _buildEventPayload(startTime, endTime);
-      final created = TrialModeService().addEvent(DailyEvent.fromJson(payload));
-      await _persistTotalPayOverride(created.id);
-      await fetchEventsFromJava();
+      TrialModeService().addEvent(DailyEvent.fromJson(payload));
+      _syncTrialEventsFromMemory();
       if (mounted) Navigator.pop(context, true);
       return;
     }
@@ -5883,7 +5926,7 @@ class _CalendarPageState extends State<CalendarPage> {
       final payload = _buildEventPayload(startTime, endTime);
       payload['id'] = id;
       TrialModeService().updateEvent(DailyEvent.fromJson(payload));
-      await fetchEventsFromJava();
+      _syncTrialEventsFromMemory();
       return true;
     }
     bool isSuccess = false;
