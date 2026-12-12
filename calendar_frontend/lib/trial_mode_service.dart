@@ -78,8 +78,9 @@ class TrialModeService {
 
   void _initData() {
     final now = DateTime.now();
-    final y = now.year;
-    final m = now.month;
+    final today = DateTime(now.year, now.month, now.day);
+    final y = today.year;
+    final m = today.month;
 
     jobs = [
       const PayrollJob(
@@ -102,9 +103,9 @@ class TrialModeService {
       ),
     ];
 
-    final d1 = now.day > 5 ? now.day - 5 : 1;
-    final d2 = now.day > 2 ? now.day - 2 : 1;
-    final d3 = now.day < 28 ? now.day + 2 : 28;
+    final d1 = today.day > 5 ? today.day - 5 : 1;
+    final d2 = today.day > 2 ? today.day - 2 : 1;
+    final d3 = today.day < 28 ? today.day + 2 : 28;
 
     events = [
       DailyEvent(
@@ -162,8 +163,8 @@ class TrialModeService {
         id: 4,
         title: 'お試し版へようこそ',
         description: 'お試し版では画面を閉じるとデータがリセットされます。',
-        startTime: DateTime(y, m, now.day),
-        endTime: DateTime(y, m, now.day, 23, 59),
+        startTime: DateTime(today.year, today.month, today.day, 0, 0),
+        endTime: DateTime(today.year, today.month, today.day, 23, 59),
         eventType: 'Personal',
         repeatType: null,
         isAllDay: true,
@@ -180,7 +181,7 @@ class TrialModeService {
         title: 'Prepare weekly shift report',
         category: 'Job',
         priority: 'HIGH',
-        dueDate: now.add(const Duration(days: 1)),
+        dueDate: DateTime(today.year, today.month, today.day + 1),
         isComplete: false,
         dueTimeOn: false,
       ),
@@ -189,7 +190,7 @@ class TrialModeService {
         title: 'Pick up cafe uniform',
         category: 'Personal',
         priority: 'MEDIUM',
-        dueDate: now.add(const Duration(days: 3)),
+        dueDate: DateTime(today.year, today.month, today.day + 3),
         isComplete: false,
         dueTimeOn: false,
       ),

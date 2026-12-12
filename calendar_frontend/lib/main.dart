@@ -1255,6 +1255,26 @@ class _CalendarPageState extends State<CalendarPage> {
       if (event.isTodo) {
         return isSameDay(event.displayEndTime, _selectedDay);
       }
+      if (event.isAllDay) {
+        final selectedDate = DateTime(
+          _selectedDay.year,
+          _selectedDay.month,
+          _selectedDay.day,
+        );
+        final rawStart = event.startTime ?? event.endTime;
+        final rawStartDate = DateTime(
+          rawStart.year,
+          rawStart.month,
+          rawStart.day,
+        );
+        final rawEndDate = DateTime(
+          event.endTime.year,
+          event.endTime.month,
+          event.endTime.day,
+        );
+        return !selectedDate.isBefore(rawStartDate) &&
+            !selectedDate.isAfter(rawEndDate);
+      }
       final dayStart = DateTime(
         _selectedDay.year,
         _selectedDay.month,
@@ -1480,8 +1500,7 @@ class _CalendarPageState extends State<CalendarPage> {
   void didUpdateWidget(covariant CalendarPage oldWidget) {
     super.didUpdateWidget(oldWidget);
     final trialService = TrialModeService();
-    if (trialService.isTrialMode &&
-        trialService.dataRevision != _lastTrialDataRevision) {
+    if (trialService.isTrialMode) {
       _syncTrialEventsFromMemory();
     }
   }
@@ -5591,6 +5610,7 @@ class _CalendarPageState extends State<CalendarPage> {
     final trialService = TrialModeService();
     if (!trialService.isTrialMode) return;
     final base = List<DailyEvent>.from(trialService.events);
+    if (base.isEmpty) return;
     final year = targetYear ?? _focusedDay.year;
     final syncedEvents = [
       ...base,
@@ -7008,6 +7028,22 @@ class _CalendarPageState extends State<CalendarPage> {
                 return false;
               }
               if (event.isTodo) return isSameDay(event.displayEndTime, day);
+              if (event.isAllDay) {
+                final selectedDate = DateTime(day.year, day.month, day.day);
+                final rawStart = event.startTime ?? event.endTime;
+                final rawStartDate = DateTime(
+                  rawStart.year,
+                  rawStart.month,
+                  rawStart.day,
+                );
+                final rawEndDate = DateTime(
+                  event.endTime.year,
+                  event.endTime.month,
+                  event.endTime.day,
+                );
+                return !selectedDate.isBefore(rawStartDate) &&
+                    !selectedDate.isAfter(rawEndDate);
+              }
               return event.displayEffectiveTime.isBefore(dayEnd) &&
                   event.displayEndTime.isAfter(dayStart);
             }).toList();
