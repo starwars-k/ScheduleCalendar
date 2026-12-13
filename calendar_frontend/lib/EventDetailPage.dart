@@ -114,6 +114,9 @@ class _EventDetailPageState extends State<EventDetailPage> {
       resolveEventTypeColor(type, _palette.text);
 
   String _eventTypeLabel(String type) {
+    if (type == 'Holiday' || type == 'Seasonal') {
+      return widget.isJapanese ? '祝日・行事' : 'Holidays & Seasonal';
+    }
     if (!widget.isJapanese) return type;
     switch (type) {
       case 'Task':
@@ -127,9 +130,8 @@ class _EventDetailPageState extends State<EventDetailPage> {
       case 'Personal':
         return '個人';
       case 'Holiday':
-        return '祝日';
       case 'Seasonal':
-        return '行事';
+        return '祝日・行事';
       default:
         return type;
     }
@@ -606,11 +608,8 @@ class _EventDetailPageState extends State<EventDetailPage> {
     decimalDigits: widget.currency == 'JPY' ? 0 : 2,
   ).format(amount);
 
-  double _estimatedShiftEarnings(PayrollJob? job) => estimateEventTotalPay(
-    widget.event,
-    job,
-    customTotalPay: _customTotalPay,
-  );
+  double _estimatedShiftEarnings(PayrollJob? job) =>
+      estimateEventTotalPay(widget.event, job, customTotalPay: _customTotalPay);
 
   String _salaryTypeLabel(String salaryType) => switch (salaryType) {
     'YEARLY' => widget.isJapanese ? '年給' : 'Yearly',
@@ -625,29 +624,28 @@ class _EventDetailPageState extends State<EventDetailPage> {
       : 'Transport ${_formatMoney(transport)} • Allowance ${_formatMoney(allowance)}';
 
   Widget _buildJobSummaryCard() {
-    Widget detail(String label, String value, {bool enabled = true}) =>
-        Opacity(
-          opacity: enabled ? 1 : 0.45,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Text(label, style: TextStyle(color: _palette.text)),
-                ),
-                const SizedBox(width: 12),
-                Flexible(
-                  child: Text(
-                    value,
-                    textAlign: TextAlign.right,
-                    style: TextStyle(color: _appleSecondaryLabel),
-                  ),
-                ),
-              ],
+    Widget detail(String label, String value, {bool enabled = true}) => Opacity(
+      opacity: enabled ? 1 : 0.45,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Text(label, style: TextStyle(color: _palette.text)),
             ),
-          ),
-        );
+            const SizedBox(width: 12),
+            Flexible(
+              child: Text(
+                value,
+                textAlign: TextAlign.right,
+                style: TextStyle(color: _appleSecondaryLabel),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
 
     return Container(
       decoration: BoxDecoration(
@@ -695,9 +693,7 @@ class _EventDetailPageState extends State<EventDetailPage> {
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
-                      color: _isPaidJob
-                          ? _palette.text
-                          : _appleSecondaryLabel,
+                      color: _isPaidJob ? _palette.text : _appleSecondaryLabel,
                     ),
                   ),
                 ),
@@ -1137,10 +1133,7 @@ class _EventDetailPageState extends State<EventDetailPage> {
                         children: [
                           const SizedBox(width: 48),
                           Expanded(
-                            child: Container(
-                              height: 1,
-                              color: _palette.accent,
-                            ),
+                            child: Container(height: 1, color: _palette.accent),
                           ),
                           const SizedBox(width: 4),
                           Container(
@@ -1301,9 +1294,12 @@ class _EventDetailPageState extends State<EventDetailPage> {
                           padding: const EdgeInsets.symmetric(horizontal: 8),
                           child: Text(
                             key: const ValueKey('event-detail-header-title'),
-                            widget.event.eventType == 'Seasonal'
-                                ? '${widget.isJapanese ? '行事' : 'Seasonal Event'} ⭐'
-                                : (widget.isJapanese ? '予定の詳細' : 'Event Details'),
+                            widget.event.eventType == 'Holiday' ||
+                                    widget.event.eventType == 'Seasonal'
+                                ? '${widget.isJapanese ? '祝日・行事' : 'Holidays & Seasonal'} ⭐'
+                                : (widget.isJapanese
+                                      ? '予定の詳細'
+                                      : 'Event Details'),
                             maxLines: 1,
                             softWrap: false,
                             overflow: TextOverflow.ellipsis,
@@ -1322,7 +1318,9 @@ class _EventDetailPageState extends State<EventDetailPage> {
                           alignment: Alignment.centerRight,
                           child: CupertinoButton(
                             padding: const EdgeInsets.symmetric(horizontal: 14),
-                            onPressed: widget.event.eventType == 'Seasonal'
+                            onPressed:
+                                widget.event.eventType == 'Holiday' ||
+                                    widget.event.eventType == 'Seasonal'
                                 ? null
                                 : () => widget.onEdit(_eventType),
                             child: Text(
@@ -1474,137 +1472,152 @@ class _EventDetailPageState extends State<EventDetailPage> {
                         child: InkWell(
                           key: const ValueKey('event-detail-event-type'),
                           borderRadius: BorderRadius.circular(12),
-                          onTap: _eventType == 'Holiday' ||
+                          onTap:
+                              _eventType == 'Holiday' ||
                                   _eventType == 'Seasonal'
                               ? null
                               : () async {
-                            final currentType = _displayEventType;
-                            final selectableTypes = widget.allEventTypes
-                                .where(
-                                  (type) =>
-                                      type != 'Holiday' && type != 'Seasonal',
-                                )
-                                .toList();
-                            final selected =
-                                await showCupertinoModalPopup<String>(
-                                  context: context,
-                                  builder: (ctx) => CupertinoActionSheet(
-                                    title: Text(
-                                      widget.isJapanese
-                                          ? 'カレンダーを選択'
-                                          : 'Select Calendar',
-                                    ),
-                                    actions: selectableTypes.map((String type) {
-                                      return CupertinoActionSheetAction(
-                                        onPressed: () =>
-                                            Navigator.of(ctx).pop(type),
-                                        child: Row(
-                                          mainAxisAlignment:
-                                              MainAxisAlignment.center,
-                                          children: [
-                                            Container(
-                                              width: 10,
-                                              height: 10,
-                                              decoration: BoxDecoration(
-                                                color: _getEventColor(type),
-                                                shape: BoxShape.circle,
+                                  final currentType = _displayEventType;
+                                  final selectableTypes = widget.allEventTypes
+                                      .where(
+                                        (type) =>
+                                            type != 'Holiday' &&
+                                            type != 'Seasonal',
+                                      )
+                                      .toList();
+                                  final selected =
+                                      await showCupertinoModalPopup<String>(
+                                        context: context,
+                                        builder: (ctx) => CupertinoActionSheet(
+                                          title: Text(
+                                            widget.isJapanese
+                                                ? 'カレンダーを選択'
+                                                : 'Select Calendar',
+                                          ),
+                                          actions: selectableTypes.map((
+                                            String type,
+                                          ) {
+                                            return CupertinoActionSheetAction(
+                                              onPressed: () =>
+                                                  Navigator.of(ctx).pop(type),
+                                              child: Row(
+                                                mainAxisAlignment:
+                                                    MainAxisAlignment.center,
+                                                children: [
+                                                  Container(
+                                                    width: 10,
+                                                    height: 10,
+                                                    decoration: BoxDecoration(
+                                                      color: _getEventColor(
+                                                        type,
+                                                      ),
+                                                      shape: BoxShape.circle,
+                                                    ),
+                                                  ),
+                                                  const SizedBox(width: 8),
+                                                  Text(_eventTypeLabel(type)),
+                                                  if (currentType == type) ...[
+                                                    const SizedBox(width: 8),
+                                                    Icon(
+                                                      CupertinoIcons.checkmark,
+                                                      size: 17,
+                                                      color: _appleRed,
+                                                    ),
+                                                  ],
+                                                ],
+                                              ),
+                                            );
+                                          }).toList(),
+                                          cancelButton:
+                                              CupertinoActionSheetAction(
+                                                isDefaultAction: true,
+                                                onPressed: () =>
+                                                    Navigator.of(ctx).pop(null),
+                                                child: Text(
+                                                  widget.isJapanese
+                                                      ? 'キャンセル'
+                                                      : 'Cancel',
+                                                ),
+                                              ),
+                                        ),
+                                      );
+                                  if (selected != null &&
+                                      (selected != _eventType ||
+                                          selected == 'Job')) {
+                                    if (!context.mounted) return;
+                                    final previousType = _eventType;
+                                    final previousJobId = _jobId;
+                                    final previousTitle = _eventTitle;
+                                    final previousDescription =
+                                        _eventDescription;
+                                    final previousJobFuture = _linkedJobFuture;
+                                    PayrollJob? selectedJob;
+                                    if (selected == 'Job') {
+                                      try {
+                                        final selection =
+                                            await showCalendarJobSelector(
+                                              context: context,
+                                              backendBaseUrl: _baseUrl,
+                                              authToken: widget.authToken,
+                                              currency: widget.currency,
+                                              isJapanese: widget.isJapanese,
+                                            );
+                                        if (selection == null ||
+                                            !context.mounted) {
+                                          return;
+                                        }
+                                        selectedJob = selection.job;
+                                      } catch (error) {
+                                        if (context.mounted) {
+                                          ScaffoldMessenger.of(
+                                            context,
+                                          ).showSnackBar(
+                                            SnackBar(
+                                              behavior:
+                                                  SnackBarBehavior.floating,
+                                              content: Text(
+                                                widget.isJapanese
+                                                    ? '勤務先を読み込めませんでした: $error'
+                                                    : 'Could not load jobs: $error',
                                               ),
                                             ),
-                                            const SizedBox(width: 8),
-                                            Text(_eventTypeLabel(type)),
-                                            if (currentType == type) ...[
-                                              const SizedBox(width: 8),
-                                              Icon(
-                                                CupertinoIcons.checkmark,
-                                                size: 17,
-                                                color: _appleRed,
-                                              ),
-                                            ],
-                                          ],
-                                        ),
-                                      );
-                                    }).toList(),
-                                    cancelButton: CupertinoActionSheetAction(
-                                      isDefaultAction: true,
-                                      onPressed: () =>
-                                          Navigator.of(ctx).pop(null),
-                                      child: Text(
-                                        widget.isJapanese ? 'キャンセル' : 'Cancel',
-                                      ),
-                                    ),
-                                  ),
-                                );
-                            if (selected != null &&
-                                (selected != _eventType || selected == 'Job')) {
-                              if (!context.mounted) return;
-                              final previousType = _eventType;
-                              final previousJobId = _jobId;
-                              final previousTitle = _eventTitle;
-                              final previousDescription = _eventDescription;
-                              final previousJobFuture = _linkedJobFuture;
-                              PayrollJob? selectedJob;
-                              if (selected == 'Job') {
-                                try {
-                                  final selection =
-                                      await showCalendarJobSelector(
-                                        context: context,
-                                        backendBaseUrl: _baseUrl,
-                                        authToken: widget.authToken,
-                                        currency: widget.currency,
-                                        isJapanese: widget.isJapanese,
-                                      );
-                                  if (selection == null || !context.mounted) {
-                                    return;
+                                          );
+                                        }
+                                        return;
+                                      }
+                                      if (!context.mounted) return;
+                                    }
+                                    setState(() {
+                                      _eventType = selected;
+                                      if (selected == 'Job') {
+                                        _jobId = selectedJob?.id;
+                                        if (selectedJob != null) {
+                                          _eventTitle = selectedJob.title;
+                                          _eventDescription = selectedJob.place;
+                                          _linkedJobFuture = Future.value(
+                                            selectedJob,
+                                          );
+                                        } else {
+                                          _linkedJobFuture = null;
+                                        }
+                                      } else {
+                                        _jobId = null;
+                                        _linkedJobFuture = null;
+                                      }
+                                    });
+                                    if (await _updateEventOnServer()) {
+                                      widget.onEventTypeChanged(selected);
+                                    } else if (mounted) {
+                                      setState(() {
+                                        _eventType = previousType;
+                                        _jobId = previousJobId;
+                                        _eventTitle = previousTitle;
+                                        _eventDescription = previousDescription;
+                                        _linkedJobFuture = previousJobFuture;
+                                      });
+                                    }
                                   }
-                                  selectedJob = selection.job;
-                                } catch (error) {
-                                  if (context.mounted) {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      SnackBar(
-                                        behavior: SnackBarBehavior.floating,
-                                        content: Text(
-                                          widget.isJapanese
-                                              ? '勤務先を読み込めませんでした: $error'
-                                              : 'Could not load jobs: $error',
-                                        ),
-                                      ),
-                                    );
-                                  }
-                                  return;
-                                }
-                                if (!context.mounted) return;
-                              }
-                              setState(() {
-                                _eventType = selected;
-                                if (selected == 'Job') {
-                                  _jobId = selectedJob?.id;
-                                  if (selectedJob != null) {
-                                    _eventTitle = selectedJob.title;
-                                    _eventDescription = selectedJob.place;
-                                    _linkedJobFuture = Future.value(
-                                      selectedJob,
-                                    );
-                                  } else {
-                                    _linkedJobFuture = null;
-                                  }
-                                } else {
-                                  _jobId = null;
-                                  _linkedJobFuture = null;
-                                }
-                              });
-                              if (await _updateEventOnServer()) {
-                                widget.onEventTypeChanged(selected);
-                              } else if (mounted) {
-                                setState(() {
-                                  _eventType = previousType;
-                                  _jobId = previousJobId;
-                                  _eventTitle = previousTitle;
-                                  _eventDescription = previousDescription;
-                                  _linkedJobFuture = previousJobFuture;
-                                });
-                              }
-                            }
-                          },
+                                },
                           child: Padding(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 16,
@@ -1643,8 +1656,7 @@ class _EventDetailPageState extends State<EventDetailPage> {
                                         _eventType != 'Seasonal') ...[
                                       const SizedBox(width: 6),
                                       Icon(
-                                        CupertinoIcons
-                                            .chevron_up_chevron_down,
+                                        CupertinoIcons.chevron_up_chevron_down,
                                         size: 16,
                                         color: _appleSecondaryLabel,
                                       ),
@@ -1836,31 +1848,32 @@ class _EventDetailPageState extends State<EventDetailPage> {
 
                       const SizedBox(height: 24),
 
-                      if (widget.event.eventType != 'Seasonal')
-                      // Card 4: Apple Calendar Full-Width Red Delete Row
-                      Container(
-                        decoration: BoxDecoration(
-                          color: _palette.surface,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(12),
-                          onTap: _onDeleteButtonPressed,
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 14),
-                            child: Center(
-                              child: Text(
-                                widget.isJapanese ? '予定を削除' : 'Delete Event',
-                                style: TextStyle(
-                                  color: _appleRed,
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w500,
+                      if (widget.event.eventType != 'Holiday' &&
+                          widget.event.eventType != 'Seasonal')
+                        // Card 4: Apple Calendar Full-Width Red Delete Row
+                        Container(
+                          decoration: BoxDecoration(
+                            color: _palette.surface,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(12),
+                            onTap: _onDeleteButtonPressed,
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 14),
+                              child: Center(
+                                child: Text(
+                                  widget.isJapanese ? '予定を削除' : 'Delete Event',
+                                  style: TextStyle(
+                                    color: _appleRed,
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w500,
+                                  ),
                                 ),
                               ),
                             ),
                           ),
                         ),
-                      ),
                     ],
                   ),
                 ),

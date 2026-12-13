@@ -161,7 +161,8 @@ class DailyEvent {
           : (int.tryParse(json['id']?.toString() ?? '0') ?? 0),
       title: json['title'] ?? 'No Title',
       description: json['description']?.toString() ?? '',
-      startTime: _parseEventDateTime(
+      startTime:
+          _parseEventDateTime(
             json['startTime'],
             preserveCalendarDate: isAllDayFlag,
             timezone: startTz,
@@ -331,6 +332,47 @@ class DailyEvent {
       shifted.millisecond,
     );
   }
+
+  static DateTime _wallTimeToUtc(DateTime wallTime, String tzName) {
+    final utcWall = DateTime.utc(
+      wallTime.year,
+      wallTime.month,
+      wallTime.day,
+      wallTime.hour,
+      wallTime.minute,
+      wallTime.second,
+      wallTime.millisecond,
+    );
+    return utcWall.subtract(
+      Duration(minutes: _offsetMinutesForUtc(utcWall, tzName)),
+    );
+  }
+
+  DateTime startTimeInTimezone(String targetTimezone) {
+    final raw = startTime;
+    if (raw == null) return endTimeInTimezone(targetTimezone);
+    if (isAllDay) return DateTime(raw.year, raw.month, raw.day);
+    final sourceTimezone = startTimezone.trim().isNotEmpty
+        ? startTimezone
+        : timezone;
+    final utc = _wallTimeToUtc(raw, sourceTimezone);
+    return convertUtcToTimezone(utc, targetTimezone);
+  }
+
+  DateTime endTimeInTimezone(String targetTimezone) {
+    if (isAllDay) {
+      return DateTime(endTime.year, endTime.month, endTime.day);
+    }
+    final sourceTimezone = endTimezone.trim().isNotEmpty
+        ? endTimezone
+        : timezone;
+    final utc = _wallTimeToUtc(endTime, sourceTimezone);
+    return convertUtcToTimezone(utc, targetTimezone);
+  }
+
+  DateTime effectiveTimeInTimezone(String targetTimezone) => isTodo
+      ? endTimeInTimezone(targetTimezone)
+      : (startTimeInTimezone(targetTimezone));
 
   DateTime? get displayStartTime => startTime == null
       ? null
