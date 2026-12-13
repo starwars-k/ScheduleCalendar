@@ -97,17 +97,28 @@ class SeasonalEventsService {
 
       final rule = Map<String, dynamic>.from(definition['rule'] as Map);
       final date = _dateForRule(year, rule);
+      if (existing.any((event) {
+        final eventDate = event.displayEffectiveTime;
+        return event.eventType == 'Holiday' &&
+            eventDate.year == date.year &&
+            eventDate.month == date.month &&
+            eventDate.day == date.day;
+      })) {
+        continue;
+      }
       final titles = Map<String, dynamic>.from(definition['title'] as Map);
       final englishTitle = titles['en'] as String;
       final japaneseTitle = titles['ja'] as String;
       final title = isJapanese ? japaneseTitle : englishTitle;
+      String normalizeTitle(String value) =>
+          value.toLowerCase().replaceAll('’', "'");
       final duplicate = [...existing, ...result].any((event) {
         final eventDate = event.displayEffectiveTime;
         return eventDate.year == date.year &&
             eventDate.month == date.month &&
             eventDate.day == date.day &&
-            (event.title.toLowerCase() == englishTitle.toLowerCase() ||
-                event.title.toLowerCase() == japaneseTitle.toLowerCase());
+            (normalizeTitle(event.title) == normalizeTitle(englishTitle) ||
+                normalizeTitle(event.title) == normalizeTitle(japaneseTitle));
       });
       if (duplicate) continue;
 
@@ -117,8 +128,11 @@ class SeasonalEventsService {
           'title': title,
           'description': _memoFor(definition, scope, language),
           'eventType': eventType,
-          'startTime': start.toIso8601String(),
-          'endTime': start.add(const Duration(days: 1)).toIso8601String(),
+          'startTime': start.toIso8601String().substring(0, 19),
+          'endTime': start
+              .add(const Duration(days: 1))
+              .toIso8601String()
+              .substring(0, 19),
           'timezone': timezone,
           'isAllDay': true,
           'isTodo': false,

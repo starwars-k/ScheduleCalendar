@@ -1966,11 +1966,9 @@ class _CalendarPageState extends State<CalendarPage> {
       _syncTrialEventsFromMemory();
       return;
     }
-    await _loadCachedEvents(_focusedDay.year);
-    if (!mounted) return;
     final settingsChanged = (await Future.wait<bool>([
       _refreshSettingsSilently(),
-      fetchEventsFromJava(silent: true).then((_) => false),
+      fetchEventsFromJava().then((_) => false),
     ])).first;
     if (settingsChanged && mounted) {
       _yearlyEventsCache.clear();
@@ -2011,6 +2009,7 @@ class _CalendarPageState extends State<CalendarPage> {
       _syncTrialEventsFromMemory();
       return;
     }
+    if (_events.isEmpty) return;
 
     final years = {..._yearlyEventsCache.keys, _focusedDay.year};
     setState(() {
@@ -2045,44 +2044,6 @@ class _CalendarPageState extends State<CalendarPage> {
     });
   }
 
-  Future<bool> _loadCachedEvents(int year) async {
-    final memoryCached = _yearlyEventsCache[year];
-    if (memoryCached != null) {
-      if (!mounted) return false;
-      setState(() => _events = List<DailyEvent>.from(memoryCached));
-      return memoryCached.isNotEmpty;
-    }
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final raw = prefs.getString('cached_events_$year');
-      final List<dynamic> decoded = raw == null || raw.isEmpty
-          ? const []
-          : jsonDecode(raw) as List<dynamic>;
-      final cached = decoded
-          .map((item) => DailyEvent.fromJson(item as Map<String, dynamic>))
-          .toList();
-      cached.addAll(
-        SeasonalEventsService.generate(
-          year: year,
-          language: _activeSettings.language,
-          timezone: _activeSettings.timezone,
-          selectedCountries: _activeSettings.seasonalEventCountries ??
-              UserAppSettings.defaultSeasonalEventCountries(
-                _activeSettings.timezone,
-                _activeSettings.language,
-              ),
-          existing: cached,
-        ),
-      );
-      _yearlyEventsCache[year] = List<DailyEvent>.from(cached);
-      if (!mounted) return false;
-      setState(() => _events = cached);
-      return cached.isNotEmpty;
-    } catch (_) {
-      return false;
-    }
-  }
-
   Future<void> _saveCachedEvents(int year, List<DailyEvent> events) async {
     _yearlyEventsCache[year] = List<DailyEvent>.from(events);
     try {
@@ -2093,7 +2054,6 @@ class _CalendarPageState extends State<CalendarPage> {
   }
 
   Future<void> _loadYearEventsSilently(int year) async {
-    await _loadCachedEvents(year);
     await fetchEventsFromJava(targetYear: year, silent: true);
   }
 
@@ -5561,6 +5521,8 @@ class _CalendarPageState extends State<CalendarPage> {
               .map((dynamic item) => DailyEvent.fromJson(item))
               .cast<DailyEvent>()
               .toList();
+          await SeasonalEventsService.ensureLoaded();
+          if (!mounted) return;
           loadedEvents.addAll(
             SeasonalEventsService.generate(
               year: yearToLoad,
