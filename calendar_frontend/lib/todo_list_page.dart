@@ -11,6 +11,55 @@ import 'package:calendar_frontend/app_theme.dart';
 import 'package:calendar_frontend/input_limits.dart';
 import 'package:calendar_frontend/inline_calendar_date_picker.dart';
 import 'package:calendar_frontend/trial_mode_service.dart';
+import 'package:calendar_frontend/main.dart' as app;
+
+class _PullDownRefresh extends StatefulWidget {
+  final Widget child;
+  final Future<void> Function() onRefresh;
+
+  const _PullDownRefresh({required this.child, required this.onRefresh});
+
+  @override
+  State<_PullDownRefresh> createState() => _PullDownRefreshState();
+}
+
+class _PullDownRefreshState extends State<_PullDownRefresh> {
+  bool _isRefreshing = false;
+
+  void _handleNotification(ScrollNotification notification) {
+    if (notification is! ScrollUpdateNotification ||
+        notification.metrics.axis != Axis.vertical ||
+        _isRefreshing ||
+        notification.metrics.pixels > -56) {
+      return;
+    }
+    _isRefreshing = true;
+    app.globalLoading.value = true;
+    () async {
+      try {
+        await widget.onRefresh();
+      } finally {
+        app.globalLoading.value = false;
+        if (mounted) {
+          setState(() => _isRefreshing = false);
+        } else {
+          _isRefreshing = false;
+        }
+      }
+    }();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return NotificationListener<ScrollNotification>(
+      onNotification: (notification) {
+        _handleNotification(notification);
+        return false;
+      },
+      child: widget.child,
+    );
+  }
+}
 
 class TodoListPage extends StatefulWidget {
   final String backendBaseUrl;
@@ -1791,9 +1840,8 @@ class _TodoListPageState extends State<TodoListPage> {
             ),
           ),
           Expanded(
-            child: RefreshIndicator.adaptive(
+            child: _PullDownRefresh(
               onRefresh: _refreshTodos,
-              color: appleRed,
               child: _isLoading
                   ? SingleChildScrollView(
                       physics: const AlwaysScrollableScrollPhysics(

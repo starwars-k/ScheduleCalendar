@@ -38,6 +38,58 @@ const String kBackendBaseUrl = String.fromEnvironment(
 );
 final ValueNotifier<bool> globalLoading = ValueNotifier<bool>(false);
 
+class _PullDownRefresh extends StatefulWidget {
+  final Widget child;
+  final Future<void> Function() onRefresh;
+
+  const _PullDownRefresh({
+    required this.child,
+    required this.onRefresh,
+  });
+
+  @override
+  State<_PullDownRefresh> createState() => _PullDownRefreshState();
+}
+
+class _PullDownRefreshState extends State<_PullDownRefresh> {
+  bool _isRefreshing = false;
+
+  void _handleNotification(ScrollNotification notification) {
+    if (notification is! ScrollUpdateNotification ||
+        notification.metrics.axis != Axis.vertical ||
+        _isRefreshing ||
+        notification.metrics.pixels > -56) {
+      return;
+    }
+
+    _isRefreshing = true;
+    globalLoading.value = true;
+    () async {
+      try {
+        await widget.onRefresh();
+      } finally {
+        globalLoading.value = false;
+        if (mounted) {
+          setState(() => _isRefreshing = false);
+        } else {
+          _isRefreshing = false;
+        }
+      }
+    }();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return NotificationListener<ScrollNotification>(
+      onNotification: (notification) {
+        _handleNotification(notification);
+        return false;
+      },
+      child: widget.child,
+    );
+  }
+}
+
 Color resolveEventTypeColor(String type, Color fallback) {
   switch (type) {
     case 'Task':
@@ -8451,29 +8503,23 @@ class _CalendarPageState extends State<CalendarPage> {
                         ),
                       )
                     : _isYearView
-                    ? RefreshIndicator.adaptive(
+                    ? _PullDownRefresh(
                         onRefresh: _refreshCalendarData,
-                        edgeOffset: headerHeight,
-                        color: appleRed,
                         child: buildAppleYearGrid(
                           constraints.maxWidth,
                           topPadding: headerHeight,
                         ),
                       )
                     : _isDayView
-                    ? RefreshIndicator.adaptive(
+                    ? _PullDownRefresh(
                         onRefresh: _refreshCalendarData,
-                        edgeOffset: headerHeight,
-                        color: appleRed,
                         child: buildDayTimeline(
                           constraints.maxWidth,
                           topPadding: headerHeight,
                         ),
                       )
-                    : RefreshIndicator.adaptive(
+                    : _PullDownRefresh(
                         onRefresh: _refreshCalendarData,
-                        edgeOffset: headerHeight,
-                        color: appleRed,
                         child: SingleChildScrollView(
                           physics: const AlwaysScrollableScrollPhysics(
                             parent: BouncingScrollPhysics(),

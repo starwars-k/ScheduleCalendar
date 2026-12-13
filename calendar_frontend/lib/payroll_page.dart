@@ -15,6 +15,55 @@ import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:calendar_frontend/main.dart' as app;
+
+class _PullDownRefresh extends StatefulWidget {
+  final Widget child;
+  final Future<void> Function() onRefresh;
+
+  const _PullDownRefresh({required this.child, required this.onRefresh});
+
+  @override
+  State<_PullDownRefresh> createState() => _PullDownRefreshState();
+}
+
+class _PullDownRefreshState extends State<_PullDownRefresh> {
+  bool _isRefreshing = false;
+
+  void _handleNotification(ScrollNotification notification) {
+    if (notification is! ScrollUpdateNotification ||
+        notification.metrics.axis != Axis.vertical ||
+        _isRefreshing ||
+        notification.metrics.pixels > -56) {
+      return;
+    }
+    _isRefreshing = true;
+    app.globalLoading.value = true;
+    () async {
+      try {
+        await widget.onRefresh();
+      } finally {
+        app.globalLoading.value = false;
+        if (mounted) {
+          setState(() => _isRefreshing = false);
+        } else {
+          _isRefreshing = false;
+        }
+      }
+    }();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return NotificationListener<ScrollNotification>(
+      onNotification: (notification) {
+        _handleNotification(notification);
+        return false;
+      },
+      child: widget.child,
+    );
+  }
+}
 
 double calculateWorkShiftHours(DailyEvent event) {
   if (event.eventType != 'Job' ||
@@ -1918,9 +1967,8 @@ class PayrollPageState extends State<PayrollPage> {
 
     return Container(
       color: _appleGroupedBg,
-      child: RefreshIndicator.adaptive(
+      child: _PullDownRefresh(
         onRefresh: _refreshPayrollData,
-        color: _appleRed,
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(
             parent: BouncingScrollPhysics(),

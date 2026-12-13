@@ -1253,18 +1253,20 @@ class _EventDetailPageState extends State<EventDetailPage> {
           originalEnd.year != configuredEnd.year ||
           originalEnd.month != configuredEnd.month ||
           originalEnd.day != configuredEnd.day;
-      final String originalLine;
-      if (originalDateDiffers) {
-        originalLine =
-            '${DateFormat(widget.isJapanese ? 'yyyy年M月d日' : 'MMM d, yyyy').format(originalStart)} ${DateFormat('HH:mm').format(originalStart)} (${registeredTz.split('/').last}) – ${DateFormat(widget.isJapanese ? 'yyyy年M月d日' : 'MMM d, yyyy').format(originalEnd)} ${DateFormat('HH:mm').format(originalEnd)} (${widget.event.endTimezone.split('/').last})';
+      if (originalDateDiffers || !originalSameDay) {
+        final dateFmtShort =
+            widget.isJapanese ? 'yyyy年M月d日' : 'MMM d, yyyy';
+        lines.add(
+          '${DateFormat(dateFmtShort).format(originalStart)} ${DateFormat('HH:mm').format(originalStart)} (${registeredTz.split('/').last}) –',
+        );
+        lines.add(
+          '${DateFormat(dateFmtShort).format(originalEnd)} ${DateFormat('HH:mm').format(originalEnd)} (${widget.event.endTimezone.split('/').last})',
+        );
       } else if (originalSameDay) {
-        originalLine =
-            '${DateFormat('HH:mm').format(originalStart)} (${registeredTz.split('/').last}) – ${DateFormat('HH:mm').format(originalEnd)} (${widget.event.endTimezone.split('/').last})';
-      } else {
-        originalLine =
-            '${DateFormat('HH:mm').format(originalStart)} (${registeredTz.split('/').last}) – ${DateFormat('HH:mm').format(originalEnd)} (${widget.event.endTimezone.split('/').last})';
+        lines.add(
+          '${DateFormat('HH:mm').format(originalStart)} (${registeredTz.split('/').last}) – ${DateFormat('HH:mm').format(originalEnd)} (${widget.event.endTimezone.split('/').last})',
+        );
       }
-      lines.add(originalLine);
     }
     return lines;
   }
@@ -1273,6 +1275,8 @@ class _EventDetailPageState extends State<EventDetailPage> {
   Widget build(BuildContext context) {
     final Color eventColor = _getEventColor(_eventType);
     final List<String> timeLines = _buildAppleTimeLines();
+    final int redTimeLineStartIndex =
+        timeLines.length == 4 ? 2 : (timeLines.length == 3 ? 2 : -1);
     final bool hasRepeat =
         widget.event.isRepeating && widget.event.repeatType != 'None';
 
@@ -1436,18 +1440,36 @@ class _EventDetailPageState extends State<EventDetailPage> {
                             ),
                             const SizedBox(height: 12),
                             for (int i = 0; i < timeLines.length; i++) ...[
-                              Text(
-                                timeLines[i],
-                                style: TextStyle(
-                                  fontSize: 15,
-                                  color: i == timeLines.length - 1 &&
-                                          timeLines.length > 2
-                                      ? _appleRed
-                                      : (i == 0
-                                            ? _palette.secondaryText
-                                            : _appleSecondaryLabel),
+                              if (i >= redTimeLineStartIndex &&
+                                  redTimeLineStartIndex >= 0 &&
+                                  timeLines.length == 3)
+                                FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  alignment: Alignment.centerLeft,
+                                  child: Text(
+                                    timeLines[i],
+                                    maxLines: 1,
+                                    softWrap: false,
+                                    style: TextStyle(
+                                      fontSize: 15,
+                                      color: _appleRed,
+                                    ),
+                                  ),
+                                )
+                              else
+                                Text(
+                                  timeLines[i],
+                                  softWrap: true,
+                                  style: TextStyle(
+                                    fontSize: 15,
+                                    color: i >= redTimeLineStartIndex &&
+                                            redTimeLineStartIndex >= 0
+                                        ? _appleRed
+                                        : (i == 0
+                                              ? _palette.secondaryText
+                                              : _appleSecondaryLabel),
+                                  ),
                                 ),
-                              ),
                               if (i < timeLines.length - 1)
                                 const SizedBox(height: 3),
                             ],
