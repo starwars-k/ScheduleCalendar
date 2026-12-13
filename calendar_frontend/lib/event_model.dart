@@ -154,6 +154,35 @@ class DailyEvent {
     final endTz = json['endTimezone']?.toString() ?? startTz;
     final bool isTodoFlag = json['isTodo'] == true;
     final bool isAllDayFlag = json['isAllDay'] == true;
+    final parsedStart = _parseEventDateTime(
+      json['startTime'],
+      preserveCalendarDate: isAllDayFlag,
+      timezone: startTz,
+      isStoredUtc: storedEventTimezone != null,
+    );
+    var parsedEnd = _parseEventDateTime(
+      json['endTime'],
+      preserveCalendarDate: isAllDayFlag,
+      timezone: endTz,
+      isStoredUtc: storedEventTimezone != null,
+    );
+    if (isAllDayFlag &&
+        parsedStart != null &&
+        parsedEnd != null &&
+        parsedEnd.isAfter(parsedStart)) {
+      final rawEnd = json['endTime']?.toString() ?? '';
+      final isMidnightBoundary =
+          rawEnd.endsWith('T00:00:00') ||
+          rawEnd.endsWith('T00:00:00.000') ||
+          RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(rawEnd);
+      if (isMidnightBoundary &&
+          parsedEnd.year == parsedEnd.year &&
+          (parsedEnd.year != parsedStart.year ||
+              parsedEnd.month != parsedStart.month ||
+              parsedEnd.day != parsedStart.day)) {
+        parsedEnd = parsedEnd.subtract(const Duration(days: 1));
+      }
+    }
 
     return DailyEvent(
       id: json['id'] is int
@@ -161,22 +190,8 @@ class DailyEvent {
           : (int.tryParse(json['id']?.toString() ?? '0') ?? 0),
       title: json['title'] ?? 'No Title',
       description: json['description']?.toString() ?? '',
-      startTime:
-          _parseEventDateTime(
-            json['startTime'],
-            preserveCalendarDate: isAllDayFlag,
-            timezone: startTz,
-            isStoredUtc: storedEventTimezone != null,
-          ) ??
-          (isTodoFlag ? null : DateTime.now()),
-      endTime:
-          _parseEventDateTime(
-            json['endTime'],
-            preserveCalendarDate: isAllDayFlag,
-            timezone: endTz,
-            isStoredUtc: storedEventTimezone != null,
-          ) ??
-          DateTime.now(),
+      startTime: parsedStart ?? (isTodoFlag ? null : DateTime.now()),
+      endTime: parsedEnd ?? DateTime.now(),
       eventType: json['eventType']?.toString() ?? 'Unknown',
       timezone: fallbackTz,
       startTimezone: startTz,
@@ -287,10 +302,22 @@ class DailyEvent {
     return !utc.isBefore(dstStartUtc) && utc.isBefore(dstEndUtc);
   }
 
+  static bool _isAustraliaDst(DateTime utc) {
+    final month = utc.month;
+    if (month >= 10 || month <= 3) return true;
+    return false;
+  }
+
   static int _offsetMinutesForUtc(DateTime utc, String tzName) {
     switch (tzName) {
       case 'Asia/Tokyo':
         return 9 * 60;
+      case 'Asia/Seoul':
+        return 9 * 60;
+      case 'Australia/Sydney':
+        return (_isAustraliaDst(utc) ? 11 : 10) * 60;
+      case 'Pacific/Honolulu':
+        return -10 * 60;
       case 'Europe/London':
         return (_isEuropeDst(utc) ? 1 : 0) * 60;
       case 'Europe/Paris':
@@ -352,22 +379,25 @@ class DailyEvent {
     final raw = startTime;
     if (raw == null) return endTimeInTimezone(targetTimezone);
     if (isAllDay) return DateTime(raw.year, raw.month, raw.day);
-    final sourceTimezone = startTimezone.trim().isNotEmpty
-        ? startTimezone
-        : timezone;
-    final utc = _wallTimeToUtc(raw, sourceTimezone);
-    return convertUtcToTimezone(utc, targetTimezone);
+    return convertUtcToTimezone(raw, targetTimezone);
   }
 
   DateTime endTimeInTimezone(String targetTimezone) {
     if (isAllDay) {
-      return DateTime(endTime.year, endTime.month, endTime.day);
+      final start = startTime;
+      final effectiveEnd = start != null &&
+              endTime.hour == 0 &&
+              endTime.minute == 0 &&
+              endTime.second == 0 &&
+              endTime.isAfter(start) &&
+              (endTime.year != start.year ||
+                  endTime.month != start.month ||
+                  endTime.day != start.day)
+          ? endTime.subtract(const Duration(days: 1))
+          : endTime;
+      return DateTime(effectiveEnd.year, effectiveEnd.month, effectiveEnd.day);
     }
-    final sourceTimezone = endTimezone.trim().isNotEmpty
-        ? endTimezone
-        : timezone;
-    final utc = _wallTimeToUtc(endTime, sourceTimezone);
-    return convertUtcToTimezone(utc, targetTimezone);
+    return convertUtcToTimezone(endTime, targetTimezone);
   }
 
   DateTime effectiveTimeInTimezone(String targetTimezone) => isTodo
@@ -380,7 +410,53 @@ class DailyEvent {
       ? DateTime(startTime!.year, startTime!.month, startTime!.day)
       : convertUtcToTimezone(startTime!, startTimezone);
   DateTime get displayEndTime => isAllDay
-      ? DateTime(endTime.year, endTime.month, endTime.day)
+      ? DateTime(
+          (() {
+            final start = startTime;
+            if (start != null &&
+                endTime.hour == 0 &&
+                endTime.minute == 0 &&
+                endTime.second == 0 &&
+                endTime.isAfter(start) &&
+                (endTime.year != start.year ||
+                    endTime.month != start.month ||
+                    endTime.day != start.day)) {
+              final adjusted = endTime.subtract(const Duration(days: 1));
+              return adjusted.year;
+            }
+            return endTime.year;
+          })(),
+          (() {
+            final start = startTime;
+            if (start != null &&
+                endTime.hour == 0 &&
+                endTime.minute == 0 &&
+                endTime.second == 0 &&
+                endTime.isAfter(start) &&
+                (endTime.year != start.year ||
+                    endTime.month != start.month ||
+                    endTime.day != start.day)) {
+              final adjusted = endTime.subtract(const Duration(days: 1));
+              return adjusted.month;
+            }
+            return endTime.month;
+          })(),
+          (() {
+            final start = startTime;
+            if (start != null &&
+                endTime.hour == 0 &&
+                endTime.minute == 0 &&
+                endTime.second == 0 &&
+                endTime.isAfter(start) &&
+                (endTime.year != start.year ||
+                    endTime.month != start.month ||
+                    endTime.day != start.day)) {
+              final adjusted = endTime.subtract(const Duration(days: 1));
+              return adjusted.day;
+            }
+            return endTime.day;
+          })(),
+        )
       : convertUtcToTimezone(endTime, endTimezone);
   DateTime get displayEffectiveTime =>
       isTodo ? displayEndTime : (displayStartTime ?? displayEndTime);

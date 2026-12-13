@@ -128,11 +128,10 @@ class SeasonalEventsService {
           'title': title,
           'description': _memoFor(definition, scope, language),
           'eventType': eventType,
-          'startTime': start.toIso8601String().substring(0, 19),
-          'endTime': start
-              .add(const Duration(days: 1))
-              .toIso8601String()
-              .substring(0, 19),
+          'startTime':
+              '${start.year.toString().padLeft(4, '0')}-${start.month.toString().padLeft(2, '0')}-${start.day.toString().padLeft(2, '0')}T00:00:00',
+          'endTime':
+              '${start.year.toString().padLeft(4, '0')}-${start.month.toString().padLeft(2, '0')}-${start.day.toString().padLeft(2, '0')}T23:59:59',
           'timezone': timezone,
           'isAllDay': true,
           'isTodo': false,
@@ -141,6 +140,62 @@ class SeasonalEventsService {
       );
     }
     return result;
+  }
+
+  static String localizedTitle(DailyEvent event, {required bool isJapanese}) {
+    if (event.eventType != 'Holiday' && event.eventType != 'Seasonal') {
+      return event.title;
+    }
+    String normalize(String value) =>
+        value.trim().toLowerCase().replaceAll('’', "'");
+    final source = normalize(event.title);
+
+    for (final definition in _definitions ?? _fallbackDefinitions) {
+      final titles = Map<String, dynamic>.from(definition['title'] as Map);
+      final en = titles['en']?.toString() ?? '';
+      final ja = titles['ja']?.toString() ?? '';
+      if (source == normalize(en) || source == normalize(ja)) {
+        return isJapanese ? ja : en;
+      }
+    }
+
+    const pairs = <String, String>{
+      "new year's day": '元日',
+      'coming of age day': '成人の日',
+      'national foundation day': '建国記念の日',
+      "the emperor's birthday": '天皇誕生日',
+      'vernal equinox day': '春分の日',
+      'showa day': '昭和の日',
+      'constitution memorial day': '憲法記念日',
+      'greenery day': 'みどりの日',
+      "children's day": 'こどもの日',
+      'marine day': '海の日',
+      'mountain day': '山の日',
+      'respect for the aged day': '敬老の日',
+      'autumnal equinox day': '秋分の日',
+      'sports day': 'スポーツの日',
+      'culture day': '文化の日',
+      'labour thanksgiving day': '勤労感謝の日',
+      'martin luther king jr. day': 'キング牧師記念日',
+      "presidents' day": 'プレジデンツデー',
+      'memorial day': '戦没将兵追悼記念日',
+      'juneteenth': 'ジューンティーンス',
+      'juneteenth national independence day': 'ジューンティーンス',
+      'independence day': '独立記念日',
+      'labor day': 'レイバーデー',
+      'columbus day': 'コロンブスデー',
+      'veterans day': '復員軍人の日',
+      'thanksgiving day': '感謝祭',
+      'christmas day': 'クリスマス',
+      "new year's eve": '大晦日',
+    };
+    for (final entry in pairs.entries) {
+      if (source == normalize(entry.key) ||
+          source == normalize(entry.value)) {
+        return isJapanese ? entry.value : entry.key;
+      }
+    }
+    return event.title;
   }
 
   static DateTime _dateForRule(int year, Map<String, dynamic> rule) {

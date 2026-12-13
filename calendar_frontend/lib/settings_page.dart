@@ -1498,6 +1498,7 @@ class _SettingsPageState extends State<SettingsPage> {
           constraints: const BoxConstraints(maxWidth: 560),
           child: RefreshIndicator.adaptive(
             onRefresh: _refreshSettingsData,
+            color: appleRed,
             child: ListView(
             physics: const AlwaysScrollableScrollPhysics(
               parent: BouncingScrollPhysics(),

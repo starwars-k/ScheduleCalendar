@@ -1920,6 +1920,7 @@ class PayrollPageState extends State<PayrollPage> {
       color: _appleGroupedBg,
       child: RefreshIndicator.adaptive(
         onRefresh: _refreshPayrollData,
+        color: _appleRed,
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(
             parent: BouncingScrollPhysics(),

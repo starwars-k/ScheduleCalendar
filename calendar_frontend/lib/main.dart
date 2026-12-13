@@ -2164,6 +2164,7 @@ class _CalendarPageState extends State<CalendarPage> {
           event: event,
           authToken: widget.authToken,
           isJapanese: isJapanese,
+          appTimezone: _activeSettings.timezone,
           currency: _activeSettings.currency,
           onDelete: (id) => _deleteEvent(id),
           onDeleteOptimistic: (deletedEvent, {required bool includeFuture}) {
@@ -6676,7 +6677,10 @@ class _CalendarPageState extends State<CalendarPage> {
                                   ),
                                 ),
                                 title: Text(
-                                  event.title,
+                                  SeasonalEventsService.localizedTitle(
+                                    event,
+                                    isJapanese: isJapanese,
+                                  ),
                                   style: TextStyle(
                                     fontSize: 14,
                                     color: themeColors.text,
@@ -7197,7 +7201,8 @@ class _CalendarPageState extends State<CalendarPage> {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: events.take(3).map((dailyEvent) {
-                    if (dailyEvent.eventType == 'Seasonal') {
+                    if (dailyEvent.eventType == 'Holiday' ||
+                        dailyEvent.eventType == 'Seasonal') {
                       return Container(
                         margin: const EdgeInsets.symmetric(horizontal: 1.5),
                         width: 11,
@@ -7207,10 +7212,10 @@ class _CalendarPageState extends State<CalendarPage> {
                           shape: BoxShape.circle,
                           border: Border.all(color: Colors.black26, width: 0.5),
                         ),
-                        child: const Icon(
+                        child: Icon(
                           Icons.star_rounded,
                           size: 8,
-                          color: Colors.black87,
+                          color: _getEventColor('Holiday'),
                         ),
                       );
                     }
@@ -7527,14 +7532,24 @@ class _CalendarPageState extends State<CalendarPage> {
                                 child: Row(
                                   children: [
                                     Icon(
-                                      Icons.event,
+                                      (event.eventType == 'Holiday' ||
+                                              event.eventType == 'Seasonal')
+                                          ? Icons.star_rounded
+                                          : Icons.event,
                                       size: 17,
-                                      color: eventColor,
+                                      color:
+                                          (event.eventType == 'Holiday' ||
+                                                  event.eventType == 'Seasonal')
+                                              ? _getEventColor('Holiday')
+                                              : eventColor,
                                     ),
                                     const SizedBox(width: 8),
                                     Expanded(
                                       child: Text(
-                                        event.title,
+                                        SeasonalEventsService.localizedTitle(
+                                          event,
+                                          isJapanese: isJapanese,
+                                        ),
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
                                         style: TextStyle(
@@ -7625,6 +7640,15 @@ class _CalendarPageState extends State<CalendarPage> {
                                     children: [
                                       Row(
                                         children: [
+                                          if (event.eventType == 'Holiday' ||
+                                              event.eventType == 'Seasonal') ...[
+                                            Icon(
+                                              Icons.star_rounded,
+                                              size: 16,
+                                              color: _getEventColor('Holiday'),
+                                            ),
+                                            const SizedBox(width: 6),
+                                          ],
                                           if (event.isTodo) ...[
                                             Icon(
                                               event.isComplete
@@ -7638,7 +7662,10 @@ class _CalendarPageState extends State<CalendarPage> {
                                           ],
                                           Expanded(
                                             child: Text(
-                                              event.title,
+                                              SeasonalEventsService.localizedTitle(
+                                                event,
+                                                isJapanese: isJapanese,
+                                              ),
                                               maxLines: 1,
                                               overflow: TextOverflow.ellipsis,
                                               style: TextStyle(
@@ -7824,15 +7851,34 @@ class _CalendarPageState extends State<CalendarPage> {
               color: color.withOpacity(0.14),
               borderRadius: BorderRadius.circular(8),
             ),
-            child: Text(
-              event.title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: color,
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (event.eventType == 'Holiday' ||
+                    event.eventType == 'Seasonal') ...[
+                  Icon(
+                    Icons.star_rounded,
+                    size: 13,
+                    color: _getEventColor('Holiday'),
+                  ),
+                  const SizedBox(width: 4),
+                ],
+                Flexible(
+                  child: Text(
+                    SeasonalEventsService.localizedTitle(
+                event,
+                isJapanese: isJapanese,
               ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: color,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
         );
@@ -8048,7 +8094,10 @@ class _CalendarPageState extends State<CalendarPage> {
                                         CrossAxisAlignment.start,
                                     children: [
                                       Text(
-                                        block.event.title,
+                                        SeasonalEventsService.localizedTitle(
+                                          block.event,
+                                          isJapanese: isJapanese,
+                                        ),
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
                                         style: TextStyle(
@@ -8404,6 +8453,8 @@ class _CalendarPageState extends State<CalendarPage> {
                     : _isYearView
                     ? RefreshIndicator.adaptive(
                         onRefresh: _refreshCalendarData,
+                        edgeOffset: headerHeight,
+                        color: appleRed,
                         child: buildAppleYearGrid(
                           constraints.maxWidth,
                           topPadding: headerHeight,
@@ -8412,6 +8463,8 @@ class _CalendarPageState extends State<CalendarPage> {
                     : _isDayView
                     ? RefreshIndicator.adaptive(
                         onRefresh: _refreshCalendarData,
+                        edgeOffset: headerHeight,
+                        color: appleRed,
                         child: buildDayTimeline(
                           constraints.maxWidth,
                           topPadding: headerHeight,
@@ -8419,6 +8472,8 @@ class _CalendarPageState extends State<CalendarPage> {
                       )
                     : RefreshIndicator.adaptive(
                         onRefresh: _refreshCalendarData,
+                        edgeOffset: headerHeight,
+                        color: appleRed,
                         child: SingleChildScrollView(
                           physics: const AlwaysScrollableScrollPhysics(
                             parent: BouncingScrollPhysics(),

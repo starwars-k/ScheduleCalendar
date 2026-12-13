@@ -1793,6 +1793,7 @@ class _TodoListPageState extends State<TodoListPage> {
           Expanded(
             child: RefreshIndicator.adaptive(
               onRefresh: _refreshTodos,
+              color: appleRed,
               child: _isLoading
                   ? SingleChildScrollView(
                       physics: const AlwaysScrollableScrollPhysics(

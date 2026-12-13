@@ -9,6 +9,7 @@ import 'package:calendar_frontend/payroll_models.dart';
 import 'package:calendar_frontend/app_theme.dart';
 import 'package:calendar_frontend/input_limits.dart';
 import 'package:calendar_frontend/trial_mode_service.dart';
+import 'package:calendar_frontend/seasonal_events_service.dart';
 
 import 'package:intl/intl.dart';
 import 'package:http/http.dart' as http;
@@ -29,6 +30,7 @@ class EventDetailPage extends StatefulWidget {
   final Function(String) onEventTypeChanged;
   final bool isJapanese;
   final String currency;
+  final String? appTimezone;
   final http.Client? httpClient;
 
   const EventDetailPage({
@@ -45,6 +47,7 @@ class EventDetailPage extends StatefulWidget {
     required this.onEventTypeChanged,
     this.isJapanese = false,
     this.currency = 'USD',
+    this.appTimezone,
     this.httpClient,
   });
 
@@ -147,7 +150,10 @@ class _EventDetailPageState extends State<EventDetailPage> {
   void initState() {
     super.initState();
     _eventType = widget.event.eventType;
-    _eventTitle = widget.event.title;
+    _eventTitle = SeasonalEventsService.localizedTitle(
+      widget.event,
+      isJapanese: widget.isJapanese,
+    );
     _eventDescription = widget.event.description;
     _jobId = widget.event.jobId;
     final eventId = widget.event.id;
@@ -1209,17 +1215,58 @@ class _EventDetailPageState extends State<EventDetailPage> {
         '${DateFormat(dateFmt).format(start)} – ${DateFormat(dateFmt).format(end)}',
         widget.isJapanese ? '終日' : 'All-day',
       ];
-    } else if (isSameDay) {
-      return [
-        DateFormat(dateFmt).format(start),
-        '${DateFormat('HH:mm').format(start)} (${widget.event.startTimezone.split('/').last}) – ${DateFormat('HH:mm').format(end)} (${widget.event.endTimezone.split('/').last})',
-      ];
-    } else {
-      return [
-        '${widget.isJapanese ? '開始' : 'Starts'}: ${DateFormat(dateFmt).format(start)} ${DateFormat('HH:mm').format(start)} (${widget.event.startTimezone.split('/').last})',
-        '${widget.isJapanese ? '終了' : 'Ends'}: ${DateFormat(dateFmt).format(end)} ${DateFormat('HH:mm').format(end)} (${widget.event.endTimezone.split('/').last})',
-      ];
     }
+
+    final configuredTz = (widget.appTimezone != null &&
+            widget.appTimezone!.trim().isNotEmpty)
+        ? widget.appTimezone!
+        : widget.event.startTimezone;
+    final configuredStart = widget.event.startTimeInTimezone(configuredTz);
+    final configuredEnd = widget.event.endTimeInTimezone(configuredTz);
+    final configuredSameDay =
+        configuredStart.year == configuredEnd.year &&
+        configuredStart.month == configuredEnd.month &&
+        configuredStart.day == configuredEnd.day;
+    final String configuredDate = configuredSameDay
+        ? DateFormat(dateFmt).format(configuredStart)
+        : '${widget.isJapanese ? '開始' : 'Starts'}: ${DateFormat(dateFmt).format(configuredStart)}';
+    final String configuredTime = configuredSameDay
+        ? '${DateFormat('HH:mm').format(configuredStart)} (${configuredTz.split('/').last}) – ${DateFormat('HH:mm').format(configuredEnd)} (${configuredTz.split('/').last})'
+        : '${widget.isJapanese ? '終了' : 'Ends'}: ${DateFormat(dateFmt).format(configuredEnd)} ${DateFormat('HH:mm').format(configuredEnd)} (${configuredTz.split('/').last})';
+
+    final lines = <String>[configuredDate, configuredTime];
+    final registeredTz = widget.event.startTimezone.trim().isNotEmpty
+        ? widget.event.startTimezone
+        : widget.event.endTimezone;
+    final registeredDiffers = registeredTz != configuredTz ||
+        widget.event.endTimezone != configuredTz;
+    if (registeredDiffers) {
+      final originalStart = widget.event.displayStartTime ?? end;
+      final originalEnd = widget.event.displayEndTime;
+      final originalSameDay =
+          originalStart.year == originalEnd.year &&
+          originalStart.month == originalEnd.month &&
+          originalStart.day == originalEnd.day;
+      final originalDateDiffers = originalStart.year != configuredStart.year ||
+          originalStart.month != configuredStart.month ||
+          originalStart.day != configuredStart.day ||
+          originalEnd.year != configuredEnd.year ||
+          originalEnd.month != configuredEnd.month ||
+          originalEnd.day != configuredEnd.day;
+      final String originalLine;
+      if (originalDateDiffers) {
+        originalLine =
+            '${DateFormat(widget.isJapanese ? 'yyyy年M月d日' : 'MMM d, yyyy').format(originalStart)} ${DateFormat('HH:mm').format(originalStart)} (${registeredTz.split('/').last}) – ${DateFormat(widget.isJapanese ? 'yyyy年M月d日' : 'MMM d, yyyy').format(originalEnd)} ${DateFormat('HH:mm').format(originalEnd)} (${widget.event.endTimezone.split('/').last})';
+      } else if (originalSameDay) {
+        originalLine =
+            '${DateFormat('HH:mm').format(originalStart)} (${registeredTz.split('/').last}) – ${DateFormat('HH:mm').format(originalEnd)} (${widget.event.endTimezone.split('/').last})';
+      } else {
+        originalLine =
+            '${DateFormat('HH:mm').format(originalStart)} (${registeredTz.split('/').last}) – ${DateFormat('HH:mm').format(originalEnd)} (${widget.event.endTimezone.split('/').last})';
+      }
+      lines.add(originalLine);
+    }
+    return lines;
   }
 
   @override
@@ -1393,9 +1440,12 @@ class _EventDetailPageState extends State<EventDetailPage> {
                                 timeLines[i],
                                 style: TextStyle(
                                   fontSize: 15,
-                                  color: i == 0
-                                      ? _palette.secondaryText
-                                      : _appleSecondaryLabel,
+                                  color: i == timeLines.length - 1 &&
+                                          timeLines.length > 2
+                                      ? _appleRed
+                                      : (i == 0
+                                            ? _palette.secondaryText
+                                            : _appleSecondaryLabel),
                                 ),
                               ),
                               if (i < timeLines.length - 1)
