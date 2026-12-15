@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.verify;
+import static org.mockito.ArgumentMatchers.eq;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.Map;
@@ -44,7 +45,19 @@ class AuthControllerTest {
         Map<?, ?> body = assertInstanceOf(Map.class, response.getBody());
         assertFalse(body.containsKey("resetToken"));
         assertFalse(body.containsKey("token"));
-        verify(authService).initiatePasswordReset(email);
+        verify(authService).initiatePasswordReset(email, "en");
+    }
+
+    @Test
+    void forgotPasswordPassesJapaneseAcceptLanguage() {
+        String email = "person@example.com";
+
+        ResponseEntity<?> response = authController.forgotPassword(
+                Map.of("email", email),
+                "ja-JP");
+
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        verify(authService).initiatePasswordReset(eq(email), eq("ja-JP"));
     }
 
     @Test
@@ -52,7 +65,7 @@ class AuthControllerTest {
         String email = "person@example.com";
         doThrow(new AuthService.PasswordResetDeliveryException("delivery failed"))
                 .when(authService)
-                .initiatePasswordReset(email);
+                .initiatePasswordReset(email, "en");
 
         ResponseEntity<?> response = authController.forgotPassword(Map.of("email", email));
 

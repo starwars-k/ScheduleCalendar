@@ -15,6 +15,10 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.ByteBuffer;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Flow;
+import java.io.ByteArrayOutputStream;
 import java.util.Optional;
 import java.util.Properties;
 
@@ -92,19 +96,19 @@ class AuthServicePasswordResetTest {
     @Test
     void sendsResetEmailThroughResendWhenConfigured() throws Exception {
         HttpClient resendHttpClient = mock(HttpClient.class);
-        HttpResponse<Void> response = mock(HttpResponse.class);
+        HttpResponse<String> response = mock(HttpResponse.class);
         when(response.statusCode()).thenReturn(202);
-        when(resendHttpClient.<Void>send(any(HttpRequest.class), any())).thenReturn(response);
+        when(resendHttpClient.<String>send(any(HttpRequest.class), any())).thenReturn(response);
         AuthService service = createService(
                 "smtp.example.com",
                 " resend-api-key ",
-                " calendar@example.com ",
+                " ",
                 resendHttpClient);
 
-        service.initiatePasswordReset(EMAIL);
+        service.initiatePasswordReset(EMAIL, "en-US");
 
         ArgumentCaptor<HttpRequest> requestCaptor = ArgumentCaptor.forClass(HttpRequest.class);
-        verify(resendHttpClient).<Void>send(requestCaptor.capture(), any());
+        verify(resendHttpClient).<String>send(requestCaptor.capture(), any());
         HttpRequest request = requestCaptor.getValue();
         assertEquals(URI.create("https://api.resend.com/emails"), request.uri());
         assertEquals("POST", request.method());
@@ -112,16 +116,49 @@ class AuthServicePasswordResetTest {
                 "Bearer resend-api-key",
                 request.headers().firstValue("Authorization").orElseThrow());
         assertTrue(request.bodyPublisher().orElseThrow().contentLength() > 0);
+        com.fasterxml.jackson.databind.JsonNode payload =
+                new ObjectMapper().readTree(readRequestBody(request));
+        assertEquals("Schedule Calendar <onboarding@resend.dev>", payload.get("from").asText());
+        assertEquals("Schedule Calendar - Password Reset Code", payload.get("subject").asText());
+        assertTrue(payload.get("text").asText().startsWith(
+                "Your password reset code (valid for 15 minutes):"));
+        assertTrue(payload.get("text").asText().endsWith(
+                "If you did not request this, you can safely ignore this email."));
         verify(mailSender, never()).send(any(MimeMessage.class));
+    }
+
+    @Test
+    void sendsJapaneseResetEmailThroughResend() throws Exception {
+        HttpClient resendHttpClient = mock(HttpClient.class);
+        HttpResponse<String> response = mock(HttpResponse.class);
+        when(response.statusCode()).thenReturn(202);
+        when(resendHttpClient.<String>send(any(HttpRequest.class), any())).thenReturn(response);
+        AuthService service = createService(
+                "smtp.example.com",
+                "resend-api-key",
+                "calendar@example.com",
+                resendHttpClient);
+
+        service.initiatePasswordReset(EMAIL, "ja-JP");
+
+        ArgumentCaptor<HttpRequest> requestCaptor = ArgumentCaptor.forClass(HttpRequest.class);
+        verify(resendHttpClient).<String>send(requestCaptor.capture(), any());
+        com.fasterxml.jackson.databind.JsonNode payload =
+                new ObjectMapper().readTree(readRequestBody(requestCaptor.getValue()));
+        assertEquals("Schedule Calendar - パスワード再設定コード", payload.get("subject").asText());
+        assertTrue(payload.get("text").asText().startsWith(
+                "パスワード再設定コード（有効期限：15分）:\n\n"));
+        assertTrue(payload.get("text").asText().endsWith(
+                "このメールに心当たりがない場合は破棄してください。"));
     }
 
     @Test
     void fallsBackToSmtpWhenResendRejectsEmail() throws Exception {
         configureSmtpSender();
         HttpClient resendHttpClient = mock(HttpClient.class);
-        HttpResponse<Void> response = mock(HttpResponse.class);
+        HttpResponse<String> response = mock(HttpResponse.class);
         when(response.statusCode()).thenReturn(503);
-        when(resendHttpClient.<Void>send(any(HttpRequest.class), any())).thenReturn(response);
+        when(resendHttpClient.<String>send(any(HttpRequest.class), any())).thenReturn(response);
         AuthService service = createService(
                 "smtp.example.com",
                 "resend-api-key",
@@ -137,7 +174,7 @@ class AuthServicePasswordResetTest {
     void fallsBackToSmtpWhenResendRequestFails() throws Exception {
         configureSmtpSender();
         HttpClient resendHttpClient = mock(HttpClient.class);
-        when(resendHttpClient.<Void>send(any(HttpRequest.class), any()))
+        when(resendHttpClient.<String>send(any(HttpRequest.class), any()))
                 .thenThrow(new IOException("Network unavailable"));
         AuthService service = createService(
                 "smtp.example.com",
@@ -154,9 +191,9 @@ class AuthServicePasswordResetTest {
     void preservesResendFailureWhenSmtpFallbackAlsoFails() throws Exception {
         configureSmtpSender();
         HttpClient resendHttpClient = mock(HttpClient.class);
-        HttpResponse<Void> response = mock(HttpResponse.class);
+        HttpResponse<String> response = mock(HttpResponse.class);
         when(response.statusCode()).thenReturn(503);
-        when(resendHttpClient.<Void>send(any(HttpRequest.class), any())).thenReturn(response);
+        when(resendHttpClient.<String>send(any(HttpRequest.class), any())).thenReturn(response);
         doThrow(new MailSendException("SMTP unavailable"))
                 .when(mailSender)
                 .send(any(MimeMessage.class));
@@ -207,5 +244,34 @@ class AuthServicePasswordResetTest {
                 resendApiKey,
                 mailFrom,
                 httpClient);
+    }
+
+    private byte[] readRequestBody(HttpRequest request) throws Exception {
+        CompletableFuture<byte[]> result = new CompletableFuture<>();
+        ByteArrayOutputStream output = new ByteArrayOutputStream();
+        request.bodyPublisher().orElseThrow().subscribe(new Flow.Subscriber<ByteBuffer>() {
+            @Override
+            public void onSubscribe(Flow.Subscription subscription) {
+                subscription.request(Long.MAX_VALUE);
+            }
+
+            @Override
+            public void onNext(ByteBuffer item) {
+                byte[] bytes = new byte[item.remaining()];
+                item.get(bytes);
+                output.writeBytes(bytes);
+            }
+
+            @Override
+            public void onError(Throwable throwable) {
+                result.completeExceptionally(throwable);
+            }
+
+            @Override
+            public void onComplete() {
+                result.complete(output.toByteArray());
+            }
+        });
+        return result.get();
     }
 }

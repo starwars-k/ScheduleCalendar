@@ -115,8 +115,15 @@ public class AuthController {
         return ResponseEntity.ok(buildAuthResponse(token, user));
     }
 
+    public ResponseEntity<?> forgotPassword(Map<String, Object> request) {
+        return forgotPassword(request, "en");
+    }
+
     @PostMapping("/forgot-password")
-    public ResponseEntity<?> forgotPassword(@RequestBody Map<String, Object> request) {
+    public ResponseEntity<?> forgotPassword(
+            @RequestBody Map<String, Object> request,
+            @RequestHeader(value = "Accept-Language", required = false) String acceptLanguage
+    ) {
         String email = request.get("email") != null ? request.get("email").toString().trim() : "";
         if (email.isEmpty()) {
             return ResponseEntity.badRequest().body(Map.of("error", "Please enter your email address"));
@@ -126,7 +133,7 @@ public class AuthController {
         }
 
         try {
-            authService.initiatePasswordReset(email);
+            authService.initiatePasswordReset(email, acceptLanguage);
         } catch (AuthService.PasswordResetDeliveryException e) {
             logger.error("Could not send password reset email", e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
