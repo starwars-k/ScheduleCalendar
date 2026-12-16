@@ -15,6 +15,7 @@ import 'package:calendar_frontend/app_icon_service.dart';
 import 'package:calendar_frontend/inline_calendar_date_picker.dart';
 import 'package:calendar_frontend/trial_mode_service.dart';
 import 'package:calendar_frontend/seasonal_events_service.dart';
+import 'package:calendar_frontend/timezone_picker.dart';
 import 'package:calendar_frontend/main.dart' as app;
 
 class _PullDownRefresh extends StatefulWidget {
@@ -160,7 +161,8 @@ class _SettingsPageState extends State<SettingsPage> {
   Map<String, String> get _timezoneLabels =>
       _isJa ? _japaneseTimezoneLabels : _englishTimezoneLabels;
 
-  String _timezoneLabel(String timezone) => _timezoneLabels[timezone] ?? timezone;
+  String _timezoneLabel(String timezone) =>
+      formatTimezoneCityCountry(timezone, isJapanese: _isJa);
 
   AppThemePalette get _palette => AppThemePalette.of(context);
   Color get appleRed => _palette.accent;
@@ -1965,11 +1967,10 @@ class _SettingsPageState extends State<SettingsPage> {
                       title: _singleLineText(_isJa ? 'タイムゾーン' : 'Timezone'),
                       trailing: _selectorValue(_timezoneLabel(_timezone)),
                       onTap: () async {
-                        final selected = await _selectString(
-                          _isJa ? 'タイムゾーン' : 'Timezone',
-                          _timezones,
-                          _timezone,
-                          _timezoneLabels,
+                        final selected = await showAppleTimezonePicker(
+                          context,
+                          currentTimezone: _timezone,
+                          isJapanese: _isJa,
                         );
                         if (selected != null) unawaited(_selectTimezone(selected));
                       },
