@@ -41,7 +41,6 @@ class _JobSettingPageState extends State<JobSettingPage> {
   final _taxRateController = TextEditingController();
   final _deductionController = TextEditingController();
   final _monthlyTargetController = TextEditingController();
-  final _dailyTargetController = TextEditingController();
   final _yearlyTargetController = TextEditingController();
   List<PayrollJob> _jobs = [];
   List<PayrollBonus> _bonuses = [];
@@ -71,7 +70,6 @@ class _JobSettingPageState extends State<JobSettingPage> {
     _taxRateController.dispose();
     _deductionController.dispose();
     _monthlyTargetController.dispose();
-    _dailyTargetController.dispose();
     _yearlyTargetController.dispose();
     super.dispose();
   }
@@ -91,8 +89,6 @@ class _JobSettingPageState extends State<JobSettingPage> {
         _deductionController.text = settings.fixedMonthlyDeduction
             .toStringAsFixed(_yen ? 0 : 2);
         _monthlyTargetController.text = settings.monthlyPayrollTarget
-            .toStringAsFixed(_yen ? 0 : 2);
-        _dailyTargetController.text = settings.dailyPayrollTarget
             .toStringAsFixed(_yen ? 0 : 2);
         _yearlyTargetController.text = settings.yearlyPayrollTarget
             .toStringAsFixed(_yen ? 0 : 2);
@@ -142,8 +138,6 @@ class _JobSettingPageState extends State<JobSettingPage> {
         _deductionController.text = settings.fixedMonthlyDeduction
             .toStringAsFixed(_yen ? 0 : 2);
         _monthlyTargetController.text = settings.monthlyPayrollTarget
-            .toStringAsFixed(_yen ? 0 : 2);
-        _dailyTargetController.text = settings.dailyPayrollTarget
             .toStringAsFixed(_yen ? 0 : 2);
         _yearlyTargetController.text = settings.yearlyPayrollTarget
             .toStringAsFixed(_yen ? 0 : 2);
@@ -668,7 +662,6 @@ class _JobSettingPageState extends State<JobSettingPage> {
           taxRatePercent: taxRate,
           fixedMonthlyDeduction: deduction,
           monthlyPayrollTarget: current.monthlyPayrollTarget,
-          dailyPayrollTarget: current.dailyPayrollTarget,
           yearlyPayrollTarget: current.yearlyPayrollTarget,
           payrollTargetPeriod: current.payrollTargetPeriod,
           setupComplete: current.setupComplete,
@@ -711,24 +704,20 @@ class _JobSettingPageState extends State<JobSettingPage> {
 
   Future<void> _saveTargetSettings() async {
     final monthly = double.tryParse(_monthlyTargetController.text.trim());
-    final daily = double.tryParse(_dailyTargetController.text.trim());
     final yearly = double.tryParse(_yearlyTargetController.text.trim());
     if ((monthly != null && (!monthly.isFinite || monthly < 0)) ||
-        (daily != null && (!daily.isFinite || daily < 0)) ||
         (yearly != null && (!yearly.isFinite || yearly < 0)) ||
-        (monthly == null && daily == null && yearly == null)) {
+        (monthly == null && yearly == null)) {
       _showMessage(_ja ? '目標額は0以上で入力してください。' : 'Enter non-negative target amounts.');
       return;
     }
-    final monthlyTarget = monthly ?? ((daily ?? (yearly ?? 0) / 12) * (daily != null ? 30 : 12));
-    final dailyTarget = daily ?? monthlyTarget / 30;
+    final monthlyTarget = monthly ?? (yearly! / 12);
     final yearlyTarget = yearly ?? monthlyTarget * 12;
     setState(() => _isSavingTarget = true);
     if (TrialModeService().isTrialMode) {
       final current = TrialModeService().appSettings;
       TrialModeService().updateSettings(current.copyWith(
         monthlyPayrollTarget: monthlyTarget,
-        dailyPayrollTarget: dailyTarget,
         yearlyPayrollTarget: yearlyTarget,
         payrollTargetPeriod: 'MONTHLY',
       ));
@@ -742,15 +731,15 @@ class _JobSettingPageState extends State<JobSettingPage> {
         headers: _headers,
         body: jsonEncode({
           'monthlyPayrollTarget': monthlyTarget,
-          'dailyPayrollTarget': dailyTarget,
           'yearlyPayrollTarget': yearlyTarget,
           'payrollTargetAmount': monthlyTarget,
           'payrollTargetPeriod': 'MONTHLY',
         }),
       );
       if (response.statusCode != 200) throw Exception('HTTP ${response.statusCode}: ${response.body}');
-      final settings = UserAppSettings.fromJson(jsonDecode(response.body) as Map<String, dynamic>)
-          .copyWith(dailyPayrollTarget: dailyTarget);
+      final settings = UserAppSettings.fromJson(
+        jsonDecode(response.body) as Map<String, dynamic>,
+      );
       await settings.saveToCache();
       _showMessage(_ja ? '目標を保存しました。' : 'Target saved.');
     } catch (e) {
@@ -1336,15 +1325,6 @@ class _JobSettingPageState extends State<JobSettingPage> {
                                           const TextInputType.numberWithOptions(
                                             decimal: true,
                                           ),
-                                    ),
-                                    const SizedBox(height: 10),
-                                    Text('Daily', style: TextStyle(color: _secondary, fontSize: 13)),
-                                    const SizedBox(height: 6),
-                                    _input(
-                                      _dailyTargetController,
-                                      _ja ? '日間給与目標額' : 'Daily Payroll Target',
-                                      prefix: _symbol,
-                                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
                                     ),
                                     const SizedBox(height: 10),
                                     _input(
