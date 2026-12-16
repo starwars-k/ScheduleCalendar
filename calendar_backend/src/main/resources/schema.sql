@@ -1,10 +1,13 @@
 CREATE TABLE IF NOT EXISTS triage_settings (
     id INTEGER PRIMARY KEY,
-    auto_update_enabled BOOLEAN NOT NULL DEFAULT TRUE
+    auto_update_enabled BOOLEAN NOT NULL DEFAULT FALSE
 );
 
 ALTER TABLE triage_settings
-    ADD COLUMN IF NOT EXISTS auto_update_enabled BOOLEAN NOT NULL DEFAULT TRUE;
+    ADD COLUMN IF NOT EXISTS auto_update_enabled BOOLEAN NOT NULL DEFAULT FALSE;
+
+ALTER TABLE triage_settings ALTER COLUMN auto_update_enabled SET DEFAULT FALSE;
+UPDATE triage_settings SET auto_update_enabled = FALSE WHERE auto_update_enabled = TRUE;
 
 INSERT INTO triage_settings (id) VALUES (1)
 ON CONFLICT (id) DO NOTHING;
@@ -18,20 +21,18 @@ CREATE TABLE IF NOT EXISTS user_inquiries (
     triage_reason TEXT NOT NULL,
     github_issue_number INTEGER,
     status VARCHAR(10) NOT NULL DEFAULT 'OPEN',
-    manual_status VARCHAR(20) NOT NULL DEFAULT 'AUTO_PENDING',
+    manual_status VARCHAR(20) NOT NULL DEFAULT 'UNUPDATED',
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 ALTER TABLE user_inquiries
-    ADD COLUMN IF NOT EXISTS manual_status VARCHAR(20) NOT NULL DEFAULT 'AUTO_PENDING';
+    ADD COLUMN IF NOT EXISTS manual_status VARCHAR(20) NOT NULL DEFAULT 'UNUPDATED';
+ALTER TABLE user_inquiries ALTER COLUMN manual_status SET DEFAULT 'UNUPDATED';
 UPDATE user_inquiries
-SET manual_status = CASE
-    WHEN triage_label = 'needs-owner-approval' THEN 'UNUPDATED'
-    ELSE 'AUTO_PENDING'
-END
+SET manual_status = 'UNUPDATED'
 WHERE manual_status IS NULL
    OR manual_status = ''
-   OR (manual_status = 'AUTO_PENDING' AND triage_label = 'needs-owner-approval');
+   OR manual_status IN ('AUTO_PENDING', 'AI_UPDATING');
 
 CREATE TABLE IF NOT EXISTS push_subscriptions (
     id BIGSERIAL PRIMARY KEY,

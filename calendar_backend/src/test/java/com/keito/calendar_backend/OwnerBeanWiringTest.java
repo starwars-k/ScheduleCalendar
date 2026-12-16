@@ -22,7 +22,6 @@ class OwnerBeanWiringTest {
             assertThat(context).hasNotFailed();
             assertThat(context).hasSingleBean(OwnerController.class);
             assertThat(context).hasSingleBean(OwnerInquiryService.class);
-            assertThat(context).hasSingleBean(GitHubWorkflowDispatcher.class);
             assertThat(context).hasSingleBean(OwnerAuthFilter.class);
             assertThat(context).hasSingleBean(TriageSettingsService.class);
             assertThat(context).hasSingleBean(OwnerUserStatsService.class);
@@ -34,7 +33,6 @@ class OwnerBeanWiringTest {
     @Import({
         OwnerController.class,
         OwnerInquiryService.class,
-        GitHubWorkflowDispatcher.class,
         OwnerAuthFilter.class,
         OwnerUserStatsService.class,
         TriageSettingsService.class,

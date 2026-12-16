@@ -69,7 +69,7 @@ class OwnerControllerTest {
         mockMvc.perform(get("/api/owner/triage-settings").header("Authorization", ownerAuth))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(1))
-                .andExpect(jsonPath("$.autoUpdateEnabled").value(true))
+                .andExpect(jsonPath("$.autoUpdateEnabled").value(false))
                 .andExpect(jsonPath("$.allow_ui_change").doesNotExist());
         mockMvc.perform(put("/api/owner/triage-settings")
                         .header("Authorization", ownerAuth)
@@ -81,7 +81,6 @@ class OwnerControllerTest {
                         .header("Authorization", ownerAuth)
                         .contentType(APPLICATION_JSON)
                         .content("{\"autoUpdateEnabled\":true}"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.autoUpdateEnabled").value(true));
+                .andExpect(status().isBadRequest());
     }
 }

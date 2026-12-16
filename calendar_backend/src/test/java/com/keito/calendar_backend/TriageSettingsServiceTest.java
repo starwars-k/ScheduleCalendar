@@ -3,7 +3,6 @@ package com.keito.calendar_backend;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -17,11 +16,11 @@ class TriageSettingsServiceTest {
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     @Test
-    void defaultSettingsUseIdOneAndEnableAutomaticUpdates() {
+    void defaultSettingsDisableAutomaticUpdates() {
         TriageSettings settings = new TriageSettings();
 
         assertEquals(1, settings.getId());
-        assertTrue(settings.isAutoUpdateEnabled());
+        assertFalse(settings.isAutoUpdateEnabled());
     }
 
     @Test
@@ -64,10 +63,16 @@ class TriageSettingsServiceTest {
 
     @Test
     void invalidPayloadsAndSwitchValuesAreRejected() throws Exception {
-        TriageSettingsService service = new TriageSettingsService(mock(TriageSettingsRepository.class));
+        TriageSettingsRepository repository = mock(TriageSettingsRepository.class);
+        when(repository.findById(1)).thenReturn(Optional.of(new TriageSettings()));
+        TriageSettingsService service = new TriageSettingsService(repository);
 
         assertThrows(IllegalArgumentException.class, () -> service.update(null));
         assertThrows(IllegalArgumentException.class, () -> service.update(
                 objectMapper.readTree("{\"autoUpdateEnabled\":\"false\"}")));
+        assertThrows(org.springframework.web.server.ResponseStatusException.class, () -> service.update(
+                objectMapper.readTree("{\"autoUpdateEnabled\":true}")));
+        assertThrows(org.springframework.web.server.ResponseStatusException.class, () -> service.update(
+                objectMapper.readTree("{\"auto_update_enabled\":true}")));
     }
 }

@@ -32,21 +32,18 @@ public class OwnerInquiryService {
     private final String githubToken;
     private final HttpClient httpClient;
     private final UserInquiryRepository inquiryRepository;
-    private final GitHubWorkflowDispatcher workflowDispatcher;
 
     @Autowired
     public OwnerInquiryService(
             ObjectMapper objectMapper,
             UserInquiryRepository inquiryRepository,
-            @Value("${GITHUB_TOKEN:}") String githubToken,
-            GitHubWorkflowDispatcher workflowDispatcher
+            @Value("${GITHUB_TOKEN:}") String githubToken
     ) {
         this(
                 objectMapper,
                 inquiryRepository,
                 githubToken,
-                HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build(),
-                workflowDispatcher);
+                HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build());
     }
 
     OwnerInquiryService(
@@ -55,38 +52,20 @@ public class OwnerInquiryService {
             String githubToken,
             HttpClient httpClient
     ) {
-        this(
-                objectMapper,
-                inquiryRepository,
-                githubToken,
-                httpClient,
-                new GitHubWorkflowDispatcher(objectMapper, githubToken, httpClient));
-    }
-
-    OwnerInquiryService(
-            ObjectMapper objectMapper,
-            UserInquiryRepository inquiryRepository,
-            String githubToken,
-            HttpClient httpClient,
-            GitHubWorkflowDispatcher workflowDispatcher
-    ) {
         this.objectMapper = objectMapper;
         this.inquiryRepository = inquiryRepository;
         this.githubToken = githubToken == null ? "" : githubToken.trim();
         this.httpClient = httpClient;
-        this.workflowDispatcher = workflowDispatcher;
     }
 
     public List<Map<String, Object>> listInquiries() {
         List<Map<String, Object>> inquiries = new ArrayList<>();
         Map<Integer, Map<String, Object>> byIssueNumber = new HashMap<>();
-        Map<Integer, UserInquiry> persistedByIssueNumber = new HashMap<>();
         for (UserInquiry record : inquiryRepository.findAllByOrderByCreatedAtDesc()) {
             Map<String, Object> inquiry = toInquiry(record);
             inquiries.add(inquiry);
             if (record.getGithubIssueNumber() != null) {
                 byIssueNumber.put(record.getGithubIssueNumber(), inquiry);
-                persistedByIssueNumber.put(record.getGithubIssueNumber(), record);
             }
         }
         for (int page = 1; ; page++) {
@@ -105,7 +84,6 @@ public class OwnerInquiryService {
                 } else {
                     mergeLiveIssue(record, issue);
                 }
-                synchronizeCopilotPipeline(issue, persistedByIssueNumber.get(issueNumber), record);
             }
             if (issues.size() < 100) {
                 inquiries.sort(Comparator.comparing(
@@ -119,35 +97,7 @@ public class OwnerInquiryService {
     }
 
     public Map<String, Object> approve(int issueNumber) {
-        if (issueNumber < 1) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Issue number must be positive");
-        }
-        JsonNode issue = requestJson(URI.create(ISSUES_ENDPOINT + "/" + issueNumber), "GET", null);
-        if (issue.has("pull_request") || !hasLabel(issue, "user-inquiry")) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "User inquiry was not found");
-        }
-        if (!hasLabel(issue, "copilot-auto-update")) {
-            requestJson(URI.create(ISSUES_ENDPOINT + "/" + issueNumber + "/labels"),
-                    "POST", objectMapper.createObjectNode().putArray("labels").add("copilot-auto-update"));
-        }
-        if (hasLabel(issue, "needs-owner-approval")) {
-            removeLabel(issueNumber, "needs-owner-approval");
-        }
-        if (hasLabel(issue, "Unupdated")) {
-            removeLabel(issueNumber, "Unupdated");
-        }
-        inquiryRepository.findByGithubIssueNumber(issueNumber).ifPresent(record -> {
-            record.setTriageLabel("copilot-auto-update");
-            record.setManualStatus("AUTO_PENDING");
-            inquiryRepository.saveAndFlush(record);
-        });
-        workflowDispatcher.dispatchAssignCopilot(issueNumber);
-        JsonNode updated = requestJson(URI.create(ISSUES_ENDPOINT + "/" + issueNumber), "GET", null);
-        Map<String, Object> result = new LinkedHashMap<>();
-        result.put("success", true);
-        result.put("issue", toInquiry(updated));
-        result.put("labels", labelNames(updated));
-        return result;
+        throw new ResponseStatusException(HttpStatus.GONE, "Automated inquiry approval is disabled");
     }
 
     public Map<String, Object> markUpdated(String idOrIssueNumber) {
@@ -258,87 +208,11 @@ public class OwnerInquiryService {
         }
     }
 
-    private void synchronizeCopilotPipeline(
-            JsonNode issue,
-            UserInquiry persisted,
-            Map<String, Object> response
-    ) {
-        if (!hasLabel(issue, "copilot-auto-update")) return;
-        int issueNumber = issue.path("number").asInt();
-        String pipelineStatus;
-        if (hasLabel(issue, "Updated")) {
-            pipelineStatus = "UPDATED";
-        } else if (hasMergedPrIntoMain(issueNumber)) {
-            pipelineStatus = "UPDATED";
-            if (hasLabel(issue, "Unupdated")) removeLabel(issueNumber, "Unupdated");
-            if (hasLabel(issue, "needs-owner-approval")) removeLabel(issueNumber, "needs-owner-approval");
-            if (!hasLabel(issue, "Updated")) {
-                requestJson(
-                        URI.create(ISSUES_ENDPOINT + "/" + issueNumber + "/labels"),
-                        "POST",
-                        objectMapper.createObjectNode().putArray("labels").add("Updated"));
-            }
-            response.put("labels", mergedLabels(issue));
-            response.put("label", "Updated");
-        } else if (hasCopilotAssignee(issue)) {
-            pipelineStatus = "AI_UPDATING";
-        } else {
-            pipelineStatus = "AUTO_PENDING";
-        }
-
-        if (persisted != null && !pipelineStatus.equals(persisted.getManualStatus())) {
-            persisted.setManualStatus(pipelineStatus);
-            inquiryRepository.saveAndFlush(persisted);
-        }
-        response.put("manual_status", pipelineStatus);
-        response.put("pipeline_status", pipelineStatus);
-    }
-
-    private boolean hasMergedPrIntoMain(int issueNumber) {
-        JsonNode timeline = requestJson(
-                URI.create(ISSUES_ENDPOINT + "/" + issueNumber + "/timeline"), "GET", null);
-        if (!timeline.isArray()) {
-            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "GitHub returned an invalid issue timeline");
-        }
-        for (JsonNode event : timeline) {
-            JsonNode sourceIssue = event.path("source").path("issue");
-            if (!sourceIssue.has("pull_request")) continue;
-            int pullRequestNumber = sourceIssue.path("number").asInt();
-            if (pullRequestNumber < 1) continue;
-            JsonNode pullRequest = requestJson(
-                    URI.create("https://api.github.com/repos/starwars-k/ScheduleCalendar/pulls/"
-                            + pullRequestNumber),
-                    "GET",
-                    null);
-            if (pullRequest.path("merged").asBoolean()
-                    && "main".equals(pullRequest.path("base").path("ref").asText())) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private static boolean hasCopilotAssignee(JsonNode issue) {
-        for (JsonNode assignee : issue.path("assignees")) {
-            String login = assignee.path("login").asText("").toLowerCase(java.util.Locale.ROOT);
-            if ("copilot-swe-agent[bot]".equals(login) || login.contains("copilot")) return true;
-        }
-        return false;
-    }
-
     private static String manualStatusFromLabels(List<String> labels) {
         if (labels.contains("Updated")) return "UPDATED";
         if (labels.contains("Unupdated") || labels.contains("needs-owner-approval")) return "UNUPDATED";
-        if (labels.contains("copilot-auto-update")) return "AUTO_PENDING";
+        if (labels.contains("copilot-auto-update")) return "UNUPDATED";
         return null;
-    }
-
-    private static List<String> mergedLabels(JsonNode issue) {
-        List<String> labels = labelNames(issue);
-        labels.remove("Unupdated");
-        labels.remove("needs-owner-approval");
-        if (!labels.contains("Updated")) labels.add("Updated");
-        return labels;
     }
 
     private void removeLabel(int issueNumber, String label) {

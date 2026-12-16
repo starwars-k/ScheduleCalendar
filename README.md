@@ -68,7 +68,7 @@ A full-stack schedule, task, and part-time income management application built w
 * **Bilingual Support:** Full English (`en`) and Japanese (`ja`) support across both the UI and backend-generated events.
 * **Birthday Events:** Saving a birthday creates yearly all-day events from the birth year through `currentYear + 9`. The Settings toggle (`showBirthdayAge`, on by default) controls whether localized event titles include each year's age.
 * **Profile & Account Security:** Edit account details, change passwords, request an email-delivered password reset code, log out with confirmation, or permanently delete the account. The Delete Account password dialog remains scrollable above the keyboard and uses a 16px input to prevent mobile browser auto-zoom. Password reset uses SMTP or the Resend HTTPS API; the reset code is not returned by the API.
-* **Settings Inquiry Form:** A standard bilingual Contact & Feedback form collects a category, subject, and details. The backend silently creates a GitHub issue and applies fixed triage rules: clear bugs, targeted performance improvements, and minor UI improvements can be assigned to Copilot; database schema, authentication/security, billing/payment, and ambiguous requests wait for owner approval. The owner can disable automatic updates with the single `autoUpdateEnabled` setting. Users receive only a generic confirmation and the API returns only the submission status.
+* **Settings Inquiry Form:** A bilingual Contact & Feedback form collects a category, subject, and details. The backend creates a GitHub issue for manual owner triage; inquiries never trigger automated code changes or merging. Issue content is visible to anyone who can access the repository, so users should not include sensitive information. Users receive only a generic confirmation.
 * **Credential Protection & Data Isolation:** Passwords use PBKDF2-HMAC-SHA256 hashing and API access uses signed Bearer tokens. The `User` entity never serializes its password hash, and auth/settings responses use explicit account-and-settings allowlists without event, todo, job, or payroll records. All event, todo, job, and bonus read/write endpoints strictly enforce authenticated-principal ownership.
 
 ### API Errors & Input Validation
@@ -139,12 +139,12 @@ ScheduleCalendar/
 │   │   ├── UserController.java     # Initial setup & user preferences endpoints
 │   │   ├── InquiryController.java  # Authenticated Settings inquiry endpoint
 │   │   ├── InquiryRequest.java     # Inquiry request payload
-│   │   ├── InquiryService.java     # GitHub issue creation & Copilot classification
+│   │   ├── InquiryService.java     # GitHub issue creation for manual triage
 │   │   └── WebConfig.java          # CORS configuration
 │   └── src/test/                  # Backend unit and integration tests
 ├── .github/
 │   ├── copilot-instructions.md     # Contribution and task workflow rules
-│   └── workflows/                  # GitHub Pages deployment and inquiry triage
+│   └── workflows/                  # GitHub Pages deployment
 ├── README.md
 └── UI_FLOW.md
 ```
@@ -184,7 +184,7 @@ ScheduleCalendar/
    AUTH_SECRET=<a-long-random-secret>
    GITHUB_TOKEN=<GitHub-token-with-issues-write-access>
    ```
-   `GITHUB_TOKEN` is required for the Settings inquiry form to create repository issues. The repository must have the `user-inquiry`, `copilot-auto-update`, and `needs-owner-approval` labels; the workflow grants Copilot assignment only to issues carrying `copilot-auto-update`.
+   `GITHUB_TOKEN` is required for the Settings inquiry form to create repository issues. The repository must have the `user-inquiry`, `needs-owner-approval`, and `Unupdated` labels. The legacy auto-update setting cannot be enabled.
 2. Configure email delivery if you want to use password reset:
    ```env
    MAIL_HOST=<smtp-host>
@@ -223,7 +223,9 @@ Build the backend package and local Flutter web bundle with:
 (cd calendar_frontend && flutter build web --release --dart-define=BACKEND_BASE_URL=http://localhost:8080)
 ```
 
-The GitHub Pages deployment workflow builds the web app with the `/ScheduleCalendar/` base path and deploys it from `main`. See [`.github/workflows/deploy_web.yml`](.github/workflows/deploy_web.yml) and [`.github/workflows/copilot-inquiry-trigger.yml`](.github/workflows/copilot-inquiry-trigger.yml).
+The GitHub Pages deployment workflow builds the web app with the `/ScheduleCalendar/` base path and deploys it from `main`. See [`.github/workflows/deploy_web.yml`](.github/workflows/deploy_web.yml).
+
+GitHub auto-merge is disabled. Branch protection requires review and prevents administrative bypasses; the repository owner is the code owner. GitHub does not allow authors to approve their own pull requests, so owner-authored pull requests cannot satisfy the owner-review requirement.
 
 ## Contribution Workflow
 

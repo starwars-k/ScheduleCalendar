@@ -81,12 +81,12 @@ class OwnerInquiryServiceTest {
                 .andExpect(jsonPath("$.inquiries[0].details").value("How does this setting work?"))
                 .andExpect(jsonPath("$.inquiries[0].status").value("CLOSED"))
                 .andExpect(jsonPath("$.inquiries[0].triage_label").value("copilot-auto-update"))
-                .andExpect(jsonPath("$.inquiries[0].pipeline_status").value("AUTO_PENDING"))
+                .andExpect(jsonPath("$.inquiries[0].pipeline_status").value("UNUPDATED"))
                 .andExpect(jsonPath("$.inquiries[0].labels[0]").value("user-inquiry"));
     }
 
     @Test
-    void approvalUpdatesMatchingPersistedInquiryTriageLabel() throws Exception {
+    void approvalCannotTriggerAutomation() throws Exception {
         ObjectMapper objectMapper = new ObjectMapper();
         UserInquiry persisted = new UserInquiry();
         persisted.setSubject("Calendar improvement");
@@ -100,32 +100,20 @@ class OwnerInquiryServiceTest {
         UserInquiryRepository repository = mock(UserInquiryRepository.class);
         when(repository.findByGithubIssueNumber(504)).thenReturn(java.util.Optional.of(persisted));
 
-        HttpResponse<String> initialIssue = response("""
-                {"number":504,"state":"open","labels":[{"name":"user-inquiry"},{"name":"needs-owner-approval"}]}
-                """);
-        HttpResponse<String> labelUpdate = response("[]");
-        HttpResponse<String> dispatch = response(204, "");
-        HttpResponse<String> updatedIssue = response("""
-                {"number":504,"state":"open","labels":[{"name":"user-inquiry"},{"name":"copilot-auto-update"}]}
-                """);
         HttpClient httpClient = mock(HttpClient.class);
-        when(httpClient.<String>send(any(), any()))
-                .thenReturn(initialIssue, labelUpdate, labelUpdate, dispatch, updatedIssue);
 
         OwnerInquiryService service =
                 new OwnerInquiryService(objectMapper, repository, "github-token", httpClient);
 
-        Map<String, Object> result = service.approve(504);
-
-        org.junit.jupiter.api.Assertions.assertEquals(true, result.get("success"));
-        org.junit.jupiter.api.Assertions.assertEquals("copilot-auto-update", persisted.getTriageLabel());
-        org.junit.jupiter.api.Assertions.assertEquals("AUTO_PENDING", persisted.getManualStatus());
-        org.mockito.Mockito.verify(repository).saveAndFlush(persisted);
+        var exception = org.junit.jupiter.api.Assertions.assertThrows(
+                org.springframework.web.server.ResponseStatusException.class, () -> service.approve(504));
+        org.junit.jupiter.api.Assertions.assertEquals(org.springframework.http.HttpStatus.GONE, exception.getStatusCode());
+        org.mockito.Mockito.verifyNoInteractions(httpClient);
     }
 
     @Test
     @SuppressWarnings("unchecked")
-    void liveCopilotAssigneeSetsAiUpdatingPipelineStatus() throws Exception {
+    void legacyCopilotAssigneeDoesNotTriggerAutomation() throws Exception {
         UserInquiry persisted = persistedInquiry(505, "copilot-auto-update");
         UserInquiryRepository repository = mock(UserInquiryRepository.class);
         when(repository.findAllByOrderByCreatedAtDesc()).thenReturn(List.of(persisted));
@@ -134,22 +122,22 @@ class OwnerInquiryServiceTest {
                 [{"number":505,"state":"open","labels":[{"name":"user-inquiry"},{"name":"copilot-auto-update"}],
                   "assignees":[{"login":"copilot-swe-agent[bot]"}]}]
                 """);
-        HttpResponse<String> timeline = response("[]");
-        when(httpClient.<String>send(any(), any())).thenReturn(issues, timeline);
+        when(httpClient.<String>send(any(), any())).thenReturn(issues);
 
         OwnerInquiryService service = new OwnerInquiryService(
                 new ObjectMapper(), repository, "github-token", httpClient);
 
         Map<String, Object> inquiry = service.listInquiries().get(0);
 
-        org.junit.jupiter.api.Assertions.assertEquals("AI_UPDATING", inquiry.get("pipeline_status"));
-        org.junit.jupiter.api.Assertions.assertEquals("AI_UPDATING", persisted.getManualStatus());
-        org.mockito.Mockito.verify(repository).saveAndFlush(persisted);
+        org.junit.jupiter.api.Assertions.assertEquals("UNUPDATED", inquiry.get("pipeline_status"));
+        org.junit.jupiter.api.Assertions.assertEquals("UNUPDATED", persisted.getManualStatus());
+        org.mockito.Mockito.verify(repository, org.mockito.Mockito.never()).saveAndFlush(any());
+        org.mockito.Mockito.verify(httpClient).send(any(), any());
     }
 
     @Test
     @SuppressWarnings("unchecked")
-    void mergedPullRequestIntoMainSetsUpdatedAndAddsUpdatedLabel() throws Exception {
+    void linkedPullRequestDoesNotAutomaticallyMarkInquiryUpdated() throws Exception {
         UserInquiryRepository repository = mock(UserInquiryRepository.class);
         when(repository.findAllByOrderByCreatedAtDesc()).thenReturn(List.of());
         HttpClient httpClient = mock(HttpClient.class);
@@ -157,23 +145,16 @@ class OwnerInquiryServiceTest {
                 [{"number":506,"state":"closed","labels":[{"name":"user-inquiry"},{"name":"copilot-auto-update"}],
                   "assignees":[]}]
                 """);
-        HttpResponse<String> timeline = response("""
-                [{"event":"cross-referenced","source":{"issue":{"number":700,"pull_request":{"url":"https://api.github.com/repos/starwars-k/ScheduleCalendar/pulls/700"}}}}]
-                """);
-        HttpResponse<String> pullRequest = response("""
-                {"number":700,"merged":true,"base":{"ref":"main"}}
-                """);
-        HttpResponse<String> addUpdatedLabel = response("[]");
-        when(httpClient.<String>send(any(), any()))
-                .thenReturn(issues, timeline, pullRequest, addUpdatedLabel);
+        when(httpClient.<String>send(any(), any())).thenReturn(issues);
 
         OwnerInquiryService service = new OwnerInquiryService(
                 new ObjectMapper(), repository, "github-token", httpClient);
 
         Map<String, Object> inquiry = service.listInquiries().get(0);
 
-        org.junit.jupiter.api.Assertions.assertEquals("UPDATED", inquiry.get("pipeline_status"));
-        org.junit.jupiter.api.Assertions.assertTrue(((List<String>) inquiry.get("labels")).contains("Updated"));
+        org.junit.jupiter.api.Assertions.assertEquals("UNUPDATED", inquiry.get("pipeline_status"));
+        org.junit.jupiter.api.Assertions.assertFalse(((List<String>) inquiry.get("labels")).contains("Updated"));
+        org.mockito.Mockito.verify(httpClient).send(any(), any());
     }
 
     @Test
