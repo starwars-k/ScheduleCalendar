@@ -38,8 +38,8 @@ public class UserInquiry {
     private String status = "OPEN";
 
     @Column(name = "manual_status", nullable = false, length = 20,
-            columnDefinition = "varchar(20) default 'AUTO_PENDING'")
-    private String manualStatus = "AUTO_PENDING";
+            columnDefinition = "varchar(20) default 'UNUPDATED'")
+    private String manualStatus = "UNUPDATED";
 
     @Column(name = "created_at", nullable = false, updatable = false,
             columnDefinition = "timestamp default CURRENT_TIMESTAMP")

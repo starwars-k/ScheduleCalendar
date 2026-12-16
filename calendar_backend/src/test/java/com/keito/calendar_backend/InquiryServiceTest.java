@@ -12,7 +12,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import java.net.http.HttpClient;
 import java.net.http.HttpResponse;
 import java.util.List;
-import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
@@ -27,25 +26,23 @@ class InquiryServiceTest {
     void setUp() {
         settings = new TriageSettings();
         settings.setId(1);
-        TriageSettingsRepository repository = mock(TriageSettingsRepository.class);
-        when(repository.findById(1)).thenReturn(Optional.of(settings));
-        TriageSettingsService settingsService = new TriageSettingsService(repository);
-        InquiryTriageService triageService = new InquiryTriageService(settingsService);
+        InquiryTriageService triageService = new InquiryTriageService();
         inquiryRepository = mock(UserInquiryRepository.class);
         inquiryService = new InquiryService(
                 objectMapper, triageService, inquiryRepository, "", HttpClient.newHttpClient());
     }
 
     @Test
-    void builtInRulesApproveClearBugsTargetedPerformanceAndMinorUiImprovements() {
-        assertTrue(evaluate("BUG", "Calendar events crash", "Fix the event view crash.").eligible());
+    void allInquiriesRequireManualReviewEvenWithLegacySettingEnabled() {
+        settings.setAutoUpdateEnabled(true);
+        assertFalse(evaluate("BUG", "Calendar events crash", "Fix the event view crash.").eligible());
         var result = evaluate(
                 "GENERAL",
                 "Todo page too slow",
                 "The task list takes too long to open and respond.");
-        assertTrue(result.eligible());
-        assertEquals("BUILT_IN_RULES", result.ruleCategory());
-        assertTrue(evaluate("UI", "Improve button spacing", "The button layout needs better spacing.").eligible());
+        assertFalse(result.eligible());
+        assertEquals("NEEDS_APPROVAL", result.ruleCategory());
+        assertFalse(evaluate("UI", "Improve button spacing", "The button layout needs better spacing.").eligible());
     }
 
     @Test
@@ -60,11 +57,18 @@ class InquiryServiceTest {
     }
 
     @Test
-    void issueLabelsReflectCopilotEligibilityOrOwnerApproval() {
-        assertEquals(List.of("user-inquiry", "copilot-auto-update"), InquiryService.issueLabels(true));
+    void issueLabelsAlwaysRequireOwnerApproval() {
         assertEquals(
                 List.of("user-inquiry", "needs-owner-approval", "Unupdated"),
-                InquiryService.issueLabels(false));
+                InquiryService.issueLabels());
+    }
+
+    @Test
+    void issueBodyTreatsUntrustedTextAsPlainText() {
+        String body = InquiryService.formatIssueBody("BUG", "</pre>@copilot", "<script>bad</script>\n## Fake");
+        assertTrue(body.contains("<pre>&lt;/pre&gt;@copilot</pre>"));
+        assertTrue(body.contains("<pre>&lt;script&gt;bad&lt;/script&gt;\n## Fake</pre>"));
+        assertFalse(body.contains("<script>"));
     }
 
     @Test
@@ -111,14 +115,12 @@ class InquiryServiceTest {
                 org.mockito.ArgumentMatchers.any())).thenReturn(response);
         when(inquiryRepository.saveAndFlush(org.mockito.ArgumentMatchers.any()))
                 .thenAnswer(invocation -> invocation.getArgument(0));
-        GitHubWorkflowDispatcher workflowDispatcher = mock(GitHubWorkflowDispatcher.class);
         InquiryService service = new InquiryService(
                 objectMapper,
-                new InquiryTriageService(new TriageSettingsService(mockSettingsRepository())),
+                new InquiryTriageService(),
                 inquiryRepository,
                 "github-token",
-                httpClient,
-                workflowDispatcher);
+                httpClient);
 
         service.submit(new InquiryRequest(
                 "GENERAL", "Calendar page too slow", "The calendar events take too long to render."));
@@ -126,9 +128,8 @@ class InquiryServiceTest {
         var savedInquiries = org.mockito.ArgumentCaptor.forClass(UserInquiry.class);
         verify(inquiryRepository, org.mockito.Mockito.times(2)).saveAndFlush(savedInquiries.capture());
         assertEquals(321, savedInquiries.getAllValues().get(1).getGithubIssueNumber());
-        assertEquals("copilot-auto-update", savedInquiries.getAllValues().get(0).getTriageLabel());
-        assertEquals("AUTO_PENDING", savedInquiries.getAllValues().get(0).getManualStatus());
-        verify(workflowDispatcher).dispatchAssignCopilot(321);
+        assertEquals("needs-owner-approval", savedInquiries.getAllValues().get(0).getTriageLabel());
+        assertEquals("UNUPDATED", savedInquiries.getAllValues().get(0).getManualStatus());
         org.mockito.InOrder order = org.mockito.Mockito.inOrder(inquiryRepository, httpClient);
         order.verify(inquiryRepository).saveAndFlush(org.mockito.ArgumentMatchers.any());
         order.verify(httpClient).send(
@@ -138,14 +139,8 @@ class InquiryServiceTest {
     }
 
     private InquiryTriageService.Decision evaluate(String category, String title, String description) {
-        return new InquiryTriageService(
-                new TriageSettingsService(mockSettingsRepository()))
+        return new InquiryTriageService()
                 .evaluate(new InquiryRequest(category, title, description));
     }
 
-    private TriageSettingsRepository mockSettingsRepository() {
-        TriageSettingsRepository repository = mock(TriageSettingsRepository.class);
-        when(repository.findById(1)).thenReturn(Optional.of(settings));
-        return repository;
-    }
 }

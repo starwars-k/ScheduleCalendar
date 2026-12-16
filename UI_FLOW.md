@@ -59,10 +59,10 @@ The authenticated app opens on the Calendar tab. The bottom navigation bar displ
 4. Choose `Classic`, `White`, `Black`, `Slate`, `Sand`, or `Green` in **App Icon Setting**. iOS and Android switch to the matching installed icon; web/PWA icons stay static and show an unsupported-platform notice. Physical-device verification of all six styles remains outstanding.
 5. Account actions include changing the password, requesting an email-delivered password reset code, logging out with confirmation, and permanently deleting the account. The Delete Account password dialog is scrollable and stays centered above keyboard insets; its `>= 16px` input prevents mobile browser auto-zoom. The web viewport uses device width and initial scale without disabling user zoom. Auth and settings JSON responses contain only account/profile/preferences fields; event, To-Do, Job, and payroll records are returned only by their own APIs.
 6. Contact the app team through the bilingual **Contact & Feedback / お問い合わせ・ご要望** form. Choose UI / Design Improvement, Bug Report, Feature Request, or General Inquiry, then provide a subject and details.
-7. Submission shows a standard confirmation. GitHub issue creation and content-based Copilot/owner triage happen silently on the authenticated backend; the form and API response do not expose issue identifiers or internal triage details.
+7. Submission shows a standard confirmation. The authenticated backend creates a GitHub issue for manual owner triage; inquiry content is visible to anyone with repository access. The response does not expose issue identifiers.
 
 ## Inquiry Triage (Internal)
 
-1. The Owner Settings API exposes only `autoUpdateEnabled` (default `true`). When it is `false`, every new inquiry receives `user-inquiry`, `needs-owner-approval`, and `Unupdated`.
-2. With automatic updates enabled, fixed backend rules route clear bugs, targeted performance improvements (including “Todo page too slow”), and minor UI improvements to `copilot-auto-update`. Database schema, authentication/security, billing/payment, and ambiguous requests require owner approval.
-3. Eligible issues receive `user-inquiry` and `copilot-auto-update`; the backend dispatches `assign-copilot-on-label.yml` with `workflow_dispatch`. Other submissions receive `user-inquiry`, `needs-owner-approval`, and `Unupdated` and remain open for owner review.
+1. Every inquiry receives `user-inquiry`, `needs-owner-approval`, and `Unupdated` and awaits manual owner review.
+2. The legacy `autoUpdateEnabled` setting is always false and cannot be enabled. The former automated approval endpoint is disabled.
+3. Code changes require manual owner review and manual merge. GitHub repository administrators must enforce this through repository settings and branch protection.

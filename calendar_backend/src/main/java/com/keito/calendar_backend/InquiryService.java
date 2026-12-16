@@ -16,6 +16,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.web.util.HtmlUtils;
 
 @Service
 public class InquiryService {
@@ -28,23 +29,20 @@ public class InquiryService {
     private final String githubToken;
     private final InquiryTriageService triageService;
     private final UserInquiryRepository inquiryRepository;
-    private final GitHubWorkflowDispatcher workflowDispatcher;
 
     @Autowired
     public InquiryService(
             ObjectMapper objectMapper,
             InquiryTriageService triageService,
             UserInquiryRepository inquiryRepository,
-            @Value("${GITHUB_TOKEN:}") String githubToken,
-            GitHubWorkflowDispatcher workflowDispatcher
+            @Value("${GITHUB_TOKEN:}") String githubToken
     ) {
         this(
                 objectMapper,
                 triageService,
                 inquiryRepository,
                 githubToken,
-                HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build(),
-                workflowDispatcher);
+                HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build());
     }
 
     InquiryService(
@@ -54,29 +52,11 @@ public class InquiryService {
             String githubToken,
             HttpClient httpClient
     ) {
-        this(
-                objectMapper,
-                triageService,
-                inquiryRepository,
-                githubToken,
-                httpClient,
-                new GitHubWorkflowDispatcher(objectMapper, githubToken, httpClient));
-    }
-
-    InquiryService(
-            ObjectMapper objectMapper,
-            InquiryTriageService triageService,
-            UserInquiryRepository inquiryRepository,
-            String githubToken,
-            HttpClient httpClient,
-            GitHubWorkflowDispatcher workflowDispatcher
-    ) {
         this.objectMapper = objectMapper;
         this.triageService = triageService;
         this.inquiryRepository = inquiryRepository;
         this.githubToken = githubToken;
         this.httpClient = httpClient;
-        this.workflowDispatcher = workflowDispatcher;
     }
 
     public void submit(InquiryRequest request) {
@@ -110,19 +90,19 @@ public class InquiryService {
         inquiry.setSubject(title);
         inquiry.setDetails(description);
         inquiry.setCategory(category);
-        inquiry.setTriageLabel(eligibility.eligible() ? "copilot-auto-update" : "needs-owner-approval");
+        inquiry.setTriageLabel("needs-owner-approval");
         inquiry.setTriageReason(eligibility.reason());
         inquiry.setStatus("OPEN");
-        inquiry.setManualStatus(eligibility.eligible() ? "AUTO_PENDING" : "UNUPDATED");
+        inquiry.setManualStatus("UNUPDATED");
         inquiryRepository.saveAndFlush(inquiry);
 
         if (githubToken == null || githubToken.isBlank()) {
             throw new InquiryServiceException(HttpStatus.SERVICE_UNAVAILABLE, "GitHub issue submission is not configured");
         }
 
-        List<String> labels = issueLabels(eligibility.eligible());
-        String issueTitle = "[User Inquiry][" + category + "] " + title;
-        String issueBody = formatIssueBody(category, title, description, eligibility);
+        List<String> labels = issueLabels();
+        String issueTitle = "[User Inquiry][" + category + "] " + title.replaceAll("[\\r\\n\\t]+", " ");
+        String issueBody = formatIssueBody(category, title, description);
 
         try {
             String payload = objectMapper.writeValueAsString(Map.of(
@@ -158,9 +138,6 @@ public class InquiryService {
             }
             inquiry.setGithubIssueNumber(issueNumber);
             inquiryRepository.saveAndFlush(inquiry);
-            if (eligibility.eligible()) {
-                workflowDispatcher.dispatchAssignCopilot(issueNumber);
-            }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new InquiryServiceException(HttpStatus.BAD_GATEWAY, "GitHub issue submission was interrupted", e);
@@ -174,44 +151,32 @@ public class InquiryService {
         return new AutoUpdateEligibility(decision.eligible(), decision.ruleCategory(), decision.reason());
     }
 
-    static List<String> issueLabels(boolean eligible) {
-        return eligible
-                ? List.of("user-inquiry", "copilot-auto-update")
-                : List.of("user-inquiry", "needs-owner-approval", "Unupdated");
+    static List<String> issueLabels() {
+        return List.of("user-inquiry", "needs-owner-approval", "Unupdated");
     }
 
-    private String formatIssueBody(
+    static String formatIssueBody(
             String category,
             String title,
-            String description,
-            AutoUpdateEligibility eligibility
+            String description
     ) {
         return """
                 ## User inquiry
 
                 **Category:** %s
-                **Triage:** %s
-                **Rule category:** %s
-                **Reason:** %s
+                **Triage:** Needs manual owner review
 
                 ## Subject
 
-                %s
+                <pre>%s</pre>
 
                 ## Details
 
-                %s
-
-                ## Repository guidance
-
-                Review `.github/copilot-instructions.md` before proposing or implementing any change. Follow the repository's Issue-First and one-branch/one-PR workflow.
+                <pre>%s</pre>
                 """.formatted(
                 category,
-                eligibility.eligible() ? "Eligible for Copilot auto-update" : "Needs owner approval",
-                eligibility.ruleCategory(),
-                eligibility.reason(),
-                title,
-                description);
+                HtmlUtils.htmlEscape(title),
+                HtmlUtils.htmlEscape(description));
     }
 
     public record AutoUpdateEligibility(boolean eligible, String ruleCategory, String reason) {}

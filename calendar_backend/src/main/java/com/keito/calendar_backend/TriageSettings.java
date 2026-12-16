@@ -11,8 +11,8 @@ public class TriageSettings {
     @Id
     private Integer id = 1;
 
-    @Column(name = "auto_update_enabled", nullable = false, columnDefinition = "boolean default true")
-    private boolean autoUpdateEnabled = true;
+    @Column(name = "auto_update_enabled", nullable = false, columnDefinition = "boolean default false")
+    private boolean autoUpdateEnabled = false;
 
     public TriageSettings() {}
 

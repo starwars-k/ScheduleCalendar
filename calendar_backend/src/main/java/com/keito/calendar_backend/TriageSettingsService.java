@@ -4,6 +4,8 @@ import com.fasterxml.jackson.databind.JsonNode;
 import java.util.Map;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class TriageSettingsService {
@@ -35,14 +37,17 @@ public class TriageSettingsService {
             if (!autoUpdateEnabled.isBoolean()) {
                 throw new IllegalArgumentException("autoUpdateEnabled must be a boolean");
             }
-            settings.setAutoUpdateEnabled(autoUpdateEnabled.asBoolean());
+            if (autoUpdateEnabled.asBoolean()) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Automatic updates are permanently disabled");
+            }
         }
+        settings.setAutoUpdateEnabled(false);
         return response(repository.save(settings));
     }
 
     public Map<String, Object> response(TriageSettings settings) {
         return Map.of(
                 "id", settings.getId(),
-                "autoUpdateEnabled", settings.isAutoUpdateEnabled());
+                "autoUpdateEnabled", false);
     }
 }
