@@ -177,7 +177,6 @@ class PayrollPageState extends State<PayrollPage> {
   double _fixedMonthlyDeduction = 0;
   double _payrollTargetAmount = 1000;
   double _monthlyPayrollTarget = 1000;
-  double _dailyPayrollTarget = 34;
   double _yearlyPayrollTarget = 12000;
   List<PayrollJob> _jobs = [];
   bool _isLoadingJobs = true;
@@ -197,6 +196,23 @@ class PayrollPageState extends State<PayrollPage> {
     final period = raw?.trim().toLowerCase();
     if (period == 'yearly') return 'yearly';
     return 'monthly';
+  }
+
+  Widget _buildHelpTooltip(String message) {
+    return Tooltip(
+      message: message,
+      triggerMode: TooltipTriggerMode.tap,
+      preferBelow: false,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      child: Padding(
+        padding: const EdgeInsets.only(left: 4),
+        child: Icon(
+          CupertinoIcons.question_circle,
+          size: 15,
+          color: _appleSecondaryLabel,
+        ),
+      ),
+    );
   }
 
   Future<void> _openJobSettings() async {
@@ -228,7 +244,6 @@ class PayrollPageState extends State<PayrollPage> {
         _taxRatePercent = settings.taxRatePercent;
         _fixedMonthlyDeduction = settings.fixedMonthlyDeduction;
         _monthlyPayrollTarget = settings.monthlyPayrollTarget;
-        _dailyPayrollTarget = settings.dailyPayrollTarget;
         _yearlyPayrollTarget = settings.yearlyPayrollTarget;
         _payrollTargetAmount = settings.monthlyPayrollTarget;
         _periodType = _normalizePeriodType(settings.payrollTargetPeriod);
@@ -257,7 +272,6 @@ class PayrollPageState extends State<PayrollPage> {
         _taxRatePercent = settings.taxRatePercent;
         _fixedMonthlyDeduction = settings.fixedMonthlyDeduction;
         _monthlyPayrollTarget = settings.monthlyPayrollTarget;
-        _dailyPayrollTarget = settings.dailyPayrollTarget;
         _yearlyPayrollTarget = settings.yearlyPayrollTarget;
         _payrollTargetAmount = settings.monthlyPayrollTarget;
         _periodType = _normalizePeriodType(settings.payrollTargetPeriod);
@@ -284,7 +298,6 @@ class PayrollPageState extends State<PayrollPage> {
     super.initState();
     _payrollTargetAmount = _isYen ? 50000 : 1000;
     _monthlyPayrollTarget = _payrollTargetAmount;
-    _dailyPayrollTarget = _payrollTargetAmount / 30;
     _yearlyPayrollTarget = _payrollTargetAmount * 12;
     _loadManualEarnedOverrides();
     _loadJobs();
@@ -430,7 +443,6 @@ class PayrollPageState extends State<PayrollPage> {
   Future<void> _changeMonth(int offset) async {
     final nextMonth = switch (_periodType) {
       'yearly' => _dateInMonth(_month.year + offset, _month.month, _month.day),
-      'daily' => DateTime(_month.year, _month.month, _month.day + offset),
       _ => _dateInMonth(_month.year, _month.month + offset, _month.day),
     };
     final yearChanged = nextMonth.year != _month.year;
@@ -452,10 +464,6 @@ class PayrollPageState extends State<PayrollPage> {
 
   String get _periodTitle => switch (_periodType) {
     'yearly' => _isJapanese ? '${_month.year}年' : '${_month.year}',
-    'daily' =>
-      _isJapanese
-          ? DateFormat('yyyy年M月d日', 'ja').format(_month)
-          : DateFormat('MMM d, yyyy').format(_month),
     _ =>
       _isJapanese
           ? DateFormat('yyyy年M月', 'ja').format(_month)
@@ -482,22 +490,8 @@ class PayrollPageState extends State<PayrollPage> {
     }).toList();
   }
 
-  List<DailyEvent> _shiftsForDay({int? jobId}) {
-    return widget.events.where((event) {
-        if (calculateWorkShiftHours(event) <= 0) return false;
-        final start = event.displayStartTime;
-        return start != null &&
-            start.year == _month.year &&
-            start.month == _month.month &&
-            start.day == _month.day &&
-            event.jobId == jobId;
-      }).toList()
-      ..sort((a, b) => a.displayStartTime!.compareTo(b.displayStartTime!));
-  }
-
   List<DailyEvent> _shiftsForPeriod({int? jobId}) => switch (_periodType) {
     'yearly' => _shiftsForYear(jobId: jobId),
-    'daily' => _shiftsForDay(jobId: jobId),
     _ => _shiftsForMonth(jobId: jobId),
   };
 
@@ -508,10 +502,6 @@ class PayrollPageState extends State<PayrollPage> {
       if (start == null) return false;
       return switch (_periodType) {
         'yearly' => start.year == _month.year,
-        'daily' =>
-          start.year == _month.year &&
-              start.month == _month.month &&
-              start.day == _month.day,
         _ => start.year == _month.year && start.month == _month.month,
       };
     }).toList();
@@ -577,13 +567,6 @@ class PayrollPageState extends State<PayrollPage> {
         'DAILY' => job.salaryAmount * _workedDays(rateBasedShifts),
         _ => job.salaryAmount * _hours(rateBasedShifts),
       },
-      'daily' => switch (job.salaryType) {
-        'YEARLY' => job.salaryAmount / (_isLeapYear(_month.year) ? 366 : 365),
-        'MONTHLY' =>
-          job.salaryAmount / DateTime(_month.year, _month.month + 1, 0).day,
-        'DAILY' => job.salaryAmount * _workedDays(rateBasedShifts),
-        _ => job.salaryAmount * _hours(rateBasedShifts),
-      },
       _ => _jobMonthlyPay(job) - _shiftSalaryOverrides(shifts),
     };
     return rateBasedPay + _shiftSalaryOverrides(shifts);
@@ -597,8 +580,6 @@ class PayrollPageState extends State<PayrollPage> {
       'PER_SHIFT' => job.transportAmount * shifts.length,
       'MONTHLY' => switch (_periodType) {
         'yearly' => job.transportAmount * 12,
-        'daily' =>
-          job.transportAmount / DateTime(_month.year, _month.month + 1, 0).day,
         _ => job.transportAmount,
       },
       _ => 0,
@@ -639,10 +620,6 @@ class PayrollPageState extends State<PayrollPage> {
   List<PayrollBonus> get _bonusesForPeriod => _bonuses.where((bonus) {
     return switch (_periodType) {
       'yearly' => bonus.bonusDate.year == _month.year,
-      'daily' =>
-        bonus.bonusDate.year == _month.year &&
-            bonus.bonusDate.month == _month.month &&
-            bonus.bonusDate.day == _month.day,
       _ =>
         bonus.bonusDate.year == _month.year &&
             bonus.bonusDate.month == _month.month,
@@ -684,8 +661,6 @@ class PayrollPageState extends State<PayrollPage> {
 
   double get _fixedDeductionForPeriod => switch (_periodType) {
     'yearly' => _fixedMonthlyDeduction * 12,
-    'daily' =>
-      _fixedMonthlyDeduction / DateTime(_month.year, _month.month + 1, 0).day,
     _ => _fixedMonthlyDeduction,
   };
 
@@ -763,15 +738,11 @@ class PayrollPageState extends State<PayrollPage> {
 
   double get _targetForPeriod => switch (_periodType) {
     'yearly' => _yearlyPayrollTarget,
-    'daily' => _dailyPayrollTarget,
     _ => _monthlyPayrollTarget,
   };
 
   double get _earnedFractionForPeriod {
     final now = DateTime.now();
-    final periodDate = DateTime(_month.year, _month.month, _month.day);
-    final today = DateTime(now.year, now.month, now.day);
-    if (_periodType == 'daily') return periodDate.isAfter(today) ? 0 : 1;
     if (_periodType == 'monthly') {
       if (_month.year < now.year ||
           (_month.year == now.year && _month.month < now.month)) {
@@ -851,10 +822,6 @@ class PayrollPageState extends State<PayrollPage> {
           return !date.isAfter(DateTime.now()) &&
               switch (_periodType) {
                 'yearly' => bonus.bonusDate.year == _month.year,
-                'daily' =>
-                  bonus.bonusDate.year == _month.year &&
-                      bonus.bonusDate.month == _month.month &&
-                      bonus.bonusDate.day == _month.day,
                 _ =>
                   bonus.bonusDate.year == _month.year &&
                       bonus.bonusDate.month == _month.month,
@@ -1709,9 +1676,6 @@ class PayrollPageState extends State<PayrollPage> {
     String hoursLabel(double hours) =>
         '${hours.toStringAsFixed(1)}${_isJapanese ? '時間' : 'h'}';
 
-    final unpaidShifts = _shiftsForPeriod()
-        .where((event) => !event.isPaidJob)
-        .toList();
     final rows = <Widget>[
       tableRow(
         _isJapanese ? '勤務先' : 'Job',
@@ -1756,14 +1720,24 @@ class PayrollPageState extends State<PayrollPage> {
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(4, 18, 4, 8),
-          child: Text(
-            _isJapanese ? '勤務先別給与' : 'PAY BY JOB',
-            style: TextStyle(
-              color: _appleSecondaryLabel,
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              letterSpacing: .5,
-            ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                _isJapanese ? '勤務先別給与' : 'PAY BY JOB',
+                style: TextStyle(
+                  color: _appleSecondaryLabel,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: .5,
+                ),
+              ),
+              _buildHelpTooltip(
+                _isJapanese
+                    ? '勤務先の追加・給与や税率の編集は「給与・仕事設定」画面から行えます。表の「給料実績」をタップすると実績金額を手動で編集できます。'
+                    : 'Add or edit jobs, pay rates, and job tax rates in Job & Payroll Settings. Tap an Earned cell to manually edit actual pay.',
+              ),
+            ],
           ),
         ),
         Container(
@@ -1798,23 +1772,33 @@ class PayrollPageState extends State<PayrollPage> {
         children: [
           Row(
             children: [
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 7,
-                ),
-                decoration: BoxDecoration(
-                  color: _appleGroupedBg,
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Text(
-                  '${_isJapanese ? '目標' : 'Target'} ${_formatMoney(target)}',
-                  style: TextStyle(
-                    color: _palette.text,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 7,
+                    ),
+                    decoration: BoxDecoration(
+                      color: _appleGroupedBg,
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: Text(
+                      '${_isJapanese ? '目標' : 'Target'} ${_formatMoney(target)}',
+                      style: TextStyle(
+                        color: _palette.text,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
                   ),
-                ),
+                  _buildHelpTooltip(
+                    _isJapanese
+                        ? '目標金額（月給・年収）は「給与・仕事設定」画面（右上の歯車アイコン）から変更できます。'
+                        : 'Edit monthly or yearly target amounts in Job & Payroll Settings (gear icon at top right).',
+                  ),
+                ],
               ),
               const Spacer(),
               CupertinoButton(
@@ -2033,14 +2017,24 @@ class PayrollPageState extends State<PayrollPage> {
           _buildCircleSummary(),
           _buildPayrollTable(),
           const SizedBox(height: 20),
-          Text(
-            _isJapanese ? '勤務先' : 'JOBS',
-            style: TextStyle(
-              color: _appleSecondaryLabel,
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              letterSpacing: 0.5,
-            ),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                _isJapanese ? '勤務先' : 'JOBS',
+                style: TextStyle(
+                  color: _appleSecondaryLabel,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: 0.5,
+                ),
+              ),
+              _buildHelpTooltip(
+                _isJapanese
+                    ? '勤務先の追加・編集・削除は「給与・仕事設定」画面（右上の歯車アイコン）から行えます。'
+                    : 'Add, edit, or delete jobs in Job & Payroll Settings (gear icon at top right).',
+              ),
+            ],
           ),
           const SizedBox(height: 8),
           if (_isLoadingJobs)
@@ -2090,14 +2084,24 @@ class PayrollPageState extends State<PayrollPage> {
               if (index < _jobs.length - 1) const SizedBox(height: 8),
             ],
           const SizedBox(height: 20),
-          Text(
-            _isJapanese ? '税金設定' : 'Tax',
-            style: TextStyle(
-              color: _appleSecondaryLabel,
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              letterSpacing: 0.5,
-            ),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                _isJapanese ? '税金設定' : 'Tax',
+                style: TextStyle(
+                  color: _appleSecondaryLabel,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: 0.5,
+                ),
+              ),
+              _buildHelpTooltip(
+                _isJapanese
+                    ? '税金計算の有効/無効・基本税率・固定月控除は「給与・仕事設定」画面の「税金・源泉徴収設定」から設定できます。勤務先ごとの税率は各勤務先の編集画面から設定できます。'
+                    : 'Enable or disable tax calculation and set the default tax rate or fixed monthly deduction under Tax Settings in Job & Payroll Settings. Per-job tax rates can be edited per job there.',
+              ),
+            ],
           ),
           const SizedBox(height: 8),
           Container(
@@ -2133,14 +2137,24 @@ class PayrollPageState extends State<PayrollPage> {
           Row(
             children: [
               Expanded(
-                child: Text(
-                  _isJapanese ? 'ボーナス給与' : 'BONUS PAY',
-                  style: TextStyle(
-                    color: _appleSecondaryLabel,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: 0.5,
-                  ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      _isJapanese ? 'ボーナス給与' : 'BONUS PAY',
+                      style: TextStyle(
+                        color: _appleSecondaryLabel,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: 0.5,
+                      ),
+                    ),
+                    _buildHelpTooltip(
+                      _isJapanese
+                          ? '右上の「+ ボーナス給与を追加」または「給与・仕事設定」画面から新規追加でき、各カードの編集・削除アイコンから変更できます。'
+                          : 'Tap "+ Add Bonus Pay" on the right (or in Job & Payroll Settings) to add a bonus, or use the edit and delete icons on each card.',
+                    ),
+                  ],
                 ),
               ),
               CupertinoButton(
