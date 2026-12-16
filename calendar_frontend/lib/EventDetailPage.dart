@@ -1189,13 +1189,26 @@ class _EventDetailPageState extends State<EventDetailPage> {
         ? 'yyyy年M月d日 (E)'
         : 'EEEE, MMM d, yyyy';
     if (widget.event.isTodo) {
-      final String dueText = widget.event.isAllDay
-          ? (widget.isJapanese
-                ? '期限: ${DateFormat(dateFmt).format(end)} (終日)'
-                : 'Due: ${DateFormat(dateFmt).format(end)} (All-day)')
-          : (widget.isJapanese
-                ? '期限: ${DateFormat(dateFmt).format(end)} ${DateFormat('HH:mm').format(end)} (${widget.event.timezone.split('/').last})'
-                : 'Due: ${DateFormat(dateFmt).format(end)} at ${DateFormat('HH:mm').format(end)} (${widget.event.timezone.split('/').last})');
+      final String dueText;
+      if (widget.event.isAllDay) {
+        dueText = widget.isJapanese
+            ? '期限: ${DateFormat(dateFmt).format(end)} (終日)'
+            : 'Due: ${DateFormat(dateFmt).format(end)} (All-day)';
+      } else {
+        final configuredTz = (widget.appTimezone != null &&
+                widget.appTimezone!.trim().isNotEmpty)
+            ? widget.appTimezone!.trim()
+            : (widget.event.timezone.trim().isNotEmpty
+                ? widget.event.timezone
+                : 'UTC');
+        final todoTz = widget.event.timezone.trim().isNotEmpty
+            ? widget.event.timezone
+            : configuredTz;
+        final todoEnd = widget.event.endTimeInTimezone(todoTz);
+        dueText = widget.isJapanese
+            ? '期限: ${DateFormat(dateFmt).format(todoEnd)} ${DateFormat('HH:mm').format(todoEnd)} (${todoTz.split('/').last})'
+            : 'Due: ${DateFormat(dateFmt).format(todoEnd)} at ${DateFormat('HH:mm').format(todoEnd)} (${todoTz.split('/').last})';
+      }
       return [dueText];
     }
 
@@ -1217,56 +1230,48 @@ class _EventDetailPageState extends State<EventDetailPage> {
       ];
     }
 
+    final eventStartTz = widget.event.startTimezone.trim().isNotEmpty
+        ? widget.event.startTimezone
+        : (widget.appTimezone ?? 'UTC');
+    final eventEndTz = widget.event.endTimezone.trim().isNotEmpty
+        ? widget.event.endTimezone
+        : eventStartTz;
     final configuredTz = (widget.appTimezone != null &&
             widget.appTimezone!.trim().isNotEmpty)
-        ? widget.appTimezone!
-        : widget.event.startTimezone;
-    final configuredStart = widget.event.startTimeInTimezone(configuredTz);
-    final configuredEnd = widget.event.endTimeInTimezone(configuredTz);
-    final configuredSameDay =
-        configuredStart.year == configuredEnd.year &&
-        configuredStart.month == configuredEnd.month &&
-        configuredStart.day == configuredEnd.day;
-    final String configuredDate = configuredSameDay
-        ? DateFormat(dateFmt).format(configuredStart)
-        : '${widget.isJapanese ? '開始' : 'Starts'}: ${DateFormat(dateFmt).format(configuredStart)}';
-    final String configuredTime = configuredSameDay
-        ? '${DateFormat('HH:mm').format(configuredStart)} (${configuredTz.split('/').last}) – ${DateFormat('HH:mm').format(configuredEnd)} (${configuredTz.split('/').last})'
-        : '${widget.isJapanese ? '終了' : 'Ends'}: ${DateFormat(dateFmt).format(configuredEnd)} ${DateFormat('HH:mm').format(configuredEnd)} (${configuredTz.split('/').last})';
+        ? widget.appTimezone!.trim()
+        : eventStartTz;
 
-    final lines = <String>[configuredDate, configuredTime];
-    final registeredTz = widget.event.startTimezone.trim().isNotEmpty
-        ? widget.event.startTimezone
-        : widget.event.endTimezone;
-    final registeredDiffers = registeredTz != configuredTz ||
-        widget.event.endTimezone != configuredTz;
-    if (registeredDiffers) {
-      final originalStart = widget.event.displayStartTime ?? end;
-      final originalEnd = widget.event.displayEndTime;
-      final originalSameDay =
-          originalStart.year == originalEnd.year &&
-          originalStart.month == originalEnd.month &&
-          originalStart.day == originalEnd.day;
-      final originalDateDiffers = originalStart.year != configuredStart.year ||
-          originalStart.month != configuredStart.month ||
-          originalStart.day != configuredStart.day ||
-          originalEnd.year != configuredEnd.year ||
-          originalEnd.month != configuredEnd.month ||
-          originalEnd.day != configuredEnd.day;
-      if (originalDateDiffers || !originalSameDay) {
-        final dateFmtShort =
-            widget.isJapanese ? 'yyyy年M月d日' : 'MMM d, yyyy';
-        lines.add(
-          '${DateFormat(dateFmtShort).format(originalStart)} ${DateFormat('HH:mm').format(originalStart)} (${registeredTz.split('/').last}) –',
-        );
-        lines.add(
-          '${DateFormat(dateFmtShort).format(originalEnd)} ${DateFormat('HH:mm').format(originalEnd)} (${widget.event.endTimezone.split('/').last})',
-        );
-      } else if (originalSameDay) {
-        lines.add(
-          '${DateFormat('HH:mm').format(originalStart)} (${registeredTz.split('/').last}) – ${DateFormat('HH:mm').format(originalEnd)} (${widget.event.endTimezone.split('/').last})',
-        );
-      }
+    final eventStart = widget.event.startTimeInTimezone(eventStartTz);
+    final eventEnd = widget.event.endTimeInTimezone(eventEndTz);
+    final eventSameDay =
+        eventStart.year == eventEnd.year &&
+        eventStart.month == eventEnd.month &&
+        eventStart.day == eventEnd.day;
+    final String eventDate = eventSameDay
+        ? DateFormat(dateFmt).format(eventStart)
+        : '${widget.isJapanese ? '開始' : 'Starts'}: ${DateFormat(dateFmt).format(eventStart)}';
+    final String eventTime = eventSameDay
+        ? '${DateFormat('HH:mm').format(eventStart)} (${eventStartTz.split('/').last}) – ${DateFormat('HH:mm').format(eventEnd)} (${eventEndTz.split('/').last})'
+        : '${widget.isJapanese ? '終了' : 'Ends'}: ${DateFormat(dateFmt).format(eventEnd)} ${DateFormat('HH:mm').format(eventEnd)} (${eventEndTz.split('/').last})';
+
+    final lines = <String>[eventDate, eventTime];
+    if (configuredTz != eventStartTz || configuredTz != eventEndTz) {
+      final configuredStart =
+          widget.event.startTimeInTimezone(configuredTz);
+      final configuredEnd =
+          widget.event.endTimeInTimezone(configuredTz);
+      final configuredSameDay =
+          configuredStart.year == configuredEnd.year &&
+          configuredStart.month == configuredEnd.month &&
+          configuredStart.day == configuredEnd.day;
+      final String configuredDate = configuredSameDay
+          ? DateFormat(dateFmt).format(configuredStart)
+          : '${widget.isJapanese ? '開始' : 'Starts'}: ${DateFormat(dateFmt).format(configuredStart)}';
+      final String configuredTime = configuredSameDay
+          ? '${DateFormat('HH:mm').format(configuredStart)} (${configuredTz.split('/').last}) – ${DateFormat('HH:mm').format(configuredEnd)} (${configuredTz.split('/').last})'
+          : '${widget.isJapanese ? '終了' : 'Ends'}: ${DateFormat(dateFmt).format(configuredEnd)} ${DateFormat('HH:mm').format(configuredEnd)} (${configuredTz.split('/').last})';
+      lines.add(configuredDate);
+      lines.add(configuredTime);
     }
     return lines;
   }
