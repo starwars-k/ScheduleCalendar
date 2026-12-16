@@ -6,6 +6,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.net.URLDecoder;
 import java.security.MessageDigest;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -22,9 +23,38 @@ public class OwnerAuthFilter extends OncePerRequestFilter {
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
         String contextPath = request.getContextPath();
-        String path = request.getRequestURI().substring(contextPath.length());
+        String requestUri = request.getRequestURI();
+        String relativeUriPath = requestUri;
+        if (contextPath != null && !contextPath.isEmpty()
+                && requestUri.startsWith(contextPath)) {
+            relativeUriPath = requestUri.substring(contextPath.length());
+        }
         return "OPTIONS".equalsIgnoreCase(request.getMethod())
-                || !(path.equals("/api/owner") || path.startsWith("/api/owner/"));
+                || (!isOwnerEndpoint(relativeUriPath)
+                && !isOwnerEndpoint(request.getServletPath()));
+    }
+
+    private boolean isOwnerEndpoint(String rawPath) {
+        if (rawPath == null) {
+            return false;
+        }
+        if (isNormalizedOwnerPath(rawPath)) {
+            return true;
+        }
+        try {
+            return isNormalizedOwnerPath(
+                    URLDecoder.decode(rawPath, StandardCharsets.UTF_8));
+        } catch (IllegalArgumentException ignored) {
+            return false;
+        }
+    }
+
+    private boolean isNormalizedOwnerPath(String rawPath) {
+        String normalized = rawPath
+                .replaceAll(";[^/]*", "")
+                .replaceAll("/{2,}", "/");
+        return normalized.equals("/api/owner")
+                || normalized.startsWith("/api/owner/");
     }
 
     @Override
