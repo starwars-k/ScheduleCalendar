@@ -1,4 +1,4 @@
-name: Build and auto-merge Copilot pull requests
+name: Build and verify Copilot pull requests
 
 on:
   pull_request:
@@ -7,11 +7,11 @@ on:
       - main
 
 permissions:
-  contents: write
-  pull-requests: write
+  contents: read
+  pull-requests: read
 
 jobs:
-  build-and-merge:
+  build-and-verify:
     if: >-
       github.event.pull_request.draft == false &&
       github.event.pull_request.head.repo.full_name == github.repository &&
@@ -40,21 +40,3 @@ jobs:
       - name: Build Flutter Web
         working-directory: calendar_frontend
         run: flutter build web --release --base-href "/ScheduleCalendar/"
-
-      - name: Merge pull request
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          PR_URL: ${{ github.event.pull_request.html_url }}
-        run: |
-          set -euo pipefail
-          is_draft="$(gh pr view "$PR_URL" --json isDraft --jq '.isDraft')"
-          if [[ "$is_draft" != "false" ]]; then
-            echo "Refusing to merge a draft pull request." >&2
-            exit 1
-          fi
-          has_label="$(gh pr view "$PR_URL" --json labels --jq '[.labels[].name] | any(. == "bug" or . == "copilot-auto-update")')"
-          if [[ "$has_label" != "true" ]]; then
-            echo "Skipping auto-merge: pull request lacks the 'bug' or 'copilot-auto-update' label."
-            exit 0
-          fi
-          gh pr merge "$PR_URL" --squash --delete-branch
