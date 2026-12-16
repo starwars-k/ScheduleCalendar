@@ -800,6 +800,7 @@ class _TodoListPageState extends State<TodoListPage> {
     bool notificationOn = isEditing && existing.reminder != null;
     bool duePickerOpen = false;
     bool reminderPickerOpen = false;
+    bool isSaving = false;
     if (!setDue) {
       notificationOn = false;
     }
@@ -960,6 +961,7 @@ class _TodoListPageState extends State<TodoListPage> {
           }
 
           Future<void> saveTodo() async {
+            if (isSaving) return;
             if (titleCtrl.text.trim().isEmpty ||
                 !isWithinInputLimit(titleCtrl.text, todoTitleMaxLength)) {
               ScaffoldMessenger.of(context).showSnackBar(
@@ -1019,7 +1021,8 @@ class _TodoListPageState extends State<TodoListPage> {
               return;
             }
             final payload = todoItem.toJson();
-            
+            setModalState(() => isSaving = true);
+
             try {
               final response = isEditing
                   ? await http.put(
@@ -1040,6 +1043,19 @@ class _TodoListPageState extends State<TodoListPage> {
                   if (index != -1) {
                     setState(() => _todos[index] = todoItem);
                   }
+                } else if (response.body.isNotEmpty) {
+                  final created = TodoItem.fromJson(
+                    jsonDecode(response.body) as Map<String, dynamic>,
+                  );
+                  if (created.id != null) {
+                    final index =
+                        _todos.indexWhere((todo) => todo.id == created.id);
+                    if (index != -1) {
+                      setState(() => _todos[index] = created);
+                    } else {
+                      setState(() => _todos.insert(0, created));
+                    }
+                  }
                 }
                 if (ctx.mounted) Navigator.pop(ctx);
                 await _fetchTodos();
@@ -1056,6 +1072,10 @@ class _TodoListPageState extends State<TodoListPage> {
                 'Network error saving To-Do',
                 '通信エラーでTo-Doを保存できませんでした',
               );
+            } finally {
+              if (ctx.mounted) {
+                setModalState(() => isSaving = false);
+              }
             }
           }
 
@@ -1148,21 +1168,28 @@ class _TodoListPageState extends State<TodoListPage> {
                                     padding: const EdgeInsets.symmetric(
                                       horizontal: 10,
                                     ),
-                                    onPressed: canSubmit ? saveTodo : null,
-                                    child: Text(
-                                      isEditing
-                                          ? (widget.isJapanese
-                                                ? '更新'
-                                                : 'Update')
-                                          : (widget.isJapanese ? '追加' : 'Add'),
-                                      style: TextStyle(
-                                        fontSize: 16,
-                                        fontWeight: FontWeight.w600,
-                                        color: canSubmit
-                                            ? appleRed
-                                            : CupertinoColors.inactiveGray,
-                                      ),
-                                    ),
+                                    onPressed:
+                                        (canSubmit && !isSaving) ? saveTodo : null,
+                                    child: isSaving
+                                        ? const CupertinoActivityIndicator(
+                                            radius: 9,
+                                          )
+                                        : Text(
+                                            isEditing
+                                                ? (widget.isJapanese
+                                                      ? '更新'
+                                                      : 'Update')
+                                                : (widget.isJapanese
+                                                      ? '追加'
+                                                      : 'Add'),
+                                            style: TextStyle(
+                                              fontSize: 16,
+                                              fontWeight: FontWeight.w600,
+                                              color: canSubmit
+                                                  ? appleRed
+                                                  : CupertinoColors.inactiveGray,
+                                            ),
+                                          ),
                                   ),
                                 ],
                               ),

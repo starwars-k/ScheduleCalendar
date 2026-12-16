@@ -201,11 +201,29 @@ public class TodoController {
             }
         }
 
+        String description = request.getDescription() != null ? request.getDescription() : "";
+        String category = (request.getCategory() != null && !request.getCategory().isBlank()) ? request.getCategory() : "Task";
+        for (TodoItem existingTodo : todoRepository.findByUserId(user.getId())) {
+            if (Boolean.FALSE.equals(existingTodo.getIsComplete())
+                    && Objects.equals(existingTodo.getTitle(), title)
+                    && Objects.equals(existingTodo.getDescription(), description)
+                    && Objects.equals(existingTodo.getCategory(), category)) {
+                boolean sameDueState = Objects.equals(existingTodo.getSetDue(), hasDue);
+                boolean linkedToUnlinkedDuplicate = !hasDue
+                        && Boolean.TRUE.equals(existingTodo.getSetDue())
+                        && existingTodo.getLinkedEventId() != null;
+                if (sameDueState || linkedToUnlinkedDuplicate) {
+                    populateDisplayFields(existingTodo, userZone);
+                    return ResponseEntity.status(HttpStatus.CREATED).body(existingTodo);
+                }
+            }
+        }
+
         TodoItem todo = new TodoItem();
         todo.setUserId(user.getId());
         todo.setTitle(title);
-        todo.setDescription(request.getDescription() != null ? request.getDescription() : "");
-        todo.setCategory((request.getCategory() != null && !request.getCategory().isBlank()) ? request.getCategory() : "Task");
+        todo.setDescription(description);
+        todo.setCategory(category);
         todo.setPriority((request.getPriority() != null && !request.getPriority().isBlank()) ? request.getPriority().toUpperCase() : "MEDIUM");
         todo.setIsFavorite(request.getIsFavorite());
         todo.setIsComplete(request.getIsComplete());
