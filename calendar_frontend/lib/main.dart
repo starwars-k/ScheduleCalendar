@@ -15,6 +15,7 @@ import 'package:calendar_frontend/inline_calendar_date_picker.dart';
 import 'package:calendar_frontend/trial_mode_service.dart';
 import 'package:calendar_frontend/seasonal_events_service.dart';
 import 'package:calendar_frontend/birthday_celebration_dialog.dart';
+import 'package:calendar_frontend/timezone_picker.dart';
 
 import 'package:table_calendar/table_calendar.dart';
 import 'package:http/http.dart' as http;
@@ -1530,7 +1531,7 @@ class _CalendarPageState extends State<CalendarPage> {
   }
 
   String _defaultUserTimezone() {
-    return kSupportedTimezones.contains(widget.appSettings.timezone)
+    return isKnownTimezone(widget.appSettings.timezone)
         ? widget.appSettings.timezone
         : 'America/Chicago';
   }
@@ -2358,18 +2359,18 @@ class _CalendarPageState extends State<CalendarPage> {
       );
     }
     _startTimezone =
-        (isEditing && kSupportedTimezones.contains(eventToEdit.startTimezone))
+        (isEditing && isKnownTimezone(eventToEdit.startTimezone))
             ? eventToEdit.startTimezone
             : _defaultUserTimezone();
     _endTimezone =
-        (isEditing && kSupportedTimezones.contains(eventToEdit.endTimezone))
+        (isEditing && isKnownTimezone(eventToEdit.endTimezone))
             ? eventToEdit.endTimezone
             : _startTimezone;
     if (isEditing && eventToEdit.isTodo) {
       final todoTz = eventToEdit.timezone.trim().isNotEmpty
           ? eventToEdit.timezone
           : _activeSettings.timezone;
-      if (kSupportedTimezones.contains(todoTz)) {
+      if (isKnownTimezone(todoTz)) {
         _endTimezone = todoTz;
         _startTimezone = todoTz;
       }
@@ -2480,8 +2481,6 @@ class _CalendarPageState extends State<CalendarPage> {
     }
     String?
     activePicker; // 'startDate', 'startTime', 'startTz', 'endDate', 'endTime', 'endTz', 'repeatEnd'
-    bool isStartTzWheelOpen = false;
-    bool isEndTzWheelOpen = false;
     var initialJobLookupStarted = false;
     String repeatDisplayLabel(String value) {
       if (isJapanese) {
@@ -2532,8 +2531,6 @@ class _CalendarPageState extends State<CalendarPage> {
           void togglePicker(String key) {
             setDialogState(() {
               activePicker = (activePicker == key) ? null : key;
-              if (activePicker != 'startTime') isStartTzWheelOpen = false;
-              if (activePicker != 'endTime') isEndTzWheelOpen = false;
             });
           }
 
@@ -3005,38 +3002,6 @@ class _CalendarPageState extends State<CalendarPage> {
               expanded: expanded,
               minimumDate: minimumDate ?? DateTime(1920, 1, 1),
               maximumDate: maximumDate ?? DateTime(2100, 12, 31),
-            );
-          }
-
-          // Timezone wheel Picker Helper
-          Widget buildInlineWheelTimezonePicker({
-            required String pickerKey,
-            required String currentTimezone,
-            required void Function(String tz) onTimezoneChanged,
-            Key? containerKey,
-          }) {
-            final initialIdx = kSupportedTimezones.contains(currentTimezone)
-                ? kSupportedTimezones.indexOf(currentTimezone)
-                : 0;
-            return SizedBox(
-              key: containerKey,
-              height: 170,
-              child: CupertinoPicker(
-                key: ValueKey(pickerKey),
-                itemExtent: 36,
-                scrollController: FixedExtentScrollController(
-                  initialItem: initialIdx,
-                ),
-                onSelectedItemChanged: (idx) =>
-                    onTimezoneChanged(kSupportedTimezones[idx]),
-                children: kSupportedTimezones
-                    .map(
-                      (tz) => Center(
-                        child: Text(tz, style: TextStyle(fontSize: 16)),
-                      ),
-                    )
-                    .toList(),
-              ),
             );
           }
 
@@ -3545,9 +3510,6 @@ class _CalendarPageState extends State<CalendarPage> {
                                                   activePicker == 'startTime'
                                                   ? null
                                                   : 'startTime';
-                                              if (activePicker != 'startTime') {
-                                                isStartTzWheelOpen = false;
-                                              }
                                             }),
                                           ),
                                       ],
@@ -3621,32 +3583,19 @@ class _CalendarPageState extends State<CalendarPage> {
                                                 ),
                                                 GestureDetector(
                                                   behavior: HitTestBehavior.opaque,
-                                                  onTap: () => setDialogState(() {
-                                                    isStartTzWheelOpen =
-                                                        !isStartTzWheelOpen;
-                                                    if (isStartTzWheelOpen) {
-                                                      WidgetsBinding.instance
-                                                          .addPostFrameCallback((
-                                                            _) {
-                                                        const key =
-                                                            GlobalObjectKey(
-                                                              'startTzPicker',
-                                                            );
-                                                        final context =
-                                                            key.currentContext;
-                                                        if (context != null) {
-                                                          Scrollable.ensureVisible(
-                                                            context,
-                                                            duration: const Duration(
-                                                              milliseconds: 220,
-                                                            ),
-                                                            curve: Curves.easeOutCubic,
-                                                            alignment: 1.0,
-                                                          );
-                                                        }
+                                                  onTap: () async {
+                                                    final selected = await showAppleTimezonePicker(
+                                                      context,
+                                                      currentTimezone: _startTimezone,
+                                                      isJapanese: isJapanese,
+                                                    );
+                                                    if (selected != null) {
+                                                      setDialogState(() {
+                                                        _startTimezone = selected;
+                                                        if (_isTodo) _endTimezone = selected;
                                                       });
                                                     }
-                                                  }),
+                                                  },
                                                   child: SizedBox(
                                                     height: 44,
                                                     child: Row(
@@ -3655,32 +3604,13 @@ class _CalendarPageState extends State<CalendarPage> {
                                                         const SizedBox(width: 8),
                                                         Text(isJapanese ? 'タイムゾーン' : 'Timezone'),
                                                         const Spacer(),
-                                                        Text(_startTimezone),
+                                                        Text(formatTimezoneCityCountry(_startTimezone, isJapanese: isJapanese)),
                                                         const SizedBox(width: 4),
-                                                        Icon(
-                                                          isStartTzWheelOpen
-                                                              ? Icons.keyboard_arrow_up
-                                                              : Icons.keyboard_arrow_down,
-                                                          size: 18,
-                                                        ),
+                                                        const Icon(Icons.chevron_right, size: 18),
                                                       ],
                                                     ),
                                                   ),
                                                 ),
-                                                if (isStartTzWheelOpen)
-                                                  buildInlineWheelTimezonePicker(
-                                                    pickerKey: 'startTz',
-                                                    currentTimezone: _startTimezone,
-                                                    containerKey:
-                                                        const GlobalObjectKey(
-                                                          'startTzPicker',
-                                                        ),
-                                                    onTimezoneChanged: (val) {
-                                                      setDialogState(
-                                                        () => _startTimezone = val,
-                                                      );
-                                                    },
-                                                  ),
                                               ],
                                             )
                                           : const SizedBox.shrink(),
@@ -3714,9 +3644,6 @@ class _CalendarPageState extends State<CalendarPage> {
                                                   activePicker == 'endTime'
                                                   ? null
                                                   : 'endTime';
-                                              if (activePicker != 'endTime') {
-                                                isEndTzWheelOpen = false;
-                                              }
                                             }),
                                           ),
                                       ],
@@ -3788,32 +3715,19 @@ class _CalendarPageState extends State<CalendarPage> {
                                                 ),
                                                 GestureDetector(
                                                   behavior: HitTestBehavior.opaque,
-                                                  onTap: () => setDialogState(() {
-                                                    isEndTzWheelOpen =
-                                                        !isEndTzWheelOpen;
-                                                    if (isEndTzWheelOpen) {
-                                                      WidgetsBinding.instance
-                                                          .addPostFrameCallback((
-                                                            _) {
-                                                        const key =
-                                                            GlobalObjectKey(
-                                                              'endTzPicker',
-                                                            );
-                                                        final context =
-                                                            key.currentContext;
-                                                        if (context != null) {
-                                                          Scrollable.ensureVisible(
-                                                            context,
-                                                            duration: const Duration(
-                                                              milliseconds: 220,
-                                                            ),
-                                                            curve: Curves.easeOutCubic,
-                                                            alignment: 1.0,
-                                                          );
-                                                        }
+                                                  onTap: () async {
+                                                    final selected = await showAppleTimezonePicker(
+                                                      context,
+                                                      currentTimezone: _endTimezone,
+                                                      isJapanese: isJapanese,
+                                                    );
+                                                    if (selected != null) {
+                                                      setDialogState(() {
+                                                        _endTimezone = selected;
+                                                        if (_isTodo) _startTimezone = selected;
                                                       });
                                                     }
-                                                  }),
+                                                  },
                                                   child: SizedBox(
                                                     height: 44,
                                                     child: Row(
@@ -3822,35 +3736,13 @@ class _CalendarPageState extends State<CalendarPage> {
                                                         const SizedBox(width: 8),
                                                         Text(isJapanese ? 'タイムゾーン' : 'Timezone'),
                                                         const Spacer(),
-                                                        Text(_endTimezone),
+                                                        Text(formatTimezoneCityCountry(_endTimezone, isJapanese: isJapanese)),
                                                         const SizedBox(width: 4),
-                                                        Icon(
-                                                          isEndTzWheelOpen
-                                                              ? Icons.keyboard_arrow_up
-                                                              : Icons.keyboard_arrow_down,
-                                                          size: 18,
-                                                        ),
+                                                        const Icon(Icons.chevron_right, size: 18),
                                                       ],
                                                     ),
                                                   ),
                                                 ),
-                                                if (isEndTzWheelOpen)
-                                                  buildInlineWheelTimezonePicker(
-                                                    pickerKey: 'endTz',
-                                                    currentTimezone: _endTimezone,
-                                                    containerKey:
-                                                        const GlobalObjectKey(
-                                                          'endTzPicker',
-                                                        ),
-                                                    onTimezoneChanged: (val) {
-                                                      setDialogState(() {
-                                                        _endTimezone = val;
-                                                        if (_isTodo) {
-                                                          _startTimezone = val;
-                                                        }
-                                                      });
-                                                    },
-                                                  ),
                                               ],
                                             )
                                           : const SizedBox.shrink(),
@@ -8506,9 +8398,7 @@ class _CalendarPageState extends State<CalendarPage> {
                             );
                             setState(() {
                               _activeSettings = updated;
-                              if (kSupportedTimezones.contains(
-                                updated.timezone,
-                              )) {
+                              if (isKnownTimezone(updated.timezone)) {
                                 _startTimezone = updated.timezone;
                                 _endTimezone = updated.timezone;
                               }

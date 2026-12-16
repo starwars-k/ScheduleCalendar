@@ -4,17 +4,10 @@ import 'package:flutter/cupertino.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:calendar_frontend/app_theme.dart';
+import 'package:calendar_frontend/timezone_picker.dart';
 
-const List<String> kSupportedTimezones = [
-  'America/Chicago',
-  'America/New_York',
-  'America/Los_Angeles',
-  'America/Denver',
-  'Asia/Tokyo',
-  'Europe/London',
-  'Europe/Paris',
-  'UTC',
-];
+final List<String> kSupportedTimezones =
+    kAllWorldTimezones.map((option) => option.ianaId).toList();
 
 class UserAppSettings {
   final String timezone;
@@ -299,49 +292,10 @@ class _InitialSetupPageState extends State<InitialSetupPage> {
   bool get _isJapanese => _selectedLanguage == 'ja';
 
   Future<void> _pickTimezone() async {
-    var selectedIndex = kSupportedTimezones.indexOf(_selectedTimezone);
-    if (selectedIndex < 0) selectedIndex = 0;
-    final picked = await showCupertinoModalPopup<String>(
-      context: context,
-      builder: (ctx) => SafeArea(
-        top: false,
-        child: Container(
-          height: 280,
-          color: CupertinoColors.systemBackground.resolveFrom(ctx),
-          child: Column(
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  CupertinoButton(
-                    onPressed: () => Navigator.of(ctx).pop(),
-                    child: Text(_isJapanese ? 'キャンセル' : 'Cancel'),
-                  ),
-                  CupertinoButton(
-                    onPressed: () => Navigator.of(
-                      ctx,
-                    ).pop(kSupportedTimezones[selectedIndex]),
-                    child: Text(_isJapanese ? '完了' : 'Done'),
-                  ),
-                ],
-              ),
-              Expanded(
-                child: CupertinoPicker(
-                  scrollController: FixedExtentScrollController(
-                    initialItem: selectedIndex,
-                  ),
-                  itemExtent: 38,
-                  onSelectedItemChanged: (index) => selectedIndex = index,
-                  children: [
-                    for (final timezone in kSupportedTimezones)
-                      Center(child: Text(timezone)),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
+    final picked = await showAppleTimezonePicker(
+      context,
+      currentTimezone: _selectedTimezone,
+      isJapanese: _isJapanese,
     );
     if (picked != null && mounted) {
       setState(() => _selectedTimezone = picked);

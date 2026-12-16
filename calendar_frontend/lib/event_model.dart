@@ -307,37 +307,116 @@ class DailyEvent {
     return !utc.isBefore(dstStartUtc) && utc.isBefore(dstEndUtc);
   }
 
-  static bool _isAustraliaDst(DateTime utc) {
-    final month = utc.month;
-    if (month >= 10 || month <= 3) return true;
-    return false;
+  static DateTime _lastWeekdayOfMonth(int year, int month, int weekday) {
+    final lastDay = DateTime.utc(year, month + 1, 0);
+    final offset = (lastDay.weekday - weekday + 7) % 7;
+    return DateTime.utc(year, month, lastDay.day - offset);
   }
 
-  static int _offsetMinutesForUtc(DateTime utc, String tzName) {
+  static bool _isAustraliaDst(DateTime utc, int standardOffsetMinutes) {
+    final startSun = _nthWeekdayOfMonth(utc.year, 10, DateTime.sunday, 1);
+    final dstStartUtc = DateTime.utc(utc.year, 10, startSun.day, 2)
+        .subtract(Duration(minutes: standardOffsetMinutes));
+    final endSun = _nthWeekdayOfMonth(utc.year, 4, DateTime.sunday, 1);
+    final dstEndUtc = DateTime.utc(utc.year, 4, endSun.day, 2)
+        .subtract(Duration(minutes: standardOffsetMinutes));
+    return !utc.isBefore(dstStartUtc) || utc.isBefore(dstEndUtc);
+  }
+
+  static bool _isNewZealandDst(DateTime utc) {
+    final startSun = _lastSundayOfMonth(utc.year, 9);
+    final dstStartUtc = DateTime.utc(utc.year, 9, startSun.day, 2)
+        .subtract(const Duration(hours: 12));
+    final endSun = _nthWeekdayOfMonth(utc.year, 4, DateTime.sunday, 1);
+    final dstEndUtc = DateTime.utc(utc.year, 4, endSun.day, 3)
+        .subtract(const Duration(hours: 13));
+    return !utc.isBefore(dstStartUtc) || utc.isBefore(dstEndUtc);
+  }
+
+  static bool _isChileDst(DateTime utc) {
+    final startSat = _nthWeekdayOfMonth(utc.year, 9, DateTime.saturday, 1);
+    final dstStartUtc = DateTime.utc(utc.year, 9, startSat.day, 24)
+        .add(const Duration(hours: 4));
+    final endSat = _nthWeekdayOfMonth(utc.year, 4, DateTime.saturday, 1);
+    final dstEndUtc = DateTime.utc(utc.year, 4, endSat.day, 24)
+        .add(const Duration(hours: 3));
+    return !utc.isBefore(dstStartUtc) || utc.isBefore(dstEndUtc);
+  }
+
+  static bool _isEgyptDst(DateTime utc) {
+    final startFri = _lastWeekdayOfMonth(utc.year, 4, DateTime.friday);
+    final dstStartUtc = DateTime.utc(utc.year, 4, startFri.day, 0)
+        .subtract(const Duration(hours: 2));
+    final endThu = _lastWeekdayOfMonth(utc.year, 10, DateTime.thursday);
+    final dstEndUtc = DateTime.utc(utc.year, 10, endThu.day, 24)
+        .subtract(const Duration(hours: 3));
+    return !utc.isBefore(dstStartUtc) && utc.isBefore(dstEndUtc);
+  }
+
+  static int offsetMinutesForUtc(DateTime utc, String tzName) {
     switch (tzName) {
-      case 'Asia/Tokyo':
-        return 9 * 60;
-      case 'Asia/Seoul':
-        return 9 * 60;
-      case 'Australia/Sydney':
-        return (_isAustraliaDst(utc) ? 11 : 10) * 60;
-      case 'Pacific/Honolulu':
-        return -10 * 60;
-      case 'Europe/London':
-        return (_isEuropeDst(utc) ? 1 : 0) * 60;
-      case 'Europe/Paris':
-        return (_isEuropeDst(utc) ? 2 : 1) * 60;
       case 'America/New_York':
-        return (_isUsDst(utc, -5) ? -4 : -5) * 60;
-      case 'America/Chicago':
-        return (_isUsDst(utc, -6) ? -5 : -6) * 60;
-      case 'America/Denver':
-        return (_isUsDst(utc, -7) ? -6 : -7) * 60;
+      case 'America/Toronto': return (_isUsDst(utc, -5) ? -4 : -5) * 60;
+      case 'America/Chicago': return (_isUsDst(utc, -6) ? -5 : -6) * 60;
+      case 'America/Denver': return (_isUsDst(utc, -7) ? -6 : -7) * 60;
       case 'America/Los_Angeles':
-        return (_isUsDst(utc, -8) ? -7 : -8) * 60;
+      case 'America/Vancouver': return (_isUsDst(utc, -8) ? -7 : -8) * 60;
+      case 'America/Phoenix': return -7 * 60;
+      case 'America/Anchorage': return (_isUsDst(utc, -9) ? -8 : -9) * 60;
+      case 'Pacific/Honolulu': return -10 * 60;
+      case 'America/Mexico_City': return (_isUsDst(utc, -6) ? -5 : -6) * 60;
+      case 'America/Bogota':
+      case 'America/Lima': return -5 * 60;
+      case 'America/Argentina/Buenos_Aires': return -3 * 60;
+      case 'America/Sao_Paulo': return -3 * 60;
+      case 'America/Santiago': return (_isChileDst(utc) ? -3 : -4) * 60;
+      case 'Europe/London':
+      case 'Europe/Dublin': return (_isEuropeDst(utc) ? 1 : 0) * 60;
+      case 'Europe/Lisbon': return (_isEuropeDst(utc) ? 1 : 0) * 60;
+      case 'Europe/Paris':
+      case 'Europe/Berlin':
+      case 'Europe/Amsterdam':
+      case 'Europe/Brussels':
+      case 'Europe/Zurich':
+      case 'Europe/Madrid':
+      case 'Europe/Rome':
+      case 'Europe/Vienna':
+      case 'Europe/Stockholm':
+      case 'Europe/Warsaw': return (_isEuropeDst(utc) ? 2 : 1) * 60;
+      case 'Europe/Athens':
+      case 'Europe/Helsinki': return (_isEuropeDst(utc) ? 3 : 2) * 60;
+      case 'Europe/Istanbul': return 3 * 60;
+      case 'Europe/Moscow': return 3 * 60;
+      case 'Africa/Casablanca': return 1 * 60;
+      case 'Africa/Cairo': return (_isEgyptDst(utc) ? 3 : 2) * 60;
+      case 'Africa/Lagos': return 1 * 60;
+      case 'Africa/Johannesburg':
+      case 'Africa/Nairobi': return 2 * 60;
+      case 'Asia/Dubai': return 4 * 60;
+      case 'Asia/Riyadh': return 3 * 60;
+      case 'Asia/Tehran': return 210;
+      case 'Asia/Karachi': return 5 * 60;
+      case 'Asia/Kolkata': return 330;
+      case 'Asia/Dhaka': return 6 * 60;
+      case 'Asia/Bangkok':
+      case 'Asia/Jakarta': return 7 * 60;
+      case 'Asia/Singapore':
+      case 'Asia/Kuala_Lumpur':
+      case 'Asia/Manila':
+      case 'Asia/Hong_Kong':
+      case 'Asia/Taipei':
+      case 'Asia/Shanghai': return 8 * 60;
+      case 'Asia/Seoul':
+      case 'Asia/Tokyo': return 9 * 60;
+      case 'Australia/Perth': return 8 * 60;
+      case 'Australia/Adelaide': return _isAustraliaDst(utc, 570) ? 630 : 570;
+      case 'Australia/Brisbane': return 10 * 60;
+      case 'Australia/Sydney':
+      case 'Australia/Melbourne': return _isAustraliaDst(utc, 600) ? 660 : 600;
+      case 'Pacific/Auckland': return _isNewZealandDst(utc) ? 780 : 720;
+      case 'Pacific/Fiji': return 720;
       case 'UTC':
-      default:
-        return 0;
+      default: return 0;
     }
   }
 
@@ -352,7 +431,7 @@ class DailyEvent {
       utcOrParsed.millisecond,
     );
     final shifted = utc.add(
-      Duration(minutes: _offsetMinutesForUtc(utc, tzName)),
+      Duration(minutes: offsetMinutesForUtc(utc, tzName)),
     );
     return DateTime(
       shifted.year,
@@ -376,7 +455,7 @@ class DailyEvent {
       wallTime.millisecond,
     );
     return utcWall.subtract(
-      Duration(minutes: _offsetMinutesForUtc(utcWall, tzName)),
+      Duration(minutes: offsetMinutesForUtc(utcWall, tzName)),
     );
   }
 
