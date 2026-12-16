@@ -1326,19 +1326,10 @@ class _CalendarPageState extends State<CalendarPage> {
           _selectedDay.month,
           _selectedDay.day,
         );
-        final rawStart = event.startTime ?? event.endTime;
-        final rawStartDate = DateTime(
-          rawStart.year,
-          rawStart.month,
-          rawStart.day,
-        );
-        final rawEndDate = DateTime(
-          event.endTime.year,
-          event.endTime.month,
-          event.endTime.day,
-        );
-        return !selectedDate.isBefore(rawStartDate) &&
-            !selectedDate.isAfter(rawEndDate);
+        final startDate = event.displayStartTime ?? event.displayEndTime;
+        final endDate = event.displayEndTime;
+        return !selectedDate.isBefore(startDate) &&
+            !selectedDate.isAfter(endDate);
       }
       final dayStart = DateTime(
         _selectedDay.year,
@@ -3022,11 +3013,13 @@ class _CalendarPageState extends State<CalendarPage> {
             required String pickerKey,
             required String currentTimezone,
             required void Function(String tz) onTimezoneChanged,
+            Key? containerKey,
           }) {
             final initialIdx = kSupportedTimezones.contains(currentTimezone)
                 ? kSupportedTimezones.indexOf(currentTimezone)
                 : 0;
             return SizedBox(
+              key: containerKey,
               height: 170,
               child: CupertinoPicker(
                 key: ValueKey(pickerKey),
@@ -3628,10 +3621,32 @@ class _CalendarPageState extends State<CalendarPage> {
                                                 ),
                                                 GestureDetector(
                                                   behavior: HitTestBehavior.opaque,
-                                                  onTap: () => setDialogState(
-                                                    () => isStartTzWheelOpen =
-                                                        !isStartTzWheelOpen,
-                                                  ),
+                                                  onTap: () => setDialogState(() {
+                                                    isStartTzWheelOpen =
+                                                        !isStartTzWheelOpen;
+                                                    if (isStartTzWheelOpen) {
+                                                      WidgetsBinding.instance
+                                                          .addPostFrameCallback((
+                                                            _) {
+                                                        const key =
+                                                            GlobalObjectKey(
+                                                              'startTzPicker',
+                                                            );
+                                                        final context =
+                                                            key.currentContext;
+                                                        if (context != null) {
+                                                          Scrollable.ensureVisible(
+                                                            context,
+                                                            duration: const Duration(
+                                                              milliseconds: 220,
+                                                            ),
+                                                            curve: Curves.easeOutCubic,
+                                                            alignment: 1.0,
+                                                          );
+                                                        }
+                                                      });
+                                                    }
+                                                  }),
                                                   child: SizedBox(
                                                     height: 44,
                                                     child: Row(
@@ -3656,6 +3671,10 @@ class _CalendarPageState extends State<CalendarPage> {
                                                   buildInlineWheelTimezonePicker(
                                                     pickerKey: 'startTz',
                                                     currentTimezone: _startTimezone,
+                                                    containerKey:
+                                                        const GlobalObjectKey(
+                                                          'startTzPicker',
+                                                        ),
                                                     onTimezoneChanged: (val) {
                                                       setDialogState(
                                                         () => _startTimezone = val,
@@ -3769,10 +3788,32 @@ class _CalendarPageState extends State<CalendarPage> {
                                                 ),
                                                 GestureDetector(
                                                   behavior: HitTestBehavior.opaque,
-                                                  onTap: () => setDialogState(
-                                                    () => isEndTzWheelOpen =
-                                                        !isEndTzWheelOpen,
-                                                  ),
+                                                  onTap: () => setDialogState(() {
+                                                    isEndTzWheelOpen =
+                                                        !isEndTzWheelOpen;
+                                                    if (isEndTzWheelOpen) {
+                                                      WidgetsBinding.instance
+                                                          .addPostFrameCallback((
+                                                            _) {
+                                                        const key =
+                                                            GlobalObjectKey(
+                                                              'endTzPicker',
+                                                            );
+                                                        final context =
+                                                            key.currentContext;
+                                                        if (context != null) {
+                                                          Scrollable.ensureVisible(
+                                                            context,
+                                                            duration: const Duration(
+                                                              milliseconds: 220,
+                                                            ),
+                                                            curve: Curves.easeOutCubic,
+                                                            alignment: 1.0,
+                                                          );
+                                                        }
+                                                      });
+                                                    }
+                                                  }),
                                                   child: SizedBox(
                                                     height: 44,
                                                     child: Row(
@@ -3797,6 +3838,10 @@ class _CalendarPageState extends State<CalendarPage> {
                                                   buildInlineWheelTimezonePicker(
                                                     pickerKey: 'endTz',
                                                     currentTimezone: _endTimezone,
+                                                    containerKey:
+                                                        const GlobalObjectKey(
+                                                          'endTzPicker',
+                                                        ),
                                                     onTimezoneChanged: (val) {
                                                       setDialogState(() {
                                                         _endTimezone = val;
@@ -7232,19 +7277,10 @@ class _CalendarPageState extends State<CalendarPage> {
               }
               if (event.isAllDay) {
                 final selectedDate = DateTime(day.year, day.month, day.day);
-                final rawStart = event.startTime ?? event.endTime;
-                final rawStartDate = DateTime(
-                  rawStart.year,
-                  rawStart.month,
-                  rawStart.day,
-                );
-                final rawEndDate = DateTime(
-                  event.endTime.year,
-                  event.endTime.month,
-                  event.endTime.day,
-                );
-                return !selectedDate.isBefore(rawStartDate) &&
-                    !selectedDate.isAfter(rawEndDate);
+                final startDate = event.displayStartTime ?? event.displayEndTime;
+                final endDate = event.displayEndTime;
+                return !selectedDate.isBefore(startDate) &&
+                    !selectedDate.isAfter(endDate);
               }
               return event
                       .effectiveTimeInTimezone(_activeSettings.timezone)

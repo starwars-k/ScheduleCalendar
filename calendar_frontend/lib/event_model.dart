@@ -152,31 +152,36 @@ class DailyEvent {
         storedEventTimezone ?? json['timezone']?.toString() ?? 'UTC';
     final startTz = json['startTimezone']?.toString() ?? fallbackTz;
     final endTz = json['endTimezone']?.toString() ?? startTz;
+    final bool isStoredUtc =
+        storedEventTimezone != null ||
+        (json['id'] != null && json['timezone'] != null);
     final bool isTodoFlag = json['isTodo'] == true;
     final bool isAllDayFlag = json['isAllDay'] == true;
     final parsedStart = _parseEventDateTime(
       json['startTime'],
       preserveCalendarDate: isAllDayFlag,
       timezone: startTz,
-      isStoredUtc: storedEventTimezone != null,
+      isStoredUtc: isStoredUtc,
     );
     var parsedEnd = _parseEventDateTime(
       json['endTime'],
       preserveCalendarDate: isAllDayFlag,
       timezone: endTz,
-      isStoredUtc: storedEventTimezone != null,
+      isStoredUtc: isStoredUtc,
     );
     if (isAllDayFlag &&
+        isStoredUtc &&
         parsedStart != null &&
         parsedEnd != null &&
         parsedEnd.isAfter(parsedStart)) {
-      final rawEnd = json['endTime']?.toString() ?? '';
       final isMidnightBoundary =
-          rawEnd.endsWith('T00:00:00') ||
-          rawEnd.endsWith('T00:00:00.000') ||
-          RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(rawEnd);
+          parsedEnd.hour == 0 &&
+          parsedEnd.minute == 0 &&
+          parsedEnd.second == 0 &&
+          (parsedEnd.year != parsedStart.year ||
+              parsedEnd.month != parsedStart.month ||
+              parsedEnd.day != parsedStart.day);
       if (isMidnightBoundary &&
-          parsedEnd.year == parsedEnd.year &&
           (parsedEnd.year != parsedStart.year ||
               parsedEnd.month != parsedStart.month ||
               parsedEnd.day != parsedStart.day)) {
