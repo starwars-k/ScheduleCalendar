@@ -2259,9 +2259,12 @@ class _CalendarPageState extends State<CalendarPage> {
             }
           },
           onEdit: (currentEventType) async {
+            final editTz = event.startTimezone.trim().isNotEmpty
+                ? event.startTimezone
+                : _activeSettings.timezone;
             final bool? isUpdated = await _showAddEventDialog(
               detailContext,
-              event.effectiveTimeInTimezone(_activeSettings.timezone),
+              event.effectiveTimeInTimezone(editTz),
               eventToEdit: event,
               initialEventType: currentEventType,
             );
@@ -2363,17 +2366,34 @@ class _CalendarPageState extends State<CalendarPage> {
         }),
       );
     }
+    _startTimezone =
+        (isEditing && kSupportedTimezones.contains(eventToEdit.startTimezone))
+            ? eventToEdit.startTimezone
+            : _defaultUserTimezone();
+    _endTimezone =
+        (isEditing && kSupportedTimezones.contains(eventToEdit.endTimezone))
+            ? eventToEdit.endTimezone
+            : _startTimezone;
+    if (isEditing && eventToEdit.isTodo) {
+      final todoTz = eventToEdit.timezone.trim().isNotEmpty
+          ? eventToEdit.timezone
+          : _activeSettings.timezone;
+      if (kSupportedTimezones.contains(todoTz)) {
+        _endTimezone = todoTz;
+        _startTimezone = todoTz;
+      }
+    }
     final DateTime now = DateTime.now();
-    final DateTime? previousStartTime = isEditing && !eventToEdit.isTodo
-        ? eventToEdit.isAllDay
-              ? eventToEdit.startTimeInTimezone(_activeSettings.timezone)
-              : (eventToEdit.startTimeInTimezone(_activeSettings.timezone) ??
+    final DateTime? previousStartTime = isEditing
+        ? (eventToEdit.isTodo
+              ? eventToEdit.endTimeInTimezone(_endTimezone)
+              : (eventToEdit.startTimeInTimezone(_startTimezone) ??
                     eventToEdit
-                        .endTimeInTimezone(_activeSettings.timezone)
-                        .subtract(const Duration(hours: 1)))
+                        .endTimeInTimezone(_endTimezone)
+                        .subtract(const Duration(hours: 1))))
         : null;
-    final DateTime? previousEndTime = isEditing && !eventToEdit.isTodo
-        ? eventToEdit.endTimeInTimezone(_activeSettings.timezone)
+    final DateTime? previousEndTime = isEditing
+        ? eventToEdit.endTimeInTimezone(_endTimezone)
         : null;
     _startTime =
         previousStartTime ??
@@ -2393,14 +2413,6 @@ class _CalendarPageState extends State<CalendarPage> {
         : initialSingleShift
         ? (isJapanese ? '単発シフト' : 'Single shift')
         : (_jobId == null ? null : (isJapanese ? '勤務先に連携済み' : 'Linked job'));
-    _startTimezone =
-        (isEditing && kSupportedTimezones.contains(eventToEdit.startTimezone))
-        ? eventToEdit.startTimezone
-        : _defaultUserTimezone();
-    _endTimezone =
-        (isEditing && kSupportedTimezones.contains(eventToEdit.endTimezone))
-        ? eventToEdit.endTimezone
-        : _startTimezone;
     _isAllDay = isEditing ? eventToEdit.isAllDay : false;
     _isRepeating = isEditing ? eventToEdit.isRepeating : false;
     _repeatType =
@@ -2477,6 +2489,8 @@ class _CalendarPageState extends State<CalendarPage> {
     }
     String?
     activePicker; // 'startDate', 'startTime', 'startTz', 'endDate', 'endTime', 'endTz', 'repeatEnd'
+    bool isStartTzWheelOpen = false;
+    bool isEndTzWheelOpen = false;
     var initialJobLookupStarted = false;
     String repeatDisplayLabel(String value) {
       if (isJapanese) {
@@ -2527,6 +2541,8 @@ class _CalendarPageState extends State<CalendarPage> {
           void togglePicker(String key) {
             setDialogState(() {
               activePicker = (activePicker == key) ? null : key;
+              if (activePicker != 'startTime') isStartTzWheelOpen = false;
+              if (activePicker != 'endTime') isEndTzWheelOpen = false;
             });
           }
 
@@ -3531,19 +3547,16 @@ class _CalendarPageState extends State<CalendarPage> {
                                               'HH:mm',
                                             ).format(_startTime),
                                             isActive: false,
-                                            onTap: () => setDialogState(
-                                              () => activePicker =
+                                            onTap: () => setDialogState(() {
+                                              activePicker =
                                                   activePicker == 'startTime'
                                                   ? null
-                                                  : 'startTime',
-                                            ),
+                                                  : 'startTime';
+                                              if (activePicker != 'startTime') {
+                                                isStartTzWheelOpen = false;
+                                              }
+                                            }),
                                           ),
-                                        buildApplePill(
-                                          icon: Icons.public,
-                                          label: _startTimezone.split('/').last,
-                                          isActive: activePicker == 'startTz',
-                                          onTap: () => togglePicker('startTz'),
-                                        ),
                                       ],
                                     ),
                                     buildInlineDatePicker(
@@ -3581,48 +3594,78 @@ class _CalendarPageState extends State<CalendarPage> {
                                         milliseconds: 180,
                                       ),
                                       child: activePicker == 'startTime'
-                                          ? SizedBox(
-                                              height: 180,
-                                              child: CupertinoDatePicker(
-                                                mode: CupertinoDatePickerMode
-                                                    .time,
-                                                initialDateTime: _startTime,
-                                                use24hFormat: true,
-                                                onDateTimeChanged: (value) {
-                                                  setDialogState(() {
-                                                    final duration = _endTime
-                                                        .difference(_startTime);
-                                                    _startTime = DateTime(
-                                                      _startTime.year,
-                                                      _startTime.month,
-                                                      _startTime.day,
-                                                      value.hour,
-                                                      value.minute,
-                                                    );
-                                                    _endTime = _startTime.add(
-                                                      duration.isNegative
-                                                          ? const Duration(
-                                                              hours: 1,
-                                                            )
-                                                          : duration,
-                                                    );
-                                                  });
-                                                },
-                                              ),
+                                          ? Column(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                SizedBox(
+                                                  height: 180,
+                                                  child: CupertinoDatePicker(
+                                                    mode: CupertinoDatePickerMode
+                                                        .time,
+                                                    initialDateTime: _startTime,
+                                                    use24hFormat: true,
+                                                    onDateTimeChanged: (value) {
+                                                      setDialogState(() {
+                                                        final duration = _endTime
+                                                            .difference(_startTime);
+                                                        _startTime = DateTime(
+                                                          _startTime.year,
+                                                          _startTime.month,
+                                                          _startTime.day,
+                                                          value.hour,
+                                                          value.minute,
+                                                        );
+                                                        _endTime = _startTime.add(
+                                                          duration.isNegative
+                                                              ? const Duration(
+                                                                  hours: 1,
+                                                                )
+                                                              : duration,
+                                                        );
+                                                      });
+                                                    },
+                                                  ),
+                                                ),
+                                                GestureDetector(
+                                                  behavior: HitTestBehavior.opaque,
+                                                  onTap: () => setDialogState(
+                                                    () => isStartTzWheelOpen =
+                                                        !isStartTzWheelOpen,
+                                                  ),
+                                                  child: SizedBox(
+                                                    height: 44,
+                                                    child: Row(
+                                                      children: [
+                                                        const Icon(Icons.public, size: 18),
+                                                        const SizedBox(width: 8),
+                                                        Text(isJapanese ? 'タイムゾーン' : 'Timezone'),
+                                                        const Spacer(),
+                                                        Text(_startTimezone),
+                                                        const SizedBox(width: 4),
+                                                        Icon(
+                                                          isStartTzWheelOpen
+                                                              ? Icons.keyboard_arrow_up
+                                                              : Icons.keyboard_arrow_down,
+                                                          size: 18,
+                                                        ),
+                                                      ],
+                                                    ),
+                                                  ),
+                                                ),
+                                                if (isStartTzWheelOpen)
+                                                  buildInlineWheelTimezonePicker(
+                                                    pickerKey: 'startTz',
+                                                    currentTimezone: _startTimezone,
+                                                    onTimezoneChanged: (val) {
+                                                      setDialogState(
+                                                        () => _startTimezone = val,
+                                                      );
+                                                    },
+                                                  ),
+                                              ],
                                             )
                                           : const SizedBox.shrink(),
                                     ),
-                                    // Start Timezone Picker
-                                    if (activePicker == 'startTz')
-                                      buildInlineWheelTimezonePicker(
-                                        pickerKey: 'startTz',
-                                        currentTimezone: _startTimezone,
-                                        onTimezoneChanged: (val) {
-                                          setDialogState(
-                                            () => _startTimezone = val,
-                                          );
-                                        },
-                                      ),
                                   ],
 
                                   // Ends / Due Row
@@ -3647,19 +3690,16 @@ class _CalendarPageState extends State<CalendarPage> {
                                               'HH:mm',
                                             ).format(_endTime),
                                             isActive: false,
-                                            onTap: () => setDialogState(
-                                              () => activePicker =
+                                            onTap: () => setDialogState(() {
+                                              activePicker =
                                                   activePicker == 'endTime'
                                                   ? null
-                                                  : 'endTime',
-                                            ),
+                                                  : 'endTime';
+                                              if (activePicker != 'endTime') {
+                                                isEndTzWheelOpen = false;
+                                              }
+                                            }),
                                           ),
-                                        buildApplePill(
-                                          icon: Icons.public,
-                                          label: _endTimezone.split('/').last,
-                                          isActive: activePicker == 'endTz',
-                                          onTap: () => togglePicker('endTz'),
-                                        ),
                                       ],
                                     ),
                                     buildInlineDatePicker(
@@ -3704,40 +3744,72 @@ class _CalendarPageState extends State<CalendarPage> {
                                         milliseconds: 180,
                                       ),
                                       child: activePicker == 'endTime'
-                                          ? SizedBox(
-                                              height: 180,
-                                              child: CupertinoDatePicker(
-                                                mode: CupertinoDatePickerMode
-                                                    .time,
-                                                initialDateTime: _endTime,
-                                                use24hFormat: true,
-                                                onDateTimeChanged: (value) {
-                                                  setDialogState(() {
-                                                    _endTime = DateTime(
-                                                      _endTime.year,
-                                                      _endTime.month,
-                                                      _endTime.day,
-                                                      value.hour,
-                                                      value.minute,
-                                                    );
-                                                  });
-                                                },
-                                              ),
+                                          ? Column(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                SizedBox(
+                                                  height: 180,
+                                                  child: CupertinoDatePicker(
+                                                    mode: CupertinoDatePickerMode
+                                                        .time,
+                                                    initialDateTime: _endTime,
+                                                    use24hFormat: true,
+                                                    onDateTimeChanged: (value) {
+                                                      setDialogState(() {
+                                                        _endTime = DateTime(
+                                                          _endTime.year,
+                                                          _endTime.month,
+                                                          _endTime.day,
+                                                          value.hour,
+                                                          value.minute,
+                                                        );
+                                                      });
+                                                    },
+                                                  ),
+                                                ),
+                                                GestureDetector(
+                                                  behavior: HitTestBehavior.opaque,
+                                                  onTap: () => setDialogState(
+                                                    () => isEndTzWheelOpen =
+                                                        !isEndTzWheelOpen,
+                                                  ),
+                                                  child: SizedBox(
+                                                    height: 44,
+                                                    child: Row(
+                                                      children: [
+                                                        const Icon(Icons.public, size: 18),
+                                                        const SizedBox(width: 8),
+                                                        Text(isJapanese ? 'タイムゾーン' : 'Timezone'),
+                                                        const Spacer(),
+                                                        Text(_endTimezone),
+                                                        const SizedBox(width: 4),
+                                                        Icon(
+                                                          isEndTzWheelOpen
+                                                              ? Icons.keyboard_arrow_up
+                                                              : Icons.keyboard_arrow_down,
+                                                          size: 18,
+                                                        ),
+                                                      ],
+                                                    ),
+                                                  ),
+                                                ),
+                                                if (isEndTzWheelOpen)
+                                                  buildInlineWheelTimezonePicker(
+                                                    pickerKey: 'endTz',
+                                                    currentTimezone: _endTimezone,
+                                                    onTimezoneChanged: (val) {
+                                                      setDialogState(() {
+                                                        _endTimezone = val;
+                                                        if (_isTodo) {
+                                                          _startTimezone = val;
+                                                        }
+                                                      });
+                                                    },
+                                                  ),
+                                              ],
                                             )
                                           : const SizedBox.shrink(),
                                     ),
-                                    // End / Due Timezone Picker
-                                    if (activePicker == 'endTz')
-                                      buildInlineWheelTimezonePicker(
-                                        pickerKey: 'endTz',
-                                        currentTimezone: _endTimezone,
-                                        onTimezoneChanged: (val) {
-                                          setDialogState(() {
-                                            _endTimezone = val;
-                                            if (_isTodo) _startTimezone = val;
-                                          });
-                                        },
-                                      ),
                                   ],
                                 ]),
                                 const SizedBox(height: 16),
