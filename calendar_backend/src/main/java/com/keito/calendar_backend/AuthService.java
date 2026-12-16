@@ -62,7 +62,7 @@ public class AuthService {
         EventRepository eventRepository,
         ObjectProvider<JavaMailSender> mailSenderProvider,
         ObjectMapper objectMapper,
-        @Value("${app.auth.secret:change-this-secret-key-in-render-env}") String secretKey,
+        @Value("${app.auth.secret}") String secretKey,
         @Value("${spring.mail.host:}") String mailHost,
         @Value("${app.mail.resend-api-key:}") String resendApiKey,
         @Value("${app.mail.from:}") String mailFrom
@@ -94,7 +94,12 @@ public class AuthService {
         this.eventRepository = eventRepository;
         this.mailSenderProvider = mailSenderProvider;
         this.objectMapper = objectMapper;
-        this.secretKey = secretKey;
+        if (secretKey == null || secretKey.trim().length() < 32
+                || "change-this-secret-key-in-render-env".equals(secretKey.trim())) {
+            throw new IllegalStateException(
+                    "APP_AUTH_SECRET must be set to a strong secret of at least 32 characters");
+        }
+        this.secretKey = secretKey.trim();
         this.mailHost = normalizeOptionalConfig(mailHost);
         this.resendApiKey = normalizeOptionalConfig(resendApiKey);
         this.mailFrom = normalizeOptionalConfig(mailFrom);

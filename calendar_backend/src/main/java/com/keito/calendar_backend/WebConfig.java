@@ -17,9 +17,7 @@ public class WebConfig {
                 "http://localhost:*",
                 "http://127.0.0.1:*",
                 "https://starwars-k.github.io",
-                "https://*.pages.dev",
-                "https://*.vercel.app",
-                "https://*.github.io"
+                "https://schedulecalendar.pages.dev"
         ));
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         config.setAllowedHeaders(List.of("*"));

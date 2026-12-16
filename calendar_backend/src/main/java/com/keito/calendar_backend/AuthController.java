@@ -5,12 +5,16 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import jakarta.servlet.http.HttpServletRequest;
 
 import com.keito.calendar_backend.User;
 
+import java.time.Duration;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -18,11 +22,49 @@ import java.util.stream.Collectors;
 @RequestMapping("/api/auth")
 public class AuthController {
     private static final Logger logger = LoggerFactory.getLogger(AuthController.class);
+    private static final long RATE_LIMIT_WINDOW_MILLIS = Duration.ofMinutes(15).toMillis();
+    private static final String RATE_LIMIT_ERROR = "Too many requests. Please try again later.";
 
     private final AuthService authService;
+    private final ConcurrentHashMap<String, RateLimitWindow> rateLimits = new ConcurrentHashMap<>();
 
     public AuthController(AuthService authService) {
         this.authService = authService;
+    }
+
+    private record RateLimitWindow(long windowStartMillis, int count) {}
+
+    private boolean allowRequest(String key, int limit) {
+        long now = System.currentTimeMillis();
+        rateLimits.entrySet().removeIf(entry ->
+                now - entry.getValue().windowStartMillis() >= RATE_LIMIT_WINDOW_MILLIS);
+        RateLimitWindow updated = rateLimits.compute(key, (ignored, current) -> {
+            if (current == null || now - current.windowStartMillis() >= RATE_LIMIT_WINDOW_MILLIS) {
+                return new RateLimitWindow(now, 1);
+            }
+            return new RateLimitWindow(current.windowStartMillis(), current.count() + 1);
+        });
+        return updated.count() <= limit;
+    }
+
+    private String clientIp(HttpServletRequest request) {
+        if (request == null) {
+            return "unknown";
+        }
+        String forwardedFor = request.getHeader("X-Forwarded-For");
+        if (forwardedFor != null && !forwardedFor.isBlank()) {
+            String forwardedIp = forwardedFor.split(",", 2)[0].trim();
+            if (!forwardedIp.isBlank()) {
+                return forwardedIp;
+            }
+        }
+        return request.getRemoteAddr();
+    }
+
+    private ResponseEntity<Map<String, String>> rateLimitedResponse() {
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).body(Map.of(
+                "error", RATE_LIMIT_ERROR,
+                "code", "RATE_LIMITED"));
     }
 
     private Map<String, Object> buildAuthResponse(String token, User user) {
@@ -55,7 +97,13 @@ public class AuthController {
     }
 
     @PostMapping("/register")
-    public ResponseEntity<?> register(@RequestBody Map<String, Object> request) {
+    public ResponseEntity<?> register(
+            @RequestBody Map<String, Object> request,
+            HttpServletRequest httpRequest
+    ) {
+        if (!allowRequest("register:ip:" + clientIp(httpRequest), 5)) {
+            return rateLimitedResponse();
+        }
         String username = request.get("username") != null ? request.get("username").toString() : "";
         String email = request.get("email") != null ? request.get("email").toString() : "";
         String password = request.get("password") != null ? request.get("password").toString() : "";
@@ -90,8 +138,18 @@ public class AuthController {
         }
     }
 
+    public ResponseEntity<?> register(Map<String, Object> request) {
+        return register(request, null);
+    }
+
     @PostMapping("/login")
-    public ResponseEntity<?> login(@RequestBody Map<String, Object> request) {
+    public ResponseEntity<?> login(
+            @RequestBody Map<String, Object> request,
+            HttpServletRequest httpRequest
+    ) {
+        if (!allowRequest("login:ip:" + clientIp(httpRequest), 10)) {
+            return rateLimitedResponse();
+        }
         String identifier = request.get("identifier") != null
                 ? request.get("identifier").toString()
                 : (request.get("username") != null ? request.get("username").toString() : "");
@@ -116,15 +174,26 @@ public class AuthController {
     }
 
     public ResponseEntity<?> forgotPassword(Map<String, Object> request) {
-        return forgotPassword(request, "en");
+        return forgotPassword(request, "en", null);
+    }
+
+    public ResponseEntity<?> forgotPassword(Map<String, Object> request, String acceptLanguage) {
+        return forgotPassword(request, acceptLanguage, null);
     }
 
     @PostMapping("/forgot-password")
     public ResponseEntity<?> forgotPassword(
             @RequestBody Map<String, Object> request,
-            @RequestHeader(value = "Accept-Language", required = false) String acceptLanguage
+            @RequestHeader(value = "Accept-Language", required = false) String acceptLanguage,
+            HttpServletRequest httpRequest
     ) {
         String email = request.get("email") != null ? request.get("email").toString().trim() : "";
+        String ip = clientIp(httpRequest);
+        if (!allowRequest("forgot:ip:" + ip, 5)
+                || (!email.isBlank()
+                        && !allowRequest("forgot:email:" + email.toLowerCase(Locale.ROOT), 3))) {
+            return rateLimitedResponse();
+        }
         if (email.isEmpty()) {
             return ResponseEntity.badRequest().body(Map.of("error", "Please enter your email address"));
         }
@@ -149,7 +218,13 @@ public class AuthController {
     }
 
     @PostMapping("/reset-password")
-    public ResponseEntity<?> resetPassword(@RequestBody Map<String, Object> request) {
+    public ResponseEntity<?> resetPassword(
+            @RequestBody Map<String, Object> request,
+            HttpServletRequest httpRequest
+    ) {
+        if (!allowRequest("reset:ip:" + clientIp(httpRequest), 5)) {
+            return rateLimitedResponse();
+        }
         String resetToken = request.get("resetToken") != null ? request.get("resetToken").toString() : "";
         String newPassword = request.get("newPassword") != null ? request.get("newPassword").toString() : "";
 
