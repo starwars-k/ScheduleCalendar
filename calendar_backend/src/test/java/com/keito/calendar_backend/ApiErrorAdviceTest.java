@@ -2,6 +2,8 @@ package com.keito.calendar_backend;
 
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -9,9 +11,17 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.core.MethodParameter;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.http.server.ServletServerHttpResponse;
+import org.springframework.http.server.ServerHttpRequest;
+import org.springframework.http.server.ServerHttpResponse;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+
+import java.util.Map;
 
 class ApiErrorAdviceTest {
     private AuthService authService;
@@ -57,5 +67,46 @@ class ApiErrorAdviceTest {
                 .andExpect(jsonPath("$.error").value("An unexpected error occurred."))
                 .andExpect(content().string(org.hamcrest.Matchers.not(
                         org.hamcrest.Matchers.containsString("database credentials leaked"))));
+    }
+
+    @Test
+    void invalidCredentialsUseJapaneseMessage() {
+        ApiErrorResponse response = ApiErrorResponse.invalidCredentials("ja");
+
+        assertEquals("INVALID_CREDENTIALS", response.code());
+        assertEquals("ユーザー名（またはメールアドレス）かパスワードが正しくありません。", response.error());
+    }
+
+    @Test
+    void invalidCredentialsUseEnglishMessage() {
+        ApiErrorResponse response = ApiErrorResponse.invalidCredentials("en");
+
+        assertEquals("INVALID_CREDENTIALS", response.code());
+        assertEquals("Username/email or password is wrong.", response.error());
+    }
+
+    @Test
+    void beforeBodyWritePreservesStructured401AndSanitizesRawBody() {
+        ApiErrorAdvice advice = new ApiErrorAdvice();
+        MethodParameter returnType = mock(MethodParameter.class);
+        ServerHttpRequest request = mock(ServerHttpRequest.class);
+        HttpHeaders headers = new HttpHeaders();
+        headers.set(HttpHeaders.ACCEPT_LANGUAGE, "ja");
+        when(request.getHeaders()).thenReturn(headers);
+
+        MockHttpServletResponse servletResponse = new MockHttpServletResponse();
+        servletResponse.setStatus(401);
+        ServerHttpResponse response = new ServletServerHttpResponse(servletResponse);
+
+        ApiErrorResponse invalidCredentials = ApiErrorResponse.invalidCredentials("ja");
+        Object preserved = advice.beforeBodyWrite(
+                invalidCredentials, returnType, MediaType.APPLICATION_JSON,
+                null, request, response);
+        assertSame(invalidCredentials, preserved);
+
+        Object sanitized = advice.beforeBodyWrite(
+                Map.of("error", "raw"), returnType, MediaType.APPLICATION_JSON,
+                null, request, response);
+        assertEquals(ApiErrorResponse.forStatus(401, "ja"), sanitized);
     }
 }
