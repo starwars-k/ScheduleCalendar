@@ -17,6 +17,7 @@ public class TodoController {
     private final EventRepository eventRepository;
     private final UserRepository userRepository;
     private final AuthService authService;
+    private final SecurityAlertService securityAlertService;
 
     public TodoController(
             TodoRepository todoRepository,
@@ -24,10 +25,23 @@ public class TodoController {
             UserRepository userRepository,
             AuthService authService
     ) {
+        this(todoRepository, eventRepository, userRepository, authService, null);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public TodoController(
+            TodoRepository todoRepository,
+            EventRepository eventRepository,
+            UserRepository userRepository,
+            AuthService authService,
+            @org.springframework.beans.factory.annotation.Autowired(required = false)
+            SecurityAlertService securityAlertService
+    ) {
         this.todoRepository = todoRepository;
         this.eventRepository = eventRepository;
         this.userRepository = userRepository;
         this.authService = authService;
+        this.securityAlertService = securityAlertService;
     }
 
     private Optional<User> getAuthenticatedUser(String authHeader) {
@@ -255,6 +269,10 @@ public class TodoController {
         User user = userOpt.get();
         Optional<TodoItem> existingOpt = todoRepository.findByIdAndUserId(id, user.getId());
         if (existingOpt.isEmpty()) {
+            if (securityAlertService != null && todoRepository.existsById(id)) {
+                securityAlertService.recordCrossUserAccess(
+                        "todo", id, user.getId(), "PUT", "/api/todos/" + id);
+            }
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Todo not found"));
         }
 
@@ -315,6 +333,10 @@ public class TodoController {
         User user = userOpt.get();
         Optional<TodoItem> existingOpt = todoRepository.findByIdAndUserId(id, user.getId());
         if (existingOpt.isEmpty()) {
+            if (securityAlertService != null && todoRepository.existsById(id)) {
+                securityAlertService.recordCrossUserAccess(
+                        "todo", id, user.getId(), "PATCH", "/api/todos/" + id + "/toggle");
+            }
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Todo not found"));
         }
 
@@ -343,6 +365,10 @@ public class TodoController {
         User user = userOpt.get();
         Optional<TodoItem> existingOpt = todoRepository.findByIdAndUserId(id, user.getId());
         if (existingOpt.isEmpty()) {
+            if (securityAlertService != null && todoRepository.existsById(id)) {
+                securityAlertService.recordCrossUserAccess(
+                        "todo", id, user.getId(), "PATCH", "/api/todos/" + id + "/favorite");
+            }
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Todo not found"));
         }
 
@@ -370,6 +396,10 @@ public class TodoController {
         User user = userOpt.get();
         Optional<TodoItem> existingOpt = todoRepository.findByIdAndUserId(id, user.getId());
         if (existingOpt.isEmpty()) {
+            if (securityAlertService != null && todoRepository.existsById(id)) {
+                securityAlertService.recordCrossUserAccess(
+                        "todo", id, user.getId(), "DELETE", "/api/todos/" + id);
+            }
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Todo not found"));
         }
 

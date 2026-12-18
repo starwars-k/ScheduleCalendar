@@ -22,6 +22,7 @@ public class JobController {
     private final BonusPayRepository bonusPayRepository;
     private final UserRepository userRepository;
     private final AuthService authService;
+    private final SecurityAlertService securityAlertService;
 
     public JobController(
             JobRepository jobRepository,
@@ -30,11 +31,25 @@ public class JobController {
             UserRepository userRepository,
             AuthService authService
     ) {
+        this(jobRepository, eventRepository, bonusPayRepository, userRepository, authService, null);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public JobController(
+            JobRepository jobRepository,
+            EventRepository eventRepository,
+            BonusPayRepository bonusPayRepository,
+            UserRepository userRepository,
+            AuthService authService,
+            @org.springframework.beans.factory.annotation.Autowired(required = false)
+            SecurityAlertService securityAlertService
+    ) {
         this.jobRepository = jobRepository;
         this.eventRepository = eventRepository;
         this.bonusPayRepository = bonusPayRepository;
         this.userRepository = userRepository;
         this.authService = authService;
+        this.securityAlertService = securityAlertService;
     }
 
     private Optional<User> getAuthenticatedUser(String authHeader) {
@@ -134,6 +149,10 @@ public class JobController {
         }
         Optional<Job> existing = jobRepository.findByIdAndUserId(id, user.get().getId());
         if (existing.isEmpty()) {
+            if (securityAlertService != null && jobRepository.existsById(id)) {
+                securityAlertService.recordCrossUserAccess(
+                        "job", id, user.get().getId(), "PUT", "/api/jobs/" + id);
+            }
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Job not found"));
         }
         sanitizeText(request);
@@ -159,6 +178,10 @@ public class JobController {
         }
         Optional<Job> existing = jobRepository.findByIdAndUserId(id, user.get().getId());
         if (existing.isEmpty()) {
+            if (securityAlertService != null && jobRepository.existsById(id)) {
+                securityAlertService.recordCrossUserAccess(
+                        "job", id, user.get().getId(), "DELETE", "/api/jobs/" + id);
+            }
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Job not found"));
         }
 

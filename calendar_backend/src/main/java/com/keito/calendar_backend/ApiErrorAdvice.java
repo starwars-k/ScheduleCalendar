@@ -25,6 +25,18 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 @RestControllerAdvice
 public class ApiErrorAdvice implements ResponseBodyAdvice<Object> {
     private static final Logger logger = LoggerFactory.getLogger(ApiErrorAdvice.class);
+    private final SecurityAlertService securityAlertService;
+
+    public ApiErrorAdvice() {
+        this(null);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public ApiErrorAdvice(
+            @org.springframework.beans.factory.annotation.Autowired(required = false)
+            SecurityAlertService securityAlertService) {
+        this.securityAlertService = securityAlertService;
+    }
 
     @ExceptionHandler({HttpMessageNotReadableException.class, MethodArgumentNotValidException.class})
     public ResponseEntity<ApiErrorResponse> handleInvalidRequest(
@@ -78,6 +90,10 @@ public class ApiErrorAdvice implements ResponseBodyAdvice<Object> {
             HttpServletRequest request
     ) {
         logger.error("Unhandled API exception", exception);
+        if (securityAlertService != null) {
+            securityAlertService.recordServerError(
+                    request.getRequestURI(), request.getMethod(), request);
+        }
         return errorResponse(
                 HttpStatus.INTERNAL_SERVER_ERROR,
                 request.getHeader(HttpHeaders.ACCEPT_LANGUAGE));

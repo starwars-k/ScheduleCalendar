@@ -40,7 +40,9 @@ class TriageSettingsServiceTest {
 
         assertEquals(1, response.get("id"));
         assertEquals(false, response.get("autoUpdateEnabled"));
-        assertEquals(2, response.size());
+        assertEquals(false, response.get("securityAlertsEnabled"));
+        assertEquals("", response.get("securityAlertEmail"));
+        assertEquals(4, response.size());
         ArgumentCaptor<TriageSettings> savedSettings = ArgumentCaptor.forClass(TriageSettings.class);
         verify(repository, org.mockito.Mockito.atLeastOnce()).save(savedSettings.capture());
         assertFalse(savedSettings.getValue().isAutoUpdateEnabled());
