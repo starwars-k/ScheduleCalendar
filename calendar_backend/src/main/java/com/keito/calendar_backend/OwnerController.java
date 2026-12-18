@@ -3,6 +3,7 @@ package com.keito.calendar_backend;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.util.Map;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -94,5 +95,21 @@ public class OwnerController {
     public Map<String, Object> testSecurityAlertEmail() {
         securityAlertService.sendTestEmail();
         return Map.of("sent", true);
+    }
+
+    @DeleteMapping("/security-alerts/{id}")
+    public Map<String, Object> deleteReadSecurityAlert(@PathVariable Long id) {
+        if (securityAlertService == null) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.NOT_FOUND, "Security alert not found");
+        }
+        return securityAlertService.deleteRead(id);
+    }
+
+    @DeleteMapping("/security-alerts/read")
+    public Map<String, Object> deleteAllReadSecurityAlerts() {
+        return securityAlertService == null
+                ? Map.of("deletedCount", 0)
+                : securityAlertService.deleteAllRead();
     }
 }

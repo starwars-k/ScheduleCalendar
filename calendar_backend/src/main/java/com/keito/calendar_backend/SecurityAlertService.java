@@ -25,6 +25,8 @@ public class SecurityAlertService {
     private static final Logger logger = LoggerFactory.getLogger(SecurityAlertService.class);
     private static final long BURST_WINDOW_MS = 5L * 60L * 1000L;
     private static final long EMAIL_COOLDOWN_MS = 15L * 60L * 1000L;
+    private static final long OWNER_AUTH_WINDOW_MS = 15L * 60L * 1000L;
+    private static final int OWNER_AUTH_EMAIL_THRESHOLD = 3;
 
     private final SecurityAlertRepository alertRepository;
     private final TriageSettingsRepository settingsRepository;
@@ -36,6 +38,7 @@ public class SecurityAlertService {
                 return thread;
             });
     private final ConcurrentHashMap<String, BurstWindow> burstWindows = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<String, BurstWindow> ownerAuthFailures = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, Long> emailCooldowns = new ConcurrentHashMap<>();
 
     private record BurstWindow(long startMillis, int count) {}
@@ -61,9 +64,37 @@ public class SecurityAlertService {
     }
 
     public void recordOwnerAuthFailure(String endpointPath, String httpMethod, HttpServletRequest request) {
+        pruneExpired();
         String ip = safeClientIp(request);
-        persist("OWNER_AUTH_FAILURE", "HIGH", "Owner authentication failed", null, null, null,
-                ip, httpMethod, endpointPath, 1, ip);
+        long now = System.currentTimeMillis();
+        int[] countHolder = new int[1];
+        ownerAuthFailures.compute(ip, (ignored, current) -> {
+            int nextCount;
+            long start;
+            if (current == null || now - current.startMillis() >= OWNER_AUTH_WINDOW_MS) {
+                nextCount = 1;
+                start = now;
+            } else {
+                nextCount = current.count() + 1;
+                start = current.startMillis();
+            }
+            countHolder[0] = nextCount;
+            if (nextCount >= OWNER_AUTH_EMAIL_THRESHOLD) {
+                return null;
+            }
+            return new BurstWindow(start, nextCount);
+        });
+        int count = countHolder[0];
+        boolean shouldEmail = count >= OWNER_AUTH_EMAIL_THRESHOLD;
+        String summary = shouldEmail
+                ? "Owner authentication failed (" + count + " failures in 15 min)"
+                : "Owner authentication failed (" + count + "/" + OWNER_AUTH_EMAIL_THRESHOLD + ")";
+        persist("OWNER_AUTH_FAILURE", "HIGH", summary, null, null, null,
+                ip, httpMethod, endpointPath, count, ip, shouldEmail);
+    }
+
+    public void clearOwnerAuthFailures(HttpServletRequest request) {
+        ownerAuthFailures.remove(safeClientIp(request));
     }
 
     public void recordCrossUserAccess(String resourceType, Long resourceId, Long actorUserId,
@@ -114,6 +145,14 @@ public class SecurityAlertService {
                          String resourceType, Long resourceId, Long actorUserId,
                          String clientIp, String httpMethod, String endpointPath,
                          int hitCount, String cooldownKey) {
+        persist(eventType, severity, summary, resourceType, resourceId, actorUserId,
+                clientIp, httpMethod, endpointPath, hitCount, cooldownKey, true);
+    }
+
+    private void persist(String eventType, String severity, String summary,
+                         String resourceType, Long resourceId, Long actorUserId,
+                         String clientIp, String httpMethod, String endpointPath,
+                         int hitCount, String cooldownKey, boolean sendEmail) {
         if (alertRepository == null) return;
         try {
             pruneExpired();
@@ -131,6 +170,9 @@ public class SecurityAlertService {
             alert.setEmailSent(false);
             alert.setRead(false);
             alert = alertRepository.save(alert);
+            if (!sendEmail) {
+                return;
+            }
 
             long now = System.currentTimeMillis();
             String cooldownId = eventType + ":" + cooldownKey;
@@ -159,7 +201,7 @@ public class SecurityAlertService {
             String to = settings.getSecurityAlertEmail().trim();
             String subject = "Schedule Calendar security alert";
             String body = "A security alert was recorded: " + alert.getEventType()
-                    + " (severity " + alert.getSeverity() + ").";
+                    + " (severity " + alert.getSeverity() + ", count " + alert.getHitCount() + ").";
             emailExecutor.execute(() -> {
                 try {
                     authService.sendEmail(to, subject, body);
@@ -200,6 +242,8 @@ public class SecurityAlertService {
         long now = System.currentTimeMillis();
         burstWindows.entrySet().removeIf(entry ->
                 now - entry.getValue().startMillis() >= BURST_WINDOW_MS);
+        ownerAuthFailures.entrySet().removeIf(entry ->
+                now - entry.getValue().startMillis() >= OWNER_AUTH_WINDOW_MS);
         emailCooldowns.entrySet().removeIf(entry ->
                 now - entry.getValue() >= EMAIL_COOLDOWN_MS);
     }
@@ -237,6 +281,27 @@ public class SecurityAlertService {
     public Map<String, Object> markAllRead() {
         int updated = alertRepository == null ? 0 : alertRepository.markAllRead();
         return Map.of("updatedCount", updated);
+    }
+
+    public Map<String, Object> deleteRead(Long id) {
+        if (alertRepository == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Security alert not found");
+        }
+        SecurityAlert alert = alertRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Security alert not found"));
+        if (!alert.isRead()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Unread security alerts cannot be deleted");
+        }
+        int deleted = alertRepository.deleteReadById(id);
+        if (deleted == 0) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Security alert not found");
+        }
+        return Map.of("id", id, "deleted", true);
+    }
+
+    public Map<String, Object> deleteAllRead() {
+        int deleted = alertRepository == null ? 0 : alertRepository.deleteAllRead();
+        return Map.of("deletedCount", deleted);
     }
 
     private Map<String, Object> toMap(SecurityAlert alert) {

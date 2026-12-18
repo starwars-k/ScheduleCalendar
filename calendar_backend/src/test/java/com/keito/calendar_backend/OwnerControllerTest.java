@@ -4,6 +4,7 @@ import static org.springframework.http.MediaType.APPLICATION_JSON;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -17,6 +18,61 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 class OwnerControllerTest {
+    @Test
+    void deleteReadSecurityAlertRoutesReturnRequiredStatuses() throws Exception {
+        SecurityAlertRepository repository = mock(SecurityAlertRepository.class);
+        SecurityAlert read = new SecurityAlert();
+        read.setRead(true);
+        read.setId(10L);
+        SecurityAlert unread = new SecurityAlert();
+        unread.setRead(false);
+        unread.setId(11L);
+        when(repository.findById(10L)).thenReturn(Optional.of(read));
+        when(repository.findById(11L)).thenReturn(Optional.of(unread));
+        when(repository.deleteReadById(10L)).thenReturn(1);
+        SecurityAlertService service =
+                new SecurityAlertService(repository, mock(TriageSettingsRepository.class), mock(AuthService.class));
+        OwnerController controller = new OwnerController(
+                mock(OwnerUserStatsService.class),
+                mock(OwnerInquiryService.class),
+                mock(TriageSettingsService.class),
+                service);
+        MockMvc mockMvc = MockMvcBuilders.standaloneSetup(controller)
+                .addFilters(new OwnerAuthFilter("owner-token", service))
+                .build();
+        String auth = "Bearer owner-token";
+
+        mockMvc.perform(delete("/api/owner/security-alerts/10").header("Authorization", auth))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(10))
+                .andExpect(jsonPath("$.deleted").value(true));
+        mockMvc.perform(delete("/api/owner/security-alerts/11").header("Authorization", auth))
+                .andExpect(status().isConflict());
+        mockMvc.perform(delete("/api/owner/security-alerts/12").header("Authorization", auth))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void deleteAllReadSecurityAlertsReturnsDeletedCount() throws Exception {
+        SecurityAlertRepository repository = mock(SecurityAlertRepository.class);
+        when(repository.deleteAllRead()).thenReturn(4);
+        SecurityAlertService service =
+                new SecurityAlertService(repository, mock(TriageSettingsRepository.class), mock(AuthService.class));
+        OwnerController controller = new OwnerController(
+                mock(OwnerUserStatsService.class),
+                mock(OwnerInquiryService.class),
+                mock(TriageSettingsService.class),
+                service);
+        MockMvc mockMvc = MockMvcBuilders.standaloneSetup(controller)
+                .addFilters(new OwnerAuthFilter("owner-token", service))
+                .build();
+
+        mockMvc.perform(delete("/api/owner/security-alerts/read")
+                        .header("Authorization", "Bearer owner-token"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.deletedCount").value(4));
+    }
+
     @Test
     void ownerStatsRouteRequiresBearerAndReturnsOwnerChartShape() throws Exception {
         OwnerUserStatsService statsService = mock(OwnerUserStatsService.class);
