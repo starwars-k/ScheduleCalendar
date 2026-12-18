@@ -66,7 +66,7 @@ class AuthServicePasswordResetTest {
                 eventRepository,
                 mailSenderProvider,
                 new ObjectMapper(),
-                "test-secret",
+                "test-secret-key-for-unit-tests-123456",
                 "smtp.example.com",
                 "",
                 "calendar@example.com");
@@ -239,7 +239,7 @@ class AuthServicePasswordResetTest {
                 eventRepository,
                 mailSenderProvider,
                 new ObjectMapper(),
-                "test-secret",
+                "test-secret-key-for-unit-tests-123456",
                 mailHost,
                 resendApiKey,
                 mailFrom,
