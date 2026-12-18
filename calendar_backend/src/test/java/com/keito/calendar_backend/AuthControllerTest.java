@@ -3,6 +3,7 @@ package com.keito.calendar_backend;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.verify;
@@ -155,24 +156,23 @@ class AuthControllerTest {
     }
 
     @Test
-    void resetPasswordRequiresEmailAndForwardsIt() {
+    void resetPasswordRequiresGrantAndForwardsIt() {
         HttpServletRequest request = mock(HttpServletRequest.class);
         when(request.getHeader("X-Forwarded-For")).thenReturn(null);
         when(request.getRemoteAddr()).thenReturn("127.0.0.1");
-        when(authService.resetPassword("person@example.com", "123456", "newpass"))
+        when(authService.resetPasswordWithGrant("grant-token", "newpass"))
                 .thenReturn(true);
 
         ResponseEntity<?> missingEmail = authController.resetPassword(
-                Map.of("resetToken", "123456", "newPassword", "newpass"), request);
+                Map.of("newPassword", "newpass"), request);
         assertEquals(HttpStatus.BAD_REQUEST, missingEmail.getStatusCode());
 
         ResponseEntity<?> response = authController.resetPassword(
-                Map.of("email", "person@example.com",
-                        "resetToken", "123456",
+                Map.of("resetGrantToken", "grant-token",
                         "newPassword", "newpass"),
                 request);
         assertEquals(HttpStatus.OK, response.getStatusCode());
-        verify(authService).resetPassword("person@example.com", "123456", "newpass");
+        verify(authService).resetPasswordWithGrant("grant-token", "newpass");
     }
 
     @Test
@@ -243,6 +243,93 @@ class AuthControllerTest {
         doReturn(1000L + (15 * 60 * 1000) + 1).when(service).currentTimeMillis();
         assertEquals(false, service.resetPassword(null, "123456", "newpass"));
         assertEquals(false, service.resetPassword("person@example.com", "123456", "newpass"));
+    }
+
+    @Test
+    void verifyResetCodeSucceedsOnceAndRejectsReuse() {
+        UserRepository userRepository = mock(UserRepository.class);
+        User user = new User("person", "old-hash");
+        user.setEmail("person@example.com");
+        when(userRepository.findByEmail("person@example.com"))
+                .thenReturn(java.util.Optional.of(user));
+
+        AuthService service = spy(createAuthService(userRepository));
+        doReturn("123456").when(service).generateResetCode();
+        doReturn(1000L).when(service).currentTimeMillis();
+        doNothing().when(service).sendEmail(anyString(), anyString(), anyString());
+        service.initiatePasswordReset("person@example.com", "en");
+
+        java.util.Optional<String> grant = service.verifyResetCode("person@example.com", "123456");
+        assertTrue(grant.isPresent());
+        assertFalse(grant.get().isBlank());
+        assertEquals(java.util.Optional.empty(),
+                service.verifyResetCode("person@example.com", "123456"));
+    }
+
+    @Test
+    void threeFailedVerifyAttemptsInvalidateCode() {
+        UserRepository userRepository = mock(UserRepository.class);
+        User user = new User("person", "old-hash");
+        user.setEmail("person@example.com");
+        when(userRepository.findByEmail("person@example.com"))
+                .thenReturn(java.util.Optional.of(user));
+
+        AuthService service = spy(createAuthService(userRepository));
+        doReturn("123456").when(service).generateResetCode();
+        doReturn(1000L).when(service).currentTimeMillis();
+        doNothing().when(service).sendEmail(anyString(), anyString(), anyString());
+        service.initiatePasswordReset("person@example.com", "en");
+
+        assertTrue(service.verifyResetCode("person@example.com", "000001").isEmpty());
+        assertTrue(service.verifyResetCode("person@example.com", "000002").isEmpty());
+        assertTrue(service.verifyResetCode("person@example.com", "000003").isEmpty());
+        assertTrue(service.verifyResetCode("person@example.com", "123456").isEmpty());
+    }
+
+    @Test
+    void grantRejectsShortPasswordDoesNotConsumeAndExpiresAfterTenMinutes() {
+        UserRepository userRepository = mock(UserRepository.class);
+        User user = new User("person", "old-hash");
+        user.setEmail("person@example.com");
+        when(userRepository.findByEmail("person@example.com"))
+                .thenReturn(java.util.Optional.of(user));
+
+        AuthService service = spy(createAuthService(userRepository));
+        doReturn("123456").when(service).generateResetCode();
+        doReturn(1000L).when(service).currentTimeMillis();
+        doNothing().when(service).sendEmail(anyString(), anyString(), anyString());
+        service.initiatePasswordReset("person@example.com", "en");
+        String grant = service.verifyResetCode("person@example.com", "123456").orElseThrow();
+
+        assertFalse(service.resetPasswordWithGrant(grant, "12345"));
+        assertTrue(service.resetPasswordWithGrant(grant, "newpass"));
+        assertFalse(service.resetPasswordWithGrant(grant, "newpass"));
+
+        doReturn(2000L).when(service).currentTimeMillis();
+        service.initiatePasswordReset("person@example.com", "en");
+        String expiringGrant = service.verifyResetCode("person@example.com", "123456").orElseThrow();
+        doReturn(2000L + (10 * 60 * 1000) + 1).when(service).currentTimeMillis();
+        assertFalse(service.resetPasswordWithGrant(expiringGrant, "newpass"));
+    }
+
+    @Test
+    void reissuingCodeInvalidatesOldUnusedGrant() {
+        UserRepository userRepository = mock(UserRepository.class);
+        User user = new User("person", "old-hash");
+        user.setEmail("person@example.com");
+        when(userRepository.findByEmail("person@example.com"))
+                .thenReturn(java.util.Optional.of(user));
+
+        AuthService service = spy(createAuthService(userRepository));
+        doReturn(1000L).when(service).currentTimeMillis();
+        doNothing().when(service).sendEmail(anyString(), anyString(), anyString());
+        doReturn("111111").doReturn("222222").when(service).generateResetCode();
+
+        service.initiatePasswordReset("person@example.com", "en");
+        String oldGrant = service.verifyResetCode("person@example.com", "111111").orElseThrow();
+        service.initiatePasswordReset("person@example.com", "en");
+
+        assertFalse(service.resetPasswordWithGrant(oldGrant, "newpass"));
     }
 
     private AuthService createAuthService() {

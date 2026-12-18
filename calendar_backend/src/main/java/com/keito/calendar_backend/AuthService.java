@@ -52,6 +52,9 @@ public class AuthService {
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
     private record PasswordResetEntry(String codeHash, long expiresAtMillis, int failedAttempts) {}
     private final ConcurrentHashMap<String, PasswordResetEntry> passwordResetCodes = new ConcurrentHashMap<>();
+    private static final long PASSWORD_RESET_GRANT_TTL_MS = 1000L * 60 * 10;
+    private record PasswordResetGrant(String normalizedEmail, long expiresAtMillis) {}
+    private final ConcurrentHashMap<String, PasswordResetGrant> passwordResetGrants = new ConcurrentHashMap<>();
 
     private final UserRepository userRepository;
     private final EventRepository eventRepository;
@@ -259,6 +262,8 @@ public class AuthService {
         }
         long now = currentTimeMillis();
         pruneExpiredResetCodes(now);
+        pruneExpiredResetGrants(now);
+        revokeResetGrantsForEmail(normalizedEmail);
         String resetCode = generateResetCode();
         sendPasswordResetEmail(user.getEmail(), resetCode, acceptLanguage);
         passwordResetCodes.put(normalizedEmail,
@@ -273,15 +278,23 @@ public class AuthService {
 
     @Transactional
     public boolean resetPassword(String email, String resetToken, String newPassword) {
-        if (email == null || email.isBlank()
-                || resetToken == null || resetToken.isBlank()
-                || newPassword == null || newPassword.length() < 6) {
+        if (newPassword == null || newPassword.length() < 6) {
             return false;
         }
+        return verifyResetCode(email, resetToken)
+                .map(grant -> resetPasswordWithGrant(grant, newPassword))
+                .orElse(false);
+    }
+
+    public Optional<String> verifyResetCode(String email, String resetCode) {
+        if (email == null || email.isBlank() || resetCode == null || resetCode.isBlank()) {
+            return Optional.empty();
+        }
         String normalizedEmail = email.trim().toLowerCase(Locale.ROOT);
-        String trimmedCode = resetToken.trim();
+        String trimmedCode = resetCode.trim();
         long now = currentTimeMillis();
         pruneExpiredResetCodes(now);
+        pruneExpiredResetGrants(now);
         String candidateHash = hashResetCode(normalizedEmail, trimmedCode);
         boolean[] matched = new boolean[1];
         passwordResetCodes.compute(normalizedEmail, (ignored, current) -> {
@@ -301,10 +314,33 @@ public class AuthService {
                             current.expiresAtMillis(), nextFailures);
         });
         if (!matched[0]) {
-            return false;
+            return Optional.empty();
         }
         Optional<User> userOpt = userRepository.findByEmail(normalizedEmail);
-        if (userOpt.isEmpty()) return false;
+        if (userOpt.isEmpty()) return Optional.empty();
+        String grantToken = generateResetGrantToken();
+        revokeResetGrantsForEmail(normalizedEmail);
+        passwordResetGrants.put(hashResetGrant(grantToken),
+                new PasswordResetGrant(normalizedEmail, now + PASSWORD_RESET_GRANT_TTL_MS));
+        return Optional.of(grantToken);
+    }
+
+    @Transactional
+    public boolean resetPasswordWithGrant(String grantToken, String newPassword) {
+        if (grantToken == null || grantToken.isBlank()
+                || newPassword == null || newPassword.length() < 6) {
+            return false;
+        }
+        long now = currentTimeMillis();
+        pruneExpiredResetGrants(now);
+        PasswordResetGrant grant = passwordResetGrants.remove(hashResetGrant(grantToken.trim()));
+        if (grant == null || now > grant.expiresAtMillis()) {
+            return false;
+        }
+        Optional<User> userOpt = userRepository.findByEmail(grant.normalizedEmail());
+        if (userOpt.isEmpty()) {
+            return false;
+        }
         User user = userOpt.get();
         user.setPasswordHash(hashPassword(newPassword));
         userRepository.save(user);
@@ -335,6 +371,26 @@ public class AuthService {
 
     private String hashResetCode(String normalizedEmail, String code) {
         return sign("reset-code:" + normalizedEmail + ":" + code);
+    }
+
+    private String hashResetGrant(String grantToken) {
+        return sign("reset-grant:" + grantToken);
+    }
+
+    private String generateResetGrantToken() {
+        byte[] bytes = new byte[32];
+        SECURE_RANDOM.nextBytes(bytes);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+    }
+
+    private void pruneExpiredResetGrants(long now) {
+        passwordResetGrants.entrySet().removeIf(entry ->
+                now > entry.getValue().expiresAtMillis());
+    }
+
+    private void revokeResetGrantsForEmail(String normalizedEmail) {
+        passwordResetGrants.entrySet().removeIf(entry ->
+                normalizedEmail.equals(entry.getValue().normalizedEmail()));
     }
 
     private void pruneExpiredResetCodes(long now) {

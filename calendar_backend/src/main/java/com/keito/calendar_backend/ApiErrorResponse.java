@@ -71,6 +71,30 @@ public record ApiErrorResponse(String code, String error) {
                 && acceptLanguage.toLowerCase(java.util.Locale.ROOT).startsWith("ja");
     }
 
+    public static ApiErrorResponse invalidResetCode(String acceptLanguage) {
+        return new ApiErrorResponse(
+                "INVALID_RESET_CODE",
+                isJapanese(acceptLanguage)
+                        ? "確認コードが無効・期限切れ、または3回誤入力されたため無効化されています。コードを再送信してください。"
+                        : "Invalid, expired, or invalidated reset code (3 failed attempts). Please request a new code.");
+    }
+
+    public static ApiErrorResponse invalidResetGrant(String acceptLanguage) {
+        return new ApiErrorResponse(
+                "INVALID_RESET_GRANT",
+                isJapanese(acceptLanguage)
+                        ? "認証の有効期限が切れています。もう一度リセットコードを認証してください。"
+                        : "Your reset verification session has expired. Please verify a new reset code.");
+    }
+
+    public static ApiErrorResponse passwordTooShort(String acceptLanguage) {
+        return new ApiErrorResponse(
+                "PASSWORD_TOO_SHORT",
+                isJapanese(acceptLanguage)
+                        ? "新しいパスワードは6文字以上で入力してください。"
+                        : "New password must be at least 6 characters.");
+    }
+
     public static ApiErrorResponse invalidCredentials(String acceptLanguage) {
         return new ApiErrorResponse(
                 "INVALID_CREDENTIALS",
