@@ -39,12 +39,19 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.util.Base64;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
 
 @Service
 public class AuthService {
     private static final Logger logger = LoggerFactory.getLogger(AuthService.class);
+    private static final long PASSWORD_RESET_TTL_MS = 1000L * 60 * 15;
+    private static final int PASSWORD_RESET_MAX_ATTEMPTS = 3;
+    private static final SecureRandom SECURE_RANDOM = new SecureRandom();
+    private record PasswordResetEntry(String codeHash, long expiresAtMillis, int failedAttempts) {}
+    private final ConcurrentHashMap<String, PasswordResetEntry> passwordResetCodes = new ConcurrentHashMap<>();
 
     private final UserRepository userRepository;
     private final EventRepository eventRepository;
@@ -240,7 +247,7 @@ public class AuthService {
         if (email == null || email.isBlank()) {
             return;
         }
-        String normalizedEmail = email.trim().toLowerCase();
+        String normalizedEmail = email.trim().toLowerCase(Locale.ROOT);
         Optional<User> userOpt = userRepository.findByEmail(normalizedEmail);
         if (userOpt.isEmpty()) {
             return;
@@ -250,62 +257,89 @@ public class AuthService {
         if (user.getEmail() == null || user.getEmail().isBlank()) {
             return;
         }
-        long expiresAt = System.currentTimeMillis() + (1000L * 60 * 15); // 15 min
-        String payload = "reset:" + user.getId() + ":" + expiresAt;
-        String signature = sign(payload);
-        String rawToken = payload + ":" + signature;
-        String resetToken = Base64.getUrlEncoder()
-                .withoutPadding()
-                .encodeToString(rawToken.getBytes(StandardCharsets.UTF_8));
-
-        sendPasswordResetEmail(user.getEmail(), resetToken, acceptLanguage);
+        long now = currentTimeMillis();
+        pruneExpiredResetCodes(now);
+        String resetCode = generateResetCode();
+        sendPasswordResetEmail(user.getEmail(), resetCode, acceptLanguage);
+        passwordResetCodes.put(normalizedEmail,
+                new PasswordResetEntry(hashResetCode(normalizedEmail, resetCode),
+                        now + PASSWORD_RESET_TTL_MS, 0));
     }
 
     @Transactional
     public boolean resetPassword(String resetToken, String newPassword) {
-        try {
-            if (resetToken == null || resetToken.isBlank()) return false;
-            String decoded = new String(Base64.getUrlDecoder().decode(resetToken.trim()), StandardCharsets.UTF_8);
-            String[] parts = decoded.split(":");
-            if (parts.length != 4 || !"reset".equals(parts[0])) return false;
-
-            Long userId = Long.parseLong(parts[1]);
-            long expiresAt = Long.parseLong(parts[2]);
-            String signature = parts[3];
-
-            if (System.currentTimeMillis() > expiresAt) return false;
-
-            String expectedSignature = sign(parts[0] + ":" + parts[1] + ":" + parts[2]);
-            if (!MessageDigest.isEqual(
-                    signature.getBytes(StandardCharsets.UTF_8),
-                    expectedSignature.getBytes(StandardCharsets.UTF_8))) {
-                return false;
-            }
-
-            Optional<User> userOpt = userRepository.findById(userId);
-            if (userOpt.isEmpty()) return false;
-
-            User user = userOpt.get();
-            user.setPasswordHash(hashPassword(newPassword));
-            userRepository.save(user);
-            return true;
-        } catch (Exception e) {
-            return false;
-        }
+        return resetPassword(null, resetToken, newPassword);
     }
 
-    private void sendPasswordResetEmail(String toEmail, String resetToken, String acceptLanguage) {
+    @Transactional
+    public boolean resetPassword(String email, String resetToken, String newPassword) {
+        if (email == null || email.isBlank()
+                || resetToken == null || resetToken.isBlank()
+                || newPassword == null || newPassword.length() < 6) {
+            return false;
+        }
+        String normalizedEmail = email.trim().toLowerCase(Locale.ROOT);
+        String trimmedCode = resetToken.trim();
+        long now = currentTimeMillis();
+        pruneExpiredResetCodes(now);
+        String candidateHash = hashResetCode(normalizedEmail, trimmedCode);
+        boolean[] matched = new boolean[1];
+        passwordResetCodes.compute(normalizedEmail, (ignored, current) -> {
+            if (current == null || now > current.expiresAtMillis()) {
+                return null;
+            }
+            if (MessageDigest.isEqual(
+                    current.codeHash().getBytes(StandardCharsets.UTF_8),
+                    candidateHash.getBytes(StandardCharsets.UTF_8))) {
+                matched[0] = true;
+                return null;
+            }
+            int nextFailures = current.failedAttempts() + 1;
+            return nextFailures >= PASSWORD_RESET_MAX_ATTEMPTS
+                    ? null
+                    : new PasswordResetEntry(current.codeHash(),
+                            current.expiresAtMillis(), nextFailures);
+        });
+        if (!matched[0]) {
+            return false;
+        }
+        Optional<User> userOpt = userRepository.findByEmail(normalizedEmail);
+        if (userOpt.isEmpty()) return false;
+        User user = userOpt.get();
+        user.setPasswordHash(hashPassword(newPassword));
+        userRepository.save(user);
+        return true;
+    }
+
+    private void sendPasswordResetEmail(String toEmail, String resetCode, String acceptLanguage) {
         boolean isJapanese = acceptLanguage != null
                 && acceptLanguage.toLowerCase().startsWith("ja");
         String subject = isJapanese
                 ? "Schedule Calendar - パスワード再設定コード"
                 : "Schedule Calendar - Password Reset Code";
         String text = isJapanese
-                ? "パスワード再設定コード（有効期限：15分）:\n\n" + resetToken
-                    + "\n\nこのメールに心当たりがない場合は破棄してください。"
-                : "Your password reset code (valid for 15 minutes):\n\n" + resetToken
-                    + "\n\nIf you did not request this, you can safely ignore this email.";
+                ? "6桁のパスワード再設定コード（有効期限：15分）:\n\n" + resetCode
+                    + "\n\n※3回連続で入力を誤るとコードは無効になります。\nこのメールに心当たりがない場合は破棄してください。"
+                : "Your 6-digit password reset code (valid for 15 minutes):\n\n" + resetCode
+                    + "\n\nNote: This code becomes invalid after 3 failed attempts.\nIf you did not request this, you can safely ignore this email.";
         sendEmail(toEmail, subject, text);
+    }
+
+    String generateResetCode() {
+        return String.format(Locale.ROOT, "%06d", SECURE_RANDOM.nextInt(1_000_000));
+    }
+
+    long currentTimeMillis() {
+        return System.currentTimeMillis();
+    }
+
+    private String hashResetCode(String normalizedEmail, String code) {
+        return sign("reset-code:" + normalizedEmail + ":" + code);
+    }
+
+    private void pruneExpiredResetCodes(long now) {
+        passwordResetCodes.entrySet().removeIf(entry ->
+                now > entry.getValue().expiresAtMillis());
     }
 
     void sendEmail(String to, String subject, String text) {

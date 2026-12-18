@@ -248,6 +248,10 @@ public class AuthController {
         if (!allowRequest("reset:ip:" + clientIp(httpRequest), 5)) {
             return rateLimitedResponse("/api/auth/reset-password", httpRequest);
         }
+        String email = request.get("email") != null ? request.get("email").toString().trim() : "";
+        if (email.isEmpty()) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Please enter your email address"));
+        }
         String resetToken = request.get("resetToken") != null ? request.get("resetToken").toString() : "";
         String newPassword = request.get("newPassword") != null ? request.get("newPassword").toString() : "";
 
@@ -255,7 +259,7 @@ public class AuthController {
             return ResponseEntity.badRequest().body(Map.of("error", "New password must be at least 6 characters"));
         }
 
-        boolean updated = authService.resetPassword(resetToken, newPassword);
+        boolean updated = authService.resetPassword(email, resetToken, newPassword);
         if (!updated) {
             return ResponseEntity.badRequest().body(Map.of("error", "Invalid or expired reset code"));
         }
