@@ -295,31 +295,6 @@ public class AuthService {
     }
 
     private void sendPasswordResetEmail(String toEmail, String resetToken, String acceptLanguage) {
-        if (resendApiKey != null && !resendApiKey.isBlank()) {
-            try {
-                sendResetEmailViaResend(toEmail, resetToken, acceptLanguage);
-                return;
-            } catch (PasswordResetDeliveryException resendFailure) {
-                if (mailHost == null) {
-                    throw resendFailure;
-                }
-                logger.warn("Resend email delivery failed; trying configured SMTP fallback", resendFailure);
-                try {
-                    sendResetEmailViaSmtp(toEmail, resetToken, acceptLanguage);
-                } catch (PasswordResetDeliveryException smtpFailure) {
-                    smtpFailure.addSuppressed(resendFailure);
-                    throw smtpFailure;
-                }
-            }
-        } else {
-            sendResetEmailViaSmtp(toEmail, resetToken, acceptLanguage);
-        }
-    }
-
-    private void sendResetEmailViaResend(String toEmail, String resetToken, String acceptLanguage) {
-        String effectiveMailFrom = mailFrom == null || mailFrom.isBlank()
-                ? "Schedule Calendar <onboarding@resend.dev>"
-                : mailFrom;
         boolean isJapanese = acceptLanguage != null
                 && acceptLanguage.toLowerCase().startsWith("ja");
         String subject = isJapanese
@@ -330,10 +305,39 @@ public class AuthService {
                     + "\n\nこのメールに心当たりがない場合は破棄してください。"
                 : "Your password reset code (valid for 15 minutes):\n\n" + resetToken
                     + "\n\nIf you did not request this, you can safely ignore this email.";
+        sendEmail(toEmail, subject, text);
+    }
+
+    void sendEmail(String to, String subject, String text) {
+        if (resendApiKey != null && !resendApiKey.isBlank()) {
+            try {
+                sendEmailViaResend(to, subject, text);
+                return;
+            } catch (PasswordResetDeliveryException resendFailure) {
+                if (mailHost == null || mailHost.isBlank()) {
+                    throw resendFailure;
+                }
+                logger.warn("Resend email delivery failed; trying configured SMTP fallback");
+                try {
+                    sendEmailViaSmtp(to, subject, text);
+                } catch (PasswordResetDeliveryException smtpFailure) {
+                    smtpFailure.addSuppressed(resendFailure);
+                    throw smtpFailure;
+                }
+            }
+        } else {
+            sendEmailViaSmtp(to, subject, text);
+        }
+    }
+
+    private void sendEmailViaResend(String to, String subject, String text) {
+        String effectiveMailFrom = mailFrom == null || mailFrom.isBlank()
+                ? "Schedule Calendar <onboarding@resend.dev>"
+                : mailFrom;
         try {
             String jsonBody = objectMapper.writeValueAsString(Map.of(
                     "from", effectiveMailFrom,
-                    "to", List.of(toEmail),
+                    "to", List.of(to),
                     "subject", subject,
                     "text", text
             ));
@@ -363,7 +367,7 @@ public class AuthService {
         }
     }
 
-    private void sendResetEmailViaSmtp(String toEmail, String resetToken, String acceptLanguage) {
+    private void sendEmailViaSmtp(String to, String subject, String text) {
         if (mailHost == null || mailHost.isBlank()) {
             throw new PasswordResetDeliveryException(
                     "MAIL_HOST must be configured when Resend is not enabled");
@@ -371,17 +375,6 @@ public class AuthService {
         String effectiveMailFrom = mailFrom == null || mailFrom.isBlank()
                 ? "Schedule Calendar <onboarding@resend.dev>"
                 : mailFrom;
-        boolean isJapanese = acceptLanguage != null
-                && acceptLanguage.toLowerCase().startsWith("ja");
-        String subject = isJapanese
-                ? "Schedule Calendar - パスワード再設定コード"
-                : "Schedule Calendar - Password Reset Code";
-        String text = isJapanese
-                ? "パスワード再設定コード（有効期限：15分）:\n\n" + resetToken
-                    + "\n\nこのメールに心当たりがない場合は破棄してください。"
-                : "Your password reset code (valid for 15 minutes):\n\n" + resetToken
-                    + "\n\nIf you did not request this, you can safely ignore this email.";
-
         JavaMailSender mailSender = mailSenderProvider.getIfAvailable();
         if (mailSender == null) {
             throw new PasswordResetDeliveryException(
@@ -394,7 +387,7 @@ public class AuthService {
                     false,
                     StandardCharsets.UTF_8.name());
             helper.setFrom(effectiveMailFrom);
-            helper.setTo(toEmail);
+            helper.setTo(to);
             helper.setSubject(subject);
             helper.setText(text, false);
             mailSender.send(message);

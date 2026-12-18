@@ -6,6 +6,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.beans.factory.annotation.Autowired;
 
 import com.keito.calendar_backend.User;
 
@@ -26,10 +27,18 @@ public class AuthController {
     private static final String RATE_LIMIT_ERROR = "Too many requests. Please try again later.";
 
     private final AuthService authService;
+    private final SecurityAlertService securityAlertService;
     private final ConcurrentHashMap<String, RateLimitWindow> rateLimits = new ConcurrentHashMap<>();
 
     public AuthController(AuthService authService) {
+        this(authService, null);
+    }
+
+    @Autowired
+    public AuthController(AuthService authService,
+                          @Autowired(required = false) SecurityAlertService securityAlertService) {
         this.authService = authService;
+        this.securityAlertService = securityAlertService;
     }
 
     private record RateLimitWindow(long windowStartMillis, int count) {}
@@ -67,6 +76,14 @@ public class AuthController {
                 "code", "RATE_LIMITED"));
     }
 
+    public ResponseEntity<Map<String, String>> rateLimitedResponse(
+            String endpointPath, HttpServletRequest httpRequest) {
+        if (securityAlertService != null) {
+            securityAlertService.recordRateLimitExceeded(endpointPath, httpRequest);
+        }
+        return rateLimitedResponse();
+    }
+
     private Map<String, Object> buildAuthResponse(String token, User user) {
         Map<String, Object> res = new java.util.HashMap<>();
         res.put("token", token);
@@ -102,7 +119,7 @@ public class AuthController {
             HttpServletRequest httpRequest
     ) {
         if (!allowRequest("register:ip:" + clientIp(httpRequest), 5)) {
-            return rateLimitedResponse();
+            return rateLimitedResponse("/api/auth/register", httpRequest);
         }
         String username = request.get("username") != null ? request.get("username").toString() : "";
         String email = request.get("email") != null ? request.get("email").toString() : "";
@@ -148,7 +165,7 @@ public class AuthController {
             HttpServletRequest httpRequest
     ) {
         if (!allowRequest("login:ip:" + clientIp(httpRequest), 10)) {
-            return rateLimitedResponse();
+            return rateLimitedResponse("/api/auth/login", httpRequest);
         }
         String identifier = request.get("identifier") != null
                 ? request.get("identifier").toString()
@@ -157,6 +174,9 @@ public class AuthController {
 
         Optional<User> userOpt = authService.authenticate(identifier, password);
         if (userOpt.isEmpty()) {
+            if (securityAlertService != null) {
+                securityAlertService.recordLoginFailure(httpRequest);
+            }
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "Username/email or password is wrong"));
         }
 
@@ -192,7 +212,7 @@ public class AuthController {
         if (!allowRequest("forgot:ip:" + ip, 5)
                 || (!email.isBlank()
                         && !allowRequest("forgot:email:" + email.toLowerCase(Locale.ROOT), 3))) {
-            return rateLimitedResponse();
+            return rateLimitedResponse("/api/auth/forgot-password", httpRequest);
         }
         if (email.isEmpty()) {
             return ResponseEntity.badRequest().body(Map.of("error", "Please enter your email address"));
@@ -223,7 +243,7 @@ public class AuthController {
             HttpServletRequest httpRequest
     ) {
         if (!allowRequest("reset:ip:" + clientIp(httpRequest), 5)) {
-            return rateLimitedResponse();
+            return rateLimitedResponse("/api/auth/reset-password", httpRequest);
         }
         String resetToken = request.get("resetToken") != null ? request.get("resetToken").toString() : "";
         String newPassword = request.get("newPassword") != null ? request.get("newPassword").toString() : "";

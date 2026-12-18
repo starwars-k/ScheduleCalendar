@@ -6,6 +6,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
+import java.util.LinkedHashMap;
 
 @Service
 public class TriageSettingsService {
@@ -42,12 +43,38 @@ public class TriageSettingsService {
             }
         }
         settings.setAutoUpdateEnabled(false);
+        JsonNode securityAlertsEnabled = input.has("securityAlertsEnabled")
+                ? input.get("securityAlertsEnabled")
+                : input.get("security_alerts_enabled");
+        if (securityAlertsEnabled != null) {
+            if (!securityAlertsEnabled.isBoolean()) {
+                throw new IllegalArgumentException("securityAlertsEnabled must be a boolean");
+            }
+            settings.setSecurityAlertsEnabled(securityAlertsEnabled.asBoolean());
+        }
+        JsonNode securityAlertEmail = input.has("securityAlertEmail")
+                ? input.get("securityAlertEmail")
+                : input.get("security_alert_email");
+        if (securityAlertEmail != null) {
+            if (!securityAlertEmail.isTextual()) {
+                throw new IllegalArgumentException("securityAlertEmail must be text");
+            }
+            String value = securityAlertEmail.asText().trim();
+            if (!value.isEmpty() && (value.length() > 255
+                    || !value.matches("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$"))) {
+                throw new IllegalArgumentException("securityAlertEmail must be a valid email address");
+            }
+            settings.setSecurityAlertEmail(value);
+        }
         return response(repository.save(settings));
     }
 
     public Map<String, Object> response(TriageSettings settings) {
-        return Map.of(
-                "id", settings.getId(),
-                "autoUpdateEnabled", false);
+        LinkedHashMap<String, Object> response = new LinkedHashMap<>();
+        response.put("id", settings.getId());
+        response.put("autoUpdateEnabled", false);
+        response.put("securityAlertsEnabled", settings.isSecurityAlertsEnabled());
+        response.put("securityAlertEmail", settings.getSecurityAlertEmail() == null ? "" : settings.getSecurityAlertEmail());
+        return response;
     }
 }

@@ -17,15 +17,27 @@ public class OwnerController {
     private final OwnerUserStatsService userStatsService;
     private final OwnerInquiryService inquiryService;
     private final TriageSettingsService settingsService;
+    private final SecurityAlertService securityAlertService;
 
     public OwnerController(
             OwnerUserStatsService userStatsService,
             OwnerInquiryService inquiryService,
             TriageSettingsService settingsService
     ) {
+        this(userStatsService, inquiryService, settingsService, null);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public OwnerController(
+            OwnerUserStatsService userStatsService,
+            OwnerInquiryService inquiryService,
+            TriageSettingsService settingsService,
+            @org.springframework.beans.factory.annotation.Autowired(required = false) SecurityAlertService securityAlertService
+    ) {
         this.userStatsService = userStatsService;
         this.inquiryService = inquiryService;
         this.settingsService = settingsService;
+        this.securityAlertService = securityAlertService;
     }
 
     @GetMapping("/users/stats")
@@ -56,5 +68,31 @@ public class OwnerController {
     @PutMapping("/triage-settings")
     public Map<String, Object> updateTriageSettings(@RequestBody JsonNode settings) {
         return settingsService.update(settings);
+    }
+
+    @GetMapping("/security-alerts")
+    public Map<String, Object> securityAlerts(
+            @RequestParam(defaultValue = "false") boolean unreadOnly,
+            @RequestParam(defaultValue = "100") int limit
+    ) {
+        return securityAlertService == null
+                ? Map.of("alerts", java.util.List.of(), "unreadCount", 0L)
+                : securityAlertService.listAlerts(unreadOnly, limit);
+    }
+
+    @PostMapping("/security-alerts/{id}/read")
+    public Map<String, Object> markSecurityAlertRead(@PathVariable Long id) {
+        return securityAlertService.markRead(id);
+    }
+
+    @PostMapping("/security-alerts/read-all")
+    public Map<String, Object> markAllSecurityAlertsRead() {
+        return securityAlertService.markAllRead();
+    }
+
+    @PostMapping("/security-alerts/test-email")
+    public Map<String, Object> testSecurityAlertEmail() {
+        securityAlertService.sendTestEmail();
+        return Map.of("sent", true);
     }
 }

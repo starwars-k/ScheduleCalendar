@@ -11,13 +11,22 @@ import java.security.MessageDigest;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
+import org.springframework.beans.factory.annotation.Autowired;
 
 @Component
 public class OwnerAuthFilter extends OncePerRequestFilter {
     private final String ownerToken;
+    private final SecurityAlertService securityAlertService;
 
     public OwnerAuthFilter(@Value("${OWNER_AUTH_TOKEN:}") String ownerToken) {
+        this(ownerToken, null);
+    }
+
+    @Autowired
+    public OwnerAuthFilter(@Value("${OWNER_AUTH_TOKEN:}") String ownerToken,
+                           @Autowired(required = false) SecurityAlertService securityAlertService) {
         this.ownerToken = ownerToken == null ? "" : ownerToken.trim();
+        this.securityAlertService = securityAlertService;
     }
 
     @Override
@@ -71,6 +80,10 @@ public class OwnerAuthFilter extends OncePerRequestFilter {
                 || !MessageDigest.isEqual(
                         ownerToken.getBytes(StandardCharsets.UTF_8),
                         providedToken.getBytes(StandardCharsets.UTF_8))) {
+            if (securityAlertService != null) {
+                securityAlertService.recordOwnerAuthFailure(
+                        request.getRequestURI(), request.getMethod(), request);
+            }
             response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
             response.setContentType("application/json");
             response.setCharacterEncoding(StandardCharsets.UTF_8.name());

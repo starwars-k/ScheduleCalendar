@@ -49,6 +49,7 @@ public class EventController {
     private final AuthService authService;
     private final TodoRepository todoRepository;
     private final JobRepository jobRepository;
+    private final SecurityAlertService securityAlertService;
 
     public EventController(
             EventRepository eventRepository,
@@ -57,11 +58,25 @@ public class EventController {
             TodoRepository todoRepository,
             JobRepository jobRepository
     ) {
+        this(eventRepository, userRepository, authService, todoRepository, jobRepository, null);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public EventController(
+            EventRepository eventRepository,
+            UserRepository userRepository,
+            AuthService authService,
+            TodoRepository todoRepository,
+            JobRepository jobRepository,
+            @org.springframework.beans.factory.annotation.Autowired(required = false)
+            SecurityAlertService securityAlertService
+    ) {
         this.eventRepository = eventRepository;
         this.userRepository = userRepository;
         this.authService = authService;
         this.todoRepository = todoRepository;
         this.jobRepository = jobRepository;
+        this.securityAlertService = securityAlertService;
     }
 
     private Optional<User> getAuthenticatedUser(String authHeader) {
@@ -625,6 +640,10 @@ public class EventController {
         normalizeShiftSalary(event);
         if (event.getJobId() != null
                 && jobRepository.findByIdAndUserId(event.getJobId(), user.getId()).isEmpty()) {
+            if (securityAlertService != null && jobRepository.existsById(event.getJobId())) {
+                securityAlertService.recordCrossUserAccess(
+                        "job", event.getJobId(), user.getId(), "POST", "/api/events");
+            }
             return ResponseEntity.badRequest().body(Map.of("error", "Job not found"));
         }
         event.setTitle(defaultEventTitle(user, event.getTitle()));
@@ -782,10 +801,18 @@ public class EventController {
         normalizeShiftSalary(updatedEvent);
         if (updatedEvent.getJobId() != null
                 && jobRepository.findByIdAndUserId(updatedEvent.getJobId(), user.getId()).isEmpty()) {
+            if (securityAlertService != null && jobRepository.existsById(updatedEvent.getJobId())) {
+                securityAlertService.recordCrossUserAccess(
+                        "job", updatedEvent.getJobId(), user.getId(), "PUT", "/api/events/" + id);
+            }
             return ResponseEntity.badRequest().body(Map.of("error", "Job not found"));
         }
         Optional<DailyEvent> existingOpt = eventRepository.findById(id);
         if (existingOpt.isEmpty() || !user.getId().equals(existingOpt.get().getUserId())) {
+            if (existingOpt.isPresent() && securityAlertService != null) {
+                securityAlertService.recordCrossUserAccess(
+                        "event", id, user.getId(), "PUT", "/api/events/" + id);
+            }
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Event not found"));
         }
 
@@ -1021,6 +1048,10 @@ public class EventController {
 
         Optional<DailyEvent> existingOpt = eventRepository.findById(id);
         if (existingOpt.isEmpty() || !userOpt.get().getId().equals(existingOpt.get().getUserId())) {
+            if (existingOpt.isPresent() && securityAlertService != null) {
+                securityAlertService.recordCrossUserAccess(
+                        "event", id, userOpt.get().getId(), "DELETE", "/api/events/" + id);
+            }
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Event not found"));
         }
         
@@ -1049,6 +1080,10 @@ public class EventController {
         Long userId = userOpt.get().getId();
         Optional<DailyEvent> targetOpt = eventRepository.findById(id);
         if (targetOpt.isEmpty() || !userId.equals(targetOpt.get().getUserId())) {
+            if (targetOpt.isPresent() && securityAlertService != null) {
+                securityAlertService.recordCrossUserAccess(
+                        "event", id, userId, "DELETE", "/api/events/future/" + id);
+            }
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Event not found"));
         }
 

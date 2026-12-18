@@ -17,6 +17,7 @@ public class BonusPayController {
     private final JobRepository jobRepository;
     private final UserRepository userRepository;
     private final AuthService authService;
+    private final SecurityAlertService securityAlertService;
 
     public BonusPayController(
             BonusPayRepository bonusPayRepository,
@@ -24,10 +25,23 @@ public class BonusPayController {
             UserRepository userRepository,
             AuthService authService
     ) {
+        this(bonusPayRepository, jobRepository, userRepository, authService, null);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public BonusPayController(
+            BonusPayRepository bonusPayRepository,
+            JobRepository jobRepository,
+            UserRepository userRepository,
+            AuthService authService,
+            @org.springframework.beans.factory.annotation.Autowired(required = false)
+            SecurityAlertService securityAlertService
+    ) {
         this.bonusPayRepository = bonusPayRepository;
         this.jobRepository = jobRepository;
         this.userRepository = userRepository;
         this.authService = authService;
+        this.securityAlertService = securityAlertService;
     }
 
     private Optional<User> getAuthenticatedUser(String authHeader) {
@@ -89,6 +103,11 @@ public class BonusPayController {
         sanitizeText(request);
         String validationError = validate(request, user.get().getId());
         if (validationError != null) {
+            if ("Job not found".equals(validationError) && securityAlertService != null
+                    && request.getJobId() != null && jobRepository.existsById(request.getJobId())) {
+                securityAlertService.recordCrossUserAccess(
+                        "job", request.getJobId(), user.get().getId(), "POST", "/api/bonuses");
+            }
             return ResponseEntity.badRequest().body(Map.of("error", validationError));
         }
 
@@ -111,11 +130,20 @@ public class BonusPayController {
         }
         Optional<BonusPay> existing = bonusPayRepository.findByIdAndUserId(id, user.get().getId());
         if (existing.isEmpty()) {
+            if (securityAlertService != null && bonusPayRepository.existsById(id)) {
+                securityAlertService.recordCrossUserAccess(
+                        "bonus", id, user.get().getId(), "PUT", "/api/bonuses/" + id);
+            }
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Bonus not found"));
         }
         sanitizeText(request);
         String validationError = validate(request, user.get().getId());
         if (validationError != null) {
+            if ("Job not found".equals(validationError) && securityAlertService != null
+                    && request.getJobId() != null && jobRepository.existsById(request.getJobId())) {
+                securityAlertService.recordCrossUserAccess(
+                        "job", request.getJobId(), user.get().getId(), "PUT", "/api/bonuses/" + id);
+            }
             return ResponseEntity.badRequest().body(Map.of("error", validationError));
         }
 
@@ -136,6 +164,10 @@ public class BonusPayController {
         }
         Optional<BonusPay> existing = bonusPayRepository.findByIdAndUserId(id, user.get().getId());
         if (existing.isEmpty()) {
+            if (securityAlertService != null && bonusPayRepository.existsById(id)) {
+                securityAlertService.recordCrossUserAccess(
+                        "bonus", id, user.get().getId(), "DELETE", "/api/bonuses/" + id);
+            }
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Bonus not found"));
         }
         bonusPayRepository.delete(existing.get());
