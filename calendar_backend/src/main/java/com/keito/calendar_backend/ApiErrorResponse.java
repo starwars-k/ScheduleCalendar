@@ -2,8 +2,7 @@ package com.keito.calendar_backend;
 
 public record ApiErrorResponse(String code, String error) {
     public static ApiErrorResponse forStatus(int status, String acceptLanguage) {
-        boolean japanese = acceptLanguage != null
-                && acceptLanguage.toLowerCase(java.util.Locale.ROOT).startsWith("ja");
+        boolean japanese = isJapanese(acceptLanguage);
         String code;
         String english;
         String japaneseMessage;
@@ -65,5 +64,18 @@ public record ApiErrorResponse(String code, String error) {
             }
         }
         return new ApiErrorResponse(code, japanese ? japaneseMessage : english);
+    }
+
+    private static boolean isJapanese(String acceptLanguage) {
+        return acceptLanguage != null
+                && acceptLanguage.toLowerCase(java.util.Locale.ROOT).startsWith("ja");
+    }
+
+    public static ApiErrorResponse invalidCredentials(String acceptLanguage) {
+        return new ApiErrorResponse(
+                "INVALID_CREDENTIALS",
+                isJapanese(acceptLanguage)
+                        ? "ユーザー名（またはメールアドレス）かパスワードが正しくありません。"
+                        : "Username/email or password is wrong.");
     }
 }

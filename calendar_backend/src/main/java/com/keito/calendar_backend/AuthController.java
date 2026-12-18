@@ -2,6 +2,7 @@ package com.keito.calendar_backend;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -177,7 +178,9 @@ public class AuthController {
             if (securityAlertService != null) {
                 securityAlertService.recordLoginFailure(httpRequest);
             }
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "Username/email or password is wrong"));
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(ApiErrorResponse.invalidCredentials(
+                            httpRequest.getHeader(HttpHeaders.ACCEPT_LANGUAGE)));
         }
 
         User user = userOpt.get();

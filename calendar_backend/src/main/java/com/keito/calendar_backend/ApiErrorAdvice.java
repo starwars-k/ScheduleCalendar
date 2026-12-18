@@ -119,7 +119,7 @@ public class ApiErrorAdvice implements ResponseBodyAdvice<Object> {
         if (response instanceof ServletServerHttpResponse servletResponse) {
             HttpServletResponse rawResponse = servletResponse.getServletResponse();
             int status = rawResponse.getStatus();
-            if (status >= 400) {
+            if (status >= 400 && !(body instanceof ApiErrorResponse)) {
                 String acceptLanguage = request.getHeaders().getFirst(HttpHeaders.ACCEPT_LANGUAGE);
                 return ApiErrorResponse.forStatus(status, acceptLanguage);
             }
