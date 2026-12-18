@@ -154,22 +154,20 @@ class _LoginPageState extends State<LoginPage> {
         });
       }
     }
+
   }
 
   Future<void> _showForgotPasswordModal() async {
     final emailCtrl = TextEditingController();
     final resetTokenCtrl = TextEditingController();
-    final newPasswordCtrl = TextEditingController();
     bool stepTwo = false;
     bool sending = false;
-    bool obscureNewPassword = true;
     String? modalError;
     String? modalInfo;
 
     final palette = AppThemePalette.of(context);
     final appleRed = palette.accent;
     final appleGroupedBg = palette.groupedBackground;
-    final appleHairline = palette.hairline;
     final appleSecondaryLabel = palette.secondaryText;
 
     await showModalBottomSheet<void>(
@@ -246,12 +244,11 @@ class _LoginPageState extends State<LoginPage> {
 
           Future<void> submitNewPassword() async {
             final code = resetTokenCtrl.text.trim();
-            final newPass = newPasswordCtrl.text;
-            if (!RegExp(r'^\d{6}$').hasMatch(code) || newPass.length < 6) {
+            if (!RegExp(r'^\d{6}$').hasMatch(code)) {
               setModalState(() {
                 modalError = _isJapanese
-                    ? '6桁の数字コードと6文字以上の新しいパスワードを入力してください。'
-                    : 'Enter the 6-digit numeric code and a password (min 6 characters).';
+                    ? '6桁の数字コードを入力してください。'
+                    : 'Enter the 6-digit numeric code.';
               });
               return;
             }
@@ -261,7 +258,7 @@ class _LoginPageState extends State<LoginPage> {
             });
             try {
               final res = await http.post(
-                Uri.parse('${widget.backendBaseUrl}/api/auth/reset-password'),
+                Uri.parse('${widget.backendBaseUrl}/api/auth/verify-reset-code'),
                 headers: {
                   'Content-Type': 'application/json',
                   'Accept-Language': _isJapanese ? 'ja' : 'en',
@@ -269,22 +266,26 @@ class _LoginPageState extends State<LoginPage> {
                 body: jsonEncode({
                   'email': emailCtrl.text.trim(),
                   'resetToken': code,
-                  'newPassword': newPass,
                 }),
               );
               final Map<String, dynamic> body = res.body.isNotEmpty
                   ? jsonDecode(res.body) as Map<String, dynamic>
                   : {};
               if (res.statusCode == 200) {
+                final grant = body['resetGrantToken']?.toString();
+                if (grant == null || grant.isEmpty) return;
                 if (ctx.mounted) Navigator.pop(ctx);
                 if (mounted) {
-                  setState(() {
-                    _passwordController.clear();
-                    _errorMessage = null;
-                    _successMessage = _isJapanese
-                        ? 'パスワードを更新しました。新しいパスワードでログインしてください。'
-                        : 'Password updated. Please sign in with your new password.';
-                  });
+                  await Navigator.push(
+                    context,
+                    CupertinoPageRoute<void>(
+                      builder: (_) => _ResetPasswordPage(
+                        backendBaseUrl: widget.backendBaseUrl,
+                        resetGrantToken: grant,
+                        isJapanese: _isJapanese,
+                      ),
+                    ),
+                  );
                 }
               } else {
                 setModalState(() {
@@ -437,47 +438,6 @@ class _LoginPageState extends State<LoginPage> {
                                 ),
                               ),
                             ),
-                            Divider(
-                              height: 1,
-                              thickness: 0.5,
-                              indent: 16,
-                              color: appleHairline,
-                            ),
-                            Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 16,
-                                vertical: 4,
-                              ),
-                              child: TextField(
-                                controller: newPasswordCtrl,
-                                enabled: !sending,
-                                obscureText: obscureNewPassword,
-                                style: TextStyle(color: palette.text),
-                                cursorColor: palette.accent,
-                                decoration: InputDecoration(
-                                  hintText: _isJapanese
-                                      ? '新しいパスワード(6文字以上)'
-                                      : 'New Password (min 6 chars)',
-                                  hintStyle: TextStyle(
-                                    color: palette.secondaryText,
-                                  ),
-                                  border: InputBorder.none,
-                                  suffixIcon: IconButton(
-                                    icon: Icon(
-                                      obscureNewPassword
-                                          ? CupertinoIcons.eye_slash
-                                          : CupertinoIcons.eye,
-                                      size: 19,
-                                      color: appleSecondaryLabel,
-                                    ),
-                                    onPressed: () => setModalState(
-                                      () => obscureNewPassword =
-                                          !obscureNewPassword,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
                           ],
                         ],
                       ),
@@ -503,8 +463,8 @@ class _LoginPageState extends State<LoginPage> {
                           : Text(
                               stepTwo
                                   ? (_isJapanese
-                                        ? 'パスワードを変更'
-                                        : 'Update Password')
+                                    ? 'コードを確認'
+                                    : 'Verify Code')
                                   : (_isJapanese ? '次へ' : 'Continue'),
                               style: TextStyle(
                                 fontSize: 16,
@@ -535,7 +495,6 @@ class _LoginPageState extends State<LoginPage> {
     );
     emailCtrl.dispose();
     resetTokenCtrl.dispose();
-    newPasswordCtrl.dispose();
   }
 
   @override
@@ -930,6 +889,165 @@ class _LoginPageState extends State<LoginPage> {
                 ),
               ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ResetPasswordPage extends StatefulWidget {
+  final String backendBaseUrl;
+  final String resetGrantToken;
+  final bool isJapanese;
+
+  const _ResetPasswordPage({
+    required this.backendBaseUrl,
+    required this.resetGrantToken,
+    required this.isJapanese,
+  });
+
+  @override
+  State<_ResetPasswordPage> createState() => _ResetPasswordPageState();
+}
+
+class _ResetPasswordPageState extends State<_ResetPasswordPage> {
+  final _newPasswordController = TextEditingController();
+  final _confirmPasswordController = TextEditingController();
+  bool _obscureNewPassword = true;
+  bool _obscureConfirmPassword = true;
+  bool _submitting = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _newPasswordController.dispose();
+    _confirmPasswordController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    final newPassword = _newPasswordController.text;
+    final confirmPassword = _confirmPasswordController.text;
+    if (newPassword.length < 6) {
+      setState(() => _error = widget.isJapanese
+          ? '新しいパスワードは6文字以上で入力してください。'
+          : 'New password must be at least 6 characters.');
+      return;
+    }
+    if (newPassword != confirmPassword) {
+      setState(() => _error = widget.isJapanese
+          ? 'パスワードが一致しません。'
+          : 'Passwords do not match.');
+      return;
+    }
+    setState(() {
+      _submitting = true;
+      _error = null;
+    });
+    try {
+      final response = await http.post(
+        Uri.parse('${widget.backendBaseUrl}/api/auth/reset-password'),
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept-Language': widget.isJapanese ? 'ja' : 'en',
+        },
+        body: jsonEncode({
+          'resetGrantToken': widget.resetGrantToken,
+          'newPassword': newPassword,
+        }),
+      );
+      final body = response.body.isNotEmpty
+          ? jsonDecode(response.body) as Map<String, dynamic>
+          : <String, dynamic>{};
+      if (response.statusCode == 200) {
+        if (mounted) Navigator.pop(context, true);
+      } else {
+        setState(() => _error = body['error']?.toString() ??
+            (widget.isJapanese
+                ? 'パスワードを更新できませんでした。'
+                : 'Could not reset password.'));
+      }
+    } catch (_) {
+      setState(() => _error = widget.isJapanese
+          ? '通信エラーが発生しました。'
+          : 'Network error. Please try again.');
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = AppThemePalette.of(context);
+    return Scaffold(
+      backgroundColor: palette.groupedBackground,
+      appBar: AppBar(
+        title: Text(widget.isJapanese ? 'パスワード再設定' : 'Reset Password'),
+      ),
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(20),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 400),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  TextField(
+                    controller: _newPasswordController,
+                    enabled: !_submitting,
+                    obscureText: _obscureNewPassword,
+                    autofillHints: const [AutofillHints.newPassword],
+                    decoration: InputDecoration(
+                      labelText:
+                          widget.isJapanese ? '新しいパスワード' : 'New Password',
+                      suffixIcon: IconButton(
+                        icon: Icon(_obscureNewPassword
+                            ? CupertinoIcons.eye_slash
+                            : CupertinoIcons.eye),
+                        onPressed: () => setState(
+                            () => _obscureNewPassword = !_obscureNewPassword),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _confirmPasswordController,
+                    enabled: !_submitting,
+                    obscureText: _obscureConfirmPassword,
+                    autofillHints: const [AutofillHints.newPassword],
+                    decoration: InputDecoration(
+                      labelText: widget.isJapanese
+                          ? '新しいパスワード（確認）'
+                          : 'Confirm New Password',
+                      suffixIcon: IconButton(
+                        icon: Icon(_obscureConfirmPassword
+                            ? CupertinoIcons.eye_slash
+                            : CupertinoIcons.eye),
+                        onPressed: () => setState(() =>
+                            _obscureConfirmPassword =
+                                !_obscureConfirmPassword),
+                      ),
+                    ),
+                  ),
+                  if (_error != null) ...[
+                    const SizedBox(height: 12),
+                    Text(_error!,
+                        style: TextStyle(color: palette.accent),
+                        textAlign: TextAlign.center),
+                  ],
+                  const SizedBox(height: 18),
+                  CupertinoButton(
+                    color: palette.accent,
+                    onPressed: _submitting ? null : _submit,
+                    child: Text(widget.isJapanese
+                        ? 'パスワードを変更'
+                        : 'Update Password'),
+                  ),
+                ],
+              ),
+            ),
           ),
         ),
       ),

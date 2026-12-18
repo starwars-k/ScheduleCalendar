@@ -109,4 +109,44 @@ class ApiErrorAdviceTest {
                 null, request, response);
         assertEquals(ApiErrorResponse.forStatus(401, "ja"), sanitized);
     }
+
+    @Test
+    void resetErrorFactoriesUseExactLocalizedPayloads() {
+        assertEquals("INVALID_RESET_CODE", ApiErrorResponse.invalidResetCode("ja").code());
+        assertEquals("確認コードが無効・期限切れ、または3回誤入力されたため無効化されています。コードを再送信してください。",
+                ApiErrorResponse.invalidResetCode("ja").error());
+        assertEquals("Invalid, expired, or invalidated reset code (3 failed attempts). Please request a new code.",
+                ApiErrorResponse.invalidResetCode("en").error());
+
+        assertEquals("INVALID_RESET_GRANT", ApiErrorResponse.invalidResetGrant("ja").code());
+        assertEquals("認証の有効期限が切れています。もう一度リセットコードを認証してください。",
+                ApiErrorResponse.invalidResetGrant("ja").error());
+        assertEquals("Your reset verification session has expired. Please verify a new reset code.",
+                ApiErrorResponse.invalidResetGrant("en").error());
+
+        assertEquals("PASSWORD_TOO_SHORT", ApiErrorResponse.passwordTooShort("ja").code());
+        assertEquals("新しいパスワードは6文字以上で入力してください。",
+                ApiErrorResponse.passwordTooShort("ja").error());
+        assertEquals("New password must be at least 6 characters.",
+                ApiErrorResponse.passwordTooShort("en").error());
+    }
+
+    @Test
+    void beforeBodyWritePreservesResetErrorAndSanitizesRaw400() {
+        ApiErrorAdvice advice = new ApiErrorAdvice();
+        MethodParameter returnType = mock(MethodParameter.class);
+        ServerHttpRequest request = mock(ServerHttpRequest.class);
+        HttpHeaders headers = new HttpHeaders();
+        headers.set(HttpHeaders.ACCEPT_LANGUAGE, "ja");
+        when(request.getHeaders()).thenReturn(headers);
+        MockHttpServletResponse servletResponse = new MockHttpServletResponse();
+        servletResponse.setStatus(400);
+        ServerHttpResponse response = new ServletServerHttpResponse(servletResponse);
+
+        ApiErrorResponse resetError = ApiErrorResponse.invalidResetCode("ja");
+        assertSame(resetError, advice.beforeBodyWrite(
+                resetError, returnType, MediaType.APPLICATION_JSON, null, request, response));
+        assertEquals(ApiErrorResponse.forStatus(400, "ja"), advice.beforeBodyWrite(
+                Map.of("error", "raw"), returnType, MediaType.APPLICATION_JSON, null, request, response));
+    }
 }

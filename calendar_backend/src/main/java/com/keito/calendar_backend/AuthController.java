@@ -240,6 +240,33 @@ public class AuthController {
         ));
     }
 
+    @PostMapping("/verify-reset-code")
+    public ResponseEntity<?> verifyResetCode(
+            @RequestBody Map<String, Object> request,
+            HttpServletRequest httpRequest
+    ) {
+        String acceptLanguage = httpRequest == null
+                ? null : httpRequest.getHeader(HttpHeaders.ACCEPT_LANGUAGE);
+        if (!allowRequest("verify-reset:ip:" + clientIp(httpRequest), 10)) {
+            return rateLimitedResponse("/api/auth/verify-reset-code", httpRequest);
+        }
+        String email = request.get("email") != null ? request.get("email").toString().trim() : "";
+        String resetToken = request.get("resetToken") != null
+                ? request.get("resetToken").toString().trim() : "";
+        if (email.isEmpty() || !resetToken.matches("^\\d{6}$")) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body(ApiErrorResponse.invalidResetCode(acceptLanguage));
+        }
+        Optional<String> grantOpt = authService.verifyResetCode(email, resetToken);
+        if (grantOpt.isEmpty()) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body(ApiErrorResponse.invalidResetCode(acceptLanguage));
+        }
+        return ResponseEntity.ok(Map.of(
+                "resetGrantToken", grantOpt.get(),
+                "expiresInSeconds", 600));
+    }
+
     @PostMapping("/reset-password")
     public ResponseEntity<?> resetPassword(
             @RequestBody Map<String, Object> request,
@@ -248,20 +275,23 @@ public class AuthController {
         if (!allowRequest("reset:ip:" + clientIp(httpRequest), 5)) {
             return rateLimitedResponse("/api/auth/reset-password", httpRequest);
         }
-        String email = request.get("email") != null ? request.get("email").toString().trim() : "";
-        if (email.isEmpty()) {
-            return ResponseEntity.badRequest().body(Map.of("error", "Please enter your email address"));
-        }
-        String resetToken = request.get("resetToken") != null ? request.get("resetToken").toString() : "";
+        String acceptLanguage = httpRequest == null ? null : httpRequest.getHeader(HttpHeaders.ACCEPT_LANGUAGE);
+        String resetGrantToken = request.get("resetGrantToken") != null
+                ? request.get("resetGrantToken").toString().trim() : "";
         String newPassword = request.get("newPassword") != null ? request.get("newPassword").toString() : "";
 
         if (newPassword.length() < 6) {
-            return ResponseEntity.badRequest().body(Map.of("error", "New password must be at least 6 characters"));
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body(ApiErrorResponse.passwordTooShort(acceptLanguage));
         }
-
-        boolean updated = authService.resetPassword(email, resetToken, newPassword);
+        if (resetGrantToken.isEmpty()) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body(ApiErrorResponse.invalidResetGrant(acceptLanguage));
+        }
+        boolean updated = authService.resetPasswordWithGrant(resetGrantToken, newPassword);
         if (!updated) {
-            return ResponseEntity.badRequest().body(Map.of("error", "Invalid or expired reset code"));
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body(ApiErrorResponse.invalidResetGrant(acceptLanguage));
         }
         return ResponseEntity.ok(Map.of("message", "Password has been reset successfully."));
     }
