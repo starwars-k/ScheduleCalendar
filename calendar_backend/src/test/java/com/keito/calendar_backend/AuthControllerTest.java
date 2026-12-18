@@ -7,11 +7,22 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.verify;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.isNull;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.Map;
 import java.util.List;
 import java.util.Set;
+import java.net.http.HttpClient;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.mail.javamail.JavaMailSender;
+import jakarta.servlet.http.HttpServletRequest;
+import org.mockito.ArgumentCaptor;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -141,5 +152,116 @@ class AuthControllerTest {
 
         assertEquals(HttpStatus.CREATED, response.getStatusCode());
         verify(authService).saveSeasonalEventCountries(user, "JP,US");
+    }
+
+    @Test
+    void resetPasswordRequiresEmailAndForwardsIt() {
+        HttpServletRequest request = mock(HttpServletRequest.class);
+        when(request.getHeader("X-Forwarded-For")).thenReturn(null);
+        when(request.getRemoteAddr()).thenReturn("127.0.0.1");
+        when(authService.resetPassword("person@example.com", "123456", "newpass"))
+                .thenReturn(true);
+
+        ResponseEntity<?> missingEmail = authController.resetPassword(
+                Map.of("resetToken", "123456", "newPassword", "newpass"), request);
+        assertEquals(HttpStatus.BAD_REQUEST, missingEmail.getStatusCode());
+
+        ResponseEntity<?> response = authController.resetPassword(
+                Map.of("email", "person@example.com",
+                        "resetToken", "123456",
+                        "newPassword", "newpass"),
+                request);
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        verify(authService).resetPassword("person@example.com", "123456", "newpass");
+    }
+
+    @Test
+    void generateResetCodeProducesSixDigits() {
+        AuthService service = createAuthService();
+        for (int i = 0; i < 20; i++) {
+            assertEquals(true, service.generateResetCode().matches("^\\d{6}$"));
+        }
+    }
+
+    @Test
+    void resetCodeIsSingleUseAndThreeFailuresInvalidateIt() {
+        UserRepository userRepository = mock(UserRepository.class);
+        User user = new User("person", "old-hash");
+        user.setEmail("person@example.com");
+        when(userRepository.findByEmail("person@example.com")).thenReturn(java.util.Optional.of(user));
+
+        AuthService service = spy(createAuthService(userRepository));
+        doReturn("123456").when(service).generateResetCode();
+        doReturn(1000L).when(service).currentTimeMillis();
+        doNothing().when(service).sendEmail(anyString(), anyString(), anyString());
+
+        service.initiatePasswordReset("person@example.com", "en");
+        assertEquals(true, service.resetPassword("person@example.com", "123456", "newpass"));
+        assertEquals(false, service.resetPassword("person@example.com", "123456", "newpass2"));
+        verify(userRepository).save(user);
+
+        doReturn("654321").when(service).generateResetCode();
+        service.initiatePasswordReset("person@example.com", "en");
+        assertEquals(false, service.resetPassword("person@example.com", "000000", "newpass"));
+        assertEquals(false, service.resetPassword("person@example.com", "000000", "newpass"));
+        assertEquals(false, service.resetPassword("person@example.com", "000000", "newpass"));
+        assertEquals(false, service.resetPassword("person@example.com", "654321", "newpass"));
+    }
+
+    @Test
+    void reissuedCodeReplacesOldCodeAndResetsAttempts() {
+        UserRepository userRepository = mock(UserRepository.class);
+        User user = new User("person", "old-hash");
+        user.setEmail("person@example.com");
+        when(userRepository.findByEmail("person@example.com")).thenReturn(java.util.Optional.of(user));
+
+        AuthService service = spy(createAuthService(userRepository));
+        doNothing().when(service).sendEmail(anyString(), anyString(), anyString());
+        doReturn(1000L).when(service).currentTimeMillis();
+        doReturn("111111").doReturn("222222").when(service).generateResetCode();
+
+        service.initiatePasswordReset("person@example.com", "en");
+        assertEquals(false, service.resetPassword("person@example.com", "000000", "newpass"));
+        service.initiatePasswordReset("person@example.com", "en");
+        assertEquals(false, service.resetPassword("person@example.com", "111111", "newpass"));
+        assertEquals(true, service.resetPassword("person@example.com", "222222", "newpass"));
+    }
+
+    @Test
+    void resetCodeExpiresAfterFifteenMinutesAndWithoutEmailFails() {
+        UserRepository userRepository = mock(UserRepository.class);
+        User user = new User("person", "old-hash");
+        user.setEmail("person@example.com");
+        when(userRepository.findByEmail("person@example.com")).thenReturn(java.util.Optional.of(user));
+
+        AuthService service = spy(createAuthService(userRepository));
+        doReturn("123456").when(service).generateResetCode();
+        doReturn(1000L).when(service).currentTimeMillis();
+        doNothing().when(service).sendEmail(anyString(), anyString(), anyString());
+        service.initiatePasswordReset("person@example.com", "en");
+
+        doReturn(1000L + (15 * 60 * 1000) + 1).when(service).currentTimeMillis();
+        assertEquals(false, service.resetPassword(null, "123456", "newpass"));
+        assertEquals(false, service.resetPassword("person@example.com", "123456", "newpass"));
+    }
+
+    private AuthService createAuthService() {
+        return createAuthService(mock(UserRepository.class));
+    }
+
+    private AuthService createAuthService(UserRepository userRepository) {
+        EventRepository eventRepository = mock(EventRepository.class);
+        @SuppressWarnings("unchecked")
+        ObjectProvider<JavaMailSender> mailSenderProvider = mock(ObjectProvider.class);
+        return new AuthService(
+                userRepository,
+                eventRepository,
+                mailSenderProvider,
+                new ObjectMapper(),
+                "12345678901234567890123456789012",
+                "",
+                "",
+                "",
+                HttpClient.newHttpClient());
     }
 }

@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:calendar_frontend/app_theme.dart';
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:calendar_frontend/initialSetupPage.dart';
@@ -214,10 +215,11 @@ class _LoginPageState extends State<LoginPage> {
                   : {};
               if (res.statusCode == 200) {
                 setModalState(() {
+                  resetTokenCtrl.clear();
                   stepTwo = true;
                   modalInfo = _isJapanese
-                      ? 'アカウントが存在する場合、リセットコードをメールで送信します。受信トレイと迷惑メールフォルダをご確認ください。'
-                      : 'If an account exists for this address, a reset code will be emailed. Check your inbox and Spam/Junk folder.';
+                      ? 'アカウントが存在する場合、6桁の確認コードをメールで送信します（有効期限15分・3回誤入力で無効化）。受信トレイと迷惑メールフォルダをご確認ください。'
+                      : 'If an account exists for this address, a 6-digit reset code will be emailed (valid 15 min; invalidated after 3 failed attempts). Check your inbox and Spam/Junk folder.';
                 });
               } else {
                 setModalState(() {
@@ -245,11 +247,11 @@ class _LoginPageState extends State<LoginPage> {
           Future<void> submitNewPassword() async {
             final code = resetTokenCtrl.text.trim();
             final newPass = newPasswordCtrl.text;
-            if (code.isEmpty || newPass.length < 6) {
+            if (!RegExp(r'^\d{6}$').hasMatch(code) || newPass.length < 6) {
               setModalState(() {
                 modalError = _isJapanese
-                    ? 'リセットコードと6文字以上の新しいパスワードを入力してください。'
-                    : 'Enter the reset code and a password (min 6 characters).';
+                    ? '6桁の数字コードと6文字以上の新しいパスワードを入力してください。'
+                    : 'Enter the 6-digit numeric code and a password (min 6 characters).';
               });
               return;
             }
@@ -264,7 +266,11 @@ class _LoginPageState extends State<LoginPage> {
                   'Content-Type': 'application/json',
                   'Accept-Language': _isJapanese ? 'ja' : 'en',
                 },
-                body: jsonEncode({'resetToken': code, 'newPassword': newPass}),
+                body: jsonEncode({
+                  'email': emailCtrl.text.trim(),
+                  'resetToken': code,
+                  'newPassword': newPass,
+                }),
               );
               final Map<String, dynamic> body = res.body.isNotEmpty
                   ? jsonDecode(res.body) as Map<String, dynamic>
@@ -282,11 +288,18 @@ class _LoginPageState extends State<LoginPage> {
                 }
               } else {
                 setModalState(() {
-                  modalError =
-                      body['error']?.toString() ??
-                      (_isJapanese
-                          ? 'コードが無効または期限切れです。'
-                          : 'Invalid or expired reset code.');
+                  modalError = res.statusCode == 429
+                      ? (_isJapanese
+                            ? '試行回数が多すぎます。しばらくしてから再試行してください。'
+                            : 'Too many attempts. Please try again later.')
+                      : res.statusCode == 400
+                      ? (_isJapanese
+                            ? 'コードが無効・期限切れ、または3回誤入力されたため無効化されています。コードを再送信してください。'
+                            : 'Invalid, expired, or invalidated reset code (3 failed attempts). Please request a new code.')
+                      : body['error']?.toString() ??
+                            (_isJapanese
+                                ? 'コードが無効または期限切れです。'
+                                : 'Invalid or expired reset code.');
                 });
               }
             } catch (_) {
@@ -401,12 +414,22 @@ class _LoginPageState extends State<LoginPage> {
                               child: TextField(
                                 controller: resetTokenCtrl,
                                 enabled: !sending,
+                                keyboardType: TextInputType.number,
+                                maxLength: 6,
+                                autocorrect: false,
+                                enableSuggestions: false,
+                                autofillHints: const [AutofillHints.oneTimeCode],
+                                inputFormatters: [
+                                  FilteringTextInputFormatter.digitsOnly,
+                                  LengthLimitingTextInputFormatter(6),
+                                ],
                                 style: TextStyle(color: palette.text),
                                 cursorColor: palette.accent,
                                 decoration: InputDecoration(
+                                  counterText: '',
                                   hintText: _isJapanese
-                                      ? 'リセットコード'
-                                      : 'Reset Code',
+                                      ? '6桁の確認コード'
+                                      : '6-digit reset code',
                                   hintStyle: TextStyle(
                                     color: palette.secondaryText,
                                   ),
@@ -490,6 +513,18 @@ class _LoginPageState extends State<LoginPage> {
                               ),
                             ),
                     ),
+                    if (stepTwo)
+                      CupertinoButton(
+                        padding: const EdgeInsets.only(top: 10),
+                        onPressed: sending ? null : requestResetCode,
+                        child: Text(
+                          _isJapanese ? 'コードを再送信' : 'Resend Code',
+                          style: TextStyle(
+                            color: appleRed,
+                            fontSize: 14,
+                          ),
+                        ),
+                      ),
                   ],
                 ),
               ),
