@@ -90,6 +90,9 @@ public class OwnerAuthFilter extends OncePerRequestFilter {
             response.getWriter().write("{\"error\":\"Unauthorized\"}");
             return;
         }
+        if (securityAlertService != null) {
+            securityAlertService.clearOwnerAuthFailures(request);
+        }
         filterChain.doFilter(request, response);
     }
 }
