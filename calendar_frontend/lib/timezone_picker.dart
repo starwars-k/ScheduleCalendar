@@ -112,17 +112,17 @@ Future<String?> showAppleTimezonePicker(
   String? language,
 }) {
   final japanese = language == 'ja' || isJapanese;
-  return showModalBottomSheet<String>(
+  final controller = TextEditingController();
+  final result = showModalBottomSheet<String>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
     backgroundColor: Colors.transparent,
     builder: (sheetContext) {
       final palette = AppThemePalette.of(sheetContext);
+      String query = '';
       return StatefulBuilder(
         builder: (context, setSheetState) {
-          final controller = TextEditingController();
-          String query = '';
           final matches = kAllWorldTimezones.where((option) {
             if (query.isEmpty) return true;
             final q = query.toLowerCase();
@@ -178,8 +178,12 @@ Future<String?> showAppleTimezonePicker(
                       child: CupertinoSearchTextField(
                         controller: controller,
                         placeholder: japanese ? 'タイムゾーンを検索' : 'Search',
-                        style: const TextStyle(fontSize: 16),
+                        style: TextStyle(fontSize: 16, color: palette.text),
                         onChanged: (value) => setSheetState(() => query = value),
+                        onSuffixTap: () {
+                          controller.clear();
+                          setSheetState(() => query = '');
+                        },
                       ),
                     ),
                     Expanded(
@@ -232,4 +236,5 @@ Future<String?> showAppleTimezonePicker(
       );
     },
   );
+  return result.whenComplete(controller.dispose);
 }
