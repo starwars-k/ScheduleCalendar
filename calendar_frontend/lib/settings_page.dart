@@ -976,7 +976,7 @@ class _SettingsPageState extends State<SettingsPage> {
                   controller: currentCtrl,
                   obscureText: obscure1,
                   placeholder: _isJa ? '現在のパスワード' : 'Current Password',
-                  style: TextStyle(color: _palette.text),
+                  style: TextStyle(color: _palette.text, fontSize: 16),
                   padding: const EdgeInsets.symmetric(
                     horizontal: 10,
                     vertical: 8,
@@ -1001,7 +1001,7 @@ class _SettingsPageState extends State<SettingsPage> {
                   obscureText: obscure2,
                   placeholder: _isJa ? '新しいパスワード' : 'New Password',
                   onChanged: (_) => setDialogState(() {}),
-                  style: TextStyle(color: _palette.text),
+                  style: TextStyle(color: _palette.text, fontSize: 16),
                   padding: const EdgeInsets.symmetric(
                     horizontal: 10,
                     vertical: 8,
@@ -1050,7 +1050,7 @@ class _SettingsPageState extends State<SettingsPage> {
                   obscureText: obscure3,
                   placeholder: _isJa ? '新しいパスワード（確認）' : 'Confirm New Password',
                   onChanged: (_) => setDialogState(() {}),
-                  style: TextStyle(color: _palette.text),
+                  style: TextStyle(color: _palette.text, fontSize: 16),
                   padding: const EdgeInsets.symmetric(
                     horizontal: 10,
                     vertical: 8,
