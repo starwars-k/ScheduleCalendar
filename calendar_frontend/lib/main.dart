@@ -16,6 +16,7 @@ import 'package:calendar_frontend/trial_mode_service.dart';
 import 'package:calendar_frontend/seasonal_events_service.dart';
 import 'package:calendar_frontend/birthday_celebration_dialog.dart';
 import 'package:calendar_frontend/timezone_picker.dart';
+import 'package:calendar_frontend/widgets/onboarding_setup_page.dart';
 
 import 'package:table_calendar/table_calendar.dart';
 import 'package:http/http.dart' as http;
@@ -975,6 +976,7 @@ class _AuthGatePageState extends State<AuthGatePage> {
   bool _checkingAuth = true;
   bool _isNewRegistration = false;
   bool _isTrialActive = false;
+  bool _onboardingComplete = false;
 
   @override
   void initState() {
@@ -1029,8 +1031,10 @@ class _AuthGatePageState extends State<AuthGatePage> {
       prefs = await SharedPreferences.getInstance().timeout(
         const Duration(seconds: 3),
       );
-      savedToken = prefs?.getString('auth_token');
-      savedUsername = prefs?.getString('auth_username');
+      savedToken = prefs!.getString('auth_token');
+      savedUsername = prefs.getString('auth_username');
+      _onboardingComplete =
+          prefs.getBool('onboarding_completed') ?? false;
     } catch (_) {}
     try {
       cachedSettings = await UserAppSettings.loadFromCache().timeout(
@@ -1130,8 +1134,9 @@ class _AuthGatePageState extends State<AuthGatePage> {
         },
       );
     }
-    if (_isNewRegistration && !_appSettings.setupComplete) {
-      return InitialSetupPage(
+    if (_isNewRegistration ||
+        (!_onboardingComplete && !_appSettings.setupComplete)) {
+      return OnboardingSetupPage(
         backendBaseUrl: kBackendBaseUrl,
         authToken: _token!,
         username: _username ?? '',
@@ -1142,6 +1147,7 @@ class _AuthGatePageState extends State<AuthGatePage> {
           setState(() {
             _appSettings = updatedSettings;
             _isNewRegistration = false;
+            _onboardingComplete = true;
           });
         },
       );
