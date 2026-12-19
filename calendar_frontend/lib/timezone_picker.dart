@@ -108,8 +108,10 @@ String formatCurrentUtcOffset(String ianaId, [DateTime? atUtc]) {
 Future<String?> showAppleTimezonePicker(
   BuildContext context, {
   required String currentTimezone,
-  required bool isJapanese,
+  bool isJapanese = false,
+  String? language,
 }) {
+  final japanese = language == 'ja' || isJapanese;
   return showModalBottomSheet<String>(
     context: context,
     isScrollControlled: true,
@@ -157,11 +159,11 @@ Future<String?> showAppleTimezonePicker(
                             child: CupertinoButton(
                               padding: EdgeInsets.zero,
                               onPressed: () => Navigator.of(context).pop(),
-                              child: Text(isJapanese ? '< 戻る' : '< Back'),
+                              child: Text(japanese ? '< 戻る' : '< Back'),
                             ),
                           ),
                           Text(
-                            isJapanese ? 'タイムゾーン' : 'Time Zone',
+                            japanese ? 'タイムゾーン' : 'Time Zone',
                             style: TextStyle(
                               color: palette.text,
                               fontWeight: FontWeight.bold,
@@ -175,7 +177,7 @@ Future<String?> showAppleTimezonePicker(
                       padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
                       child: CupertinoSearchTextField(
                         controller: controller,
-                        placeholder: isJapanese ? '検索' : 'Search',
+                        placeholder: japanese ? 'タイムゾーンを検索' : 'Search',
                         onChanged: (value) => setSheetState(() => query = value),
                       ),
                     ),
@@ -183,6 +185,15 @@ Future<String?> showAppleTimezonePicker(
                       child: ListView(
                         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
                         children: [
+                          if (matches.isEmpty)
+                            Padding(
+                              padding: const EdgeInsets.all(24),
+                              child: Text(
+                                japanese ? '該当するタイムゾーンがありません' : 'No time zones found',
+                                style: TextStyle(color: palette.secondaryText),
+                                textAlign: TextAlign.center,
+                              ),
+                            ),
                           for (final option in matches)
                             Container(
                               decoration: BoxDecoration(
@@ -193,11 +204,13 @@ Future<String?> showAppleTimezonePicker(
                               ),
                               child: ListTile(
                                 title: Text(
-                                  isJapanese ? option.cityCountryJa : option.cityCountryEn,
+                                      japanese ? option.cityCountryJa : option.cityCountryEn,
                                   style: TextStyle(color: palette.text),
                                 ),
                                 subtitle: Text(
-                                  '${option.ianaId} • ${formatCurrentUtcOffset(option.ianaId)}',
+                                      japanese
+                                          ? '${option.ianaId} • 標準時 ${formatCurrentUtcOffset(option.ianaId)}'
+                                          : '${option.ianaId} • ${formatCurrentUtcOffset(option.ianaId)}',
                                   style: TextStyle(color: palette.secondaryText, fontSize: 12),
                                 ),
                                 trailing: option.ianaId == currentTimezone

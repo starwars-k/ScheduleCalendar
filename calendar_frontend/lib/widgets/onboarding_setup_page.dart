@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:calendar_frontend/app_theme.dart';
 import 'package:calendar_frontend/initialSetupPage.dart';
+import 'package:calendar_frontend/timezone_picker.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -10,20 +12,29 @@ class OnboardingSetupPage extends StatefulWidget {
   final String backendBaseUrl;
   final String authToken;
   final String username;
+  final String password;
+  final bool deferredRegistration;
+  final String language;
   final UserAppSettings initialSettings;
   final AppThemePreset themePreset;
   final Future<void> Function(AppThemePreset preset)? onThemePresetChanged;
   final void Function(UserAppSettings settings) onSetupComplete;
+  final void Function(String token, String username, UserAppSettings settings)?
+      onRegistrationSuccess;
 
   const OnboardingSetupPage({
     super.key,
     required this.backendBaseUrl,
-    required this.authToken,
-    required this.username,
+    this.authToken = '',
+    this.username = '',
+    this.password = '',
+    this.deferredRegistration = false,
+    this.language = 'en',
     required this.initialSettings,
     required this.onSetupComplete,
     this.themePreset = AppThemePreset.system,
     this.onThemePresetChanged,
+    this.onRegistrationSuccess,
   });
 
   @override
@@ -38,19 +49,13 @@ Future<bool> syncPendingOnboardingSettings({
   required String authToken,
 }) async {
   final prefs = await SharedPreferences.getInstance();
-  if (!(prefs.getBool(kPendingOnboardingSettingsSyncKey) ?? false)) {
-    return false;
-  }
-
+  if (!(prefs.getBool(kPendingOnboardingSettingsSyncKey) ?? false)) return false;
   final language = prefs.getString('onboarding_language');
   final timezone = prefs.getString('onboarding_timezone');
   if (language == null || timezone == null) return false;
-
   final todo = prefs.getBool('onboarding_todo') ?? false;
   final payroll = prefs.getBool('onboarding_payroll') ?? false;
-  final currency = prefs.getString('onboarding_currency') ??
-      (payroll ? 'JPY' : 'USD');
-
+  final currency = prefs.getString('onboarding_currency') ?? 'USD';
   try {
     final response = await http.put(
       Uri.parse('$backendBaseUrl/api/user/settings'),
@@ -62,9 +67,7 @@ Future<bool> syncPendingOnboardingSettings({
       body: jsonEncode({
         'timezone': timezone,
         'language': language,
-        'currency': payroll
-            ? currency
-            : (prefs.getString('onboarding_base_currency') ?? 'USD'),
+        'currency': payroll ? currency : (language == 'ja' ? 'JPY' : 'USD'),
         'seasonalEventCountries':
             UserAppSettings.defaultSeasonalEventCountries(timezone, language),
         'enableTodoList': todo,
@@ -82,107 +85,147 @@ Future<bool> syncPendingOnboardingSettings({
 }
 
 class _OnboardingSetupPageState extends State<OnboardingSetupPage> {
+  int _step = 0;
   late String _language;
   late String _timezone;
+  final _emailController = TextEditingController();
   bool _todo = false;
   bool _payroll = false;
   bool _none = false;
   String _currency = 'JPY';
   bool _saving = false;
+  String? _error;
 
   bool get _isJapanese => _language == 'ja';
+  bool get _emailValid =>
+      RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
+          .hasMatch(_emailController.text.trim());
 
   @override
   void initState() {
     super.initState();
-    _language =
-        widget.initialSettings.language == 'ja' ? 'ja' : 'en';
+    _language = widget.language.isNotEmpty
+        ? widget.language
+        : (widget.initialSettings.language == 'ja' ? 'ja' : 'en');
     _timezone = kSupportedTimezones.contains(widget.initialSettings.timezone)
         ? widget.initialSettings.timezone
-        : 'Asia/Tokyo';
-    _todo = widget.initialSettings.enableTodoList;
-    _payroll = widget.initialSettings.enablePayroll;
-    _currency = widget.initialSettings.currency;
+        : (_isJapanese ? 'Asia/Tokyo' : 'America/Chicago');
+    _currency = _isJapanese ? 'JPY' : 'USD';
   }
 
-  void _setTodo(bool value) {
-    setState(() {
-      _todo = value;
-      if (value) _none = false;
-      if (!_todo && !_payroll) _none = false;
-    });
-  }
-
-  void _setPayroll(bool value) {
-    setState(() {
-      _payroll = value;
-      if (value) _none = false;
-      if (!_todo && !_payroll) _none = false;
-    });
-  }
-
-  void _setNone(bool value) {
-    setState(() {
-      _none = value;
-      if (value) {
-        _todo = false;
-        _payroll = false;
-      }
-    });
+  @override
+  void dispose() {
+    _emailController.dispose();
+    super.dispose();
   }
 
   Future<void> _finish() async {
     if (_saving) return;
-    if (!_todo && !_payroll && !_none) return;
+    setState(() {
+      _saving = true;
+      _step = 3;
+      _error = null;
+    });
 
-    setState(() => _saving = true);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('onboarding_language', _language);
+    await prefs.setString('onboarding_timezone', _timezone);
+    await prefs.setBool('onboarding_todo', _todo);
+    await prefs.setBool('onboarding_payroll', _payroll);
+    await prefs.setString('onboarding_currency', _currency);
 
+    String? token = widget.authToken;
+    if (widget.deferredRegistration) {
+      try {
+        final response = await http.post(
+          Uri.parse('${widget.backendBaseUrl}/api/auth/register'),
+          headers: {
+            'Content-Type': 'application/json',
+            'Accept-Language': _language,
+          },
+          body: jsonEncode({
+            'username': widget.username.trim(),
+            'email': _emailController.text.trim(),
+            'password': widget.password,
+            'language': _language,
+          }),
+        ).timeout(const Duration(seconds: 15));
+        Map<String, dynamic> data = {};
+        if (response.body.isNotEmpty) {
+          try {
+            final decoded = jsonDecode(response.body);
+            if (decoded is Map<String, dynamic>) data = decoded;
+          } catch (_) {}
+        }
+        if (response.statusCode == 201) {
+          token = data['token']?.toString();
+          if (token == null || token.isEmpty) {
+            _returnNetworkError();
+            return;
+          }
+        } else {
+          final error = data['error']?.toString().toLowerCase() ?? '';
+          if (response.statusCode == 429 || response.statusCode >= 500 ||
+              error.contains('network') || error.contains('timeout')) {
+            _returnNetworkError();
+          } else if (error.contains('email') || error.contains('mail') ||
+              response.statusCode == 409 && error.contains('registered')) {
+            if (!mounted) return;
+            setState(() {
+              _saving = false;
+              _step = 0;
+              _error = _isJapanese
+                  ? 'このメールアドレスは登録できません。別のメールアドレスを入力してください。'
+                  : 'This email address could not be registered. Please use another email.';
+            });
+          } else {
+            if (!mounted) return;
+            final message = _isJapanese
+                ? 'ユーザー名またはパスワードが無効です。別のユーザー名を入力してください。'
+                : 'Username or password is invalid or already taken.';
+            Navigator.of(context).pop(message);
+          }
+          return;
+        }
+      } catch (_) {
+        _returnNetworkError();
+        return;
+      }
+    }
+
+    final currency = _payroll ? _currency : (_isJapanese ? 'JPY' : 'USD');
     final updated = widget.initialSettings.copyWith(
       timezone: _timezone,
       language: _language,
-      currency: _payroll ? _currency : widget.initialSettings.currency,
+      email: _emailController.text.trim(),
+      currency: currency,
       enableTodoList: _todo,
       enablePayroll: _payroll,
       setupComplete: true,
-      seasonalEventCountries: UserAppSettings.defaultSeasonalEventCountries(
-        _timezone,
-        _language,
-      ),
+      seasonalEventCountries:
+          UserAppSettings.defaultSeasonalEventCountries(_timezone, _language),
     );
 
-    try {
-      await updated.saveToCache();
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString('onboarding_language', _language);
-      await prefs.setString('onboarding_timezone', _timezone);
-      await prefs.setBool('onboarding_todo', _todo);
-      await prefs.setBool('onboarding_payroll', _payroll);
-      await prefs.setString('onboarding_currency', _currency);
-      await prefs.setString(
-        'onboarding_base_currency',
-        widget.initialSettings.currency,
-      );
-      await prefs.setBool(kPendingOnboardingSettingsSyncKey, true);
-      await prefs.setBool('onboarding_completed', true);
-    } catch (_) {
-      if (mounted) setState(() => _saving = false);
-      return;
-    }
-
-    await Future<void>.delayed(const Duration(milliseconds: 900));
+    await prefs.setString('onboarding_currency', currency);
+    await prefs.setBool(kPendingOnboardingSettingsSyncKey, true);
+    await updated.saveToCache();
+    await prefs.setString('auth_token', token ?? '');
+    await prefs.setString('auth_username', widget.deferredRegistration
+        ? widget.username.trim()
+        : widget.username);
 
     try {
       final response = await http.put(
         Uri.parse('${widget.backendBaseUrl}/api/user/settings'),
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': 'Bearer ${widget.authToken}',
+          'Authorization': 'Bearer $token',
           'Accept-Language': _language,
         },
         body: jsonEncode({
           'timezone': _timezone,
+          'currency': currency,
           'language': _language,
-          'currency': _payroll ? _currency : widget.initialSettings.currency,
           'seasonalEventCountries':
               UserAppSettings.defaultSeasonalEventCountries(_timezone, _language),
           'enableTodoList': _todo,
@@ -192,200 +235,299 @@ class _OnboardingSetupPageState extends State<OnboardingSetupPage> {
         }),
       ).timeout(const Duration(seconds: 10));
       if (response.statusCode >= 200 && response.statusCode < 300) {
-        final prefs = await SharedPreferences.getInstance();
         await prefs.setBool(kPendingOnboardingSettingsSyncKey, false);
       }
     } catch (_) {}
 
     if (!mounted) return;
     widget.onSetupComplete(updated);
+    if (widget.deferredRegistration) {
+      widget.onRegistrationSuccess?.call(
+        token ?? '',
+        widget.username.trim(),
+        updated,
+      );
+      Navigator.of(context).pop();
+    }
   }
 
-  Widget _option({
-    required String label,
-    required bool value,
-    required bool enabled,
-    required ValueChanged<bool> onChanged,
-  }) {
-    final palette = AppThemePalette.of(context);
-    return Opacity(
-      opacity: enabled ? 1 : 0.45,
-      child: CheckboxListTile(
-        value: value,
-        onChanged: enabled ? (selected) => onChanged(selected ?? false) : null,
-        title: Text(label, style: TextStyle(color: palette.text)),
-        activeColor: palette.accent,
-        checkColor: palette.onAccent,
-        controlAffinity: ListTileControlAffinity.leading,
-        contentPadding: EdgeInsets.zero,
-      ),
-    );
+  void _returnNetworkError() {
+    if (!mounted) return;
+    setState(() {
+      _saving = false;
+      _step = 2;
+      _error = _isJapanese
+          ? '通信エラーが発生しました。しばらくしてから再試行してください。'
+          : 'Network error or too many requests. Please try again.';
+    });
+  }
+
+  String get _title {
+    if (_step == 0) return _isJapanese ? 'メールアドレス' : 'Email';
+    if (_step == 1) return _isJapanese ? 'タイムゾーン' : 'Timezone';
+    if (_step == 2) return _isJapanese ? '機能と通貨' : 'Features & Currency';
+    return _isJapanese ? '準備中' : 'Preparing';
+  }
+
+  void _back() {
+    if (_step == 0) {
+      Navigator.of(context).pop();
+    } else {
+      setState(() {
+        _step--;
+        _error = null;
+      });
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final palette = AppThemePalette.of(context);
-    if (_saving) {
-      return Scaffold(
-        backgroundColor: palette.pageBackground,
-        body: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              CircularProgressIndicator(color: palette.accent),
-              const SizedBox(height: 18),
-              Text(
-                _isJapanese
-                    ? 'あなたに合うアプリを準備中…'
-                    : 'Preparing an app tailored to you...',
-                style: TextStyle(
-                  color: palette.text,
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-
-    final canContinue = _todo || _payroll || _none;
     return Scaffold(
       backgroundColor: palette.pageBackground,
       appBar: AppBar(
         backgroundColor: palette.pageBackground,
         elevation: 0,
         centerTitle: true,
-        title: Text(
-          _isJapanese ? 'はじめに設定' : 'Personalize your app',
-          style: TextStyle(color: palette.text),
-        ),
+        title: Text(_title, style: TextStyle(color: palette.text)),
       ),
       body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 560),
-            child: ListView(
-              padding: const EdgeInsets.all(20),
-              children: [
-                Text(
-                  _isJapanese ? '言語' : 'Language',
-                  style: TextStyle(
-                    color: palette.text,
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                SegmentedButton<String>(
-                  segments: const [
-                    ButtonSegment(value: 'ja', label: Text('日本語')),
-                    ButtonSegment(value: 'en', label: Text('English')),
+        child: _step == 3
+            ? Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    CircularProgressIndicator(color: palette.accent),
+                    const SizedBox(height: 18),
+                    Text(
+                      _isJapanese
+                          ? 'あなたに合うアプリを準備中…'
+                          : 'Preparing an app tailored to you...',
+                      style: TextStyle(
+                        color: palette.text,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
                   ],
-                  selected: {_language},
-                  onSelectionChanged: (values) {
-                    setState(() => _language = values.first);
-                  },
                 ),
-                const SizedBox(height: 24),
-                Text(
-                  _isJapanese ? 'タイムゾーン' : 'Timezone',
-                  style: TextStyle(
-                    color: palette.text,
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                DropdownButtonFormField<String>(
-                  initialValue: kSupportedTimezones.contains(_timezone)
-                      ? _timezone
-                      : kSupportedTimezones.first,
-                  decoration: const InputDecoration(border: OutlineInputBorder()),
-                  items: kSupportedTimezones
-                      .map(
-                        (timezone) => DropdownMenuItem(
-                          value: timezone,
-                          child: Text(timezone),
-                        ),
-                      )
-                      .toList(),
-                  onChanged: (value) {
-                    if (value != null) setState(() => _timezone = value);
-                  },
-                ),
-                const SizedBox(height: 24),
-                Text(
-                  _isJapanese ? '何をしたいですか？' : 'What would you like to use?',
-                  style: TextStyle(
-                    color: palette.text,
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                _option(
-                  label: _isJapanese ? 'タスク管理をしたい' : 'I want task management',
-                  value: _todo,
-                  enabled: !_none,
-                  onChanged: _setTodo,
-                ),
-                _option(
-                  label: _isJapanese ? '給与管理をしたい' : 'I want payroll management',
-                  value: _payroll,
-                  enabled: !_none,
-                  onChanged: _setPayroll,
-                ),
-                _option(
-                  label: _isJapanese ? 'どちらでもない' : 'Neither',
-                  value: _none,
-                  enabled: !_todo && !_payroll,
-                  onChanged: _setNone,
-                ),
-                if (_payroll) ...[
-                  const SizedBox(height: 16),
-                  Text(
-                    '通貨は？',
-                    style: TextStyle(
-                      color: palette.text,
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  DropdownButtonFormField<String>(
-                    initialValue: _currency,
-                    decoration: const InputDecoration(border: OutlineInputBorder()),
-                    items: const ['JPY', 'USD', 'EUR', 'GBP']
-                        .map(
-                          (currency) => DropdownMenuItem(
-                            value: currency,
-                            child: Text(currency),
+              )
+            : Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 560),
+                  child: Padding(
+                    padding: const EdgeInsets.all(20),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(child: _buildStep(palette)),
+                        if (_error != null)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 10),
+                            child: Text(
+                              _error!,
+                              style: TextStyle(
+                                color: CupertinoColors.systemRed,
+                                fontSize: 13,
+                              ),
+                              textAlign: TextAlign.center,
+                            ),
                           ),
-                        )
-                        .toList(),
-                    onChanged: (value) {
-                      if (value != null) setState(() => _currency = value);
-                    },
-                  ),
-                ],
-                const SizedBox(height: 28),
-                SizedBox(
-                  height: 52,
-                  child: FilledButton(
-                    onPressed: canContinue ? _finish : null,
-                    style: FilledButton.styleFrom(
-                      backgroundColor: palette.accent,
-                      foregroundColor: palette.onAccent,
+                        Row(
+                          children: [
+                            Expanded(
+                              child: OutlinedButton(
+                                onPressed: _saving ? null : _back,
+                                child: Text(_isJapanese ? '戻る' : 'Back'),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: FilledButton(
+                                onPressed: _canNext ? _next : null,
+                                child: Text(_step == 2
+                                    ? (_isJapanese ? '準備を開始' : 'Start preparing')
+                                    : (_isJapanese ? '次へ' : 'Next')),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
                     ),
-                    child: Text(_isJapanese ? '完了' : 'Continue'),
                   ),
                 ),
-              ],
+              ),
+      ),
+    );
+  }
+
+  bool get _canNext {
+    if (_step == 0) return _emailValid;
+    if (_step == 2) return _todo || _payroll || _none;
+    return true;
+  }
+
+  void _next() {
+    if (_step < 2) {
+      setState(() => _step++);
+    } else {
+      _finish();
+    }
+  }
+
+  Widget _buildStep(AppThemePalette palette) {
+    if (_step == 0) {
+      return ListView(
+        children: [
+          Text(
+            _isJapanese ? 'メールアドレスを入力' : 'Enter your email address',
+            style: TextStyle(
+              color: palette.text,
+              fontSize: 20,
+              fontWeight: FontWeight.bold,
             ),
           ),
+          const SizedBox(height: 16),
+          TextField(
+            controller: _emailController,
+            keyboardType: TextInputType.emailAddress,
+            onChanged: (_) => setState(() {}),
+            decoration: InputDecoration(
+              hintText: _isJapanese ? 'メールアドレス' : 'Email address',
+              border: const OutlineInputBorder(),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Icon(
+                _emailValid ? Icons.check_circle_outline : Icons.close,
+                size: 17,
+                color: _emailValid
+                    ? CupertinoColors.systemGreen
+                    : CupertinoColors.systemRed,
+              ),
+              const SizedBox(width: 6),
+              Text(
+                _isJapanese ? '有効なメールアドレス' : 'Valid email format',
+                style: TextStyle(color: palette.secondaryText, fontSize: 12),
+              ),
+            ],
+          ),
+        ],
+      );
+    }
+    if (_step == 1) {
+      return ListView(
+        children: [
+          Text(
+            _isJapanese ? 'タイムゾーンを選択' : 'Select a timezone',
+            style: TextStyle(
+              color: palette.text,
+              fontSize: 20,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 16),
+          OutlinedButton(
+            onPressed: () async {
+              final selected = await showAppleTimezonePicker(
+                context,
+                currentTimezone: _timezone,
+                isJapanese: _isJapanese,
+                language: _language,
+              );
+              if (selected != null) setState(() => _timezone = selected);
+            },
+            child: Text(formatTimezoneCityCountry(
+              _timezone,
+              isJapanese: _isJapanese,
+            )),
+          ),
+        ],
+      );
+    }
+    return ListView(
+      children: [
+        Text(
+          _isJapanese ? '何をしたいですか？' : 'What would you like to use?',
+          style: TextStyle(
+            color: palette.text,
+            fontSize: 20,
+            fontWeight: FontWeight.bold,
+          ),
         ),
-      ),
+        CheckboxListTile(
+          value: _todo,
+          enabled: !_none,
+          onChanged: (value) => setState(() {
+            _todo = value ?? false;
+            if (_todo) _none = false;
+          }),
+          title: Text(_isJapanese ? 'タスク管理をしたい' : 'Manage tasks (To-Do)',
+              style: TextStyle(color: palette.text)),
+        ),
+        CheckboxListTile(
+          value: _payroll,
+          enabled: !_none,
+          onChanged: (value) => setState(() {
+            _payroll = value ?? false;
+            if (_payroll) _none = false;
+          }),
+          title: Text(_isJapanese ? '給与管理をしたい' : 'Manage payroll',
+              style: TextStyle(color: palette.text)),
+        ),
+        CheckboxListTile(
+          value: _none,
+          enabled: !_todo && !_payroll,
+          onChanged: (value) => setState(() {
+            _none = value ?? false;
+            if (_none) {
+              _todo = false;
+              _payroll = false;
+            }
+          }),
+          title: Text(_isJapanese ? 'どちらでもない' : 'Neither',
+              style: TextStyle(color: palette.text)),
+        ),
+        if (_payroll) ...[
+          const SizedBox(height: 16),
+          Text(
+            _isJapanese ? '通貨は？' : 'Preferred currency?',
+            style: TextStyle(
+              color: palette.text,
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 8),
+          DropdownButtonFormField<String>(
+            initialValue: _currency,
+            decoration: const InputDecoration(border: OutlineInputBorder()),
+            items: [
+              DropdownMenuItem(
+                value: 'JPY',
+                child: Text(_isJapanese ? '日本円（¥）' : 'Japanese Yen (JPY)'),
+              ),
+              DropdownMenuItem(
+                value: 'USD',
+                child: Text(_isJapanese ? '米ドル（\$）' : 'US Dollar (USD)'),
+              ),
+              DropdownMenuItem(
+                value: 'EUR',
+                child: Text(_isJapanese ? 'ユーロ（€）' : 'Euro (EUR)'),
+              ),
+              DropdownMenuItem(
+                value: 'GBP',
+                child: Text(_isJapanese ? '英ポンド（£）' : 'British Pound (GBP)'),
+              ),
+            ],
+            onChanged: (value) {
+              if (value != null) setState(() => _currency = value);
+            },
+          ),
+        ],
+      ],
     );
   }
 }

@@ -1128,6 +1128,7 @@ class _AuthGatePageState extends State<AuthGatePage> {
     if (_token == null) {
       return LoginPage(
         backendBaseUrl: kBackendBaseUrl,
+        language: _appSettings.language,
         onLoginSuccess: (token, username, settings, isRegisterMode) {
           setState(() {
             _token = token;
@@ -1144,6 +1145,7 @@ class _AuthGatePageState extends State<AuthGatePage> {
         backendBaseUrl: kBackendBaseUrl,
         authToken: _token!,
         username: _username ?? '',
+        language: _appSettings.language,
         initialSettings: _appSettings,
         themePreset: widget.themePreset,
         onThemePresetChanged: widget.onThemePresetChanged,

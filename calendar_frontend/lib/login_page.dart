@@ -6,9 +6,11 @@ import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:calendar_frontend/initialSetupPage.dart';
+import 'package:calendar_frontend/widgets/onboarding_setup_page.dart';
 
 class LoginPage extends StatefulWidget {
   final String backendBaseUrl;
+  final String? language;
   final void Function(
     String token,
     String username,
@@ -20,6 +22,7 @@ class LoginPage extends StatefulWidget {
     super.key,
     required this.backendBaseUrl,
     required this.onLoginSuccess,
+    this.language,
   });
 
   @override
@@ -28,7 +31,6 @@ class LoginPage extends StatefulWidget {
 
 class _LoginPageState extends State<LoginPage> {
   final TextEditingController _usernameController = TextEditingController();
-  final TextEditingController _emailController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
   bool _isRegisterMode = false;
   bool _isSubmitting = false;
@@ -38,9 +40,14 @@ class _LoginPageState extends State<LoginPage> {
   String? _successMessage;
 
   @override
+  void initState() {
+    super.initState();
+    _isJapanese = widget.language == 'ja';
+  }
+
+  @override
   void dispose() {
     _usernameController.dispose();
-    _emailController.dispose();
     _passwordController.dispose();
     super.dispose();
   }
@@ -48,12 +55,9 @@ class _LoginPageState extends State<LoginPage> {
   Future<void> _sumbmitAuth() async {
     if (_isSubmitting) return;
     final identifierOrUsername = _usernameController.text.trim();
-    final email = _emailController.text.trim();
     final password = _passwordController.text;
 
-    if (identifierOrUsername.isEmpty ||
-        password.isEmpty ||
-        (_isRegisterMode && email.isEmpty)) {
+    if (identifierOrUsername.isEmpty || password.isEmpty) {
       setState(() {
         _errorMessage = _isJapanese
             ? 'すべての必須項目を入力してください。'
@@ -63,14 +67,49 @@ class _LoginPageState extends State<LoginPage> {
       return;
     }
 
-    if (_isRegisterMode &&
-        !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)) {
+    if (_isRegisterMode && identifierOrUsername.length < 3) {
       setState(() {
         _errorMessage = _isJapanese
-            ? '有効なメールアドレスを入力してください。'
-            : 'Please enter a valid email address.';
+            ? 'ユーザー名は3文字以上にしてください。'
+            : 'Username must be at least 3 characters.';
         _successMessage = null;
       });
+      return;
+    }
+    if (_isRegisterMode && password.length < 6) {
+      setState(() {
+        _errorMessage = _isJapanese
+            ? 'パスワードは6文字以上にしてください。'
+            : 'Password must be at least 6 characters.';
+        _successMessage = null;
+      });
+      return;
+    }
+
+    if (_isRegisterMode) {
+      final result = await Navigator.of(context).push<dynamic>(
+        MaterialPageRoute(
+          builder: (_) => OnboardingSetupPage(
+            backendBaseUrl: widget.backendBaseUrl,
+            authToken: '',
+            username: identifierOrUsername,
+            password: password,
+            deferredRegistration: true,
+            language: _isJapanese ? 'ja' : 'en',
+            initialSettings: UserAppSettings(
+              language: _isJapanese ? 'ja' : 'en',
+              setupComplete: false,
+            ),
+            onSetupComplete: (_) {},
+            onRegistrationSuccess: (token, username, settings) {
+              widget.onLoginSuccess(token, username, settings, true);
+            },
+          ),
+        ),
+      );
+      if (result is String && result.isNotEmpty && mounted) {
+        setState(() => _errorMessage = result);
+      }
       return;
     }
 
@@ -82,18 +121,11 @@ class _LoginPageState extends State<LoginPage> {
       _successMessage = null;
     });
 
-    final endpoint = _isRegisterMode ? '/api/auth/register' : '/api/auth/login';
+    final endpoint = '/api/auth/login';
     final uri = Uri.parse('${widget.backendBaseUrl}$endpoint');
 
     try {
-      final Map<String, dynamic> payload = _isRegisterMode
-          ? {
-              'username': identifierOrUsername,
-              'email': email,
-              'password': password,
-              'language': _isJapanese ? 'ja' : 'en',
-            }
-          : {
+      final Map<String, dynamic> payload = {
               'identifier': identifierOrUsername,
               'username': identifierOrUsername,
               'password': password,
@@ -616,6 +648,7 @@ class _LoginPageState extends State<LoginPage> {
                                 child: TextField(
                                   controller: _usernameController,
                                   enabled: !_isSubmitting,
+                                  onChanged: (_) => setState(() {}),
                                   keyboardType: _isRegisterMode
                                       ? TextInputType.text
                                       : TextInputType.emailAddress,
@@ -624,8 +657,8 @@ class _LoginPageState extends State<LoginPage> {
                                   decoration: InputDecoration(
                                     hintText: _isRegisterMode
                                         ? (_isJapanese
-                                              ? 'ユーザー名（3文字以上）'
-                                              : 'Username (min 3 characters)')
+                                              ? 'ユーザー名'
+                                              : 'Username')
                                         : (_isJapanese
                                               ? 'ユーザー名またはメールアドレス'
                                               : 'Username or Email'),
@@ -636,36 +669,31 @@ class _LoginPageState extends State<LoginPage> {
                                   ),
                                 ),
                               ),
-                              if (_isRegisterMode) ...[
-                                Divider(
-                                  height: 1,
-                                  thickness: 0.5,
-                                  indent: 16,
-                                  color: appleHairline,
-                                ),
+                              if (_isRegisterMode)
                                 Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 16,
-                                    vertical: 4,
-                                  ),
-                                  child: TextField(
-                                    controller: _emailController,
-                                    enabled: !_isSubmitting,
-                                    keyboardType: TextInputType.emailAddress,
-                                    style: TextStyle(color: palette.text),
-                                    cursorColor: palette.accent,
-                                    decoration: InputDecoration(
-                                      hintText: _isJapanese
-                                          ? 'メールアドレス'
-                                          : 'Email address',
-                                      hintStyle: TextStyle(
-                                        color: palette.secondaryText,
+                                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                                  child: Row(
+                                    children: [
+                                      Icon(
+                                        _usernameController.text.trim().length >= 3
+                                            ? Icons.check_circle_outline
+                                            : Icons.close,
+                                        size: 17,
+                                        color: _usernameController.text.trim().length >= 3
+                                            ? CupertinoColors.systemGreen
+                                            : CupertinoColors.systemRed,
                                       ),
-                                      border: InputBorder.none,
-                                    ),
+                                      const SizedBox(width: 6),
+                                      Text(
+                                        _isJapanese ? '3文字以上' : 'At least 3 characters',
+                                        style: TextStyle(
+                                          color: palette.secondaryText,
+                                          fontSize: 12,
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
-                              ],
                               Divider(
                                 height: 1,
                                 thickness: 0.5,
@@ -683,13 +711,14 @@ class _LoginPageState extends State<LoginPage> {
                                   controller: _passwordController,
                                   enabled: !_isSubmitting,
                                   obscureText: _obscurePassword,
+                                  onChanged: (_) => setState(() {}),
                                   onSubmitted: (_) => _sumbmitAuth(),
                                   style: TextStyle(color: palette.text),
                                   cursorColor: palette.accent,
                                   decoration: InputDecoration(
                                     hintText: _isJapanese
-                                        ? 'パスワード(6文字以上)'
-                                        : 'Password (min 6 characters)',
+                                        ? 'パスワード'
+                                        : 'Password',
                                     hintStyle: TextStyle(
                                       color: palette.secondaryText,
                                     ),
@@ -710,6 +739,31 @@ class _LoginPageState extends State<LoginPage> {
                                   ),
                                 ),
                               ),
+                              if (_isRegisterMode)
+                                Padding(
+                                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                                  child: Row(
+                                    children: [
+                                      Icon(
+                                        _passwordController.text.length >= 6
+                                            ? Icons.check_circle_outline
+                                            : Icons.close,
+                                        size: 17,
+                                        color: _passwordController.text.length >= 6
+                                            ? CupertinoColors.systemGreen
+                                            : CupertinoColors.systemRed,
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Text(
+                                        _isJapanese ? '6文字以上' : 'At least 6 characters',
+                                        style: TextStyle(
+                                          color: palette.secondaryText,
+                                          fontSize: 12,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
                             ],
                           ),
                         ),
