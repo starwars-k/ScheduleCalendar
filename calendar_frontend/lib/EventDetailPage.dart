@@ -32,6 +32,7 @@ class EventDetailPage extends StatefulWidget {
   final String currency;
   final String? appTimezone;
   final http.Client? httpClient;
+  final Future<void> Function()? onNotificationPermissionGranted;
 
   const EventDetailPage({
     super.key,
@@ -49,6 +50,7 @@ class EventDetailPage extends StatefulWidget {
     this.currency = 'USD',
     this.appTimezone,
     this.httpClient,
+    this.onNotificationPermissionGranted,
   });
 
   @override
@@ -1781,7 +1783,15 @@ class _EventDetailPageState extends State<EventDetailPage> {
                                         () => _isNotificationEnabled = enabled,
                                       );
                                       if (enabled) {
-                                        await requestBrowserNotificationPermission();
+                                        final granted =
+                                            await requestBrowserNotificationPermission();
+                                        if (granted) {
+                                          try {
+                                            await widget
+                                                .onNotificationPermissionGranted
+                                                ?.call();
+                                          } catch (_) {}
+                                        }
                                       }
                                       if (!await _updateEventOnServer() &&
                                           mounted) {

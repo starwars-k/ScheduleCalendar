@@ -1,6 +1,7 @@
 package com.keito.calendar_backend;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.security.Security;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
@@ -9,6 +10,7 @@ import java.util.Map;
 import nl.martijndwars.webpush.Notification;
 import nl.martijndwars.webpush.PushService;
 import org.apache.http.HttpResponse;
+import org.bouncycastle.jce.provider.BouncyCastleProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -22,6 +24,7 @@ public class WebPushService {
     private static final DateTimeFormatter TIME_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
     private final EventRepository eventRepository;
     private final PushSubscriptionRepository subscriptionRepository;
+    private final UserRepository userRepository;
     private final ObjectMapper objectMapper;
     private final String publicKey;
     private final String privateKey;
@@ -30,6 +33,7 @@ public class WebPushService {
     public WebPushService(
             EventRepository eventRepository,
             PushSubscriptionRepository subscriptionRepository,
+            UserRepository userRepository,
             ObjectMapper objectMapper,
             @Value("${app.vapid.public-key:}") String publicKey,
             @Value("${app.vapid.private-key:}") String privateKey,
@@ -37,29 +41,42 @@ public class WebPushService {
     ) {
         this.eventRepository = eventRepository;
         this.subscriptionRepository = subscriptionRepository;
+        this.userRepository = userRepository;
         this.objectMapper = objectMapper;
         this.publicKey = publicKey;
         this.privateKey = privateKey;
         this.subject = subject;
+        if (Security.getProvider(BouncyCastleProvider.PROVIDER_NAME) == null) {
+            Security.addProvider(new BouncyCastleProvider());
+        }
     }
 
     @Scheduled(fixedRate = 60000)
     @Transactional
     public void sendDueNotifications() {
-        if (publicKey.isBlank() || privateKey.isBlank()) return;
+        if (publicKey.isBlank() || privateKey.isBlank()) {
+            logger.warn("Web Push skipped: VAPID keys are not configured");
+            return;
+        }
         LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
-        for (DailyEvent event : eventRepository.findByIsNotificationEnabledTrueAndNotifiedAtIsNullAndStartTimeIsNotNull()) {
-            LocalDateTime reminder = event.getStartTime().minusMinutes(event.getNotificationMinutesBefore());
-            if (reminder.isBefore(now.minusMinutes(2)) || reminder.isAfter(now)) continue;
-            sendEventNotification(event);
-            event.setNotifiedAt(now);
-            eventRepository.save(event);
+        for (DailyEvent event : eventRepository.findByIsNotificationEnabledTrueAndNotifiedAtIsNull()) {
+            if (event.getIsComplete()) continue;
+            var user = userRepository.findById(event.getUserId());
+            if (user.isEmpty() || !user.get().isEnableNotifications()) continue;
+            LocalDateTime targetTime = Boolean.TRUE.equals(event.getIsTodo()) ? event.getEndTime() : event.getStartTime();
+            if (targetTime == null) continue;
+            LocalDateTime reminder = targetTime.minusMinutes(event.getNotificationMinutesBefore());
+            if (reminder.isBefore(now.minusMinutes(3)) || reminder.isAfter(now)) continue;
+            if (sendEventNotification(event)) {
+                event.setNotifiedAt(now);
+                eventRepository.save(event);
+            }
         }
     }
 
-    private void sendEventNotification(DailyEvent event) {
+    private boolean sendEventNotification(DailyEvent event) {
         List<PushSubscription> subscriptions = subscriptionRepository.findByUserId(event.getUserId());
-        if (subscriptions.isEmpty()) return;
+        if (subscriptions.isEmpty()) return false;
         try {
             PushService pushService = new PushService(publicKey, privateKey, subject);
             String payload = objectMapper.writeValueAsString(Map.of(
@@ -67,6 +84,7 @@ public class WebPushService {
                     "body", TIME_FORMAT.format(event.getStartTime()),
                     "url", "/"
             ));
+            boolean sent = false;
             for (PushSubscription subscription : subscriptions) {
                 try {
                     HttpResponse response = pushService.send(new Notification(
@@ -76,6 +94,11 @@ public class WebPushService {
                             payload
                     ));
                     int status = response.getStatusLine().getStatusCode();
+                    if (status >= 200 && status < 300) {
+                        sent = true;
+                    } else {
+                        logger.warn("Push endpoint {} returned HTTP {}", subscription.getEndpoint(), status);
+                    }
                     if (status == 404 || status == 410) {
                         subscriptionRepository.delete(subscription);
                     }
@@ -83,8 +106,10 @@ public class WebPushService {
                     logger.warn("Failed to send push notification to endpoint {}", subscription.getEndpoint(), exception);
                 }
             }
+            return sent;
         } catch (Exception exception) {
             logger.warn("Failed to prepare push notification for event {}", event.getId(), exception);
+            return false;
         }
     }
 }
