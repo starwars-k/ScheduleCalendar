@@ -3,6 +3,7 @@ package com.keito.calendar_backend;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.security.Security;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
@@ -66,22 +67,34 @@ public class WebPushService {
             LocalDateTime targetTime = Boolean.TRUE.equals(event.getIsTodo()) ? event.getEndTime() : event.getStartTime();
             if (targetTime == null) continue;
             LocalDateTime reminder = targetTime.minusMinutes(event.getNotificationMinutesBefore());
-            if (reminder.isBefore(now.minusMinutes(3)) || reminder.isAfter(now)) continue;
-            if (sendEventNotification(event)) {
+            if (reminder.isBefore(now.minusMinutes(15)) || reminder.isAfter(now)) continue;
+            if (sendEventNotification(event, user.get(), targetTime)) {
                 event.setNotifiedAt(now);
                 eventRepository.save(event);
             }
         }
     }
 
-    private boolean sendEventNotification(DailyEvent event) {
+    private boolean sendEventNotification(DailyEvent event, User user, LocalDateTime targetTimeUtc) {
         List<PushSubscription> subscriptions = subscriptionRepository.findByUserId(event.getUserId());
         if (subscriptions.isEmpty()) return false;
         try {
             PushService pushService = new PushService(publicKey, privateKey, subject);
+            ZoneId timezone;
+            try {
+                timezone = user.getTimezone() == null
+                        ? ZoneOffset.UTC
+                        : ZoneId.of(user.getTimezone());
+            } catch (Exception exception) {
+                timezone = ZoneOffset.UTC;
+            }
+            String formattedTime = targetTimeUtc
+                    .atZone(ZoneOffset.UTC)
+                    .withZoneSameInstant(timezone)
+                    .format(TIME_FORMAT);
             String payload = objectMapper.writeValueAsString(Map.of(
                     "title", event.getTitle(),
-                    "body", TIME_FORMAT.format(event.getStartTime()),
+                    "body", formattedTime,
                     "url", "/"
             ));
             boolean sent = false;

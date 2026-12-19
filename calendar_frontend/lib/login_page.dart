@@ -641,10 +641,7 @@ class _LoginPageState extends State<LoginPage> {
                           child: Column(
                             children: [
                               Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 16,
-                                  vertical: 4,
-                                ),
+                                padding: const EdgeInsets.symmetric(horizontal: 16),
                                 child: TextField(
                                   controller: _usernameController,
                                   enabled: !_isSubmitting,
@@ -658,6 +655,10 @@ class _LoginPageState extends State<LoginPage> {
                                   ),
                                   cursorColor: palette.accent,
                                   decoration: InputDecoration(
+                                    isDense: true,
+                                    contentPadding: const EdgeInsets.symmetric(
+                                      vertical: 12,
+                                    ),
                                     hintText: _isRegisterMode
                                         ? (_isJapanese
                                               ? 'ユーザー名'
@@ -704,12 +705,7 @@ class _LoginPageState extends State<LoginPage> {
                                 color: appleHairline,
                               ),
                               Padding(
-                                padding: const EdgeInsets.only(
-                                  left: 16,
-                                  right: 6,
-                                  top: 4,
-                                  bottom: 4,
-                                ),
+                                padding: const EdgeInsets.symmetric(horizontal: 16),
                                 child: TextField(
                                   controller: _passwordController,
                                   enabled: !_isSubmitting,
@@ -722,6 +718,10 @@ class _LoginPageState extends State<LoginPage> {
                                   ),
                                   cursorColor: palette.accent,
                                   decoration: InputDecoration(
+                                    isDense: true,
+                                    contentPadding: const EdgeInsets.symmetric(
+                                      vertical: 12,
+                                    ),
                                     hintText: _isJapanese
                                         ? 'パスワード'
                                         : 'Password',
@@ -729,7 +729,16 @@ class _LoginPageState extends State<LoginPage> {
                                       color: palette.secondaryText,
                                     ),
                                     border: InputBorder.none,
+                                    suffixIconConstraints: const BoxConstraints(
+                                      minWidth: 36,
+                                      minHeight: 36,
+                                    ),
                                     suffixIcon: IconButton(
+                                      padding: EdgeInsets.zero,
+                                      constraints: const BoxConstraints(
+                                        minWidth: 36,
+                                        minHeight: 36,
+                                      ),
                                       icon: Icon(
                                         _obscurePassword
                                             ? CupertinoIcons.eye_slash
