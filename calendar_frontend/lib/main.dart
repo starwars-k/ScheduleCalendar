@@ -1070,6 +1070,10 @@ class _AuthGatePageState extends State<AuthGatePage> {
           await _logout();
         }
       } catch (_) {}
+      unawaited(syncPendingOnboardingSettings(
+        backendBaseUrl: kBackendBaseUrl,
+        authToken: savedToken!,
+      ));
     }
   }
 
