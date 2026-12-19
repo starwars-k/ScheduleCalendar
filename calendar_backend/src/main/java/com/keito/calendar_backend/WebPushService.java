@@ -2,12 +2,16 @@ package com.keito.calendar_backend;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.security.Security;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeSet;
+import java.util.concurrent.ConcurrentHashMap;
 import nl.martijndwars.webpush.Notification;
 import nl.martijndwars.webpush.PushService;
 import org.apache.http.HttpResponse;
@@ -30,6 +34,7 @@ public class WebPushService {
     private final String publicKey;
     private final String privateKey;
     private final String subject;
+    private final ConcurrentHashMap<String, Instant> sentOffsets = new ConcurrentHashMap<>();
 
     public WebPushService(
             EventRepository eventRepository,
@@ -60,22 +65,55 @@ public class WebPushService {
             return;
         }
         LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
+        Instant cutoff = Instant.now().minus(java.time.Duration.ofHours(24));
+        sentOffsets.entrySet().removeIf(entry -> entry.getValue().isBefore(cutoff));
         for (DailyEvent event : eventRepository.findByIsNotificationEnabledTrueAndNotifiedAtIsNull()) {
             if (event.getIsComplete()) continue;
             var user = userRepository.findById(event.getUserId());
             if (user.isEmpty() || !user.get().isEnableNotifications()) continue;
             LocalDateTime targetTime = Boolean.TRUE.equals(event.getIsTodo()) ? event.getEndTime() : event.getStartTime();
             if (targetTime == null) continue;
-            LocalDateTime reminder = targetTime.minusMinutes(event.getNotificationMinutesBefore());
-            if (reminder.isBefore(now.minusMinutes(15)) || reminder.isAfter(now)) continue;
-            if (sendEventNotification(event, user.get(), targetTime)) {
+
+            List<Integer> notificationTimes = event.getNotificationTimes();
+            if (notificationTimes == null || notificationTimes.isEmpty()) {
+                notificationTimes = List.of(event.getNotificationMinutesBefore());
+            }
+            List<Integer> offsets = new ArrayList<>(new TreeSet<>(notificationTimes));
+            boolean anySent = false;
+            boolean allHandled = true;
+
+            for (Integer minutes : offsets) {
+                if (minutes == null) continue;
+                LocalDateTime reminder = targetTime.minusMinutes(minutes);
+                if (reminder.isAfter(now)) {
+                    allHandled = false;
+                    continue;
+                }
+                if (reminder.isBefore(now.minusMinutes(15))) continue;
+
+                String key = event.getId() + ":" + targetTime + ":" + minutes;
+                if (sentOffsets.containsKey(key)) continue;
+                if (sendEventNotification(event, user.get(), targetTime, minutes)) {
+                    sentOffsets.put(key, Instant.now());
+                    anySent = true;
+                }
+            }
+
+            if (anySent) {
+                boolean allOffsetsHandled = offsets.stream().allMatch(minutes -> {
+                    if (minutes == null) return true;
+                    LocalDateTime reminder = targetTime.minusMinutes(minutes);
+                    String key = event.getId() + ":" + targetTime + ":" + minutes;
+                    return sentOffsets.containsKey(key) || reminder.isBefore(now.minusMinutes(15));
+                });
+                if (!allHandled || !allOffsetsHandled) continue;
                 event.setNotifiedAt(now);
                 eventRepository.save(event);
             }
         }
     }
 
-    private boolean sendEventNotification(DailyEvent event, User user, LocalDateTime targetTimeUtc) {
+    private boolean sendEventNotification(DailyEvent event, User user, LocalDateTime targetTimeUtc, int minutesBefore) {
         List<PushSubscription> subscriptions = subscriptionRepository.findByUserId(event.getUserId());
         if (subscriptions.isEmpty()) return false;
         try {
@@ -92,9 +130,12 @@ public class WebPushService {
                     .atZone(ZoneOffset.UTC)
                     .withZoneSameInstant(timezone)
                     .format(TIME_FORMAT);
+            String body = minutesBefore > 0
+                    ? formattedTime + " (" + minutesBefore + "m before)"
+                    : formattedTime;
             String payload = objectMapper.writeValueAsString(Map.of(
                     "title", event.getTitle(),
-                    "body", formattedTime,
+                    "body", body,
                     "url", "/"
             ));
             boolean sent = false;
