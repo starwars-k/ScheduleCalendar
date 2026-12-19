@@ -1,4 +1,4 @@
-import 'package:calendar_frontend/initialSetupPage.dart';
+import 'package:calendar_frontend/user_app_settings.dart';
 import 'package:calendar_frontend/event_model.dart';
 import 'package:calendar_frontend/main.dart';
 import 'package:calendar_frontend/todo_model.dart';

@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import 'package:calendar_frontend/app_theme.dart';
-import 'package:calendar_frontend/initialSetupPage.dart';
+import 'package:calendar_frontend/user_app_settings.dart';
 import 'package:calendar_frontend/timezone_picker.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
