@@ -375,73 +375,61 @@ class _LoginPageState extends State<LoginPage> {
                       textAlign: TextAlign.center,
                     ),
                     const SizedBox(height: 16),
-                    Container(
-                      decoration: BoxDecoration(
-                        color: palette.surface,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Column(
-                        children: [
-                          if (!stepTwo)
-                            Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 16,
-                                vertical: 4,
+                    if (!stepTwo)
+                      Container(
+                        decoration: BoxDecoration(
+                          color: palette.surface,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 4,
+                          ),
+                          child: TextField(
+                            controller: emailCtrl,
+                            enabled: !sending,
+                            keyboardType: TextInputType.emailAddress,
+                            autofillHints: const [AutofillHints.email],
+                            style: TextStyle(color: palette.text),
+                            cursorColor: palette.accent,
+                            decoration: InputDecoration(
+                              hintText: _isJapanese
+                                  ? 'メールアドレス'
+                                  : 'Email address',
+                              hintStyle: TextStyle(
+                                color: palette.secondaryText,
                               ),
-                              child: TextField(
-                                controller: emailCtrl,
-                                enabled: !sending,
-                                keyboardType: TextInputType.emailAddress,
-                                autofillHints: const [AutofillHints.email],
-                                style: TextStyle(color: palette.text),
-                                cursorColor: palette.accent,
-                                decoration: InputDecoration(
-                                  hintText: _isJapanese
-                                      ? 'メールアドレス'
-                                      : 'Email address',
-                                  hintStyle: TextStyle(
-                                    color: palette.secondaryText,
-                                  ),
-                                  border: InputBorder.none,
-                                ),
-                              ),
-                            )
-                          else ...[
-                            Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 16,
-                                vertical: 4,
-                              ),
-                              child: TextField(
-                                controller: resetTokenCtrl,
-                                enabled: !sending,
-                                keyboardType: TextInputType.number,
-                                maxLength: 6,
-                                autocorrect: false,
-                                enableSuggestions: false,
-                                autofillHints: const [AutofillHints.oneTimeCode],
-                                inputFormatters: [
-                                  FilteringTextInputFormatter.digitsOnly,
-                                  LengthLimitingTextInputFormatter(6),
-                                ],
-                                style: TextStyle(color: palette.text),
-                                cursorColor: palette.accent,
-                                decoration: InputDecoration(
-                                  counterText: '',
-                                  hintText: _isJapanese
-                                      ? '6桁の確認コード'
-                                      : '6-digit reset code',
-                                  hintStyle: TextStyle(
-                                    color: palette.secondaryText,
-                                  ),
-                                  border: InputBorder.none,
-                                ),
-                              ),
+                              border: InputBorder.none,
                             ),
-                          ],
+                          ),
+                        ),
+                      )
+                    else
+                      Column(
+                        children: [
+                          Text(
+                            _isJapanese
+                                ? '6桁の確認コード'
+                                : '6-digit verification code',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: appleSecondaryLabel,
+                            ),
+                            textAlign: TextAlign.center,
+                          ),
+                          const SizedBox(height: 8),
+                          _ResetCodeBoxes(
+                            controller: resetTokenCtrl,
+                            enabled: !sending,
+                            palette: palette,
+                            semanticLabel: _isJapanese
+                                ? '6桁の確認コード'
+                                : '6-digit verification code',
+                            onChanged: (_) => setModalState(() {}),
+                          ),
                         ],
                       ),
-                    ),
                     if (modalError != null) ...[
                       const SizedBox(height: 10),
                       Text(
@@ -920,7 +908,20 @@ class _ResetPasswordPageState extends State<_ResetPasswordPage> {
   String? _error;
 
   @override
+  void initState() {
+    super.initState();
+    _newPasswordController.addListener(_handlePasswordUpdate);
+    _confirmPasswordController.addListener(_handlePasswordUpdate);
+  }
+
+  void _handlePasswordUpdate() {
+    if (mounted) setState(() {});
+  }
+
+  @override
   void dispose() {
+    _newPasswordController.removeListener(_handlePasswordUpdate);
+    _confirmPasswordController.removeListener(_handlePasswordUpdate);
     _newPasswordController.dispose();
     _confirmPasswordController.dispose();
     super.dispose();
@@ -980,6 +981,9 @@ class _ResetPasswordPageState extends State<_ResetPasswordPage> {
   @override
   Widget build(BuildContext context) {
     final palette = AppThemePalette.of(context);
+    final hasMinLength = _newPasswordController.text.length >= 6;
+    final passwordsMatch = _confirmPasswordController.text.isNotEmpty &&
+        _newPasswordController.text == _confirmPasswordController.text;
     return Scaffold(
       backgroundColor: palette.groupedBackground,
       appBar: AppBar(
@@ -1031,6 +1035,57 @@ class _ResetPasswordPageState extends State<_ResetPasswordPage> {
                       ),
                     ),
                   ),
+                  const SizedBox(height: 12),
+                  Text(
+                    widget.isJapanese
+                        ? 'パスワードの条件'
+                        : 'Password requirements',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: palette.secondaryText,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Row(
+                    children: [
+                      Icon(
+                        hasMinLength
+                            ? CupertinoIcons.check_mark_circled_solid
+                            : CupertinoIcons.circle,
+                        size: 16,
+                        color: hasMinLength
+                            ? const Color(0xFF34C759)
+                            : palette.secondaryText,
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        widget.isJapanese
+                            ? '6文字以上'
+                            : 'At least 6 characters',
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Row(
+                    children: [
+                      Icon(
+                        passwordsMatch
+                            ? CupertinoIcons.check_mark_circled_solid
+                            : CupertinoIcons.circle,
+                        size: 16,
+                        color: passwordsMatch
+                            ? const Color(0xFF34C759)
+                            : palette.secondaryText,
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        widget.isJapanese
+                            ? '確認用パスワードと一致'
+                            : 'Matches confirmation password',
+                      ),
+                    ],
+                  ),
                   if (_error != null) ...[
                     const SizedBox(height: 12),
                     Text(_error!,
@@ -1042,14 +1097,183 @@ class _ResetPasswordPageState extends State<_ResetPasswordPage> {
                     color: palette.accent,
                     onPressed: _submitting ? null : _submit,
                     child: Text(widget.isJapanese
-                        ? 'パスワードを変更'
-                        : 'Update Password'),
+                        ? 'パスワードを再設定'
+                        : 'Reset Password'),
                   ),
                 ],
               ),
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _ResetCodeBoxes extends StatefulWidget {
+  final TextEditingController controller;
+  final bool enabled;
+  final AppThemePalette palette;
+  final String semanticLabel;
+  final ValueChanged<String>? onChanged;
+
+  const _ResetCodeBoxes({
+    required this.controller,
+    required this.enabled,
+    required this.palette,
+    required this.semanticLabel,
+    this.onChanged,
+  });
+
+  @override
+  State<_ResetCodeBoxes> createState() => _ResetCodeBoxesState();
+}
+
+class _ResetCodeBoxesState extends State<_ResetCodeBoxes> {
+  final FocusNode _focusNode = FocusNode();
+  String _lastText = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _lastText = widget.controller.text;
+    widget.controller.addListener(_handleUpdate);
+    _focusNode.addListener(_handleUpdate);
+  }
+
+  @override
+  void didUpdateWidget(covariant _ResetCodeBoxes oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller) {
+      oldWidget.controller.removeListener(_handleUpdate);
+      widget.controller.addListener(_handleUpdate);
+      _lastText = widget.controller.text;
+    }
+  }
+
+  void _handleUpdate() {
+    if (!mounted) return;
+    setState(() {});
+    final text = widget.controller.text;
+    if (text != _lastText) {
+      _lastText = text;
+      widget.onChanged?.call(text);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(_handleUpdate);
+    _focusNode.removeListener(_handleUpdate);
+    _focusNode.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final code = widget.controller.text;
+    final activeIndex = code.length >= 6 ? 5 : code.length;
+
+    return Semantics(
+      label: widget.semanticLabel,
+      textField: true,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          Row(
+            children: [
+              for (var i = 0; i < 6; i++) ...[
+                Expanded(
+                  child: Container(
+                    height: 54,
+                    decoration: BoxDecoration(
+                      color: widget.palette.surface,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: i < code.length
+                            ? (widget.enabled &&
+                                    _focusNode.hasFocus &&
+                                    i == activeIndex
+                                ? widget.palette.accent
+                                : widget.palette.secondaryText)
+                            : (widget.enabled &&
+                                    _focusNode.hasFocus &&
+                                    i == activeIndex
+                                ? widget.palette.accent
+                                : widget.palette.hairline),
+                        width: widget.enabled &&
+                                _focusNode.hasFocus &&
+                                i == activeIndex
+                            ? 2.0
+                            : 1.0,
+                      ),
+                    ),
+                    child: Center(
+                      child: (() {
+                        final digit = i < code.length ? code[i] : '';
+                        final isFocusedBox = widget.enabled &&
+                            _focusNode.hasFocus &&
+                            i == activeIndex;
+                        if (isFocusedBox && digit.isEmpty) {
+                          return Container(
+                            width: 2,
+                            height: 22,
+                            color: widget.palette.accent,
+                          );
+                        }
+                        return Text(
+                          digit,
+                          style: TextStyle(
+                            fontSize: 22,
+                            fontWeight: FontWeight.w600,
+                            color: widget.palette.text,
+                          ),
+                        );
+                      })(),
+                    ),
+                  ),
+                ),
+                if (i < 5) const SizedBox(width: 8),
+              ],
+            ],
+          ),
+          Positioned.fill(
+            child: TextField(
+              controller: widget.controller,
+              focusNode: _focusNode,
+              enabled: widget.enabled,
+              autofocus: true,
+              keyboardType: const TextInputType.numberWithOptions(
+                signed: false,
+                decimal: false,
+              ),
+              textInputAction: TextInputAction.done,
+              maxLength: 6,
+              autocorrect: false,
+              enableSuggestions: false,
+              enableInteractiveSelection: true,
+              showCursor: false,
+              autofillHints: const [AutofillHints.oneTimeCode],
+              inputFormatters: [
+                FilteringTextInputFormatter.digitsOnly,
+                LengthLimitingTextInputFormatter(6),
+              ],
+              style: const TextStyle(
+                color: Colors.transparent,
+                fontSize: 16,
+                height: 1.0,
+              ),
+              cursorColor: Colors.transparent,
+              decoration: const InputDecoration(
+                counterText: '',
+                border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+                contentPadding: EdgeInsets.zero,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
