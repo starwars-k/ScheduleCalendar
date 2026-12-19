@@ -67,7 +67,6 @@ class _EventDetailPageState extends State<EventDetailPage> {
   late bool _isNotificationEnabled;
   late List<int?> _notificationSlots;
   Future<PayrollJob?>? _linkedJobFuture;
-  bool _isLoading = false;
   bool _isDeleting = false;
   static const String _baseUrl = kBackendBaseUrl;
 
@@ -900,6 +899,7 @@ class _EventDetailPageState extends State<EventDetailPage> {
               autofocus: true,
               keyboardType: TextInputType.number,
               placeholder: widget.isJapanese ? '分前' : 'Minutes before',
+              style: TextStyle(fontSize: 16, color: _palette.text),
             ),
           ),
           actions: [

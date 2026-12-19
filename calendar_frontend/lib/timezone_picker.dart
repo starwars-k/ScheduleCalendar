@@ -178,6 +178,7 @@ Future<String?> showAppleTimezonePicker(
                       child: CupertinoSearchTextField(
                         controller: controller,
                         placeholder: japanese ? 'タイムゾーンを検索' : 'Search',
+                        style: const TextStyle(fontSize: 16),
                         onChanged: (value) => setSheetState(() => query = value),
                       ),
                     ),

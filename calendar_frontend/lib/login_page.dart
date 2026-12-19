@@ -423,7 +423,7 @@ class _LoginPageState extends State<LoginPage> {
                             enabled: !sending,
                             keyboardType: TextInputType.emailAddress,
                             autofillHints: const [AutofillHints.email],
-                            style: TextStyle(color: palette.text),
+                            style: TextStyle(color: palette.text, fontSize: 16),
                             cursorColor: palette.accent,
                             decoration: InputDecoration(
                               hintText: _isJapanese
@@ -652,7 +652,10 @@ class _LoginPageState extends State<LoginPage> {
                                   keyboardType: _isRegisterMode
                                       ? TextInputType.text
                                       : TextInputType.emailAddress,
-                                  style: TextStyle(color: palette.text),
+                                  style: TextStyle(
+                                    color: palette.text,
+                                    fontSize: 16,
+                                  ),
                                   cursorColor: palette.accent,
                                   decoration: InputDecoration(
                                     hintText: _isRegisterMode
@@ -713,7 +716,10 @@ class _LoginPageState extends State<LoginPage> {
                                   obscureText: _obscurePassword,
                                   onChanged: (_) => setState(() {}),
                                   onSubmitted: (_) => _sumbmitAuth(),
-                                  style: TextStyle(color: palette.text),
+                                  style: TextStyle(
+                                    color: palette.text,
+                                    fontSize: 16,
+                                  ),
                                   cursorColor: palette.accent,
                                   decoration: InputDecoration(
                                     hintText: _isJapanese
@@ -1057,6 +1063,7 @@ class _ResetPasswordPageState extends State<_ResetPasswordPage> {
                     enabled: !_submitting,
                     obscureText: _obscureNewPassword,
                     autofillHints: const [AutofillHints.newPassword],
+                    style: const TextStyle(fontSize: 16),
                     decoration: InputDecoration(
                       labelText:
                           widget.isJapanese ? '新しいパスワード' : 'New Password',
@@ -1075,6 +1082,7 @@ class _ResetPasswordPageState extends State<_ResetPasswordPage> {
                     enabled: !_submitting,
                     obscureText: _obscureConfirmPassword,
                     autofillHints: const [AutofillHints.newPassword],
+                    style: const TextStyle(fontSize: 16),
                     decoration: InputDecoration(
                       labelText: widget.isJapanese
                           ? '新しいパスワード（確認）'

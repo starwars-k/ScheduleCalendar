@@ -799,7 +799,6 @@ class _TodoListPageState extends State<TodoListPage> {
     bool hasUserPickedDueTime = false;
     bool notificationOn = isEditing && existing.reminder != null;
     bool duePickerOpen = false;
-    bool reminderPickerOpen = false;
     bool isSaving = false;
     if (!setDue) {
       notificationOn = false;
@@ -876,6 +875,7 @@ class _TodoListPageState extends State<TodoListPage> {
                       autofocus: true,
                       keyboardType: TextInputType.number,
                       placeholder: widget.isJapanese ? '分前' : 'Minutes before',
+                      style: const TextStyle(fontSize: 16),
                     ),
                   ),
                   actions: [
@@ -1080,10 +1080,6 @@ class _TodoListPageState extends State<TodoListPage> {
           }
 
           final bool canSubmit = titleCtrl.text.trim().isNotEmpty;
-          final String dateFmt = widget.isJapanese
-              ? 'yyyy/MM/dd'
-              : 'MMM d, yyyy';
-
           return Padding(
             padding: EdgeInsets.only(
               bottom: MediaQuery.of(ctx).viewInsets.bottom,
@@ -1524,7 +1520,6 @@ class _TodoListPageState extends State<TodoListPage> {
                                           dueTimeOn = false;
                                           notificationOn = false;
                                           duePickerOpen = false;
-                                          reminderPickerOpen = false;
                                         }
                                       }),
                                     ),

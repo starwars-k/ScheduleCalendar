@@ -1031,7 +1031,7 @@ class _AuthGatePageState extends State<AuthGatePage> {
       prefs = await SharedPreferences.getInstance().timeout(
         const Duration(seconds: 3),
       );
-      savedToken = prefs!.getString('auth_token');
+      savedToken = prefs.getString('auth_token');
       savedUsername = prefs.getString('auth_username');
       _onboardingComplete =
           prefs.getBool('onboarding_completed') ?? false;
@@ -1072,7 +1072,7 @@ class _AuthGatePageState extends State<AuthGatePage> {
       } catch (_) {}
       unawaited(syncPendingOnboardingSettings(
         backendBaseUrl: kBackendBaseUrl,
-        authToken: savedToken!,
+        authToken: savedToken,
       ));
     }
   }
@@ -1259,7 +1259,6 @@ class _CalendarPageState extends State<CalendarPage> {
   bool _setDueTime = false;
   bool _isComplete = false;
   bool _isNotificationEnabled = false;
-  int _notificationMinutesBefore = 15;
   List<int> _notificationTimes = [15];
   Timer? _notificationTimer;
   final Set<String> _sentNotificationKeys = {};
@@ -1276,7 +1275,6 @@ class _CalendarPageState extends State<CalendarPage> {
   Timer? _dayTimelineTimer;
   List<DailyEvent> _events = [];
   Set<int> _highPriorityTodoEventIds = {};
-  int _lastTrialDataRevision = -1;
   DailyEvent? _lastDeletedTodoEvent;
   final Map<int, List<DailyEvent>> _yearlyEventsCache = {};
 
@@ -2322,9 +2320,6 @@ class _CalendarPageState extends State<CalendarPage> {
     _isNotificationEnabled = isEditing
         ? (!(_isTodo && !_setDue) && eventToEdit.isNotificationEnabled)
         : false;
-    _notificationMinutesBefore = isEditing
-        ? (eventToEdit.notificationTimes.toList()..sort()).first
-        : 15;
     _notificationTimes = isEditing
         ? (eventToEdit.notificationTimes.toSet().toList()..sort())
         : [15];
@@ -2396,10 +2391,7 @@ class _CalendarPageState extends State<CalendarPage> {
     final DateTime? previousStartTime = isEditing
         ? (eventToEdit.isTodo
               ? eventToEdit.endTimeInTimezone(_endTimezone)
-              : (eventToEdit.startTimeInTimezone(_startTimezone) ??
-                    eventToEdit
-                        .endTimeInTimezone(_endTimezone)
-                        .subtract(const Duration(hours: 1))))
+              : eventToEdit.startTimeInTimezone(_startTimezone))
         : null;
     final DateTime? previousEndTime = isEditing
         ? eventToEdit.endTimeInTimezone(_endTimezone)
@@ -2538,7 +2530,7 @@ class _CalendarPageState extends State<CalendarPage> {
       }
     }
 
-    final result = await showModalBottomSheet<bool>(
+    await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
@@ -2634,6 +2626,7 @@ class _CalendarPageState extends State<CalendarPage> {
                     autofocus: true,
                     keyboardType: TextInputType.number,
                     placeholder: isJapanese ? '分' : 'Minutes',
+                    style: const TextStyle(fontSize: 16),
                   ),
                 ),
                 actions: [
@@ -2728,6 +2721,7 @@ class _CalendarPageState extends State<CalendarPage> {
                       autofocus: true,
                       keyboardType: TextInputType.number,
                       placeholder: isJapanese ? '分前' : 'Minutes before',
+                      style: const TextStyle(fontSize: 16),
                     ),
                   ),
                   actions: [
@@ -2778,7 +2772,6 @@ class _CalendarPageState extends State<CalendarPage> {
             times.sort();
             setDialogState(() {
               _notificationTimes = times;
-              _notificationMinutesBefore = times.first;
             });
           }
 
@@ -5035,6 +5028,7 @@ class _CalendarPageState extends State<CalendarPage> {
                                                         decoration:
                                                             const BoxDecoration(),
                                                         style: TextStyle(
+                                                          fontSize: 16,
                                                           color: _isPaidJob
                                                               ? themeColors.text
                                                               : themeColors
@@ -5108,6 +5102,7 @@ class _CalendarPageState extends State<CalendarPage> {
                                                         decoration:
                                                             const BoxDecoration(),
                                                         style: TextStyle(
+                                                          fontSize: 16,
                                                           color: _isPaidJob
                                                               ? themeColors.text
                                                               : themeColors
@@ -5223,6 +5218,11 @@ class _CalendarPageState extends State<CalendarPage> {
                                                         placeholder: '0',
                                                         decoration:
                                                             const BoxDecoration(),
+                                                        style: TextStyle(
+                                                          fontSize: 16,
+                                                          color:
+                                                              themeColors.text,
+                                                        ),
                                                       ),
                                                     ),
                                                   ],
@@ -5259,6 +5259,12 @@ class _CalendarPageState extends State<CalendarPage> {
                                                                   ),
                                                               decoration:
                                                                   const BoxDecoration(),
+                                                              style: TextStyle(
+                                                                fontSize: 16,
+                                                                color:
+                                                                    themeColors
+                                                                        .text,
+                                                              ),
                                                             ),
                                                           ),
                                                           CupertinoButton(
@@ -5335,6 +5341,12 @@ class _CalendarPageState extends State<CalendarPage> {
                                                                   ),
                                                               decoration:
                                                                   const BoxDecoration(),
+                                                              style: TextStyle(
+                                                                fontSize: 16,
+                                                                color:
+                                                                    themeColors
+                                                                        .text,
+                                                              ),
                                                             ),
                                                           ),
                                                         ],
@@ -5592,9 +5604,6 @@ class _CalendarPageState extends State<CalendarPage> {
                                                       _notificationTimes.remove(
                                                         minutes,
                                                       );
-                                                      _notificationMinutesBefore =
-                                                          _notificationTimes
-                                                              .first;
                                                     });
                                                   },
                                                   child: const Icon(
@@ -5779,7 +5788,6 @@ class _CalendarPageState extends State<CalendarPage> {
         setEquals(highPriorityIds, _highPriorityTodoEventIds) &&
         jsonEncode(syncedEvents.map((event) => event.toJson()).toList()) ==
             jsonEncode(_events.map((event) => event.toJson()).toList());
-    _lastTrialDataRevision = trialService.dataRevision;
     if (unchanged || !mounted) return;
     setState(() {
       _events = syncedEvents;

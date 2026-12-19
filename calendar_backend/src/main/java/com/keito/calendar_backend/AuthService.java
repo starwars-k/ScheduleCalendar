@@ -540,10 +540,6 @@ public class AuthService {
         }
     }
 
-    public Optional<User> findUserById(Long userId) {
-        return userRepository.findById(userId);
-    }
-
     @Transactional
     public User updateUserSettings(
             Long userId,

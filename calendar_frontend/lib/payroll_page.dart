@@ -1358,6 +1358,7 @@ class PayrollPageState extends State<PayrollPage> {
                 child: CupertinoTextField(
                   controller: controller,
                   placeholder: placeholder,
+                  style: const TextStyle(fontSize: 16),
                   keyboardType: keyboardType,
                   inputFormatters: [
                     const SafeTextInputFormatter(),

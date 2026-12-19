@@ -98,7 +98,7 @@ class DailyEvent {
              : notificationTimes,
        ),
        allowanceEntries = List.unmodifiable(allowanceEntries),
-       setDue = setDue ?? (!isTodo || endTime != null);
+       setDue = setDue ?? true;
 
   static List<int> _parseNotificationTimes(dynamic value, dynamic legacyValue) {
     final legacyMinutes = legacyValue is num
@@ -441,21 +441,6 @@ class DailyEvent {
       shifted.minute,
       shifted.second,
       shifted.millisecond,
-    );
-  }
-
-  static DateTime _wallTimeToUtc(DateTime wallTime, String tzName) {
-    final utcWall = DateTime.utc(
-      wallTime.year,
-      wallTime.month,
-      wallTime.day,
-      wallTime.hour,
-      wallTime.minute,
-      wallTime.second,
-      wallTime.millisecond,
-    );
-    return utcWall.subtract(
-      Duration(minutes: offsetMinutesForUtc(utcWall, tzName)),
     );
   }
 

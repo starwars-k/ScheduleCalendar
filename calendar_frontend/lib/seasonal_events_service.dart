@@ -38,9 +38,6 @@ class SeasonalEventsService {
     };
   }
 
-  static String typeLabel(String language) =>
-      language == 'ja' ? '祝日・行事' : 'Holidays & Seasonal';
-
   static Future<void> load() async {
     if (_definitions != null) return;
     await (_loadFuture ??= _loadAsset());
