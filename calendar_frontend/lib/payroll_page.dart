@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:calendar_frontend/event_model.dart';
-import 'package:calendar_frontend/initialSetupPage.dart';
+import 'package:calendar_frontend/user_app_settings.dart';
 import 'package:calendar_frontend/job_setting_page.dart';
 import 'package:calendar_frontend/payroll_models.dart';
 import 'package:calendar_frontend/app_theme.dart';

@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:ui';
 
-import 'package:calendar_frontend/initialSetupPage.dart';
+import 'package:calendar_frontend/user_app_settings.dart';
 import 'package:calendar_frontend/payroll_models.dart';
 import 'package:calendar_frontend/app_theme.dart';
 import 'package:calendar_frontend/input_limits.dart';

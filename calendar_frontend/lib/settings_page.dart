@@ -7,7 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:calendar_frontend/initialSetupPage.dart';
+import 'package:calendar_frontend/user_app_settings.dart';
 import 'package:calendar_frontend/notification_service.dart';
 import 'package:calendar_frontend/app_theme.dart';
 import 'package:calendar_frontend/input_limits.dart';

@@ -1,4 +1,4 @@
-import 'package:calendar_frontend/initialSetupPage.dart';
+import 'package:calendar_frontend/user_app_settings.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

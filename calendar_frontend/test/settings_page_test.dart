@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:calendar_frontend/app_theme.dart';
-import 'package:calendar_frontend/initialSetupPage.dart';
+import 'package:calendar_frontend/user_app_settings.dart';
 import 'package:calendar_frontend/settings_page.dart';
 import 'package:calendar_frontend/seasonal_events_service.dart';
 import 'package:flutter/cupertino.dart';
