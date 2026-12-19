@@ -1564,6 +1564,10 @@ class _CalendarPageState extends State<CalendarPage> {
     _initLoadEvents();
     unawaited(_loadSeasonalEventAsset());
     _startNotificationChecker();
+    if (_activeSettings.enableNotifications &&
+        isBrowserNotificationPermissionGranted()) {
+      unawaited(_registerWebPushSubscription().catchError((_) {}));
+    }
     _dayTimelineTimer = Timer.periodic(const Duration(minutes: 1), (_) {
       if (mounted && _isDayView) setState(() {});
     });
@@ -2222,6 +2226,7 @@ class _CalendarPageState extends State<CalendarPage> {
           isJapanese: isJapanese,
           appTimezone: _activeSettings.timezone,
           currency: _activeSettings.currency,
+          onNotificationPermissionGranted: _registerWebPushSubscription,
           onDelete: (id) => _deleteEvent(id),
           onDeleteOptimistic: (deletedEvent, {required bool includeFuture}) {
             setState(() {
@@ -8394,6 +8399,8 @@ class _CalendarPageState extends State<CalendarPage> {
                           initialSettings: _activeSettings,
                           initialThemePreset: widget.themePreset,
                           onThemePresetChanged: widget.onThemePresetChanged,
+                          onNotificationPermissionGranted:
+                              _registerWebPushSubscription,
                           onSettingsUpdated: (updated) async {
                             if (TrialModeService().isTrialMode) {
                               TrialModeService().updateSettings(updated);

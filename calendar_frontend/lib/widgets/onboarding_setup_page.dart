@@ -271,7 +271,9 @@ class _OnboardingSetupPageState extends State<OnboardingSetupPage> {
 
   void _back() {
     if (_step == 0) {
-      Navigator.of(context).pop();
+      if (Navigator.of(context).canPop()) {
+        Navigator.of(context).pop();
+      }
     } else {
       setState(() {
         _step--;

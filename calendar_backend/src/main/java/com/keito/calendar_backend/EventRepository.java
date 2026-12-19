@@ -23,6 +23,7 @@ public interface EventRepository extends JpaRepository<DailyEvent, Long> {
     List<DailyEvent> findBySeriesIdAndUserId(String seriesId, Long userId);
     List<DailyEvent> findByJobIdAndUserId(Long jobId, Long userId);
 
+    List<DailyEvent> findByIsNotificationEnabledTrueAndNotifiedAtIsNull();
     List<DailyEvent> findByIsNotificationEnabledTrueAndNotifiedAtIsNullAndStartTimeIsNotNull();
 
     @Transactional 

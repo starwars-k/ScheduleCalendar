@@ -41,7 +41,7 @@ jobs:
 
       - name: Build Flutter Web
         working-directory: calendar_frontend
-        run: flutter build web --release --base-href "/ScheduleCalendar/"
+        run: flutter build web --release --base-href "/ScheduleCalendar/" --pwa-strategy=none
 
       - name: Setup GitHub Pages
         uses: actions/configure-pages@v5
@@ -71,7 +71,7 @@ jobs:
 
       - name: Build Flutter Web for Cloudflare Pages
         working-directory: calendar_frontend
-        run: flutter build web --release --base-href / --output=build/web_cloudflare
+        run: flutter build web --release --base-href / --output=build/web_cloudflare --pwa-strategy=none
 
       - name: Deploy to Cloudflare Pages
         working-directory: calendar_frontend

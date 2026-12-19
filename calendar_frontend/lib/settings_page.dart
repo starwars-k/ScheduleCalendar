@@ -77,6 +77,7 @@ class SettingsPage extends StatefulWidget {
   final VoidCallback onLogout;
   final AppThemePreset initialThemePreset;
   final Future<void> Function(AppThemePreset preset)? onThemePresetChanged;
+  final Future<void> Function()? onNotificationPermissionGranted;
 
   const SettingsPage({
     super.key,
@@ -89,6 +90,7 @@ class SettingsPage extends StatefulWidget {
     required this.onLogout,
     this.initialThemePreset = AppThemePreset.system,
     this.onThemePresetChanged,
+    this.onNotificationPermissionGranted,
   });
 
   @override
@@ -861,7 +863,7 @@ class _SettingsPageState extends State<SettingsPage> {
         context: context,
         builder: (sheetContext) => StatefulBuilder(
           builder: (context, setSheetState) => CupertinoActionSheet(
-            title: Text(_isJa ? 'イベント' : 'Events'),
+            title: Text(_isJa ? '行事・祝日' : 'Holidays & Events'),
             actions: [
               for (final country in SeasonalEventsService.countries)
                 CupertinoActionSheetAction(
@@ -998,6 +1000,7 @@ class _SettingsPageState extends State<SettingsPage> {
                   controller: newCtrl,
                   obscureText: obscure2,
                   placeholder: _isJa ? '新しいパスワード' : 'New Password',
+                  onChanged: (_) => setDialogState(() {}),
                   style: TextStyle(color: _palette.text),
                   padding: const EdgeInsets.symmetric(
                     horizontal: 10,
@@ -1017,11 +1020,36 @@ class _SettingsPageState extends State<SettingsPage> {
                     ),
                   ),
                 ),
+                const SizedBox(height: 4),
+                Row(
+                  children: [
+                    Icon(
+                      newCtrl.text.length >= 6
+                          ? Icons.check_circle_outline
+                          : Icons.close,
+                      size: 17,
+                      color: newCtrl.text.length >= 6
+                          ? CupertinoColors.systemGreen
+                          : CupertinoColors.systemRed,
+                    ),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        _isJa ? '6文字以上' : 'At least 6 characters',
+                        style: TextStyle(
+                          color: appleSecondaryLabel,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
                 const SizedBox(height: 8),
                 CupertinoTextField(
                   controller: confirmCtrl,
                   obscureText: obscure3,
                   placeholder: _isJa ? '新しいパスワード（確認）' : 'Confirm New Password',
+                  onChanged: (_) => setDialogState(() {}),
                   style: TextStyle(color: _palette.text),
                   padding: const EdgeInsets.symmetric(
                     horizontal: 10,
@@ -1040,6 +1068,34 @@ class _SettingsPageState extends State<SettingsPage> {
                       ),
                     ),
                   ),
+                ),
+                const SizedBox(height: 4),
+                Row(
+                  children: [
+                    Icon(
+                      newCtrl.text.isNotEmpty && newCtrl.text == confirmCtrl.text
+                          ? Icons.check_circle_outline
+                          : Icons.close,
+                      size: 17,
+                      color:
+                          newCtrl.text.isNotEmpty &&
+                              newCtrl.text == confirmCtrl.text
+                          ? CupertinoColors.systemGreen
+                          : CupertinoColors.systemRed,
+                    ),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        _isJa
+                            ? '新しいパスワード一致'
+                            : 'New passwords match',
+                        style: TextStyle(
+                          color: appleSecondaryLabel,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
                 if (errText != null) ...[
                   const SizedBox(height: 8),
@@ -1921,7 +1977,14 @@ class _SettingsPageState extends State<SettingsPage> {
                           final prev = _enableNotification;
                           setState(() => _enableNotification = v);
                           if (v) {
-                            await requestBrowserNotificationPermission();
+                            final granted =
+                                await requestBrowserNotificationPermission();
+                            if (granted) {
+                              try {
+                                await widget.onNotificationPermissionGranted
+                                    ?.call();
+                              } catch (_) {}
+                            }
                           }
                           final ok = await _autoSaveSettings(
                             enableNotificationsOverride: v,
@@ -1983,7 +2046,9 @@ class _SettingsPageState extends State<SettingsPage> {
                     Divider(height: 1, indent: 54, color: appleHairline),
                     ListTile(
                       leading: Icon(CupertinoIcons.sparkles, color: appleRed),
-                      title: _singleLineText(_isJa ? 'イベント' : 'Events'),
+                      title: _singleLineText(
+                        _isJa ? '行事・祝日' : 'Holidays & Events',
+                      ),
                       subtitle: _singleLineText(
                         _isJa ? '表示する国を選択' : 'Choose countries to display',
                       ),

@@ -102,7 +102,7 @@ class _LoginPageState extends State<LoginPage> {
             ),
             onSetupComplete: (_) {},
             onRegistrationSuccess: (token, username, settings) {
-              widget.onLoginSuccess(token, username, settings, true);
+              widget.onLoginSuccess(token, username, settings, false);
             },
           ),
         ),
