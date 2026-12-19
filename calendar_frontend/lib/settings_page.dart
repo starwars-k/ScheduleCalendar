@@ -17,6 +17,7 @@ import 'package:calendar_frontend/trial_mode_service.dart';
 import 'package:calendar_frontend/seasonal_events_service.dart';
 import 'package:calendar_frontend/timezone_picker.dart';
 import 'package:calendar_frontend/main.dart' as app;
+import 'package:calendar_frontend/widgets/onboarding_setup_page.dart';
 
 class _PullDownRefresh extends StatefulWidget {
   final Widget child;
@@ -248,6 +249,10 @@ class _SettingsPageState extends State<SettingsPage> {
           : <String, dynamic>{};
       final updated = UserAppSettings.fromJson(data);
       await updated.saveToCache();
+      unawaited(syncPendingOnboardingSettings(
+        backendBaseUrl: widget.backendBaseUrl,
+        authToken: widget.authToken,
+      ));
       setState(() {
         _timezone = updated.timezone;
         _language = updated.language;

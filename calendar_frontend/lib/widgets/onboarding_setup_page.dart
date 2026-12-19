@@ -30,6 +30,57 @@ class OnboardingSetupPage extends StatefulWidget {
   State<OnboardingSetupPage> createState() => _OnboardingSetupPageState();
 }
 
+const String kPendingOnboardingSettingsSyncKey =
+    'pending_onboarding_settings_sync';
+
+Future<bool> syncPendingOnboardingSettings({
+  required String backendBaseUrl,
+  required String authToken,
+}) async {
+  final prefs = await SharedPreferences.getInstance();
+  if (!(prefs.getBool(kPendingOnboardingSettingsSyncKey) ?? false)) {
+    return false;
+  }
+
+  final language = prefs.getString('onboarding_language');
+  final timezone = prefs.getString('onboarding_timezone');
+  if (language == null || timezone == null) return false;
+
+  final todo = prefs.getBool('onboarding_todo') ?? false;
+  final payroll = prefs.getBool('onboarding_payroll') ?? false;
+  final currency = prefs.getString('onboarding_currency') ??
+      (payroll ? 'JPY' : 'USD');
+
+  try {
+    final response = await http.put(
+      Uri.parse('$backendBaseUrl/api/user/settings'),
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer $authToken',
+        'Accept-Language': language,
+      },
+      body: jsonEncode({
+        'timezone': timezone,
+        'language': language,
+        'currency': payroll
+            ? currency
+            : (prefs.getString('onboarding_base_currency') ?? 'USD'),
+        'seasonalEventCountries':
+            UserAppSettings.defaultSeasonalEventCountries(timezone, language),
+        'enableTodoList': todo,
+        'enablePayroll': payroll,
+        'setupComplete': true,
+        'convertExistingEvents': true,
+      }),
+    ).timeout(const Duration(seconds: 5));
+    if (response.statusCode >= 200 && response.statusCode < 300) {
+      await prefs.setBool(kPendingOnboardingSettingsSyncKey, false);
+      return true;
+    }
+  } catch (_) {}
+  return false;
+}
+
 class _OnboardingSetupPageState extends State<OnboardingSetupPage> {
   late String _language;
   late String _timezone;
@@ -85,7 +136,6 @@ class _OnboardingSetupPageState extends State<OnboardingSetupPage> {
     if (!_todo && !_payroll && !_none) return;
 
     setState(() => _saving = true);
-    await Future<void>.delayed(const Duration(milliseconds: 900));
 
     final updated = widget.initialSettings.copyWith(
       timezone: _timezone,
@@ -100,17 +150,29 @@ class _OnboardingSetupPageState extends State<OnboardingSetupPage> {
       ),
     );
 
-    await updated.saveToCache();
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool('onboarding_completed', true);
-    await prefs.setString('onboarding_language', _language);
-    await prefs.setString('onboarding_timezone', _timezone);
-    await prefs.setBool('onboarding_todo', _todo);
-    await prefs.setBool('onboarding_payroll', _payroll);
-    await prefs.setString('onboarding_currency', _currency);
+    try {
+      await updated.saveToCache();
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('onboarding_language', _language);
+      await prefs.setString('onboarding_timezone', _timezone);
+      await prefs.setBool('onboarding_todo', _todo);
+      await prefs.setBool('onboarding_payroll', _payroll);
+      await prefs.setString('onboarding_currency', _currency);
+      await prefs.setString(
+        'onboarding_base_currency',
+        widget.initialSettings.currency,
+      );
+      await prefs.setBool(kPendingOnboardingSettingsSyncKey, true);
+      await prefs.setBool('onboarding_completed', true);
+    } catch (_) {
+      if (mounted) setState(() => _saving = false);
+      return;
+    }
+
+    await Future<void>.delayed(const Duration(milliseconds: 900));
 
     try {
-      await http.put(
+      final response = await http.put(
         Uri.parse('${widget.backendBaseUrl}/api/user/settings'),
         headers: {
           'Content-Type': 'application/json',
@@ -129,6 +191,10 @@ class _OnboardingSetupPageState extends State<OnboardingSetupPage> {
           'convertExistingEvents': true,
         }),
       ).timeout(const Duration(seconds: 10));
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setBool(kPendingOnboardingSettingsSyncKey, false);
+      }
     } catch (_) {}
 
     if (!mounted) return;
