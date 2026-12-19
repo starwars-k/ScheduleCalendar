@@ -6419,10 +6419,6 @@ class _CalendarPageState extends State<CalendarPage> {
     final appleSecondaryLabel = themeColors.secondaryText;
     final appleSurface = themeColors.surface;
 
-    String localQuery = '';
-    bool isSearchByName = true;
-    final TextEditingController searchController = TextEditingController();
-
     final List<String> tabKeys = ['calendar'];
     if (_activeSettings.enableTodoList) tabKeys.add('todo');
     if (_activeSettings.enablePayroll) tabKeys.add('payroll');
@@ -6438,401 +6434,485 @@ class _CalendarPageState extends State<CalendarPage> {
       BuildContext anchorContext,
       double screenWidth,
     ) async {
-      localQuery = '';
-      final RenderBox button = anchorContext.findRenderObject() as RenderBox;
-      final RenderBox overlay =
-          Overlay.of(context).context.findRenderObject() as RenderBox;
-      final RelativeRect position = RelativeRect.fromRect(
-        Rect.fromPoints(
-          button.localToGlobal(Offset.zero, ancestor: overlay),
-          button.localToGlobal(
-            button.size.bottomRight(Offset.zero),
-            ancestor: overlay,
-          ),
-        ),
-        Offset.zero & overlay.size,
-      );
-      final double menuWidth = (screenWidth - 48).clamp(260.0, 410.0);
-      await showMenu(
+      String localQuery = '';
+      bool isSearchByName = true;
+      final TextEditingController searchController = TextEditingController();
+      final future = showModalBottomSheet<void>(
         context: context,
-        position: position,
-        color: appleSurface,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        items: [
-          PopupMenuItem(
-            value: 'search',
-            enabled: false,
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            child: StatefulBuilder(
-              builder: (context, menuSetState) {
-                final suggestions = _events.where((event) {
-                  if (!_isEventTypeVisible(event) || _isNoDueDateTodo(event)) {
-                    return false;
-                  }
-                  if (localQuery.isEmpty) return false;
-                  if (isSearchByName) {
-                    return event.title.toLowerCase().startsWith(
-                          localQuery.toLowerCase(),
-                        ) ||
-                        event.title.toLowerCase().contains(
-                          localQuery.toLowerCase(),
-                        );
-                  } else {
-                    if (localQuery == 'Holiday') {
-                      return event.eventType == 'Holiday' ||
-                          event.eventType == 'Seasonal';
+        isScrollControlled: true,
+        useSafeArea: true,
+        backgroundColor: Colors.transparent,
+        builder: (sheetContext) {
+          return FractionallySizedBox(
+            heightFactor: 0.9,
+            child: ClipRRect(
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+              child: Scaffold(
+                backgroundColor: appleGroupedBg,
+                body: StatefulBuilder(
+                  builder: (sheetContext, menuSetState) {
+                    final q = localQuery.trim().toLowerCase();
+                    final suggestions = _events.where((event) {
+                      if (!_isEventTypeVisible(event) ||
+                          _isNoDueDateTodo(event) ||
+                          q.isEmpty) {
+                        return false;
+                      }
+                      if (isSearchByName) {
+                        return event.title.toLowerCase().contains(q) ||
+                            SeasonalEventsService.localizedTitle(
+                              event,
+                              isJapanese: isJapanese,
+                            ).toLowerCase().contains(q) ||
+                            event.description.toLowerCase().contains(q) ||
+                            event.eventType.toLowerCase().contains(q) ||
+                            _eventTypeLabel(
+                              event.eventType,
+                              isJapanese,
+                            ).toLowerCase().contains(q);
+                      }
+                      if (q == 'holiday') {
+                        return event.eventType == 'Holiday' ||
+                            event.eventType == 'Seasonal';
+                      }
+                      return event.eventType.toLowerCase().startsWith(q);
+                    }).toList()
+                      ..sort((a, b) => a
+                          .effectiveTimeInTimezone(_activeSettings.timezone)
+                          .compareTo(
+                            b.effectiveTimeInTimezone(_activeSettings.timezone),
+                          ));
+
+                    final Map<DateTime, List<DailyEvent>> grouped = {};
+                    for (final event in suggestions) {
+                      final dt = event.effectiveTimeInTimezone(
+                        _activeSettings.timezone,
+                      );
+                      final day = DateTime(dt.year, dt.month, dt.day);
+                      grouped.putIfAbsent(day, () => []).add(event);
                     }
-                    return event.eventType.toLowerCase().startsWith(
-                      localQuery.toLowerCase(),
-                    );
-                  }
-                }).toList();
-                return SizedBox(
-                  width: menuWidth,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: isSearchByName
-                                ? TextField(
-                                    controller: searchController,
-                                    autofocus: true,
-                                    style: TextStyle(
-                                      fontSize: 16,
-                                      color: themeColors.text,
-                                    ),
-                                    decoration: InputDecoration(
-                                      hintText: isJapanese
-                                          ? 'タイトルで検索...'
-                                          : 'Search by title...',
-                                      hintStyle: TextStyle(
-                                        fontSize: 13,
-                                        color: CupertinoColors.placeholderText,
-                                      ),
-                                      prefixIcon: Icon(
-                                        CupertinoIcons.search,
-                                        size: 16,
-                                        color: appleSecondaryLabel,
-                                      ),
-                                      prefixIconConstraints:
-                                          const BoxConstraints(
-                                            minWidth: 32,
-                                            minHeight: 34,
-                                          ),
-                                      suffixIcon: localQuery.isEmpty
-                                          ? null
-                                          : GestureDetector(
-                                              onTap: () {
-                                                searchController.clear();
-                                                menuSetState(
-                                                  () => localQuery = '',
-                                                );
-                                              },
-                                              child: Icon(
-                                                CupertinoIcons
-                                                    .clear_thick_circled,
-                                                size: 16,
-                                                color: appleSecondaryLabel,
-                                              ),
+
+                    return Column(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
+                          decoration: BoxDecoration(
+                            color: appleSurface,
+                            border: Border(
+                              bottom: BorderSide(color: appleHairline),
+                            ),
+                          ),
+                          child: Column(
+                            children: [
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: isSearchByName
+                                        ? CupertinoSearchTextField(
+                                            controller: searchController,
+                                            autofocus: true,
+                                            style: TextStyle(
+                                              fontSize: 16,
+                                              color: themeColors.text,
                                             ),
-                                      suffixIconConstraints:
-                                          const BoxConstraints(
-                                            minWidth: 30,
-                                            minHeight: 34,
-                                          ),
-                                      contentPadding:
-                                          const EdgeInsets.symmetric(
-                                            horizontal: 8,
-                                            vertical: 8,
-                                          ),
-                                      isDense: true,
-                                      filled: true,
-                                      fillColor: appleGroupedBg,
-                                      border: OutlineInputBorder(
-                                        borderRadius: BorderRadius.circular(10),
-                                        borderSide: BorderSide.none,
-                                      ),
-                                    ),
-                                    onChanged: (value) =>
-                                        menuSetState(() => localQuery = value),
-                                  )
-                                // Search Event Type Filter Picker
-                                : GestureDetector(
-                                    onTap: () async {
-                                      final selected =
-                                          await showCupertinoModalPopup<String>(
-                                            context: context,
-                                            builder: (ctx) => CupertinoActionSheet(
-                                              title: Text(
-                                                isJapanese
-                                                    ? '種類を選択'
-                                                    : 'Select a type',
-                                              ),
-                                              actions: _searchEventTypes.map((
-                                                String typeName,
-                                              ) {
-                                                return CupertinoActionSheetAction(
-                                                  onPressed: () => Navigator.of(
-                                                    ctx,
-                                                  ).pop(typeName),
-                                                  child: Row(
-                                                    mainAxisAlignment:
-                                                        MainAxisAlignment
-                                                            .center,
-                                                    children: [
-                                                      Container(
-                                                        width: 9,
-                                                        height: 9,
-                                                        decoration:
-                                                            BoxDecoration(
-                                                              color:
-                                                                  _getEventColor(
-                                                                    typeName,
-                                                                  ),
-                                                              shape: BoxShape
-                                                                  .circle,
-                                                            ),
-                                                      ),
-                                                      const SizedBox(width: 8),
-                                                      Text(
-                                                        _eventTypeLabel(
-                                                          typeName,
-                                                          isJapanese,
-                                                        ),
-                                                      ),
-                                                      if (localQuery ==
-                                                          typeName) ...[
-                                                        const SizedBox(
-                                                          width: 8,
-                                                        ),
-                                                        Icon(
-                                                          CupertinoIcons
-                                                              .checkmark,
-                                                          size: 16,
-                                                          color: appleRed,
-                                                        ),
-                                                      ],
-                                                    ],
+                                            placeholder: isJapanese
+                                                ? 'タイトル・メモ・種類で検索'
+                                                : 'Search title, notes, or type',
+                                            onChanged: (v) => menuSetState(
+                                              () => localQuery = v,
+                                            ),
+                                            onSuffixTap: () {
+                                              searchController.clear();
+                                              menuSetState(
+                                                () => localQuery = '',
+                                              );
+                                            },
+                                          )
+                                        : GestureDetector(
+                                            onTap: () async {
+                                              final selected =
+                                                  await showCupertinoModalPopup<
+                                                      String>(
+                                                context: sheetContext,
+                                                builder: (ctx) =>
+                                                    CupertinoActionSheet(
+                                                  title: Text(
+                                                    isJapanese
+                                                        ? '種類を選択'
+                                                        : 'Select a type',
                                                   ),
-                                                );
-                                              }).toList(),
-                                              cancelButton:
-                                                  CupertinoActionSheetAction(
+                                                  actions: _searchEventTypes.map(
+                                                    (String typeName) {
+                                                      return CupertinoActionSheetAction(
+                                                        onPressed: () =>
+                                                            Navigator.of(
+                                                          ctx,
+                                                        ).pop(typeName),
+                                                        child: Text(
+                                                          _eventTypeLabel(
+                                                            typeName,
+                                                            isJapanese,
+                                                          ),
+                                                        ),
+                                                      );
+                                                    },
+                                                  ).toList(),
+                                                  cancelButton:
+                                                      CupertinoActionSheetAction(
                                                     isDefaultAction: true,
                                                     onPressed: () =>
-                                                        Navigator.of(
-                                                          ctx,
-                                                        ).pop(null),
+                                                        Navigator.of(ctx).pop(),
                                                     child: Text(
                                                       isJapanese
                                                           ? 'キャンセル'
                                                           : 'Cancel',
                                                     ),
                                                   ),
-                                            ),
-                                          );
-                                      if (selected != null) {
-                                        menuSetState(
-                                          () => localQuery = selected,
-                                        );
-                                      }
-                                    },
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 10,
-                                        vertical: 8,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: appleGroupedBg,
-                                        borderRadius: BorderRadius.circular(10),
-                                      ),
-                                      child: Row(
-                                        children: [
-                                          if (localQuery.isNotEmpty) ...[
-                                            Container(
-                                              width: 8,
-                                              height: 8,
-                                              decoration: BoxDecoration(
-                                                color: _getEventColor(
-                                                  localQuery,
                                                 ),
-                                                shape: BoxShape.circle,
+                                              );
+                                              if (selected != null) {
+                                                menuSetState(
+                                                  () => localQuery = selected,
+                                                );
+                                              }
+                                            },
+                                            child: Container(
+                                              height: 36,
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                horizontal: 10,
                                               ),
-                                            ),
-                                            const SizedBox(width: 6),
-                                          ],
-                                          Expanded(
-                                            child: Text(
-                                              localQuery.isEmpty
-                                                  ? (isJapanese
+                                              decoration: BoxDecoration(
+                                                color: appleGroupedBg,
+                                                borderRadius:
+                                                    BorderRadius.circular(10),
+                                              ),
+                                              alignment: Alignment.centerLeft,
+                                              child: Text(
+                                                localQuery.isEmpty
+                                                    ? (isJapanese
                                                         ? '種類を選択'
                                                         : 'Select a type')
-                                                  : _eventTypeLabel(
-                                                      localQuery,
-                                                      isJapanese,
-                                                    ),
-                                              overflow: TextOverflow.ellipsis,
-                                              style: TextStyle(
-                                                fontSize: 13,
-                                                color: localQuery.isEmpty
-                                                    ? CupertinoColors
+                                                    : _eventTypeLabel(
+                                                        localQuery,
+                                                        isJapanese,
+                                                      ),
+                                                style: TextStyle(
+                                                  color: localQuery.isEmpty
+                                                      ? CupertinoColors
                                                           .placeholderText
-                                                    : themeColors.text,
+                                                      : themeColors.text,
+                                                ),
                                               ),
                                             ),
                                           ),
-                                          Icon(
-                                            CupertinoIcons
-                                                .chevron_up_chevron_down,
-                                            size: 14,
-                                            color: appleSecondaryLabel,
-                                          ),
-                                        ],
+                                  ),
+                                  CupertinoButton(
+                                    padding: const EdgeInsets.only(left: 8),
+                                    onPressed: () =>
+                                        Navigator.of(sheetContext).pop(),
+                                    child: Text(
+                                      isJapanese ? 'キャンセル' : 'Cancel',
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 8),
+                              CupertinoSlidingSegmentedControl<bool>(
+                                groupValue: isSearchByName,
+                                padding: const EdgeInsets.all(2),
+                                children: {
+                                  true: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 6,
+                                      vertical: 4,
+                                    ),
+                                    child: Text(
+                                      isJapanese ? 'タイトル' : 'Title',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: themeColors.text,
                                       ),
                                     ),
                                   ),
-                          ),
-                          const SizedBox(width: 6),
-                          CupertinoSlidingSegmentedControl<bool>(
-                            groupValue: isSearchByName,
-                            padding: const EdgeInsets.all(2),
-                            children: {
-                              true: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 6,
-                                  vertical: 4,
-                                ),
-                                child: Text(
-                                  isJapanese ? 'タイトル' : 'Title',
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    color: themeColors.text,
-                                  ),
-                                ),
-                              ),
-                              false: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 6,
-                                  vertical: 4,
-                                ),
-                                child: Text(
-                                  isJapanese ? '種類' : 'Type',
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    color: themeColors.text,
-                                  ),
-                                ),
-                              ),
-                            },
-                            onValueChanged: (value) {
-                              if (value != null) {
-                                menuSetState(() {
-                                  isSearchByName = value;
-                                  localQuery = '';
-                                  searchController.clear();
-                                });
-                              }
-                            },
-                          ),
-                        ],
-                      ),
-                      if (localQuery.isNotEmpty && suggestions.isNotEmpty) ...[
-                        const SizedBox(height: 8),
-                        Divider(height: 1),
-                        Container(
-                          constraints: const BoxConstraints(maxHeight: 180),
-                          child: ListView.separated(
-                            shrinkWrap: true,
-                            itemCount: suggestions.length,
-                            separatorBuilder: (_, __) => Divider(height: 1),
-                            itemBuilder: (context, index) {
-                              final event = suggestions[index];
-                              return ListTile(
-                                dense: true,
-                                contentPadding: const EdgeInsets.symmetric(
-                                  horizontal: 4,
-                                ),
-                                leading: Container(
-                                  width: 4,
-                                  height: 24,
-                                  decoration: BoxDecoration(
-                                    color: _getEventColor(event.eventType),
-                                    borderRadius: BorderRadius.circular(2),
-                                  ),
-                                ),
-                                title: Text(
-                                  SeasonalEventsService.localizedTitle(
-                                    event,
-                                    isJapanese: isJapanese,
-                                  ),
-                                  style: TextStyle(
-                                    fontSize: 14,
-                                    color: themeColors.text,
-                                    fontWeight: FontWeight.w500,
-                                  ),
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                                trailing: Text(
-                                  DateFormat(
-                                    isJapanese ? 'yyyy/MM/dd' : 'yyyy-MM-dd',
-                                  ).format(
-                                    event.effectiveTimeInTimezone(
-                                      _activeSettings.timezone,
+                                  false: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 6,
+                                      vertical: 4,
+                                    ),
+                                    child: Text(
+                                      isJapanese ? '種類' : 'Type',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: themeColors.text,
+                                      ),
                                     ),
                                   ),
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: appleSecondaryLabel,
-                                  ),
-                                ),
-                                onTap: () async {
-                                  Navigator.pop(context);
-                                  final target = event.effectiveTimeInTimezone(
-                                    _activeSettings.timezone,
-                                  );
-                                  final bool yearChanged =
-                                      target.year != _focusedDay.year;
-                                  setState(() {
-                                    _selectedDay = target;
-                                    _focusedDay = target;
-                                    _isDayView = false;
-                                    _timelineReturnEvent = null;
-                                  });
-                                  if (yearChanged) {
-                                    await _loadYearEventsSilently(target.year);
+                                },
+                                onValueChanged: (value) {
+                                  if (value != null) {
+                                    menuSetState(() {
+                                      isSearchByName = value;
+                                      localQuery = '';
+                                      searchController.clear();
+                                    });
                                   }
                                 },
-                              );
-                            },
-                          ),
-                        ),
-                      ],
-                      if (localQuery.isNotEmpty && suggestions.isEmpty) ...[
-                        const SizedBox(height: 8),
-                        Divider(height: 1),
-                        SizedBox(
-                          height: 40,
-                          child: Center(
-                            child: Text(
-                              isJapanese ? '予定が見つかりません' : 'No matching events',
-                              style: TextStyle(
-                                fontSize: 13,
-                                color: appleSecondaryLabel,
                               ),
-                            ),
+                            ],
                           ),
                         ),
+                        Expanded(
+                          child: localQuery.trim().isEmpty
+                              ? Center(
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        CupertinoIcons.search,
+                                        size: 36,
+                                        color: appleSecondaryLabel,
+                                      ),
+                                      const SizedBox(height: 8),
+                                      Text(
+                                        isSearchByName
+                                            ? (isJapanese
+                                                ? '検索語を入力して予定を探す'
+                                                : 'Type to search events')
+                                            : (isJapanese
+                                                ? '種類を選択してください'
+                                                : 'Select a type'),
+                                        style: TextStyle(
+                                          color: appleSecondaryLabel,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                )
+                              : suggestions.isEmpty
+                                  ? Center(
+                                      child: Text(
+                                        isJapanese
+                                            ? '該当する予定がありません'
+                                            : 'No matching events',
+                                        style: TextStyle(
+                                          color: appleSecondaryLabel,
+                                        ),
+                                      ),
+                                    )
+                                  : ListView(
+                                      padding: const EdgeInsets.all(12),
+                                      children: [
+                                        for (final entry
+                                            in grouped.entries.toList()
+                                              ..sort((a, b) =>
+                                                  a.key.compareTo(b.key)))
+                                          Padding(
+                                            padding: const EdgeInsets.only(
+                                              bottom: 12,
+                                            ),
+                                            child: Column(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              children: [
+                                                Padding(
+                                                  padding:
+                                                      const EdgeInsets.only(
+                                                    bottom: 6,
+                                                  ),
+                                                  child: Text(
+                                                    isJapanese
+                                                        ? '${entry.key.year}年${entry.key.month}月${entry.key.day}日'
+                                                        : DateFormat(
+                                                            'EEE, MMM d, yyyy',
+                                                          ).format(entry.key),
+                                                    style: TextStyle(
+                                                      color:
+                                                          appleSecondaryLabel,
+                                                      fontWeight:
+                                                          FontWeight.w600,
+                                                    ),
+                                                  ),
+                                                ),
+                                                ClipRRect(
+                                                  borderRadius:
+                                                      BorderRadius.circular(12),
+                                                  child: Container(
+                                                    color: appleSurface,
+                                                    child: Column(
+                                                      children: [
+                                                        for (var i = 0;
+                                                            i < entry.value.length;
+                                                            i++)
+                                                          Column(
+                                                            children: [
+                                                              if (i > 0)
+                                                                Divider(
+                                                                  height: 1,
+                                                                  color:
+                                                                      appleHairline,
+                                                                ),
+                                                              InkWell(
+                                                                onTap: () async {
+                                                                  final event =
+                                                                      entry.value[
+                                                                          i];
+                                                                  Navigator.pop(
+                                                                    sheetContext,
+                                                                  );
+                                                                  final target =
+                                                                      event.effectiveTimeInTimezone(
+                                                                    _activeSettings
+                                                                        .timezone,
+                                                                  );
+                                                                  final bool
+                                                                      yearChanged =
+                                                                      target.year !=
+                                                                          _focusedDay
+                                                                              .year;
+                                                                  setState(() {
+                                                                    _selectedDay =
+                                                                        target;
+                                                                    _focusedDay =
+                                                                        target;
+                                                                    _isDayView =
+                                                                        false;
+                                                                    _timelineReturnEvent =
+                                                                        null;
+                                                                  });
+                                                                  if (yearChanged) {
+                                                                    await _loadYearEventsSilently(
+                                                                      target.year,
+                                                                    );
+                                                                  }
+                                                                },
+                                                                child:
+                                                                    Container(
+                                                                  constraints:
+                                                                      const BoxConstraints(
+                                                                    minHeight:
+                                                                        56,
+                                                                  ),
+                                                                  child: Row(
+                                                                    children: [
+                                                                      Container(
+                                                                        width:
+                                                                            4,
+                                                                        height:
+                                                                            56,
+                                                                        color: _getEventColor(
+                                                                          entry.value[i]
+                                                                              .eventType,
+                                                                        ),
+                                                                      ),
+                                                                      const SizedBox(
+                                                                        width:
+                                                                            10,
+                                                                      ),
+                                                                      Expanded(
+                                                                        child:
+                                                                            Padding(
+                                                                          padding:
+                                                                              const EdgeInsets.symmetric(
+                                                                            vertical:
+                                                                                8,
+                                                                          ),
+                                                                          child:
+                                                                              Column(
+                                                                            crossAxisAlignment:
+                                                                                CrossAxisAlignment.start,
+                                                                            children: [
+                                                                              Text(
+                                                                                SeasonalEventsService.localizedTitle(
+                                                                                  entry.value[i],
+                                                                                  isJapanese:
+                                                                                      isJapanese,
+                                                                                ),
+                                                                                maxLines:
+                                                                                    1,
+                                                                                overflow:
+                                                                                    TextOverflow.ellipsis,
+                                                                                style:
+                                                                                    TextStyle(
+                                                                                  fontWeight:
+                                                                                      FontWeight.w600,
+                                                                                  color:
+                                                                                      themeColors.text,
+                                                                                ),
+                                                                              ),
+                                                                              if (entry.value[i].description.trim().isNotEmpty)
+                                                                                Text(
+                                                                                  entry.value[i].description,
+                                                                                  maxLines:
+                                                                                      1,
+                                                                                  overflow:
+                                                                                      TextOverflow.ellipsis,
+                                                                                  style:
+                                                                                      TextStyle(
+                                                                                    fontSize:
+                                                                                        12,
+                                                                                    color:
+                                                                                        appleSecondaryLabel,
+                                                                                  ),
+                                                                                ),
+                                                                            ],
+                                                                          ),
+                                                                        ),
+                                                                      ),
+                                                                      const SizedBox(
+                                                                        width:
+                                                                            8,
+                                                                      ),
+                                                                      Text(
+                                                                        entry.value[i].isAllDay
+                                                                            ? (isJapanese
+                                                                                ? '終日'
+                                                                                : 'All day')
+                                                                            : DateFormat(
+                                                                                'HH:mm',
+                                                                              ).format(
+                                                                                entry.value[i].effectiveTimeInTimezone(
+                                                                                  _activeSettings.timezone,
+                                                                                ),
+                                                                              ),
+                                                                        style:
+                                                                            TextStyle(
+                                                                          fontSize:
+                                                                              12,
+                                                                          color:
+                                                                              appleSecondaryLabel,
+                                                                        ),
+                                                                      ),
+                                                                      const SizedBox(
+                                                                        width:
+                                                                            12,
+                                                                      ),
+                                                                    ],
+                                                                  ),
+                                                                ),
+                                                              ),
+                                                            ],
+                                                          ),
+                                                      ],
+                                                    ),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                      ],
+                                    ),
+                        ),
                       ],
-                    ],
-                  ),
-                );
-              },
+                    );
+                  },
+                ),
+              ),
             ),
-          ),
-        ],
+          );
+        },
       );
+      await future.whenComplete(searchController.dispose);
     }
 
     Widget buildAppleTopHeader(double screenWidth) {
