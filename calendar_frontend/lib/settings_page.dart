@@ -1757,6 +1757,105 @@ class _SettingsPageState extends State<SettingsPage> {
                                           ),
                                         ),
                                       ),
+                                      if (_birthdayPickerExpanded)
+                                        Padding(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 16,
+                                            vertical: 2,
+                                          ),
+                                          child: Row(
+                                            children: [
+                                              Text(
+                                                _isJa ? '年' : 'Year',
+                                                style: TextStyle(
+                                                  color: appleSecondaryLabel,
+                                                  fontSize: 14,
+                                                ),
+                                              ),
+                                              const SizedBox(width: 8),
+                                              CupertinoButton(
+                                                padding: EdgeInsets.zero,
+                                                minimumSize: Size.zero,
+                                                onPressed: () {
+                                                  final currentYear =
+                                                      DateTime.now().year;
+                                                  final years = List.generate(
+                                                    currentYear - 1920 + 1,
+                                                    (index) =>
+                                                        currentYear - index,
+                                                  );
+                                                  showCupertinoModalPopup<void>(
+                                                    context: context,
+                                                    builder: (popupContext) {
+                                                      var initialIndex = years
+                                                          .indexOf(
+                                                            _birthdayDraft.year,
+                                                          );
+                                                      if (initialIndex < 0) {
+                                                        initialIndex = 0;
+                                                      }
+                                                      return Container(
+                                                        height: 250,
+                                                        color: CupertinoColors
+                                                            .systemBackground,
+                                                        child: CupertinoPicker(
+                                                          scrollController:
+                                                              FixedExtentScrollController(
+                                                                initialItem:
+                                                                    initialIndex,
+                                                              ),
+                                                          itemExtent: 32,
+                                                          onSelectedItemChanged:
+                                                              (index) {
+                                                            final year =
+                                                                years[index];
+                                                            setState(() {
+                                                              final maxDay =
+                                                                  DateTime(
+                                                                    year,
+                                                                    _birthdayDraft
+                                                                            .month +
+                                                                        1,
+                                                                    0,
+                                                                  ).day;
+                                                              _birthdayDraft =
+                                                                  DateTime(
+                                                                    year,
+                                                                    _birthdayDraft
+                                                                        .month,
+                                                                    _birthdayDraft
+                                                                                .day >
+                                                                            maxDay
+                                                                        ? maxDay
+                                                                        : _birthdayDraft
+                                                                            .day,
+                                                                  );
+                                                            });
+                                                          },
+                                                          children: years
+                                                              .map(
+                                                                (year) => Center(
+                                                                  child: Text(
+                                                                    '$year',
+                                                                  ),
+                                                                ),
+                                                              )
+                                                              .toList(),
+                                                        ),
+                                                      );
+                                                    },
+                                                  );
+                                                },
+                                                child: Text(
+                                                  '${_birthdayDraft.year}',
+                                                  style: const TextStyle(
+                                                    fontSize: 14,
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
                                       InlineCalendarDatePicker(
                                         selectedDate: _birthdayDraft,
                                         isJapanese: _isJa,
