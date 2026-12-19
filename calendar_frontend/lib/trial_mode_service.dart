@@ -14,7 +14,6 @@ class TrialModeService {
 
   bool isTrialMode = false;
   int remainingSeconds = 1200;
-  int dataRevision = 0;
   Timer? _timer;
   VoidCallback? onExpired;
   VoidCallback? onUpdate;
@@ -52,12 +51,6 @@ class TrialModeService {
     });
   }
 
-  void resetTrial() {
-    remainingSeconds = 1200;
-    _initData();
-    onUpdate?.call();
-  }
-
   void exitTrial() {
     _timer?.cancel();
     _timer = null;
@@ -66,7 +59,6 @@ class TrialModeService {
     jobs.clear();
     bonuses.clear();
     todos.clear();
-    dataRevision++;
     onUpdate?.call();
   }
 
@@ -198,7 +190,6 @@ class TrialModeService {
     for (final todo in List<TodoItem>.from(todos)) {
       _syncTodoEvent(todo);
     }
-    dataRevision++;
   }
 
   int _nextId = 100;
@@ -339,31 +330,6 @@ class TrialModeService {
     _notifyDataChanged();
   }
 
-  void toggleTodo(int id) {
-    final i = todos.indexWhere((t) => t.id == id);
-    if (i != -1) {
-      final old = todos[i];
-      todos[i] = TodoItem(
-        id: old.id,
-        title: old.title,
-        category: old.category,
-        priority: old.priority,
-        dueDate: old.dueDate,
-        setDue: old.setDue,
-        description: old.description,
-        isFavorite: old.isFavorite,
-        dueTimeOn: old.dueTimeOn,
-        dueTime: old.dueTime,
-        reminder: old.reminder,
-        timezone: old.timezone,
-        linkedEventId: old.linkedEventId,
-        isComplete: !old.isComplete,
-      );
-      _syncTodoEvent(todos[i]);
-      _notifyDataChanged();
-    }
-  }
-
   void updateSettings(UserAppSettings s) {
     appSettings = s;
     _notifyDataChanged();
@@ -382,9 +348,8 @@ class TrialModeService {
           event.linkedTodoId == todo.id ||
           (todo.linkedEventId != null && event.id == todo.linkedEventId),
     );
-    final linkedEventId = todo.dueDate == null
-        ? null
-        : existingEvent?.id ?? todo.linkedEventId ?? _nextId++;
+    final linkedEventId =
+        existingEvent?.id ?? todo.linkedEventId ?? _nextId++;
     final syncedTodo = TodoItem(
       id: todo.id,
       title: todo.title,
@@ -404,50 +369,45 @@ class TrialModeService {
     final todoIndex = todos.indexWhere((item) => item.id == todo.id);
     if (todoIndex != -1) todos[todoIndex] = syncedTodo;
 
-    if (linkedEventId != null) {
-      final dueDate = todo.dueDate!;
-      var endTime = DateTime(dueDate.year, dueDate.month, dueDate.day, 23, 59);
-      if (todo.dueTimeOn && todo.dueTime != null) {
-        final timeParts = todo.dueTime!.split(':');
-        final hour = timeParts.isNotEmpty ? int.tryParse(timeParts[0]) : null;
-        final minute = timeParts.length > 1
-            ? int.tryParse(timeParts[1])
-            : null;
-        if (hour != null && minute != null) {
-          endTime = DateTime(
-            dueDate.year,
-            dueDate.month,
-            dueDate.day,
-            hour,
-            minute,
-          );
-        }
+    final dueDate = todo.dueDate;
+    var endTime = DateTime(dueDate.year, dueDate.month, dueDate.day, 23, 59);
+    if (todo.dueTimeOn && todo.dueTime != null) {
+      final timeParts = todo.dueTime!.split(':');
+      final hour = timeParts.isNotEmpty ? int.tryParse(timeParts[0]) : null;
+      final minute = timeParts.length > 1 ? int.tryParse(timeParts[1]) : null;
+      if (hour != null && minute != null) {
+        endTime = DateTime(
+          dueDate.year,
+          dueDate.month,
+          dueDate.day,
+          hour,
+          minute,
+        );
       }
-      events.add(
-        DailyEvent(
-          id: linkedEventId,
-          title: todo.title,
-          description: todo.description ?? '',
-          startTime: DateTime(dueDate.year, dueDate.month, dueDate.day),
-          endTime: endTime,
-          eventType: todo.category,
-          repeatType: null,
-          isAllDay: !todo.dueTimeOn,
-          isRepeating: false,
-          isTodo: true,
-          isComplete: todo.isComplete,
-          linkedTodoId: todo.id,
-          timezone: appSettings.timezone,
-          startTimezone: appSettings.timezone,
-          endTimezone: appSettings.timezone,
-        ),
-      );
     }
+    events.add(
+      DailyEvent(
+        id: linkedEventId,
+        title: todo.title,
+        description: todo.description,
+        startTime: DateTime(dueDate.year, dueDate.month, dueDate.day),
+        endTime: endTime,
+        eventType: todo.category,
+        repeatType: null,
+        isAllDay: !todo.dueTimeOn,
+        isRepeating: false,
+        isTodo: true,
+        isComplete: todo.isComplete,
+        linkedTodoId: todo.id,
+        timezone: appSettings.timezone,
+        startTimezone: appSettings.timezone,
+        endTimezone: appSettings.timezone,
+      ),
+    );
     return syncedTodo;
   }
 
   void _notifyDataChanged() {
-    dataRevision++;
     onUpdate?.call();
   }
 }

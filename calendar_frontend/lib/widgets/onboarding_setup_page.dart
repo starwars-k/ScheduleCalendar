@@ -209,7 +209,7 @@ class _OnboardingSetupPageState extends State<OnboardingSetupPage> {
     await prefs.setString('onboarding_currency', currency);
     await prefs.setBool(kPendingOnboardingSettingsSyncKey, true);
     await updated.saveToCache();
-    await prefs.setString('auth_token', token ?? '');
+    await prefs.setString('auth_token', token);
     await prefs.setString('auth_username', widget.deferredRegistration
         ? widget.username.trim()
         : widget.username);
@@ -243,7 +243,7 @@ class _OnboardingSetupPageState extends State<OnboardingSetupPage> {
     widget.onSetupComplete(updated);
     if (widget.deferredRegistration) {
       widget.onRegistrationSuccess?.call(
-        token ?? '',
+        token,
         widget.username.trim(),
         updated,
       );
@@ -394,6 +394,7 @@ class _OnboardingSetupPageState extends State<OnboardingSetupPage> {
             controller: _emailController,
             keyboardType: TextInputType.emailAddress,
             onChanged: (_) => setState(() {}),
+            style: const TextStyle(fontSize: 16),
             decoration: InputDecoration(
               hintText: _isJapanese ? 'メールアドレス' : 'Email address',
               border: const OutlineInputBorder(),

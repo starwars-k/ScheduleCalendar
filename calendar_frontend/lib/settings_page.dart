@@ -116,53 +116,10 @@ class _SettingsPageState extends State<SettingsPage> {
   late String _savedEmail;
   DateTime? _birthday;
 
-  static const _commonTimezones = [
-    'Asia/Tokyo',
-    'America/New_York',
-    'America/Chicago',
-    'America/Denver',
-    'America/Los_Angeles',
-    'Europe/London',
-    'Asia/Seoul',
-    'Australia/Sydney',
-    'UTC',
-  ];
-
-  List<String> get _timezones => [
-    ...{..._commonTimezones, _timezone},
-  ];
-
   static const _languageLabels = {
     'ja': '日本語 (Japanese)',
     'en': '英語 (English)',
   };
-
-  static const _japaneseTimezoneLabels = {
-    'Asia/Tokyo': '日本標準時間 / 東京',
-    'America/Chicago': '中部標準時 / シカゴ',
-    'America/New_York': '東部標準時 / ニューヨーク',
-    'America/Denver': '山岳部標準時 / デンバー',
-    'America/Los_Angeles': '太平洋標準時 / ロサンゼルス',
-    'Europe/London': 'イギリス標準時 / ロンドン',
-    'Asia/Seoul': '韓国標準時 / ソウル',
-    'Australia/Sydney': 'オーストラリア東部標準時 / シドニー',
-    'UTC': '協定世界時 / UTC',
-  };
-
-  static const _englishTimezoneLabels = {
-    'Asia/Tokyo': 'Japan / Tokyo',
-    'America/Chicago': 'Central Time / Chicago',
-    'America/New_York': 'Eastern Time / New York',
-    'America/Denver': 'Mountain Time / Denver',
-    'America/Los_Angeles': 'Pacific Time / Los Angeles',
-    'Europe/London': 'UK / London',
-    'Asia/Seoul': 'Korea / Seoul',
-    'Australia/Sydney': 'Australia / Sydney',
-    'UTC': 'UTC',
-  };
-
-  Map<String, String> get _timezoneLabels =>
-      _isJa ? _japaneseTimezoneLabels : _englishTimezoneLabels;
 
   String _timezoneLabel(String timezone) =>
       formatTimezoneCityCountry(timezone, isJapanese: _isJa);
@@ -1525,7 +1482,10 @@ class _SettingsPageState extends State<SettingsPage> {
                                 CodePointLengthFormatter(inquiryTitleMaxLength),
                               ],
                               padding: const EdgeInsets.all(14),
-                              style: TextStyle(color: _palette.text),
+                              style: TextStyle(
+                                color: _palette.text,
+                                fontSize: 16,
+                              ),
                               decoration: BoxDecoration(
                                 color: appleSurface,
                                 borderRadius: BorderRadius.circular(10),
@@ -1547,7 +1507,10 @@ class _SettingsPageState extends State<SettingsPage> {
                                 ),
                               ],
                               padding: const EdgeInsets.all(14),
-                              style: TextStyle(color: _palette.text),
+                              style: TextStyle(
+                                color: _palette.text,
+                                fontSize: 16,
+                              ),
                               decoration: BoxDecoration(
                                 color: appleSurface,
                                 borderRadius: BorderRadius.circular(10),
@@ -2514,6 +2477,7 @@ class _EditAccountDialogState extends State<_EditAccountDialog> {
           TextField(
             controller: _usernameCtrl,
             autofocus: true,
+            style: const TextStyle(fontSize: 16),
             decoration: InputDecoration(
               labelText: widget.isJa ? 'ユーザー名' : 'Username',
             ),
@@ -2522,6 +2486,7 @@ class _EditAccountDialogState extends State<_EditAccountDialog> {
           TextField(
             controller: _emailCtrl,
             keyboardType: TextInputType.emailAddress,
+            style: const TextStyle(fontSize: 16),
             decoration: InputDecoration(
               labelText: widget.isJa ? 'メールアドレス' : 'Email Address',
               hintText: 'name@example.com',

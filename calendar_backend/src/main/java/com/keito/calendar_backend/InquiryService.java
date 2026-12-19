@@ -146,11 +146,6 @@ public class InquiryService {
         }
     }
 
-    public AutoUpdateEligibility evaluateAutoUpdateEligibility(InquiryRequest request) {
-        InquiryTriageService.Decision decision = triageService.evaluate(request);
-        return new AutoUpdateEligibility(decision.eligible(), decision.ruleCategory(), decision.reason());
-    }
-
     static List<String> issueLabels() {
         return List.of("user-inquiry", "needs-owner-approval", "Unupdated");
     }
