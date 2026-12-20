@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 enum AppIconStyle { classic, white, black, slate, sand, green }
 
 extension AppIconStyleSettings on AppIconStyle {
-  String get previewAsset => 'assets/icons/mymanager_icon.png';
+  String get previewAsset => 'assets/icons/mymanager_$name.png';
 
   String label(bool isJapanese) => switch (this) {
     AppIconStyle.classic => isJapanese ? '標準' : 'Classic',
@@ -26,8 +26,13 @@ class AppIconService {
             'icon': style.name,
           }) ??
           false;
-    } on MissingPluginException {
+    } on PlatformException {
       return false;
     }
   }
+
+  static AppIconStyle parse(String? value) => AppIconStyle.values.firstWhere(
+    (candidate) => candidate.name == value,
+    orElse: () => AppIconStyle.classic,
+  );
 }

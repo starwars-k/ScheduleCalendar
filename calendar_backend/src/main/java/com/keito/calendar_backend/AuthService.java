@@ -42,6 +42,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 @Service
@@ -553,7 +554,8 @@ public class AuthService {
             Boolean enablePayroll,
             Boolean enableNotifications,
             Boolean showBirthdayAge,
-            Boolean setupComplete
+            Boolean setupComplete,
+            String appIconStyle
     ) {
         User user = userRepository.findById(userId)
         .orElseThrow(() -> new IllegalArgumentException("User not found"));
@@ -624,6 +626,14 @@ public class AuthService {
         }
         if (showBirthdayAge != null) {
             user.setShowBirthdayAge(showBirthdayAge);
+        }
+        if (appIconStyle != null) {
+            String normalizedStyle = appIconStyle.trim();
+            if (!Set.of("classic", "white", "black", "slate", "sand", "green")
+                    .contains(normalizedStyle)) {
+                throw new IllegalArgumentException("Unsupported appIconStyle: " + appIconStyle);
+            }
+            user.setAppIconStyle(normalizedStyle);
         }
         if (setupComplete != null) {
             user.setSetupComplete(setupComplete);
