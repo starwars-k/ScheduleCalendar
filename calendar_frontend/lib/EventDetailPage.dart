@@ -477,7 +477,7 @@ class _EventDetailPageState extends State<EventDetailPage> {
     });
   }
 
-  Future<bool> _updateEventOnServer() async {
+  Future<bool> _updateEventOnServer({bool closeAfterSave = false}) async {
     var succeeded = false;
     await showLoadingIfNeeded(() async {
       try {
@@ -550,7 +550,7 @@ class _EventDetailPageState extends State<EventDetailPage> {
           _applySavedEvent(updatedEvent);
           widget.onUpdate(updatedEvent);
           succeeded = true;
-          if (mounted) {
+          if (mounted && closeAfterSave) {
             Navigator.of(context).popUntil((route) => route.isFirst);
           }
           return;
@@ -585,7 +585,7 @@ class _EventDetailPageState extends State<EventDetailPage> {
           if (mounted) _applySavedEvent(savedEvent);
           widget.onUpdate(savedEvent);
           succeeded = true;
-          if (mounted) {
+          if (mounted && closeAfterSave) {
             Navigator.of(context).popUntil((route) => route.isFirst);
           }
         } else if (mounted) {
@@ -979,7 +979,7 @@ class _EventDetailPageState extends State<EventDetailPage> {
     times.add(selected);
     times.sort();
     setState(() => _notificationSlots = [...times, null]);
-    if (!await _updateEventOnServer() && mounted) {
+    if (!await _updateEventOnServer(closeAfterSave: false) && mounted) {
       setState(() => _notificationSlots = previous);
     }
   }
@@ -996,7 +996,7 @@ class _EventDetailPageState extends State<EventDetailPage> {
     if (previous.length <= 1) return;
     final next = [...previous]..remove(minutes);
     setState(() => _notificationSlots = [...next, null]);
-    if (!await _updateEventOnServer() && mounted) {
+    if (!await _updateEventOnServer(closeAfterSave: false) && mounted) {
       setState(() => _notificationSlots = [...previous, null]);
     }
   }
@@ -1722,7 +1722,9 @@ class _EventDetailPageState extends State<EventDetailPage> {
                                         _linkedJobFuture = null;
                                       }
                                     });
-                                    if (await _updateEventOnServer()) {
+                                    if (await _updateEventOnServer(
+                                      closeAfterSave: false,
+                                    )) {
                                       widget.onEventTypeChanged(selected);
                                     } else if (mounted) {
                                       setState(() {
@@ -1831,7 +1833,9 @@ class _EventDetailPageState extends State<EventDetailPage> {
                                           } catch (_) {}
                                         }
                                       }
-                                      if (!await _updateEventOnServer() &&
+                                      if (!await _updateEventOnServer(
+                                            closeAfterSave: false,
+                                          ) &&
                                           mounted) {
                                         setState(
                                           () =>
