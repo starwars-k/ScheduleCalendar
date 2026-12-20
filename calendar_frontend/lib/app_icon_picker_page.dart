@@ -18,67 +18,226 @@ class AppIconPickerPage extends StatefulWidget {
 }
 
 class _AppIconPickerPageState extends State<AppIconPickerPage> {
-  late AppIconStyle _selectedStyle;
+  late AppIconStyle _previewStyle;
 
   @override
   void initState() {
     super.initState();
-    _selectedStyle = widget.selectedStyle;
+    _previewStyle = widget.selectedStyle;
   }
 
   @override
   Widget build(BuildContext context) {
     final isJapanese = widget.isJapanese;
+    final colorScheme = Theme.of(context).colorScheme;
+    final isCurrentStyle = _previewStyle == widget.selectedStyle;
+
     return Scaffold(
       appBar: AppBar(title: Text(isJapanese ? 'アプリアイコン' : 'App Icon')),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
-        children: [
-          for (final style in AppIconStyle.values)
-            Card(
-              margin: const EdgeInsets.only(bottom: 12),
-              child: ListTile(
-                contentPadding: const EdgeInsets.all(16),
-                leading: ClipRRect(
-                  borderRadius: BorderRadius.circular(18),
-                  child: Image.asset(
-                    style.previewAsset,
-                    width: 64,
-                    height: 64,
-                    fit: BoxFit.cover,
-                  ),
+      body: SafeArea(
+        top: false,
+        child: Column(
+          children: [
+            Expanded(
+              flex: 45,
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.fromLTRB(24, 16, 24, 20),
+                color: colorScheme.surfaceContainerLowest,
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(3),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(32),
+                        boxShadow: [
+                          BoxShadow(
+                            color: colorScheme.shadow.withValues(alpha: 0.18),
+                            blurRadius: 18,
+                            offset: const Offset(0, 8),
+                          ),
+                        ],
+                      ),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(28),
+                        child: Image.asset(
+                          _previewStyle.previewAsset,
+                          width: 132,
+                          height: 132,
+                          fit: BoxFit.cover,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    Text(
+                      _previewStyle.label(isJapanese),
+                      style: Theme.of(context).textTheme.headlineSmall
+                          ?.copyWith(fontWeight: FontWeight.bold),
+                    ),
+                    const SizedBox(height: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: isCurrentStyle
+                            ? colorScheme.secondaryContainer
+                            : colorScheme.primaryContainer,
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Text(
+                        isCurrentStyle
+                            ? (isJapanese ? '現在のアイコン' : 'Current icon')
+                            : (isJapanese ? '選択中・未保存' : 'Selected · Not saved'),
+                        style: TextStyle(
+                          color: isCurrentStyle
+                              ? colorScheme.onSecondaryContainer
+                              : colorScheme.onPrimaryContainer,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    if (isCurrentStyle) ...[
+                      const SizedBox(height: 10),
+                      Text(
+                        isJapanese
+                            ? 'Web/PWAではホーム画面から一度削除し、追加し直してください。'
+                            : 'For web/PWA, remove it from Home Screen and add it again.',
+                        textAlign: TextAlign.center,
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
-                title: Text(style.label(isJapanese)),
-                trailing: Icon(
-                  style == _selectedStyle
-                      ? CupertinoIcons.checkmark_circle_fill
-                      : CupertinoIcons.circle,
-                  color: style == _selectedStyle
-                      ? Theme.of(context).colorScheme.primary
-                      : Theme.of(context).colorScheme.outline,
-                ),
-                onTap: () => setState(() => _selectedStyle = style),
               ),
             ),
-          const SizedBox(height: 8),
-          Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.surfaceContainerHighest,
-              borderRadius: BorderRadius.circular(12),
+            Expanded(
+              flex: 55,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                child: Column(
+                  children: [
+                    Expanded(
+                      child: GridView.builder(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        gridDelegate:
+                            const SliverGridDelegateWithFixedCrossAxisCount(
+                              crossAxisCount: 2,
+                              mainAxisSpacing: 10,
+                              crossAxisSpacing: 10,
+                              childAspectRatio: 1.65,
+                            ),
+                        itemCount: AppIconStyle.values.length,
+                        itemBuilder: (context, index) {
+                          final style = AppIconStyle.values[index];
+                          final isSelected = style == _previewStyle;
+                          return Card(
+                            margin: EdgeInsets.zero,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(16),
+                              side: isSelected
+                                  ? BorderSide(
+                                      color: colorScheme.primary,
+                                      width: 2,
+                                    )
+                                  : BorderSide.none,
+                            ),
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(16),
+                              onTap: () =>
+                                  setState(() => _previewStyle = style),
+                              child: Padding(
+                                padding: const EdgeInsets.all(12),
+                                child: Row(
+                                  children: [
+                                    ClipRRect(
+                                      borderRadius: BorderRadius.circular(14),
+                                      child: Image.asset(
+                                        style.previewAsset,
+                                        width: 52,
+                                        height: 52,
+                                        fit: BoxFit.cover,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: Column(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.center,
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            style.label(isJapanese),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: Theme.of(context)
+                                                .textTheme
+                                                .titleSmall
+                                                ?.copyWith(
+                                                  fontWeight: FontWeight.w600,
+                                                ),
+                                          ),
+                                          const SizedBox(height: 2),
+                                          Text(
+                                            style == widget.selectedStyle
+                                                ? (isJapanese
+                                                      ? '現在'
+                                                      : 'Current')
+                                                : (isJapanese
+                                                      ? 'タップしてプレビュー'
+                                                      : 'Tap to preview'),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: Theme.of(context)
+                                                .textTheme
+                                                .bodySmall
+                                                ?.copyWith(
+                                                  color:
+                                                      colorScheme.onSurfaceVariant,
+                                                ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    Icon(
+                                      isSelected
+                                          ? CupertinoIcons
+                                                .checkmark_circle_fill
+                                          : CupertinoIcons.circle,
+                                      size: 20,
+                                      color: isSelected
+                                          ? colorScheme.primary
+                                          : colorScheme.outline,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton(
+                        onPressed: () =>
+                            Navigator.pop(context, _previewStyle),
+                        child: Text(
+                          isJapanese ? 'アイコンを保存' : 'Save Icon',
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
-            child: Text(
-              isJapanese
-                  ? 'Web/PWAのアイコンを反映するには、現在のホーム画面アイコンを削除し、ブラウザのメニューから「ホーム画面に追加」をもう一度行ってください。'
-                  : 'To update a web/PWA icon, remove its current home screen icon, then use "Add to Home Screen" from your browser again.',
-            ),
-          ),
-          const SizedBox(height: 16),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, _selectedStyle),
-            child: Text(isJapanese ? 'アイコンを保存' : 'Save Icon'),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
