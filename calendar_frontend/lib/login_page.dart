@@ -704,6 +704,7 @@ class _LoginPageState extends State<LoginPage> {
                                 indent: 16,
                                 color: appleHairline,
                               ),
+                              const SizedBox(height: 16),
                               Padding(
                                 padding: const EdgeInsets.symmetric(horizontal: 16),
                                 child: TextField(
