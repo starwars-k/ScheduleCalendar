@@ -8,8 +8,10 @@ import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
 import nl.martijndwars.webpush.Notification;
@@ -74,6 +76,7 @@ public class WebPushService {
         logger.info("Web Push scheduled tick start utc={}", now);
         Instant cutoff = Instant.now().minus(java.time.Duration.ofHours(24));
         sentOffsets.entrySet().removeIf(entry -> entry.getValue().isBefore(cutoff));
+        Set<String> sentInTick = new HashSet<>();
         int candidateCount = 0;
         int skippedCount = 0;
         int sentCount = 0;
@@ -127,8 +130,17 @@ public class WebPushService {
                             event.getId(), minutes);
                     continue;
                 }
+                String tickKey = user.get().getId() + "|" + targetTime + "|" + minutes + "|"
+                        + event.getTitle().trim().toLowerCase();
+                if (sentInTick.contains(tickKey)) {
+                    skippedCount++;
+                    logger.info("Web Push skip eventId={} offset={}m reason=deduplicated in tick",
+                            event.getId(), minutes);
+                    continue;
+                }
                 if (sendEventNotification(event, user.get(), targetTime, minutes)) {
                     sentOffsets.put(key, Instant.now());
+                    sentInTick.add(tickKey);
                     anySent = true;
                     sentCount++;
                 } else {

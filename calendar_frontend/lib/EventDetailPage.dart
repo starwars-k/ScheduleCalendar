@@ -550,6 +550,9 @@ class _EventDetailPageState extends State<EventDetailPage> {
           _applySavedEvent(updatedEvent);
           widget.onUpdate(updatedEvent);
           succeeded = true;
+          if (mounted) {
+            Navigator.of(context).popUntil((route) => route.isFirst);
+          }
           return;
         }
         final uri = Uri.parse('$_baseUrl/api/events/${widget.event.id}');
@@ -582,6 +585,9 @@ class _EventDetailPageState extends State<EventDetailPage> {
           if (mounted) _applySavedEvent(savedEvent);
           widget.onUpdate(savedEvent);
           succeeded = true;
+          if (mounted) {
+            Navigator.of(context).popUntil((route) => route.isFirst);
+          }
         } else if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
