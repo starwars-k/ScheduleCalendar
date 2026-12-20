@@ -19,7 +19,7 @@ import 'dart:convert';
 class EventDetailPage extends StatefulWidget {
   final DailyEvent event;
   final String authToken;
-  final Function() onUpdate;
+  final void Function([DailyEvent? savedEvent]) onUpdate;
   final Function(int) onDelete;
   final void Function(DailyEvent event, {required bool includeFuture})?
   onDeleteOptimistic;
@@ -58,6 +58,7 @@ class EventDetailPage extends StatefulWidget {
 }
 
 class _EventDetailPageState extends State<EventDetailPage> {
+  late DailyEvent _displayEvent;
   late String _eventType;
   late String _eventTitle;
   late String _eventDescription;
@@ -150,6 +151,7 @@ class _EventDetailPageState extends State<EventDetailPage> {
   @override
   void initState() {
     super.initState();
+    _displayEvent = widget.event;
     _eventType = widget.event.eventType;
     _eventTitle = SeasonalEventsService.localizedTitle(
       widget.event,
@@ -457,6 +459,24 @@ class _EventDetailPageState extends State<EventDetailPage> {
     }
   }
 
+  void _applySavedEvent(DailyEvent savedEvent) {
+    setState(() {
+      _displayEvent = savedEvent;
+      _eventTitle = SeasonalEventsService.localizedTitle(
+        savedEvent,
+        isJapanese: widget.isJapanese,
+      );
+      _eventDescription = savedEvent.description;
+      _eventType = savedEvent.eventType;
+      _jobId = savedEvent.jobId;
+      _isNotificationEnabled = savedEvent.isNotificationEnabled;
+      _notificationSlots = [
+        ...savedEvent.notificationTimes.toSet().toList()..sort(),
+        null,
+      ];
+    });
+  }
+
   Future<bool> _updateEventOnServer() async {
     var succeeded = false;
     await showLoadingIfNeeded(() async {
@@ -524,14 +544,11 @@ class _EventDetailPageState extends State<EventDetailPage> {
             ...eventData,
             'id': widget.event.id,
             'seriesId': widget.event.seriesId,
-            'startTime': widget.event.isTodo
-                ? null
-                : widget.event.startTime?.toIso8601String(),
-            'endTime': widget.event.endTime.toIso8601String(),
             'repeatEndOn': widget.event.repeatEndOn?.toIso8601String(),
           });
           TrialModeService().updateEvent(updatedEvent);
-          widget.onUpdate();
+          _applySavedEvent(updatedEvent);
+          widget.onUpdate(updatedEvent);
           succeeded = true;
           return;
         }
@@ -548,29 +565,22 @@ class _EventDetailPageState extends State<EventDetailPage> {
                   body: jsonEncode(eventData),
                 ));
         if (response.statusCode == 200 || response.statusCode == 204) {
-          if (response.statusCode == 200 && response.body.isNotEmpty && mounted) {
+          DailyEvent? savedEvent;
+          if (response.statusCode == 200 && response.body.isNotEmpty) {
             try {
-              final savedEvent = DailyEvent.fromJson(
+              savedEvent = DailyEvent.fromJson(
                 jsonDecode(response.body) as Map<String, dynamic>,
               );
-              setState(() {
-                _eventTitle = SeasonalEventsService.localizedTitle(
-                  savedEvent,
-                  isJapanese: widget.isJapanese,
-                );
-                _eventDescription = savedEvent.description;
-                _eventType = savedEvent.eventType;
-                _jobId = savedEvent.jobId;
-                _isNotificationEnabled =
-                    savedEvent.isNotificationEnabled;
-                _notificationSlots = [
-                  ...savedEvent.notificationTimes.toSet().toList()..sort(),
-                  null,
-                ];
-              });
             } catch (_) {}
           }
-          widget.onUpdate();
+          savedEvent ??= DailyEvent.fromJson({
+            ...widget.event.toJson(),
+            ...eventData,
+            'id': widget.event.id,
+            'seriesId': widget.event.seriesId,
+          });
+          if (mounted) _applySavedEvent(savedEvent);
+          widget.onUpdate(savedEvent);
           succeeded = true;
         } else if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -1208,13 +1218,13 @@ class _EventDetailPageState extends State<EventDetailPage> {
   }
 
   List<String> _buildAppleTimeLines() {
-    final end = widget.event.displayEndTime;
+    final end = _displayEvent.displayEndTime;
     final String dateFmt = widget.isJapanese
         ? 'yyyy年M月d日 (E)'
         : 'EEEE, MMM d, yyyy';
-    if (widget.event.isTodo) {
+    if (_displayEvent.isTodo) {
       final String dueText;
-      if (widget.event.isAllDay) {
+      if (_displayEvent.isAllDay) {
         dueText = widget.isJapanese
             ? '期限: ${DateFormat(dateFmt).format(end)} (終日)'
             : 'Due: ${DateFormat(dateFmt).format(end)} (All-day)';
@@ -1222,13 +1232,13 @@ class _EventDetailPageState extends State<EventDetailPage> {
         final configuredTz = (widget.appTimezone != null &&
                 widget.appTimezone!.trim().isNotEmpty)
             ? widget.appTimezone!.trim()
-            : (widget.event.timezone.trim().isNotEmpty
-                ? widget.event.timezone
+            : (_displayEvent.timezone.trim().isNotEmpty
+                ? _displayEvent.timezone
                 : 'UTC');
-        final todoTz = widget.event.timezone.trim().isNotEmpty
-            ? widget.event.timezone
+        final todoTz = _displayEvent.timezone.trim().isNotEmpty
+            ? _displayEvent.timezone
             : configuredTz;
-        final todoEnd = widget.event.endTimeInTimezone(todoTz);
+        final todoEnd = _displayEvent.endTimeInTimezone(todoTz);
         dueText = widget.isJapanese
             ? '期限: ${DateFormat(dateFmt).format(todoEnd)} ${DateFormat('HH:mm').format(todoEnd)} (${todoTz.split('/').last})'
             : 'Due: ${DateFormat(dateFmt).format(todoEnd)} at ${DateFormat('HH:mm').format(todoEnd)} (${todoTz.split('/').last})';
@@ -1236,37 +1246,37 @@ class _EventDetailPageState extends State<EventDetailPage> {
       return [dueText];
     }
 
-    final start = widget.event.displayStartTime ?? end;
+    final start = _displayEvent.displayStartTime ?? end;
     final bool isSameDay =
         start.year == end.year &&
         start.month == end.month &&
         start.day == end.day;
 
-    if (widget.event.isAllDay && isSameDay) {
+    if (_displayEvent.isAllDay && isSameDay) {
       return [
         DateFormat(dateFmt).format(start),
         widget.isJapanese ? '終日' : 'All-day',
       ];
-    } else if (widget.event.isAllDay) {
+    } else if (_displayEvent.isAllDay) {
       return [
         '${DateFormat(dateFmt).format(start)} – ${DateFormat(dateFmt).format(end)}',
         widget.isJapanese ? '終日' : 'All-day',
       ];
     }
 
-    final eventStartTz = widget.event.startTimezone.trim().isNotEmpty
-        ? widget.event.startTimezone
+    final eventStartTz = _displayEvent.startTimezone.trim().isNotEmpty
+        ? _displayEvent.startTimezone
         : (widget.appTimezone ?? 'UTC');
-    final eventEndTz = widget.event.endTimezone.trim().isNotEmpty
-        ? widget.event.endTimezone
+    final eventEndTz = _displayEvent.endTimezone.trim().isNotEmpty
+        ? _displayEvent.endTimezone
         : eventStartTz;
     final configuredTz = (widget.appTimezone != null &&
             widget.appTimezone!.trim().isNotEmpty)
         ? widget.appTimezone!.trim()
         : eventStartTz;
 
-    final eventStart = widget.event.startTimeInTimezone(eventStartTz);
-    final eventEnd = widget.event.endTimeInTimezone(eventEndTz);
+    final eventStart = _displayEvent.startTimeInTimezone(eventStartTz);
+    final eventEnd = _displayEvent.endTimeInTimezone(eventEndTz);
     final eventSameDay =
         eventStart.year == eventEnd.year &&
         eventStart.month == eventEnd.month &&

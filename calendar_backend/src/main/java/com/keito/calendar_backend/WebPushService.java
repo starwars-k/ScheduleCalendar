@@ -71,14 +71,29 @@ public class WebPushService {
             return;
         }
         LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
+        logger.info("Web Push scheduled tick start utc={}", now);
         Instant cutoff = Instant.now().minus(java.time.Duration.ofHours(24));
         sentOffsets.entrySet().removeIf(entry -> entry.getValue().isBefore(cutoff));
+        int candidateCount = 0;
+        int skippedCount = 0;
+        int sentCount = 0;
         for (DailyEvent event : eventRepository.findByIsNotificationEnabledTrueAndNotifiedAtIsNull()) {
-            if (event.getIsComplete()) continue;
+            candidateCount++;
+            if (event.getIsComplete()) {
+                skippedCount++;
+                continue;
+            }
             var user = userRepository.findById(event.getUserId());
-            if (user.isEmpty() || !user.get().isEnableNotifications()) continue;
+            if (user.isEmpty() || !user.get().isEnableNotifications()) {
+                skippedCount++;
+                continue;
+            }
             LocalDateTime targetTime = Boolean.TRUE.equals(event.getIsTodo()) ? event.getEndTime() : event.getStartTime();
-            if (targetTime == null) continue;
+            if (targetTime == null) {
+                logger.info("Web Push skip eventId={} offset=unknown reason=no target time", event.getId());
+                skippedCount++;
+                continue;
+            }
 
             List<Integer> notificationTimes = event.getNotificationTimes();
             if (notificationTimes == null || notificationTimes.isEmpty()) {
@@ -93,15 +108,33 @@ public class WebPushService {
                 LocalDateTime reminder = targetTime.minusMinutes(minutes);
                 if (reminder.isAfter(now)) {
                     allHandled = false;
+                    skippedCount++;
+                    logger.info("Web Push skip eventId={} offset={}m reason=not due target={} reminder={}",
+                            event.getId(), minutes, targetTime, reminder);
                     continue;
                 }
-                if (reminder.isBefore(now.minusMinutes(45))) continue;
+                if (reminder.isBefore(now.minusMinutes(45))) {
+                    skippedCount++;
+                    logger.info("Web Push skip eventId={} offset={}m reason=outside 45m window reminder={}",
+                            event.getId(), minutes, reminder);
+                    continue;
+                }
 
                 String key = event.getId() + ":" + targetTime + ":" + minutes;
-                if (sentOffsets.containsKey(key)) continue;
+                if (sentOffsets.containsKey(key)) {
+                    skippedCount++;
+                    logger.info("Web Push skip eventId={} offset={}m reason=deduplicated",
+                            event.getId(), minutes);
+                    continue;
+                }
                 if (sendEventNotification(event, user.get(), targetTime, minutes)) {
                     sentOffsets.put(key, Instant.now());
                     anySent = true;
+                    sentCount++;
+                } else {
+                    skippedCount++;
+                    logger.info("Web Push skip eventId={} offset={}m reason=no successful push",
+                            event.getId(), minutes);
                 }
             }
 
@@ -117,6 +150,8 @@ public class WebPushService {
                 eventRepository.save(event);
             }
         }
+        logger.info("Web Push scheduled tick end candidates={} skipped={} sent={}",
+                candidateCount, skippedCount, sentCount);
     }
 
     private boolean sendEventNotification(DailyEvent event, User user, LocalDateTime targetTimeUtc, int minutesBefore) {
