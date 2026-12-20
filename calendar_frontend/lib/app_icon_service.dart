@@ -1,6 +1,17 @@
 import 'package:flutter/services.dart';
 
-enum AppIconStyle { classic, white, black, slate, sand, green }
+enum AppIconStyle {
+  classic,
+  white,
+  black,
+  slate,
+  sand,
+  green,
+  red,
+  pink,
+  yellow,
+  purple,
+}
 
 extension AppIconStyleSettings on AppIconStyle {
   String get previewAsset => switch (this) {
@@ -10,6 +21,10 @@ extension AppIconStyleSettings on AppIconStyle {
     AppIconStyle.slate => 'assets/icons/app_icon_slate.png',
     AppIconStyle.sand => 'assets/icons/app_icon_sand.png',
     AppIconStyle.green => 'assets/icons/app_icon_green.png',
+    AppIconStyle.red => 'assets/icons/app_icon_red.png',
+    AppIconStyle.pink => 'assets/icons/app_icon_pink.png',
+    AppIconStyle.yellow => 'assets/icons/app_icon_yellow.png',
+    AppIconStyle.purple => 'assets/icons/app_icon_purple.png',
   };
 
   String label(bool isJapanese) => switch (this) {
@@ -19,6 +34,10 @@ extension AppIconStyleSettings on AppIconStyle {
     AppIconStyle.slate => isJapanese ? 'スレート' : 'Slate',
     AppIconStyle.sand => isJapanese ? 'サンド' : 'Sand',
     AppIconStyle.green => isJapanese ? 'グリーン' : 'Green',
+    AppIconStyle.red => isJapanese ? 'レッド' : 'Red',
+    AppIconStyle.pink => isJapanese ? 'ピンク' : 'Pink',
+    AppIconStyle.yellow => isJapanese ? 'イエロー' : 'Yellow',
+    AppIconStyle.purple => isJapanese ? 'パープル' : 'Purple',
   };
 }
 
