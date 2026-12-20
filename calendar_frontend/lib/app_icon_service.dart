@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 enum AppIconStyle { classic, white, black, slate, sand, green }
 
 extension AppIconStyleSettings on AppIconStyle {
+  String get previewAsset => 'assets/icons/mymanager_icon.png';
+
   String label(bool isJapanese) => switch (this) {
     AppIconStyle.classic => isJapanese ? '標準' : 'Classic',
     AppIconStyle.white => isJapanese ? 'ホワイト' : 'White',

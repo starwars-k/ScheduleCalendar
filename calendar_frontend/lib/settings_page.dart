@@ -341,27 +341,14 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   Widget _buildAppIconPreview(AppIconStyle style) {
-    final palette = AppThemePalette.forPreset(switch (style) {
-      AppIconStyle.black => AppThemePreset.black,
-      AppIconStyle.slate => AppThemePreset.slate,
-      AppIconStyle.sand => AppThemePreset.sand,
-      AppIconStyle.green => AppThemePreset.green,
-      AppIconStyle.classic || AppIconStyle.white => AppThemePreset.white,
-    });
-    final background = style == AppIconStyle.classic
-        ? appleRed
-        : palette.pageBackground;
-    final foreground = style == AppIconStyle.classic
-        ? CupertinoColors.white
-        : palette.accent;
-    return Container(
-      width: 26,
-      height: 26,
-      decoration: BoxDecoration(
-        color: background,
-        borderRadius: BorderRadius.circular(7),
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(7),
+      child: Image.asset(
+        style.previewAsset,
+        width: 26,
+        height: 26,
+        fit: BoxFit.cover,
       ),
-      child: Icon(CupertinoIcons.calendar, color: foreground, size: 17),
     );
   }
 
