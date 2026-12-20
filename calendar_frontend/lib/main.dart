@@ -10,6 +10,7 @@ import 'package:calendar_frontend/settings_page.dart';
 import 'package:calendar_frontend/notification_service.dart';
 import 'package:calendar_frontend/custom_repeat_multi_select_sheet.dart';
 import 'package:calendar_frontend/app_theme.dart';
+import 'package:calendar_frontend/app_icon_service.dart';
 import 'package:calendar_frontend/input_limits.dart';
 import 'package:calendar_frontend/inline_calendar_date_picker.dart';
 import 'package:calendar_frontend/trial_mode_service.dart';
@@ -40,14 +41,15 @@ const String kBackendBaseUrl = String.fromEnvironment(
 );
 final ValueNotifier<bool> globalLoading = ValueNotifier<bool>(false);
 
+void applySavedAppIcon(UserAppSettings settings) {
+  unawaited(AppIconService.apply(AppIconService.parse(settings.appIconStyle)));
+}
+
 class _PullDownRefresh extends StatefulWidget {
   final Widget child;
   final Future<void> Function() onRefresh;
 
-  const _PullDownRefresh({
-    required this.child,
-    required this.onRefresh,
-  });
+  const _PullDownRefresh({required this.child, required this.onRefresh});
 
   @override
   State<_PullDownRefresh> createState() => _PullDownRefreshState();
@@ -1033,13 +1035,13 @@ class _AuthGatePageState extends State<AuthGatePage> {
       );
       savedToken = prefs.getString('auth_token');
       savedUsername = prefs.getString('auth_username');
-      _onboardingComplete =
-          prefs.getBool('onboarding_completed') ?? false;
+      _onboardingComplete = prefs.getBool('onboarding_completed') ?? false;
     } catch (_) {}
     try {
       cachedSettings = await UserAppSettings.loadFromCache().timeout(
         const Duration(seconds: 3),
       );
+      applySavedAppIcon(cachedSettings);
     } catch (_) {}
 
     if (!mounted) return;
@@ -1065,15 +1067,18 @@ class _AuthGatePageState extends State<AuthGatePage> {
             jsonDecode(response.body) as Map<String, dynamic>,
           );
           await freshSettings.saveToCache();
+          applySavedAppIcon(freshSettings);
           if (mounted) setState(() => _appSettings = freshSettings);
         } else if (response.statusCode == 401 && mounted) {
           await _logout();
         }
       } catch (_) {}
-      unawaited(syncPendingOnboardingSettings(
-        backendBaseUrl: kBackendBaseUrl,
-        authToken: savedToken,
-      ));
+      unawaited(
+        syncPendingOnboardingSettings(
+          backendBaseUrl: kBackendBaseUrl,
+          authToken: savedToken,
+        ),
+      );
     }
   }
 
@@ -1130,6 +1135,7 @@ class _AuthGatePageState extends State<AuthGatePage> {
         backendBaseUrl: kBackendBaseUrl,
         language: _appSettings.language,
         onLoginSuccess: (token, username, settings, isRegisterMode) {
+          applySavedAppIcon(settings);
           setState(() {
             _token = token;
             _username = username;
@@ -2080,6 +2086,7 @@ class _CalendarPageState extends State<CalendarPage>
         jsonDecode(response.body) as Map<String, dynamic>,
       );
       await fresh.saveToCache();
+      applySavedAppIcon(fresh);
       if (!mounted ||
           jsonEncode(fresh.toJson()) == jsonEncode(_activeSettings.toJson())) {
         return false;
@@ -2404,14 +2411,12 @@ class _CalendarPageState extends State<CalendarPage>
         }),
       );
     }
-    _startTimezone =
-        (isEditing && isKnownTimezone(eventToEdit.startTimezone))
-            ? eventToEdit.startTimezone
-            : _defaultUserTimezone();
-    _endTimezone =
-        (isEditing && isKnownTimezone(eventToEdit.endTimezone))
-            ? eventToEdit.endTimezone
-            : _startTimezone;
+    _startTimezone = (isEditing && isKnownTimezone(eventToEdit.startTimezone))
+        ? eventToEdit.startTimezone
+        : _defaultUserTimezone();
+    _endTimezone = (isEditing && isKnownTimezone(eventToEdit.endTimezone))
+        ? eventToEdit.endTimezone
+        : _startTimezone;
     if (isEditing && eventToEdit.isTodo) {
       final todoTz = eventToEdit.timezone.trim().isNotEmpty
           ? eventToEdit.timezone
@@ -3599,14 +3604,17 @@ class _CalendarPageState extends State<CalendarPage>
                                                 SizedBox(
                                                   height: 180,
                                                   child: CupertinoDatePicker(
-                                                    mode: CupertinoDatePickerMode
-                                                        .time,
+                                                    mode:
+                                                        CupertinoDatePickerMode
+                                                            .time,
                                                     initialDateTime: _startTime,
                                                     use24hFormat: true,
                                                     onDateTimeChanged: (value) {
                                                       setDialogState(() {
-                                                        final duration = _endTime
-                                                            .difference(_startTime);
+                                                        final duration =
+                                                            _endTime.difference(
+                                                              _startTime,
+                                                            );
                                                         _startTime = DateTime(
                                                           _startTime.year,
                                                           _startTime.month,
@@ -3626,17 +3634,24 @@ class _CalendarPageState extends State<CalendarPage>
                                                   ),
                                                 ),
                                                 GestureDetector(
-                                                  behavior: HitTestBehavior.opaque,
+                                                  behavior:
+                                                      HitTestBehavior.opaque,
                                                   onTap: () async {
-                                                    final selected = await showAppleTimezonePicker(
-                                                      context,
-                                                      currentTimezone: _startTimezone,
-                                                      isJapanese: isJapanese,
-                                                    );
+                                                    final selected =
+                                                        await showAppleTimezonePicker(
+                                                          context,
+                                                          currentTimezone:
+                                                              _startTimezone,
+                                                          isJapanese:
+                                                              isJapanese,
+                                                        );
                                                     if (selected != null) {
                                                       setDialogState(() {
-                                                        _startTimezone = selected;
-                                                        if (_isTodo) _endTimezone = selected;
+                                                        _startTimezone =
+                                                            selected;
+                                                        if (_isTodo)
+                                                          _endTimezone =
+                                                              selected;
                                                       });
                                                     }
                                                   },
@@ -3644,13 +3659,33 @@ class _CalendarPageState extends State<CalendarPage>
                                                     height: 44,
                                                     child: Row(
                                                       children: [
-                                                        const Icon(Icons.public, size: 18),
-                                                        const SizedBox(width: 8),
-                                                        Text(isJapanese ? 'タイムゾーン' : 'Timezone'),
+                                                        const Icon(
+                                                          Icons.public,
+                                                          size: 18,
+                                                        ),
+                                                        const SizedBox(
+                                                          width: 8,
+                                                        ),
+                                                        Text(
+                                                          isJapanese
+                                                              ? 'タイムゾーン'
+                                                              : 'Timezone',
+                                                        ),
                                                         const Spacer(),
-                                                        Text(formatTimezoneCityCountry(_startTimezone, isJapanese: isJapanese)),
-                                                        const SizedBox(width: 4),
-                                                        const Icon(Icons.chevron_right, size: 18),
+                                                        Text(
+                                                          formatTimezoneCityCountry(
+                                                            _startTimezone,
+                                                            isJapanese:
+                                                                isJapanese,
+                                                          ),
+                                                        ),
+                                                        const SizedBox(
+                                                          width: 4,
+                                                        ),
+                                                        const Icon(
+                                                          Icons.chevron_right,
+                                                          size: 18,
+                                                        ),
                                                       ],
                                                     ),
                                                   ),
@@ -3740,8 +3775,9 @@ class _CalendarPageState extends State<CalendarPage>
                                                 SizedBox(
                                                   height: 180,
                                                   child: CupertinoDatePicker(
-                                                    mode: CupertinoDatePickerMode
-                                                        .time,
+                                                    mode:
+                                                        CupertinoDatePickerMode
+                                                            .time,
                                                     initialDateTime: _endTime,
                                                     use24hFormat: true,
                                                     onDateTimeChanged: (value) {
@@ -3758,17 +3794,23 @@ class _CalendarPageState extends State<CalendarPage>
                                                   ),
                                                 ),
                                                 GestureDetector(
-                                                  behavior: HitTestBehavior.opaque,
+                                                  behavior:
+                                                      HitTestBehavior.opaque,
                                                   onTap: () async {
-                                                    final selected = await showAppleTimezonePicker(
-                                                      context,
-                                                      currentTimezone: _endTimezone,
-                                                      isJapanese: isJapanese,
-                                                    );
+                                                    final selected =
+                                                        await showAppleTimezonePicker(
+                                                          context,
+                                                          currentTimezone:
+                                                              _endTimezone,
+                                                          isJapanese:
+                                                              isJapanese,
+                                                        );
                                                     if (selected != null) {
                                                       setDialogState(() {
                                                         _endTimezone = selected;
-                                                        if (_isTodo) _startTimezone = selected;
+                                                        if (_isTodo)
+                                                          _startTimezone =
+                                                              selected;
                                                       });
                                                     }
                                                   },
@@ -3776,13 +3818,33 @@ class _CalendarPageState extends State<CalendarPage>
                                                     height: 44,
                                                     child: Row(
                                                       children: [
-                                                        const Icon(Icons.public, size: 18),
-                                                        const SizedBox(width: 8),
-                                                        Text(isJapanese ? 'タイムゾーン' : 'Timezone'),
+                                                        const Icon(
+                                                          Icons.public,
+                                                          size: 18,
+                                                        ),
+                                                        const SizedBox(
+                                                          width: 8,
+                                                        ),
+                                                        Text(
+                                                          isJapanese
+                                                              ? 'タイムゾーン'
+                                                              : 'Timezone',
+                                                        ),
                                                         const Spacer(),
-                                                        Text(formatTimezoneCityCountry(_endTimezone, isJapanese: isJapanese)),
-                                                        const SizedBox(width: 4),
-                                                        const Icon(Icons.chevron_right, size: 18),
+                                                        Text(
+                                                          formatTimezoneCityCountry(
+                                                            _endTimezone,
+                                                            isJapanese:
+                                                                isJapanese,
+                                                          ),
+                                                        ),
+                                                        const SizedBox(
+                                                          width: 4,
+                                                        ),
+                                                        const Icon(
+                                                          Icons.chevron_right,
+                                                          size: 18,
+                                                        ),
                                                       ],
                                                     ),
                                                   ),
@@ -6497,42 +6559,48 @@ class _CalendarPageState extends State<CalendarPage>
           return FractionallySizedBox(
             heightFactor: 0.9,
             child: ClipRRect(
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(16),
+              ),
               child: Scaffold(
                 backgroundColor: appleGroupedBg,
                 body: StatefulBuilder(
                   builder: (sheetContext, menuSetState) {
                     final q = localQuery.trim().toLowerCase();
-                    final suggestions = _events.where((event) {
-                      if (!_isEventTypeVisible(event) ||
-                          _isNoDueDateTodo(event) ||
-                          q.isEmpty) {
-                        return false;
-                      }
-                      if (isSearchByName) {
-                        return event.title.toLowerCase().contains(q) ||
-                            SeasonalEventsService.localizedTitle(
-                              event,
-                              isJapanese: isJapanese,
-                            ).toLowerCase().contains(q) ||
-                            event.description.toLowerCase().contains(q) ||
-                            event.eventType.toLowerCase().contains(q) ||
-                            _eventTypeLabel(
-                              event.eventType,
-                              isJapanese,
-                            ).toLowerCase().contains(q);
-                      }
-                      if (q == 'holiday') {
-                        return event.eventType == 'Holiday' ||
-                            event.eventType == 'Seasonal';
-                      }
-                      return event.eventType.toLowerCase().startsWith(q);
-                    }).toList()
-                      ..sort((a, b) => a
-                          .effectiveTimeInTimezone(_activeSettings.timezone)
-                          .compareTo(
-                            b.effectiveTimeInTimezone(_activeSettings.timezone),
-                          ));
+                    final suggestions =
+                        _events.where((event) {
+                          if (!_isEventTypeVisible(event) ||
+                              _isNoDueDateTodo(event) ||
+                              q.isEmpty) {
+                            return false;
+                          }
+                          if (isSearchByName) {
+                            return event.title.toLowerCase().contains(q) ||
+                                SeasonalEventsService.localizedTitle(
+                                  event,
+                                  isJapanese: isJapanese,
+                                ).toLowerCase().contains(q) ||
+                                event.description.toLowerCase().contains(q) ||
+                                event.eventType.toLowerCase().contains(q) ||
+                                _eventTypeLabel(
+                                  event.eventType,
+                                  isJapanese,
+                                ).toLowerCase().contains(q);
+                          }
+                          if (q == 'holiday') {
+                            return event.eventType == 'Holiday' ||
+                                event.eventType == 'Seasonal';
+                          }
+                          return event.eventType.toLowerCase().startsWith(q);
+                        }).toList()..sort(
+                          (a, b) => a
+                              .effectiveTimeInTimezone(_activeSettings.timezone)
+                              .compareTo(
+                                b.effectiveTimeInTimezone(
+                                  _activeSettings.timezone,
+                                ),
+                              ),
+                        );
 
                     final Map<DateTime, List<DailyEvent>> grouped = {};
                     for (final event in suggestions) {
@@ -6583,44 +6651,51 @@ class _CalendarPageState extends State<CalendarPage>
                                             onTap: () async {
                                               final selected =
                                                   await showCupertinoModalPopup<
-                                                      String>(
-                                                context: sheetContext,
-                                                builder: (ctx) =>
-                                                    CupertinoActionSheet(
-                                                  title: Text(
-                                                    isJapanese
-                                                        ? '種類を選択'
-                                                        : 'Select a type',
-                                                  ),
-                                                  actions: _searchEventTypes.map(
-                                                    (String typeName) {
-                                                      return CupertinoActionSheetAction(
-                                                        onPressed: () =>
-                                                            Navigator.of(
-                                                          ctx,
-                                                        ).pop(typeName),
-                                                        child: Text(
-                                                          _eventTypeLabel(
-                                                            typeName,
-                                                            isJapanese,
+                                                    String
+                                                  >(
+                                                    context: sheetContext,
+                                                    builder: (ctx) => CupertinoActionSheet(
+                                                      title: Text(
+                                                        isJapanese
+                                                            ? '種類を選択'
+                                                            : 'Select a type',
+                                                      ),
+                                                      actions: _searchEventTypes
+                                                          .map((
+                                                            String typeName,
+                                                          ) {
+                                                            return CupertinoActionSheetAction(
+                                                              onPressed: () =>
+                                                                  Navigator.of(
+                                                                    ctx,
+                                                                  ).pop(
+                                                                    typeName,
+                                                                  ),
+                                                              child: Text(
+                                                                _eventTypeLabel(
+                                                                  typeName,
+                                                                  isJapanese,
+                                                                ),
+                                                              ),
+                                                            );
+                                                          })
+                                                          .toList(),
+                                                      cancelButton:
+                                                          CupertinoActionSheetAction(
+                                                            isDefaultAction:
+                                                                true,
+                                                            onPressed: () =>
+                                                                Navigator.of(
+                                                                  ctx,
+                                                                ).pop(),
+                                                            child: Text(
+                                                              isJapanese
+                                                                  ? 'キャンセル'
+                                                                  : 'Cancel',
+                                                            ),
                                                           ),
-                                                        ),
-                                                      );
-                                                    },
-                                                  ).toList(),
-                                                  cancelButton:
-                                                      CupertinoActionSheetAction(
-                                                    isDefaultAction: true,
-                                                    onPressed: () =>
-                                                        Navigator.of(ctx).pop(),
-                                                    child: Text(
-                                                      isJapanese
-                                                          ? 'キャンセル'
-                                                          : 'Cancel',
                                                     ),
-                                                  ),
-                                                ),
-                                              );
+                                                  );
                                               if (selected != null) {
                                                 menuSetState(
                                                   () => localQuery = selected,
@@ -6631,8 +6706,8 @@ class _CalendarPageState extends State<CalendarPage>
                                               height: 36,
                                               padding:
                                                   const EdgeInsets.symmetric(
-                                                horizontal: 10,
-                                              ),
+                                                    horizontal: 10,
+                                                  ),
                                               decoration: BoxDecoration(
                                                 color: appleGroupedBg,
                                                 borderRadius:
@@ -6642,8 +6717,8 @@ class _CalendarPageState extends State<CalendarPage>
                                               child: Text(
                                                 localQuery.isEmpty
                                                     ? (isJapanese
-                                                        ? '種類を選択'
-                                                        : 'Select a type')
+                                                          ? '種類を選択'
+                                                          : 'Select a type')
                                                     : _eventTypeLabel(
                                                         localQuery,
                                                         isJapanese,
@@ -6651,7 +6726,7 @@ class _CalendarPageState extends State<CalendarPage>
                                                 style: TextStyle(
                                                   color: localQuery.isEmpty
                                                       ? CupertinoColors
-                                                          .placeholderText
+                                                            .placeholderText
                                                       : themeColors.text,
                                                 ),
                                               ),
@@ -6728,11 +6803,11 @@ class _CalendarPageState extends State<CalendarPage>
                                       Text(
                                         isSearchByName
                                             ? (isJapanese
-                                                ? '検索語を入力して予定を探す'
-                                                : 'Type to search events')
+                                                  ? '検索語を入力して予定を探す'
+                                                  : 'Type to search events')
                                             : (isJapanese
-                                                ? '種類を選択してください'
-                                                : 'Select a type'),
+                                                  ? '種類を選択してください'
+                                                  : 'Select a type'),
                                         style: TextStyle(
                                           color: appleSecondaryLabel,
                                         ),
@@ -6741,218 +6816,205 @@ class _CalendarPageState extends State<CalendarPage>
                                   ),
                                 )
                               : suggestions.isEmpty
-                                  ? Center(
-                                      child: Text(
-                                        isJapanese
-                                            ? '該当する予定がありません'
-                                            : 'No matching events',
-                                        style: TextStyle(
-                                          color: appleSecondaryLabel,
+                              ? Center(
+                                  child: Text(
+                                    isJapanese
+                                        ? '該当する予定がありません'
+                                        : 'No matching events',
+                                    style: TextStyle(
+                                      color: appleSecondaryLabel,
+                                    ),
+                                  ),
+                                )
+                              : ListView(
+                                  padding: const EdgeInsets.all(12),
+                                  children: [
+                                    for (final entry
+                                        in grouped.entries.toList()..sort(
+                                          (a, b) => a.key.compareTo(b.key),
+                                        ))
+                                      Padding(
+                                        padding: const EdgeInsets.only(
+                                          bottom: 12,
                                         ),
-                                      ),
-                                    )
-                                  : ListView(
-                                      padding: const EdgeInsets.all(12),
-                                      children: [
-                                        for (final entry
-                                            in grouped.entries.toList()
-                                              ..sort((a, b) =>
-                                                  a.key.compareTo(b.key)))
-                                          Padding(
-                                            padding: const EdgeInsets.only(
-                                              bottom: 12,
-                                            ),
-                                            child: Column(
-                                              crossAxisAlignment:
-                                                  CrossAxisAlignment.start,
-                                              children: [
-                                                Padding(
-                                                  padding:
-                                                      const EdgeInsets.only(
-                                                    bottom: 6,
-                                                  ),
-                                                  child: Text(
-                                                    isJapanese
-                                                        ? '${entry.key.year}年${entry.key.month}月${entry.key.day}日'
-                                                        : DateFormat(
-                                                            'EEE, MMM d, yyyy',
-                                                          ).format(entry.key),
-                                                    style: TextStyle(
-                                                      color:
-                                                          appleSecondaryLabel,
-                                                      fontWeight:
-                                                          FontWeight.w600,
-                                                    ),
-                                                  ),
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Padding(
+                                              padding: const EdgeInsets.only(
+                                                bottom: 6,
+                                              ),
+                                              child: Text(
+                                                isJapanese
+                                                    ? '${entry.key.year}年${entry.key.month}月${entry.key.day}日'
+                                                    : DateFormat(
+                                                        'EEE, MMM d, yyyy',
+                                                      ).format(entry.key),
+                                                style: TextStyle(
+                                                  color: appleSecondaryLabel,
+                                                  fontWeight: FontWeight.w600,
                                                 ),
-                                                ClipRRect(
-                                                  borderRadius:
-                                                      BorderRadius.circular(12),
-                                                  child: Container(
-                                                    color: appleSurface,
-                                                    child: Column(
-                                                      children: [
-                                                        for (var i = 0;
-                                                            i < entry.value.length;
-                                                            i++)
-                                                          Column(
-                                                            children: [
-                                                              if (i > 0)
-                                                                Divider(
-                                                                  height: 1,
-                                                                  color:
-                                                                      appleHairline,
-                                                                ),
-                                                              InkWell(
-                                                                onTap: () async {
-                                                                  final event =
-                                                                      entry.value[
-                                                                          i];
-                                                                  Navigator.pop(
-                                                                    sheetContext,
-                                                                  );
-                                                                  final target =
-                                                                      event.effectiveTimeInTimezone(
+                                              ),
+                                            ),
+                                            ClipRRect(
+                                              borderRadius:
+                                                  BorderRadius.circular(12),
+                                              child: Container(
+                                                color: appleSurface,
+                                                child: Column(
+                                                  children: [
+                                                    for (
+                                                      var i = 0;
+                                                      i < entry.value.length;
+                                                      i++
+                                                    )
+                                                      Column(
+                                                        children: [
+                                                          if (i > 0)
+                                                            Divider(
+                                                              height: 1,
+                                                              color:
+                                                                  appleHairline,
+                                                            ),
+                                                          InkWell(
+                                                            onTap: () async {
+                                                              final event =
+                                                                  entry
+                                                                      .value[i];
+                                                              Navigator.pop(
+                                                                sheetContext,
+                                                              );
+                                                              final target = event
+                                                                  .effectiveTimeInTimezone(
                                                                     _activeSettings
                                                                         .timezone,
                                                                   );
-                                                                  final bool
-                                                                      yearChanged =
-                                                                      target.year !=
-                                                                          _focusedDay
-                                                                              .year;
-                                                                  setState(() {
-                                                                    _selectedDay =
-                                                                        target;
-                                                                    _focusedDay =
-                                                                        target;
-                                                                    _isDayView =
-                                                                        false;
-                                                                    _timelineReturnEvent =
-                                                                        null;
-                                                                  });
-                                                                  if (yearChanged) {
-                                                                    await _loadYearEventsSilently(
-                                                                      target.year,
-                                                                    );
-                                                                  }
-                                                                },
-                                                                child:
-                                                                    Container(
-                                                                  constraints:
-                                                                      const BoxConstraints(
+                                                              final bool
+                                                              yearChanged =
+                                                                  target.year !=
+                                                                  _focusedDay
+                                                                      .year;
+                                                              setState(() {
+                                                                _selectedDay =
+                                                                    target;
+                                                                _focusedDay =
+                                                                    target;
+                                                                _isDayView =
+                                                                    false;
+                                                                _timelineReturnEvent =
+                                                                    null;
+                                                              });
+                                                              if (yearChanged) {
+                                                                await _loadYearEventsSilently(
+                                                                  target.year,
+                                                                );
+                                                              }
+                                                            },
+                                                            child: Container(
+                                                              constraints:
+                                                                  const BoxConstraints(
                                                                     minHeight:
                                                                         56,
                                                                   ),
-                                                                  child: Row(
-                                                                    children: [
-                                                                      Container(
-                                                                        width:
-                                                                            4,
-                                                                        height:
-                                                                            56,
-                                                                        color: _getEventColor(
-                                                                          entry.value[i]
-                                                                              .eventType,
-                                                                        ),
-                                                                      ),
-                                                                      const SizedBox(
-                                                                        width:
-                                                                            10,
-                                                                      ),
-                                                                      Expanded(
-                                                                        child:
-                                                                            Padding(
-                                                                          padding:
-                                                                              const EdgeInsets.symmetric(
-                                                                            vertical:
-                                                                                8,
-                                                                          ),
-                                                                          child:
-                                                                              Column(
-                                                                            crossAxisAlignment:
-                                                                                CrossAxisAlignment.start,
-                                                                            children: [
-                                                                              Text(
-                                                                                SeasonalEventsService.localizedTitle(
-                                                                                  entry.value[i],
-                                                                                  isJapanese:
-                                                                                      isJapanese,
-                                                                                ),
-                                                                                maxLines:
-                                                                                    1,
-                                                                                overflow:
-                                                                                    TextOverflow.ellipsis,
-                                                                                style:
-                                                                                    TextStyle(
-                                                                                  fontWeight:
-                                                                                      FontWeight.w600,
-                                                                                  color:
-                                                                                      themeColors.text,
-                                                                                ),
-                                                                              ),
-                                                                              if (entry.value[i].description.trim().isNotEmpty)
-                                                                                Text(
-                                                                                  entry.value[i].description,
-                                                                                  maxLines:
-                                                                                      1,
-                                                                                  overflow:
-                                                                                      TextOverflow.ellipsis,
-                                                                                  style:
-                                                                                      TextStyle(
-                                                                                    fontSize:
-                                                                                        12,
-                                                                                    color:
-                                                                                        appleSecondaryLabel,
-                                                                                  ),
-                                                                                ),
-                                                                            ],
-                                                                          ),
-                                                                        ),
-                                                                      ),
-                                                                      const SizedBox(
-                                                                        width:
+                                                              child: Row(
+                                                                children: [
+                                                                  Container(
+                                                                    width: 4,
+                                                                    height: 56,
+                                                                    color: _getEventColor(
+                                                                      entry
+                                                                          .value[i]
+                                                                          .eventType,
+                                                                    ),
+                                                                  ),
+                                                                  const SizedBox(
+                                                                    width: 10,
+                                                                  ),
+                                                                  Expanded(
+                                                                    child: Padding(
+                                                                      padding: const EdgeInsets.symmetric(
+                                                                        vertical:
                                                                             8,
                                                                       ),
-                                                                      Text(
-                                                                        entry.value[i].isAllDay
-                                                                            ? (isJapanese
-                                                                                ? '終日'
-                                                                                : 'All day')
-                                                                            : DateFormat(
-                                                                                'HH:mm',
-                                                                              ).format(
-                                                                                entry.value[i].effectiveTimeInTimezone(
-                                                                                  _activeSettings.timezone,
-                                                                                ),
+                                                                      child: Column(
+                                                                        crossAxisAlignment:
+                                                                            CrossAxisAlignment.start,
+                                                                        children: [
+                                                                          Text(
+                                                                            SeasonalEventsService.localizedTitle(
+                                                                              entry.value[i],
+                                                                              isJapanese: isJapanese,
+                                                                            ),
+                                                                            maxLines:
+                                                                                1,
+                                                                            overflow:
+                                                                                TextOverflow.ellipsis,
+                                                                            style: TextStyle(
+                                                                              fontWeight: FontWeight.w600,
+                                                                              color: themeColors.text,
+                                                                            ),
+                                                                          ),
+                                                                          if (entry
+                                                                              .value[i]
+                                                                              .description
+                                                                              .trim()
+                                                                              .isNotEmpty)
+                                                                            Text(
+                                                                              entry.value[i].description,
+                                                                              maxLines: 1,
+                                                                              overflow: TextOverflow.ellipsis,
+                                                                              style: TextStyle(
+                                                                                fontSize: 12,
+                                                                                color: appleSecondaryLabel,
                                                                               ),
-                                                                        style:
-                                                                            TextStyle(
-                                                                          fontSize:
-                                                                              12,
-                                                                          color:
-                                                                              appleSecondaryLabel,
-                                                                        ),
+                                                                            ),
+                                                                        ],
                                                                       ),
-                                                                      const SizedBox(
-                                                                        width:
-                                                                            12,
-                                                                      ),
-                                                                    ],
+                                                                    ),
                                                                   ),
-                                                                ),
+                                                                  const SizedBox(
+                                                                    width: 8,
+                                                                  ),
+                                                                  Text(
+                                                                    entry
+                                                                            .value[i]
+                                                                            .isAllDay
+                                                                        ? (isJapanese
+                                                                              ? '終日'
+                                                                              : 'All day')
+                                                                        : DateFormat(
+                                                                            'HH:mm',
+                                                                          ).format(
+                                                                            entry.value[i].effectiveTimeInTimezone(
+                                                                              _activeSettings.timezone,
+                                                                            ),
+                                                                          ),
+                                                                    style: TextStyle(
+                                                                      fontSize:
+                                                                          12,
+                                                                      color:
+                                                                          appleSecondaryLabel,
+                                                                    ),
+                                                                  ),
+                                                                  const SizedBox(
+                                                                    width: 12,
+                                                                  ),
+                                                                ],
                                                               ),
-                                                            ],
+                                                            ),
                                                           ),
-                                                      ],
-                                                    ),
-                                                  ),
+                                                        ],
+                                                      ),
+                                                  ],
                                                 ),
-                                              ],
+                                              ),
                                             ),
-                                          ),
-                                      ],
-                                    ),
+                                          ],
+                                        ),
+                                      ),
+                                  ],
+                                ),
                         ),
                       ],
                     );
@@ -7325,7 +7387,8 @@ class _CalendarPageState extends State<CalendarPage>
               }
               if (event.isAllDay) {
                 final selectedDate = DateTime(day.year, day.month, day.day);
-                final startDate = event.displayStartTime ?? event.displayEndTime;
+                final startDate =
+                    event.displayStartTime ?? event.displayEndTime;
                 final endDate = event.displayEndTime;
                 return !selectedDate.isBefore(startDate) &&
                     !selectedDate.isAfter(endDate);
@@ -7747,9 +7810,9 @@ class _CalendarPageState extends State<CalendarPage>
                                       size: 17,
                                       color:
                                           (event.eventType == 'Holiday' ||
-                                                  event.eventType == 'Seasonal')
-                                              ? _getEventColor('Holiday')
-                                              : eventColor,
+                                              event.eventType == 'Seasonal')
+                                          ? _getEventColor('Holiday')
+                                          : eventColor,
                                     ),
                                     const SizedBox(width: 8),
                                     Expanded(
@@ -7849,7 +7912,8 @@ class _CalendarPageState extends State<CalendarPage>
                                       Row(
                                         children: [
                                           if (event.eventType == 'Holiday' ||
-                                              event.eventType == 'Seasonal') ...[
+                                              event.eventType ==
+                                                  'Seasonal') ...[
                                             Icon(
                                               Icons.star_rounded,
                                               size: 16,
@@ -8074,9 +8138,9 @@ class _CalendarPageState extends State<CalendarPage>
                 Flexible(
                   child: Text(
                     SeasonalEventsService.localizedTitle(
-                event,
-                isJapanese: isJapanese,
-              ),
+                      event,
+                      isJapanese: isJapanese,
+                    ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(

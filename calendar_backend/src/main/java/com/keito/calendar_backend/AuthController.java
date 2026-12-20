@@ -92,6 +92,7 @@ public class AuthController {
         res.put("email", user.getEmail() != null ? user.getEmail() : "");
         res.put("birthday", user.getBirthday() != null ? user.getBirthday() : "");
         res.put("currency", user.getCurrency() != null ? user.getCurrency() : "USD");
+        res.put("appIconStyle", user.getAppIconStyle());
         res.put("userId", user.getId());
         res.put("timezone", user.getTimezone());
         res.put("language", user.getLanguage());
@@ -323,6 +324,8 @@ public class AuthController {
                     ? request.get("timezone").toString() : null;
             String language = request.containsKey("language") && request.get("language") != null
                     ? request.get("language").toString() : null;
+            String appIconStyle = request.containsKey("appIconStyle") && request.get("appIconStyle") != null
+                    ? request.get("appIconStyle").toString() : null;
             Boolean enableTodoList = request.get("enableTodoList") instanceof Boolean b1 ? b1 : null;
             Boolean enablePayroll = request.get("enablePayroll") instanceof Boolean b2 ? b2 : null;
             Boolean enableNotifications = request.get("enableNotifications") instanceof Boolean b3 ? b3 : null;
@@ -331,7 +334,8 @@ public class AuthController {
 
             User updated = authService.updateUserSettings(
                     userId, username, email, birthday, currency, timezone, language,
-                    enableTodoList, enablePayroll, enableNotifications, showBirthdayAge, setupComplete
+                    enableTodoList, enablePayroll, enableNotifications, showBirthdayAge, setupComplete,
+                    appIconStyle
             );
             if (request.containsKey("seasonalEventCountries")) {
                 updated = authService.saveSeasonalEventCountries(

@@ -49,6 +49,7 @@ public class UserController {
         res.put("email", user.getEmail() != null ? user.getEmail() : "");
         res.put("birthday", user.getBirthday() != null ? user.getBirthday() : "");
         res.put("currency", user.getCurrency() != null ? user.getCurrency() : "USD");
+        res.put("appIconStyle", user.getAppIconStyle());
         res.put("timezone", user.getTimezone());
         res.put("language", user.getLanguage());
         res.put("seasonalEventCountries", user.getSeasonalEventCountries() == null ? null :
@@ -143,6 +144,15 @@ public class UserController {
             } else {
                 return ResponseEntity.badRequest().body(Map.of("error", "Unsupported language: " + lang));
             }
+        }
+
+        if (request.get("appIconStyle") != null) {
+            String appIconStyle = request.get("appIconStyle").toString().trim();
+            if (!Set.of("classic", "white", "black", "slate", "sand", "green").contains(appIconStyle)) {
+                return ResponseEntity.badRequest().body(Map.of(
+                        "error", "Unsupported appIconStyle: " + appIconStyle));
+            }
+            user.setAppIconStyle(appIconStyle);
         }
 
         // 3. 追加予定機能（To-Doリスト・給与計算）のオンオフ更新

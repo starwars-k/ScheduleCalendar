@@ -49,6 +49,10 @@ public class User {
     @Column(nullable = false, length = 8, columnDefinition = "varchar(8) default 'USD'")
     private String currency = "USD";
 
+    @Column(name = "app_icon_style", nullable = false, length = 16,
+            columnDefinition = "varchar(16) default 'classic'")
+    private String appIconStyle = "classic";
+
     @Column(name = "tax_enabled", nullable = false, columnDefinition = "boolean default true")
     private boolean taxEnabled = true;
 
@@ -137,6 +141,11 @@ public class User {
 
     public String getCurrency() {return currency;}
     public void setCurrency(String currency) {this.currency = currency;}
+
+    public String getAppIconStyle() {
+        return appIconStyle == null || appIconStyle.isBlank() ? "classic" : appIconStyle;
+    }
+    public void setAppIconStyle(String appIconStyle) {this.appIconStyle = appIconStyle;}
 
     public boolean isTaxEnabled() { return taxEnabled; }
     public void setTaxEnabled(boolean taxEnabled) { this.taxEnabled = taxEnabled; }

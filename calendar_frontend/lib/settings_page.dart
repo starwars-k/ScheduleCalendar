@@ -12,6 +12,7 @@ import 'package:calendar_frontend/notification_service.dart';
 import 'package:calendar_frontend/app_theme.dart';
 import 'package:calendar_frontend/input_limits.dart';
 import 'package:calendar_frontend/app_icon_service.dart';
+import 'package:calendar_frontend/app_icon_picker_page.dart';
 import 'package:calendar_frontend/inline_calendar_date_picker.dart';
 import 'package:calendar_frontend/trial_mode_service.dart';
 import 'package:calendar_frontend/seasonal_events_service.dart';
@@ -116,10 +117,7 @@ class _SettingsPageState extends State<SettingsPage> {
   late String _savedEmail;
   DateTime? _birthday;
 
-  static const _languageLabels = {
-    'ja': '日本語 (Japanese)',
-    'en': '英語 (English)',
-  };
+  static const _languageLabels = {'ja': '日本語 (Japanese)', 'en': '英語 (English)'};
 
   String _timezoneLabel(String timezone) =>
       formatTimezoneCityCountry(timezone, isJapanese: _isJa);
@@ -149,6 +147,7 @@ class _SettingsPageState extends State<SettingsPage> {
     _enableNotification = widget.initialSettings.enableNotifications;
     _showBirthdayAge = widget.initialSettings.showBirthdayAge;
     _themePreset = widget.initialThemePreset;
+    _appIconStyle = AppIconService.parse(widget.initialSettings.appIconStyle);
     _savedUsername = widget.username;
     _savedEmail = widget.initialSettings.email;
     if (widget.initialSettings.birthday.isNotEmpty) {
@@ -180,9 +179,8 @@ class _SettingsPageState extends State<SettingsPage> {
   Future<void> _loadAppIconPreference() async {
     final preferences = await SharedPreferences.getInstance();
     final storedStyle = preferences.getString('app_icon_style');
-    final style = AppIconStyle.values.firstWhere(
-      (candidate) => candidate.name == storedStyle,
-      orElse: () => AppIconStyle.classic,
+    final style = AppIconService.parse(
+      storedStyle ?? widget.initialSettings.appIconStyle,
     );
     if (mounted) setState(() => _appIconStyle = style);
   }
@@ -192,9 +190,7 @@ class _SettingsPageState extends State<SettingsPage> {
       await _loadAppIconPreference();
       return;
     }
-    final uri = Uri.parse(
-      '${widget.backendBaseUrl}/api/auth/settings',
-    );
+    final uri = Uri.parse('${widget.backendBaseUrl}/api/auth/settings');
     final headers = <String, String>{
       'Authorization': 'Bearer ${widget.authToken}',
       'Accept-Language': _isJa ? 'ja' : 'en',
@@ -208,10 +204,12 @@ class _SettingsPageState extends State<SettingsPage> {
           : <String, dynamic>{};
       final updated = UserAppSettings.fromJson(data);
       await updated.saveToCache();
-      unawaited(syncPendingOnboardingSettings(
-        backendBaseUrl: widget.backendBaseUrl,
-        authToken: widget.authToken,
-      ));
+      unawaited(
+        syncPendingOnboardingSettings(
+          backendBaseUrl: widget.backendBaseUrl,
+          authToken: widget.authToken,
+        ),
+      );
       setState(() {
         _timezone = updated.timezone;
         _language = updated.language;
@@ -221,6 +219,7 @@ class _SettingsPageState extends State<SettingsPage> {
         _enablePayroll = updated.enablePayroll;
         _enableNotification = updated.enableNotifications;
         _showBirthdayAge = updated.showBirthdayAge;
+        _appIconStyle = AppIconService.parse(updated.appIconStyle);
         _savedEmail = updated.email;
         _birthday = updated.birthday.isEmpty
             ? null
@@ -277,78 +276,31 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   Future<void> _selectAppIcon() async {
-    final selected = await showCupertinoModalPopup<AppIconStyle>(
-      context: context,
-      builder: (sheetContext) => CupertinoActionSheet(
-        title: Text(_isJa ? 'アプリアイコン' : 'App Icon'),
-        actions: [
-          for (final style in AppIconStyle.values)
-            CupertinoActionSheetAction(
-              onPressed: () => Navigator.pop(sheetContext, style),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  _buildAppIconPreview(style),
-                  const SizedBox(width: 10),
-                  Text(style.label(_isJa)),
-                  if (style == _appIconStyle) ...[
-                    const SizedBox(width: 8),
-                    Icon(CupertinoIcons.checkmark, size: 17, color: appleRed),
-                  ],
-                ],
-              ),
-            ),
-        ],
-        cancelButton: CupertinoActionSheetAction(
-          isDefaultAction: true,
-          onPressed: () => Navigator.pop(sheetContext),
-          child: Text(_isJa ? 'キャンセル' : 'Cancel'),
-        ),
+    final selected = await Navigator.of(context).push<AppIconStyle>(
+      MaterialPageRoute(
+        builder: (_) =>
+            AppIconPickerPage(selectedStyle: _appIconStyle, isJapanese: _isJa),
       ),
     );
     if (selected == null || selected == _appIconStyle) return;
 
-    final previous = _appIconStyle;
+    final saved = await _autoSaveSettings(
+      appIconStyleOverride: selected,
+      showSuccessToast: false,
+    );
+    if (!saved || !mounted) return;
+
     final preferences = await SharedPreferences.getInstance();
-    final saved = await preferences.setString('app_icon_style', selected.name);
-    if (!saved) {
-      _showSnack(
-        _isJa ? 'アイコン設定を保存できませんでした' : 'Could not save icon choice.',
-        isError: true,
-      );
-      return;
-    }
-
-    try {
-      final isSupported = await AppIconService.apply(selected);
-      if (!mounted) return;
-      setState(() => _appIconStyle = selected);
-      if (!isSupported) {
-        _showSnack(
-          _isJa
-              ? '選択は保存されました。この環境ではホーム画面のアイコンを変更できません。'
-              : 'Choice saved. This platform does not support changing the launcher icon at runtime.',
-        );
-      }
-    } catch (error) {
-      await preferences.setString('app_icon_style', previous.name);
-      if (!mounted) return;
-      _showSnack(
-        _isJa ? 'アイコンを変更できませんでした: $error' : 'Could not change app icon: $error',
-        isError: true,
-      );
-    }
-  }
-
-  Widget _buildAppIconPreview(AppIconStyle style) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(7),
-      child: Image.asset(
-        style.previewAsset,
-        width: 26,
-        height: 26,
-        fit: BoxFit.cover,
-      ),
+    await preferences.setString('app_icon_style', selected.name);
+    final isSupported = await AppIconService.apply(selected);
+    if (!mounted) return;
+    setState(() => _appIconStyle = selected);
+    _showSnack(
+      isSupported
+          ? (_isJa ? 'アプリアイコンを変更しました。' : 'App icon updated.')
+          : (_isJa
+                ? '保存しました。Web/PWAではホーム画面のアイコンを削除し、ブラウザから「ホーム画面に追加」をもう一度行ってください。'
+                : 'Saved. For web/PWA, remove the current home screen icon and use "Add to Home Screen" in your browser again.'),
     );
   }
 
@@ -366,6 +318,7 @@ class _SettingsPageState extends State<SettingsPage> {
       _enablePayroll = widget.initialSettings.enablePayroll;
       _enableNotification = widget.initialSettings.enableNotifications;
       _showBirthdayAge = widget.initialSettings.showBirthdayAge;
+      _appIconStyle = AppIconService.parse(widget.initialSettings.appIconStyle);
       _savedEmail = widget.initialSettings.email;
       _birthday = widget.initialSettings.birthday.isNotEmpty
           ? DateTime.tryParse(widget.initialSettings.birthday)
@@ -418,6 +371,7 @@ class _SettingsPageState extends State<SettingsPage> {
     bool? showBirthdayAgeOverride,
     List<String>? seasonalEventCountriesOverride,
     String? timezoneOverride,
+    AppIconStyle? appIconStyleOverride,
     String settingsEndpoint = '/api/auth/settings',
     bool showSuccessToast = false,
   }) async {
@@ -456,6 +410,7 @@ class _SettingsPageState extends State<SettingsPage> {
     final nextSeasonalCountries =
         seasonalEventCountriesOverride ?? _seasonalEventCountries;
     final nextTimezone = timezoneOverride ?? _timezone;
+    final nextAppIconStyle = appIconStyleOverride ?? _appIconStyle;
     final isFeatureToggle =
         enableTodoListOverride != null || enablePayrollOverride != null;
     final prevTodo = _enableTodoList;
@@ -471,6 +426,7 @@ class _SettingsPageState extends State<SettingsPage> {
       enableNotifications: _enableNotification,
       showBirthdayAge: _showBirthdayAge,
       seasonalEventCountries: _seasonalEventCountries,
+      appIconStyle: _appIconStyle.name,
       setupComplete: true,
     );
 
@@ -491,6 +447,7 @@ class _SettingsPageState extends State<SettingsPage> {
           enableNotifications: nextNotification,
           showBirthdayAge: nextShowBirthdayAge,
           seasonalEventCountries: nextSeasonalCountries,
+          appIconStyle: nextAppIconStyle.name,
           setupComplete: true,
         ),
       );
@@ -508,6 +465,7 @@ class _SettingsPageState extends State<SettingsPage> {
         enableNotifications: nextNotification,
         showBirthdayAge: nextShowBirthdayAge,
         seasonalEventCountries: nextSeasonalCountries,
+        appIconStyle: nextAppIconStyle.name,
         taxEnabled: current.taxEnabled,
         taxRatePercent: current.taxRatePercent,
         fixedMonthlyDeduction: current.fixedMonthlyDeduction,
@@ -546,19 +504,20 @@ class _SettingsPageState extends State<SettingsPage> {
         'Accept-Language': nextLanguage,
       };
       final body = jsonEncode({
-          'username': nextUsername,
-          'email': nextEmail,
-          'birthday': bdayStr,
-          'currency': nextCurrency,
-          'timezone': nextTimezone,
-          'language': nextLanguage,
-          'enableTodoList': nextTodo,
-          'enablePayroll': nextPayroll,
-          'enableNotifications': nextNotification,
-          'showBirthdayAge': nextShowBirthdayAge,
-          'seasonalEventCountries': nextSeasonalCountries,
-          'setupComplete': true,
-        });
+        'username': nextUsername,
+        'email': nextEmail,
+        'birthday': bdayStr,
+        'currency': nextCurrency,
+        'timezone': nextTimezone,
+        'language': nextLanguage,
+        'enableTodoList': nextTodo,
+        'enablePayroll': nextPayroll,
+        'enableNotifications': nextNotification,
+        'showBirthdayAge': nextShowBirthdayAge,
+        'seasonalEventCountries': nextSeasonalCountries,
+        'appIconStyle': nextAppIconStyle.name,
+        'setupComplete': true,
+      });
       final response = widget.httpClient == null
           ? await http.put(uri, headers: headers, body: body)
           : await widget.httpClient!.put(uri, headers: headers, body: body);
@@ -584,6 +543,7 @@ class _SettingsPageState extends State<SettingsPage> {
             _enableNotification = updated.enableNotifications;
             _showBirthdayAge = updated.showBirthdayAge;
             _seasonalEventCountries = updated.seasonalEventCountries;
+            _appIconStyle = AppIconService.parse(updated.appIconStyle);
             _birthday = updated.birthday.isNotEmpty
                 ? DateTime.tryParse(updated.birthday)
                 : null;
@@ -721,9 +681,7 @@ class _SettingsPageState extends State<SettingsPage> {
     final screenWidth = MediaQuery.of(context).size.width;
     final isNarrow = screenWidth <= 430;
     return ConstrainedBox(
-      constraints: BoxConstraints(
-        maxWidth: isNarrow ? screenWidth * 0.5 : 220,
-      ),
+      constraints: BoxConstraints(maxWidth: isNarrow ? screenWidth * 0.5 : 220),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -751,14 +709,14 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   Widget _singleLineText(String text) => Text(
-        text,
-        maxLines: 1,
-        softWrap: false,
-        overflow: TextOverflow.ellipsis,
-        style: TextStyle(
-          fontSize: MediaQuery.of(context).size.width <= 430 ? 15 : null,
-        ),
-      );
+    text,
+    maxLines: 1,
+    softWrap: false,
+    overflow: TextOverflow.ellipsis,
+    style: TextStyle(
+      fontSize: MediaQuery.of(context).size.width <= 430 ? 15 : null,
+    ),
+  );
 
   Future<String?> _selectString(
     String title,
@@ -767,23 +725,64 @@ class _SettingsPageState extends State<SettingsPage> {
     Map<String, String>? labels,
   ]) {
     return showCupertinoModalPopup<String>(
-        context: context,
-        builder: (sheetContext) => CupertinoActionSheet(
-          title: Text(title),
+      context: context,
+      builder: (sheetContext) => CupertinoActionSheet(
+        title: Text(title),
+        actions: [
+          for (final value in values)
+            CupertinoActionSheetAction(
+              onPressed: () => Navigator.pop(sheetContext, value),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Flexible(
+                    child: Text(
+                      labels?[value] ?? value,
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                  if (value == current) ...[
+                    const SizedBox(width: 8),
+                    Icon(CupertinoIcons.checkmark, size: 17, color: appleRed),
+                  ],
+                ],
+              ),
+            ),
+        ],
+        cancelButton: CupertinoActionSheetAction(
+          isDefaultAction: true,
+          onPressed: () => Navigator.pop(sheetContext),
+          child: Text(_isJa ? 'キャンセル' : 'Cancel'),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _selectSeasonalEventCountries() async {
+    if (_isSavingSeasonalCountries) return;
+    var selected = List<String>.from(_displaySeasonalEventCountries);
+    final result = await showCupertinoModalPopup<List<String>>(
+      context: context,
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (context, setSheetState) => CupertinoActionSheet(
+          title: Text(_isJa ? '行事・祝日' : 'Holidays & Events'),
           actions: [
-            for (final value in values)
+            for (final country in SeasonalEventsService.countries)
               CupertinoActionSheetAction(
-                onPressed: () => Navigator.pop(sheetContext, value),
+                onPressed: () {
+                  setSheetState(() {
+                    selected.contains(country)
+                        ? selected.remove(country)
+                        : selected.add(country);
+                  });
+                },
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Flexible(
-                      child: Text(
-                        labels?[value] ?? value,
-                        textAlign: TextAlign.center,
-                      ),
+                    Text(
+                      SeasonalEventsService.countryLabel(country, _language),
                     ),
-                    if (value == current) ...[
+                    if (selected.contains(country)) ...[
                       const SizedBox(width: 8),
                       Icon(CupertinoIcons.checkmark, size: 17, color: appleRed),
                     ],
@@ -793,68 +792,30 @@ class _SettingsPageState extends State<SettingsPage> {
           ],
           cancelButton: CupertinoActionSheetAction(
             isDefaultAction: true,
-            onPressed: () => Navigator.pop(sheetContext),
-            child: Text(_isJa ? 'キャンセル' : 'Cancel'),
+            onPressed: () =>
+                Navigator.pop(sheetContext, List<String>.from(selected)),
+            child: Text(_isJa ? '完了' : 'Done'),
           ),
         ),
+      ),
     );
+    if (result == null || !mounted) return;
+    final previous = _seasonalEventCountries == null
+        ? null
+        : List<String>.from(_seasonalEventCountries!);
+    setState(() {
+      _isSavingSeasonalCountries = true;
+    });
+    try {
+      if (!await _autoSaveSettings(seasonalEventCountriesOverride: result) &&
+          mounted) {
+        setState(() => _seasonalEventCountries = previous);
+      }
+    } finally {
+      if (mounted) setState(() => _isSavingSeasonalCountries = false);
+    }
   }
 
-  Future<void> _selectSeasonalEventCountries() async {
-      if (_isSavingSeasonalCountries) return;
-      var selected = List<String>.from(_displaySeasonalEventCountries);
-      final result = await showCupertinoModalPopup<List<String>>(
-        context: context,
-        builder: (sheetContext) => StatefulBuilder(
-          builder: (context, setSheetState) => CupertinoActionSheet(
-            title: Text(_isJa ? '行事・祝日' : 'Holidays & Events'),
-            actions: [
-              for (final country in SeasonalEventsService.countries)
-                CupertinoActionSheetAction(
-                  onPressed: () {
-                    setSheetState(() {
-                      selected.contains(country)
-                          ? selected.remove(country)
-                          : selected.add(country);
-                    });
-                  },
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(SeasonalEventsService.countryLabel(country, _language)),
-                      if (selected.contains(country)) ...[
-                        const SizedBox(width: 8),
-                        Icon(CupertinoIcons.checkmark, size: 17, color: appleRed),
-                      ],
-                    ],
-                  ),
-                ),
-            ],
-            cancelButton: CupertinoActionSheetAction(
-              isDefaultAction: true,
-              onPressed: () =>
-                  Navigator.pop(sheetContext, List<String>.from(selected)),
-              child: Text(_isJa ? '完了' : 'Done'),
-            ),
-          ),
-        ),
-      );
-      if (result == null || !mounted) return;
-      final previous = _seasonalEventCountries == null
-          ? null
-          : List<String>.from(_seasonalEventCountries!);
-      setState(() {
-        _isSavingSeasonalCountries = true;
-      });
-      try {
-        if (!await _autoSaveSettings(seasonalEventCountriesOverride: result) &&
-            mounted) {
-          setState(() => _seasonalEventCountries = previous);
-        }
-      } finally {
-        if (mounted) setState(() => _isSavingSeasonalCountries = false);
-      }
-    }
   Future<void> _confirmBirthday() async {
     if (_birthday != null) return;
     final picked = _birthdayDraft;
@@ -1017,7 +978,8 @@ class _SettingsPageState extends State<SettingsPage> {
                 Row(
                   children: [
                     Icon(
-                      newCtrl.text.isNotEmpty && newCtrl.text == confirmCtrl.text
+                      newCtrl.text.isNotEmpty &&
+                              newCtrl.text == confirmCtrl.text
                           ? Icons.check_circle_outline
                           : Icons.close,
                       size: 17,
@@ -1030,9 +992,7 @@ class _SettingsPageState extends State<SettingsPage> {
                     const SizedBox(width: 6),
                     Flexible(
                       child: Text(
-                        _isJa
-                            ? '新しいパスワード一致'
-                            : 'New passwords match',
+                        _isJa ? '新しいパスワード一致' : 'New passwords match',
                         style: TextStyle(
                           color: appleSecondaryLabel,
                           fontSize: 12,
@@ -1524,8 +1484,8 @@ class _SettingsPageState extends State<SettingsPage> {
                       ),
                     ],
                   ),
-                  ),
                 ),
+              ),
             );
           },
         ),
@@ -1561,707 +1521,728 @@ class _SettingsPageState extends State<SettingsPage> {
           child: _PullDownRefresh(
             onRefresh: _refreshSettingsData,
             child: ListView(
-            physics: const AlwaysScrollableScrollPhysics(
-              parent: BouncingScrollPhysics(),
-            ),
-            padding: const EdgeInsets.only(bottom: 40),
-            children: [
-              // ACCOUNT & PROFILE (Single shared Edit button for Username & Email)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      (_isJa ? 'アカウント' : 'Account')
-                          .toUpperCase(),
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: appleSecondaryLabel,
-                        letterSpacing: 0.4,
-                      ),
-                    ),
-                    TextButton.icon(
-                      style: TextButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 2,
-                        ),
-                        minimumSize: Size.zero,
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      ),
-                      onPressed: _showEditAccountDialog,
-                      icon: Icon(
-                        CupertinoIcons.pencil,
-                        size: 14,
-                        color: appleRed,
-                      ),
-                      label: Text(
-                        _isJa ? '編集' : 'Edit',
-                        style: TextStyle(color: appleRed, fontSize: 13),
-                      ),
-                    ),
-                  ],
-                ),
+              physics: const AlwaysScrollableScrollPhysics(
+                parent: BouncingScrollPhysics(),
               ),
-              Card(
-                margin: const EdgeInsets.symmetric(horizontal: 16),
-                elevation: 0,
-                color: appleSurface,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Column(
-                  children: [
-                    ListTile(
-                      leading: Icon(
-                        CupertinoIcons.person_fill,
-                        color: appleRed,
-                      ),
-                      title: Row(
-                        children: [
-                          Text(_isJa ? 'ユーザー名' : 'Username'),
-                          const SizedBox(width: 16),
-                          Expanded(
-                            child: Text(
-                              _savedUsername,
-                              textAlign: TextAlign.end,
-                              maxLines: 1,
-                              style: TextStyle(fontSize: 24, color: appleText),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Divider(height: 1, indent: 54, color: appleHairline),
-                    ListTile(
-                      leading: Icon(CupertinoIcons.mail, color: appleRed),
-                      title: Row(
-                        children: [
-                          Text(_isJa ? 'メールアドレス' : 'Email Address'),
-                          const SizedBox(width: 16),
-                          Expanded(
-                            child: Text(
-                              _savedEmail.isEmpty
-                                  ? (_isJa ? '未設定' : 'Not set')
-                                  : _savedEmail,
-                              textAlign: TextAlign.end,
-                              maxLines: 1,
-                              style: TextStyle(color: appleSecondaryLabel),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Divider(height: 1, indent: 54, color: appleHairline),
-                    Column(
-                      children: [
-                        ListTile(
-                          leading: Icon(CupertinoIcons.gift, color: appleRed),
-                          title: Text(_isJa ? '誕生日' : 'Birthday'),
-                          trailing: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                _formatBirthday(_birthday),
-                                style: TextStyle(
-                                  color: appleSecondaryLabel,
-                                  fontSize: 14,
-                                ),
-                              ),
-                              const SizedBox(width: 4),
-                              Icon(
-                                _birthdayAgeExpanded
-                                    ? CupertinoIcons.chevron_down
-                                    : CupertinoIcons.chevron_forward,
-                                size: 16,
-                                color: appleSecondaryLabel,
-                              ),
-                            ],
-                          ),
-                          onTap: () => setState(
-                            () => _birthdayAgeExpanded = !_birthdayAgeExpanded,
-                          ),
+              padding: const EdgeInsets.only(bottom: 40),
+              children: [
+                // ACCOUNT & PROFILE (Single shared Edit button for Username & Email)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        (_isJa ? 'アカウント' : 'Account').toUpperCase(),
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: appleSecondaryLabel,
+                          letterSpacing: 0.4,
                         ),
-                        if (_birthdayAgeExpanded)
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(54, 0, 16, 12),
-                            child: Column(
-                              children: [
-                                Row(
-                                  children: [
-                                    Expanded(
-                                      child: Text(
-                                        _isJa
-                                            ? '誕生日イベントの年齢表示'
-                                            : 'Show Age on Birthday Events',
-                                      ),
-                                    ),
-                                    CupertinoButton(
-                                      padding: EdgeInsets.zero,
-                                      minimumSize: const Size(44, 32),
-                                      onPressed: _selectBirthdayAgeDisplay,
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Text(
-                                            _showBirthdayAge ? 'ON' : 'OFF',
-                                            style: TextStyle(
-                                              color: appleSecondaryLabel,
-                                              fontSize: 14,
-                                            ),
-                                          ),
-                                          const SizedBox(width: 4),
-                                          Icon(
-                                            CupertinoIcons.chevron_down,
-                                            size: 14,
-                                            color: appleSecondaryLabel,
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ],
+                      ),
+                      TextButton.icon(
+                        style: TextButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 2,
+                          ),
+                          minimumSize: Size.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                        onPressed: _showEditAccountDialog,
+                        icon: Icon(
+                          CupertinoIcons.pencil,
+                          size: 14,
+                          color: appleRed,
+                        ),
+                        label: Text(
+                          _isJa ? '編集' : 'Edit',
+                          style: TextStyle(color: appleRed, fontSize: 13),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Card(
+                  margin: const EdgeInsets.symmetric(horizontal: 16),
+                  elevation: 0,
+                  color: appleSurface,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Column(
+                    children: [
+                      ListTile(
+                        leading: Icon(
+                          CupertinoIcons.person_fill,
+                          color: appleRed,
+                        ),
+                        title: Row(
+                          children: [
+                            Text(_isJa ? 'ユーザー名' : 'Username'),
+                            const SizedBox(width: 16),
+                            Expanded(
+                              child: Text(
+                                _savedUsername,
+                                textAlign: TextAlign.end,
+                                maxLines: 1,
+                                style: TextStyle(
+                                  fontSize: 24,
+                                  color: appleText,
                                 ),
-                                if (_birthday == null)
-                                  Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Divider(height: 1, indent: 54, color: appleHairline),
+                      ListTile(
+                        leading: Icon(CupertinoIcons.mail, color: appleRed),
+                        title: Row(
+                          children: [
+                            Text(_isJa ? 'メールアドレス' : 'Email Address'),
+                            const SizedBox(width: 16),
+                            Expanded(
+                              child: Text(
+                                _savedEmail.isEmpty
+                                    ? (_isJa ? '未設定' : 'Not set')
+                                    : _savedEmail,
+                                textAlign: TextAlign.end,
+                                maxLines: 1,
+                                style: TextStyle(color: appleSecondaryLabel),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Divider(height: 1, indent: 54, color: appleHairline),
+                      Column(
+                        children: [
+                          ListTile(
+                            leading: Icon(CupertinoIcons.gift, color: appleRed),
+                            title: Text(_isJa ? '誕生日' : 'Birthday'),
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  _formatBirthday(_birthday),
+                                  style: TextStyle(
+                                    color: appleSecondaryLabel,
+                                    fontSize: 14,
+                                  ),
+                                ),
+                                const SizedBox(width: 4),
+                                Icon(
+                                  _birthdayAgeExpanded
+                                      ? CupertinoIcons.chevron_down
+                                      : CupertinoIcons.chevron_forward,
+                                  size: 16,
+                                  color: appleSecondaryLabel,
+                                ),
+                              ],
+                            ),
+                            onTap: () => setState(
+                              () =>
+                                  _birthdayAgeExpanded = !_birthdayAgeExpanded,
+                            ),
+                          ),
+                          if (_birthdayAgeExpanded)
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(54, 0, 16, 12),
+                              child: Column(
+                                children: [
+                                  Row(
                                     children: [
-                                      Align(
-                                        alignment: Alignment.centerLeft,
-                                        child: CupertinoButton(
-                                          padding: EdgeInsets.zero,
-                                          onPressed: _pickBirthday,
-                                          child: Text(
-                                            _birthdayPickerExpanded
-                                                ? (_isJa
-                                                      ? 'カレンダーを閉じる'
-                                                      : 'Close Calendar')
-                                                : (_isJa
-                                                      ? '誕生日を設定'
-                                                      : 'Set Birthday'),
-                                          ),
+                                      Expanded(
+                                        child: Text(
+                                          _isJa
+                                              ? '誕生日イベントの年齢表示'
+                                              : 'Show Age on Birthday Events',
                                         ),
                                       ),
-                                      if (_birthdayPickerExpanded)
-                                        Padding(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 16,
-                                            vertical: 2,
-                                          ),
-                                          child: Row(
-                                            children: [
-                                              Text(
-                                                _isJa ? '年' : 'Year',
-                                                style: TextStyle(
-                                                  color: appleSecondaryLabel,
-                                                  fontSize: 14,
-                                                ),
+                                      CupertinoButton(
+                                        padding: EdgeInsets.zero,
+                                        minimumSize: const Size(44, 32),
+                                        onPressed: _selectBirthdayAgeDisplay,
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Text(
+                                              _showBirthdayAge ? 'ON' : 'OFF',
+                                              style: TextStyle(
+                                                color: appleSecondaryLabel,
+                                                fontSize: 14,
                                               ),
-                                              const SizedBox(width: 8),
-                                              CupertinoButton(
-                                                padding: EdgeInsets.zero,
-                                                minimumSize: Size.zero,
-                                                onPressed: () {
-                                                  final currentYear =
-                                                      DateTime.now().year;
-                                                  final years = List.generate(
-                                                    currentYear - 1920 + 1,
-                                                    (index) =>
-                                                        currentYear - index,
-                                                  );
-                                                  showCupertinoModalPopup<void>(
-                                                    context: context,
-                                                    builder: (popupContext) {
-                                                      var initialIndex = years
-                                                          .indexOf(
-                                                            _birthdayDraft.year,
-                                                          );
-                                                      if (initialIndex < 0) {
-                                                        initialIndex = 0;
-                                                      }
-                                                      return Container(
-                                                        height: 250,
-                                                        color: CupertinoColors
-                                                            .systemBackground,
-                                                        child: CupertinoPicker(
-                                                          scrollController:
-                                                              FixedExtentScrollController(
-                                                                initialItem:
-                                                                    initialIndex,
-                                                              ),
-                                                          itemExtent: 32,
-                                                          onSelectedItemChanged:
-                                                              (index) {
-                                                            final year =
-                                                                years[index];
-                                                            setState(() {
-                                                              final maxDay =
-                                                                  DateTime(
-                                                                    year,
-                                                                    _birthdayDraft
-                                                                            .month +
-                                                                        1,
-                                                                    0,
-                                                                  ).day;
-                                                              _birthdayDraft =
-                                                                  DateTime(
-                                                                    year,
-                                                                    _birthdayDraft
-                                                                        .month,
-                                                                    _birthdayDraft
-                                                                                .day >
-                                                                            maxDay
-                                                                        ? maxDay
-                                                                        : _birthdayDraft
-                                                                            .day,
-                                                                  );
-                                                            });
-                                                          },
-                                                          children: years
-                                                              .map(
-                                                                (year) => Center(
-                                                                  child: Text(
-                                                                    '$year',
-                                                                  ),
-                                                                ),
-                                                              )
-                                                              .toList(),
-                                                        ),
-                                                      );
-                                                    },
-                                                  );
-                                                },
-                                                child: Text(
-                                                  '${_birthdayDraft.year}',
-                                                  style: const TextStyle(
+                                            ),
+                                            const SizedBox(width: 4),
+                                            Icon(
+                                              CupertinoIcons.chevron_down,
+                                              size: 14,
+                                              color: appleSecondaryLabel,
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  if (_birthday == null)
+                                    Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Align(
+                                          alignment: Alignment.centerLeft,
+                                          child: CupertinoButton(
+                                            padding: EdgeInsets.zero,
+                                            onPressed: _pickBirthday,
+                                            child: Text(
+                                              _birthdayPickerExpanded
+                                                  ? (_isJa
+                                                        ? 'カレンダーを閉じる'
+                                                        : 'Close Calendar')
+                                                  : (_isJa
+                                                        ? '誕生日を設定'
+                                                        : 'Set Birthday'),
+                                            ),
+                                          ),
+                                        ),
+                                        if (_birthdayPickerExpanded)
+                                          Padding(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 16,
+                                              vertical: 2,
+                                            ),
+                                            child: Row(
+                                              children: [
+                                                Text(
+                                                  _isJa ? '年' : 'Year',
+                                                  style: TextStyle(
+                                                    color: appleSecondaryLabel,
                                                     fontSize: 14,
                                                   ),
                                                 ),
-                                              ),
-                                            ],
+                                                const SizedBox(width: 8),
+                                                CupertinoButton(
+                                                  padding: EdgeInsets.zero,
+                                                  minimumSize: Size.zero,
+                                                  onPressed: () {
+                                                    final currentYear =
+                                                        DateTime.now().year;
+                                                    final years = List.generate(
+                                                      currentYear - 1920 + 1,
+                                                      (index) =>
+                                                          currentYear - index,
+                                                    );
+                                                    showCupertinoModalPopup<
+                                                      void
+                                                    >(
+                                                      context: context,
+                                                      builder: (popupContext) {
+                                                        var initialIndex = years
+                                                            .indexOf(
+                                                              _birthdayDraft
+                                                                  .year,
+                                                            );
+                                                        if (initialIndex < 0) {
+                                                          initialIndex = 0;
+                                                        }
+                                                        return Container(
+                                                          height: 250,
+                                                          color: CupertinoColors
+                                                              .systemBackground,
+                                                          child: CupertinoPicker(
+                                                            scrollController:
+                                                                FixedExtentScrollController(
+                                                                  initialItem:
+                                                                      initialIndex,
+                                                                ),
+                                                            itemExtent: 32,
+                                                            onSelectedItemChanged: (index) {
+                                                              final year =
+                                                                  years[index];
+                                                              setState(() {
+                                                                final maxDay = DateTime(
+                                                                  year,
+                                                                  _birthdayDraft
+                                                                          .month +
+                                                                      1,
+                                                                  0,
+                                                                ).day;
+                                                                _birthdayDraft = DateTime(
+                                                                  year,
+                                                                  _birthdayDraft
+                                                                      .month,
+                                                                  _birthdayDraft
+                                                                              .day >
+                                                                          maxDay
+                                                                      ? maxDay
+                                                                      : _birthdayDraft
+                                                                            .day,
+                                                                );
+                                                              });
+                                                            },
+                                                            children: years
+                                                                .map(
+                                                                  (
+                                                                    year,
+                                                                  ) => Center(
+                                                                    child: Text(
+                                                                      '$year',
+                                                                    ),
+                                                                  ),
+                                                                )
+                                                                .toList(),
+                                                          ),
+                                                        );
+                                                      },
+                                                    );
+                                                  },
+                                                  child: Text(
+                                                    '${_birthdayDraft.year}',
+                                                    style: const TextStyle(
+                                                      fontSize: 14,
+                                                    ),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        InlineCalendarDatePicker(
+                                          selectedDate: _birthdayDraft,
+                                          isJapanese: _isJa,
+                                          expanded: _birthdayPickerExpanded,
+                                          minimumDate: DateTime(1920, 1, 1),
+                                          maximumDate: DateTime.now(),
+                                          onDateChanged: (date) => setState(
+                                            () => _birthdayDraft = date,
                                           ),
                                         ),
-                                      InlineCalendarDatePicker(
-                                        selectedDate: _birthdayDraft,
-                                        isJapanese: _isJa,
-                                        expanded: _birthdayPickerExpanded,
-                                        minimumDate: DateTime(1920, 1, 1),
-                                        maximumDate: DateTime.now(),
-                                        onDateChanged: (date) => setState(
-                                          () => _birthdayDraft = date,
-                                        ),
-                                      ),
-                                      if (_birthdayPickerExpanded)
-                                        Align(
-                                          alignment: Alignment.centerRight,
-                                          child: CupertinoButton(
-                                            padding: EdgeInsets.zero,
-                                            onPressed: _confirmBirthday,
-                                            child: Text(
-                                              _isJa
-                                                  ? '誕生日を確定'
-                                                  : 'Confirm Birthday',
-                                              style: TextStyle(
-                                                color: appleRed,
-                                                fontWeight: FontWeight.w600,
+                                        if (_birthdayPickerExpanded)
+                                          Align(
+                                            alignment: Alignment.centerRight,
+                                            child: CupertinoButton(
+                                              padding: EdgeInsets.zero,
+                                              onPressed: _confirmBirthday,
+                                              child: Text(
+                                                _isJa
+                                                    ? '誕生日を確定'
+                                                    : 'Confirm Birthday',
+                                                style: TextStyle(
+                                                  color: appleRed,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
                                               ),
                                             ),
                                           ),
-                                        ),
-                                    ],
-                                  ),
-                              ],
+                                      ],
+                                    ),
+                                ],
+                              ),
                             ),
-                          ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-
-              // PREFERENCES
-              _sectionHeader(_isJa ? '一般' : 'General'),
-              Card(
-                margin: const EdgeInsets.symmetric(horizontal: 16),
-                elevation: 0,
-                color: appleSurface,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Column(
-                  children: [
-                    ListTile(
-                      leading: Icon(CupertinoIcons.sun_max, color: appleRed),
-                      title: Text(_isJa ? 'テーマ設定' : 'Theme'),
-                      trailing: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            _themePreset.label(_isJa),
-                            style: TextStyle(
-                              color: appleSecondaryLabel,
-                              fontSize: 15,
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          Icon(
-                            CupertinoIcons.chevron_up_chevron_down,
-                            size: 16,
-                            color: appleSecondaryLabel,
-                          ),
                         ],
                       ),
-                      onTap: _selectThemePreset,
-                    ),
-                    Divider(height: 1, indent: 54, color: appleHairline),
-                    ListTile(
-                      leading: Icon(CupertinoIcons.app_badge, color: appleRed),
-                      title: Text(_isJa ? 'アプリアイコン' : 'App Icon'),
-                      trailing: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            _appIconStyle.label(_isJa),
-                            style: TextStyle(
-                              color: appleSecondaryLabel,
-                              fontSize: 15,
+                    ],
+                  ),
+                ),
+
+                // PREFERENCES
+                _sectionHeader(_isJa ? '一般' : 'General'),
+                Card(
+                  margin: const EdgeInsets.symmetric(horizontal: 16),
+                  elevation: 0,
+                  color: appleSurface,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Column(
+                    children: [
+                      ListTile(
+                        leading: Icon(CupertinoIcons.sun_max, color: appleRed),
+                        title: Text(_isJa ? 'テーマ設定' : 'Theme'),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              _themePreset.label(_isJa),
+                              style: TextStyle(
+                                color: appleSecondaryLabel,
+                                fontSize: 15,
+                              ),
                             ),
-                          ),
-                          const SizedBox(width: 6),
-                          Icon(
-                            CupertinoIcons.chevron_up_chevron_down,
-                            size: 16,
+                            const SizedBox(width: 6),
+                            Icon(
+                              CupertinoIcons.chevron_up_chevron_down,
+                              size: 16,
+                              color: appleSecondaryLabel,
+                            ),
+                          ],
+                        ),
+                        onTap: _selectThemePreset,
+                      ),
+                      Divider(height: 1, indent: 54, color: appleHairline),
+                      ListTile(
+                        leading: Icon(
+                          CupertinoIcons.app_badge,
+                          color: appleRed,
+                        ),
+                        title: Text(_isJa ? 'アプリアイコン' : 'App Icon'),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              _appIconStyle.label(_isJa),
+                              style: TextStyle(
+                                color: appleSecondaryLabel,
+                                fontSize: 15,
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Icon(
+                              CupertinoIcons.chevron_up_chevron_down,
+                              size: 16,
+                              color: appleSecondaryLabel,
+                            ),
+                          ],
+                        ),
+                        onTap: _selectAppIcon,
+                      ),
+                      Divider(height: 1, indent: 54, color: appleHairline),
+
+                      ListTile(
+                        leading: Icon(
+                          CupertinoIcons.checkmark_circle,
+                          color: appleRed,
+                        ),
+                        title: Text(_isJa ? 'Todoリスト' : 'Todo List'),
+                        subtitle: Text(
+                          _isJa
+                              ? 'タスクや締切を管理し、カレンダーと連携します'
+                              : 'Manage tasks and deadlines synced with your calendar',
+                          style: TextStyle(
+                            fontSize: 12,
                             color: appleSecondaryLabel,
                           ),
-                        ],
-                      ),
-                      onTap: _selectAppIcon,
-                    ),
-                    Divider(height: 1, indent: 54, color: appleHairline),
-
-                    ListTile(
-                      leading: Icon(
-                        CupertinoIcons.checkmark_circle,
-                        color: appleRed,
-                      ),
-                      title: Text(_isJa ? 'Todoリスト' : 'Todo List'),
-                      subtitle: Text(
-                        _isJa
-                            ? 'タスクや締切を管理し、カレンダーと連携します'
-                            : 'Manage tasks and deadlines synced with your calendar',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: appleSecondaryLabel,
                         ),
-                      ),
-                      trailing: CupertinoSwitch(
-                        activeTrackColor: appleRed,
-                        value: _enableTodoList,
-                        onChanged: (v) async {
-                          final prev = _enableTodoList;
-                          setState(() => _enableTodoList = v);
-                          final ok = await _autoSaveSettings(
-                            enableTodoListOverride: v,
-                          );
-                          if (!ok && mounted) {
-                            setState(() => _enableTodoList = prev);
-                          }
-                        },
-                      ),
-                    ),
-
-                    // 3. Payroll Page Setting
-                    Divider(height: 1, indent: 54, color: appleHairline),
-                    ListTile(
-                      leading: Icon(
-                        CupertinoIcons.money_dollar_circle,
-                        color: appleRed,
-                      ),
-                      title: Text(_isJa ? '給与計算' : 'Payroll'),
-                      subtitle: Text(
-                        _isJa
-                            ? '勤務予定から見込み給与を計算します'
-                            : 'Estimate earnings from scheduled Job shifts',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: appleSecondaryLabel,
-                        ),
-                      ),
-                      trailing: CupertinoSwitch(
-                        activeTrackColor: appleRed,
-                        value: _enablePayroll,
-                        onChanged: (v) async {
-                          final prev = _enablePayroll;
-                          setState(() => _enablePayroll = v);
-                          final ok = await _autoSaveSettings(
-                            enablePayrollOverride: v,
-                          );
-                          if (!ok && mounted) {
-                            setState(() => _enablePayroll = prev);
-                          }
-                        },
-                      ),
-                    ),
-
-                    // Notification Setting
-                    Divider(height: 1, indent: 54, color: appleHairline),
-                    ListTile(
-                      leading: Icon(CupertinoIcons.bell_fill, color: appleRed),
-                      title: Text(_isJa ? '通知' : 'Notifications'),
-                      subtitle: Text(
-                        _isJa
-                            ? '通知が有効な予定を事前にお知らせします'
-                            : 'Receive reminders for events with alerts enabled',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: appleSecondaryLabel,
-                        ),
-                      ),
-                      trailing: CupertinoSwitch(
-                        activeTrackColor: appleRed,
-                        value: _enableNotification,
-                        onChanged: (v) async {
-                          final prev = _enableNotification;
-                          setState(() => _enableNotification = v);
-                          if (v) {
-                            final granted =
-                                await requestBrowserNotificationPermission();
-                            if (granted) {
-                              try {
-                                await widget.onNotificationPermissionGranted
-                                    ?.call();
-                              } catch (_) {}
+                        trailing: CupertinoSwitch(
+                          activeTrackColor: appleRed,
+                          value: _enableTodoList,
+                          onChanged: (v) async {
+                            final prev = _enableTodoList;
+                            setState(() => _enableTodoList = v);
+                            final ok = await _autoSaveSettings(
+                              enableTodoListOverride: v,
+                            );
+                            if (!ok && mounted) {
+                              setState(() => _enableTodoList = prev);
                             }
-                          }
-                          final ok = await _autoSaveSettings(
-                            enableNotificationsOverride: v,
-                          );
-                          if (!ok && mounted) {
-                            setState(() => _enableNotification = prev);
-                          }
-                        },
+                          },
+                        ),
                       ),
-                    ),
-                  ],
-                ),
-              ),
 
-              _sectionHeader(_isJa ? '国' : 'Country & Region'),
-              Card(
-                margin: const EdgeInsets.symmetric(horizontal: 16),
-                elevation: 0,
-                color: appleSurface,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Column(
-                  children: [
-                    ListTile(
-                      leading: Icon(CupertinoIcons.globe, color: appleRed),
-                      title: _singleLineText(_isJa ? '言語' : 'Language'),
-                      trailing: _selectorValue(_languageLabels[_language] ?? _language),
-                      onTap: () async {
-                        final selected = await _selectString(
-                          _isJa ? '言語' : 'Language',
-                          const ['ja', 'en'],
-                          _language,
-                          _languageLabels,
-                        );
-                        if (selected == null || selected == _language) return;
-                        final previous = _language;
-                        setState(() => _language = selected);
-                        if (!await _autoSaveSettings(languageOverride: selected) &&
-                            mounted) {
-                          setState(() => _language = previous);
-                        }
-                      },
-                    ),
-                    Divider(height: 1, indent: 54, color: appleHairline),
-                    ListTile(
-                      leading: Icon(CupertinoIcons.time, color: appleRed),
-                      title: _singleLineText(_isJa ? 'タイムゾーン' : 'Timezone'),
-                      trailing: _selectorValue(_timezoneLabel(_timezone)),
-                      onTap: () async {
-                        final selected = await showAppleTimezonePicker(
-                          context,
-                          currentTimezone: _timezone,
-                          isJapanese: _isJa,
-                        );
-                        if (selected != null) unawaited(_selectTimezone(selected));
-                      },
-                    ),
-                    Divider(height: 1, indent: 54, color: appleHairline),
-                    ListTile(
-                      leading: Icon(CupertinoIcons.sparkles, color: appleRed),
-                      title: _singleLineText(
-                        _isJa ? '行事・祝日' : 'Holidays & Events',
-                      ),
-                      subtitle: _singleLineText(
-                        _isJa ? '表示する国を選択' : 'Choose countries to display',
-                      ),
-                      trailing: _isSavingSeasonalCountries
-                          ? const SizedBox(
-                              key: ValueKey('seasonal-countries-loading'),
-                              width: 18,
-                              height: 18,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : _selectorValue(
-                              _displaySeasonalEventCountries.isEmpty
-                                  ? (_isJa ? '未選択' : 'None')
-                                  : _displaySeasonalEventCountries
-                                      .map((country) =>
-                                          SeasonalEventsService.countryLabel(
-                                            country,
-                                            _language,
-                                          ))
-                                      .join(', '),
-                            ),
-                      onTap: _isSavingSeasonalCountries
-                          ? null
-                          : _selectSeasonalEventCountries,
-                    ),
-                    if (_enablePayroll) ...[
+                      // 3. Payroll Page Setting
                       Divider(height: 1, indent: 54, color: appleHairline),
                       ListTile(
                         leading: Icon(
                           CupertinoIcons.money_dollar_circle,
                           color: appleRed,
                         ),
-                        title: _singleLineText(_isJa ? '通貨' : 'Currency'),
+                        title: Text(_isJa ? '給与計算' : 'Payroll'),
+                        subtitle: Text(
+                          _isJa
+                              ? '勤務予定から見込み給与を計算します'
+                              : 'Estimate earnings from scheduled Job shifts',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: appleSecondaryLabel,
+                          ),
+                        ),
+                        trailing: CupertinoSwitch(
+                          activeTrackColor: appleRed,
+                          value: _enablePayroll,
+                          onChanged: (v) async {
+                            final prev = _enablePayroll;
+                            setState(() => _enablePayroll = v);
+                            final ok = await _autoSaveSettings(
+                              enablePayrollOverride: v,
+                            );
+                            if (!ok && mounted) {
+                              setState(() => _enablePayroll = prev);
+                            }
+                          },
+                        ),
+                      ),
+
+                      // Notification Setting
+                      Divider(height: 1, indent: 54, color: appleHairline),
+                      ListTile(
+                        leading: Icon(
+                          CupertinoIcons.bell_fill,
+                          color: appleRed,
+                        ),
+                        title: Text(_isJa ? '通知' : 'Notifications'),
+                        subtitle: Text(
+                          _isJa
+                              ? '通知が有効な予定を事前にお知らせします'
+                              : 'Receive reminders for events with alerts enabled',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: appleSecondaryLabel,
+                          ),
+                        ),
+                        trailing: CupertinoSwitch(
+                          activeTrackColor: appleRed,
+                          value: _enableNotification,
+                          onChanged: (v) async {
+                            final prev = _enableNotification;
+                            setState(() => _enableNotification = v);
+                            if (v) {
+                              final granted =
+                                  await requestBrowserNotificationPermission();
+                              if (granted) {
+                                try {
+                                  await widget.onNotificationPermissionGranted
+                                      ?.call();
+                                } catch (_) {}
+                              }
+                            }
+                            final ok = await _autoSaveSettings(
+                              enableNotificationsOverride: v,
+                            );
+                            if (!ok && mounted) {
+                              setState(() => _enableNotification = prev);
+                            }
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+
+                _sectionHeader(_isJa ? '国' : 'Country & Region'),
+                Card(
+                  margin: const EdgeInsets.symmetric(horizontal: 16),
+                  elevation: 0,
+                  color: appleSurface,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Column(
+                    children: [
+                      ListTile(
+                        leading: Icon(CupertinoIcons.globe, color: appleRed),
+                        title: _singleLineText(_isJa ? '言語' : 'Language'),
                         trailing: _selectorValue(
-                          _currency == 'JPY'
-                              ? (_isJa ? '¥ (円)' : '¥ (JPY)')
-                              : (_isJa ? r'$ (ドル)' : r'$ (USD)'),
+                          _languageLabels[_language] ?? _language,
                         ),
                         onTap: () async {
                           final selected = await _selectString(
-                            _isJa ? '通貨' : 'Currency',
-                            const ['USD', 'JPY'],
-                            _currency,
-                            {
-                              'USD': _isJa ? r'$ (ドル)' : r'$ (USD)',
-                              'JPY': _isJa ? '¥ (円)' : '¥ (JPY)',
-                            },
+                            _isJa ? '言語' : 'Language',
+                            const ['ja', 'en'],
+                            _language,
+                            _languageLabels,
                           );
-                          if (selected == null || selected == _currency) return;
-                          final previous = _currency;
-                          setState(() => _currency = selected);
-                          if (!await _autoSaveSettings(currencyOverride: selected) &&
+                          if (selected == null || selected == _language) return;
+                          final previous = _language;
+                          setState(() => _language = selected);
+                          if (!await _autoSaveSettings(
+                                languageOverride: selected,
+                              ) &&
                               mounted) {
-                            setState(() => _currency = previous);
+                            setState(() => _language = previous);
                           }
                         },
                       ),
-                    ],
-                  ],
-                ),
-              ),
-
-              _sectionHeader(_isJa ? 'お問い合わせ' : 'Contact & Feedback'),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Material(
-                  color: appleSurface,
-                  borderRadius: BorderRadius.circular(12),
-                  child: ListTile(
-                    leading: Icon(
-                      CupertinoIcons.chat_bubble_2_fill,
-                      color: appleRed,
-                    ),
-                    title: Text(_isJa ? 'お問い合わせ・ご要望' : 'Contact & Feedback'),
-                    subtitle: Text(
-                      _isJa
-                          ? 'ご質問や改善のご提案をお送りください'
-                          : 'Send a question, bug report, or feature request',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: appleSecondaryLabel,
+                      Divider(height: 1, indent: 54, color: appleHairline),
+                      ListTile(
+                        leading: Icon(CupertinoIcons.time, color: appleRed),
+                        title: _singleLineText(_isJa ? 'タイムゾーン' : 'Timezone'),
+                        trailing: _selectorValue(_timezoneLabel(_timezone)),
+                        onTap: () async {
+                          final selected = await showAppleTimezonePicker(
+                            context,
+                            currentTimezone: _timezone,
+                            isJapanese: _isJa,
+                          );
+                          if (selected != null)
+                            unawaited(_selectTimezone(selected));
+                        },
                       ),
-                    ),
-                    trailing: Icon(
-                      CupertinoIcons.chevron_forward,
-                      size: 16,
-                      color: appleSecondaryLabel,
-                    ),
-                    onTap: _showInquiryForm,
+                      Divider(height: 1, indent: 54, color: appleHairline),
+                      ListTile(
+                        leading: Icon(CupertinoIcons.sparkles, color: appleRed),
+                        title: _singleLineText(
+                          _isJa ? '行事・祝日' : 'Holidays & Events',
+                        ),
+                        subtitle: _singleLineText(
+                          _isJa ? '表示する国を選択' : 'Choose countries to display',
+                        ),
+                        trailing: _isSavingSeasonalCountries
+                            ? const SizedBox(
+                                key: ValueKey('seasonal-countries-loading'),
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : _selectorValue(
+                                _displaySeasonalEventCountries.isEmpty
+                                    ? (_isJa ? '未選択' : 'None')
+                                    : _displaySeasonalEventCountries
+                                          .map(
+                                            (country) =>
+                                                SeasonalEventsService.countryLabel(
+                                                  country,
+                                                  _language,
+                                                ),
+                                          )
+                                          .join(', '),
+                              ),
+                        onTap: _isSavingSeasonalCountries
+                            ? null
+                            : _selectSeasonalEventCountries,
+                      ),
+                      if (_enablePayroll) ...[
+                        Divider(height: 1, indent: 54, color: appleHairline),
+                        ListTile(
+                          leading: Icon(
+                            CupertinoIcons.money_dollar_circle,
+                            color: appleRed,
+                          ),
+                          title: _singleLineText(_isJa ? '通貨' : 'Currency'),
+                          trailing: _selectorValue(
+                            _currency == 'JPY'
+                                ? (_isJa ? '¥ (円)' : '¥ (JPY)')
+                                : (_isJa ? r'$ (ドル)' : r'$ (USD)'),
+                          ),
+                          onTap: () async {
+                            final selected = await _selectString(
+                              _isJa ? '通貨' : 'Currency',
+                              const ['USD', 'JPY'],
+                              _currency,
+                              {
+                                'USD': _isJa ? r'$ (ドル)' : r'$ (USD)',
+                                'JPY': _isJa ? '¥ (円)' : '¥ (JPY)',
+                              },
+                            );
+                            if (selected == null || selected == _currency)
+                              return;
+                            final previous = _currency;
+                            setState(() => _currency = selected);
+                            if (!await _autoSaveSettings(
+                                  currencyOverride: selected,
+                                ) &&
+                                mounted) {
+                              setState(() => _currency = previous);
+                            }
+                          },
+                        ),
+                      ],
+                    ],
                   ),
                 ),
-              ),
 
-              // SECURITY & ACCOUNT MANAGEMENT
-              _sectionHeader(
-                _isJa
-                    ? 'セキュリティ・アカウント管理'
-                    : 'Security & Account Management',
-              ),
-              Card(
-                margin: const EdgeInsets.symmetric(horizontal: 16),
-                elevation: 0,
-                color: appleSurface,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Column(
-                  children: [
-                    // Change Password
-                    ListTile(
+                _sectionHeader(_isJa ? 'お問い合わせ' : 'Contact & Feedback'),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Material(
+                    color: appleSurface,
+                    borderRadius: BorderRadius.circular(12),
+                    child: ListTile(
                       leading: Icon(
-                        CupertinoIcons.lock_rotation,
+                        CupertinoIcons.chat_bubble_2_fill,
                         color: appleRed,
                       ),
-                      title: Text(_isJa ? 'パスワードを変更' : 'Change Password'),
-                      trailing: Icon(
-                        CupertinoIcons.chevron_forward,
-                        size: 16,
-                        color: appleSecondaryLabel,
-                      ),
-                      onTap: _showChangePasswordDialog,
-                    ),
-
-                    //Log Out
-                    Divider(height: 1, indent: 54, color: appleHairline),
-                    ListTile(
-                      leading: Icon(
-                        CupertinoIcons.square_arrow_right,
-                        color: appleRed,
-                      ),
-                      title: Text(_isJa ? 'ログアウト' : 'Log Out'),
-                      trailing: Icon(
-                        CupertinoIcons.chevron_forward,
-                        size: 16,
-                        color: appleSecondaryLabel,
-                      ),
-                      onTap: _showLogoutConfirmDialog,
-                    ),
-
-                    //Delete Account
-                    Divider(height: 1, indent: 54, color: appleHairline),
-                    ListTile(
-                      leading: Icon(CupertinoIcons.trash, color: appleRed),
-                      title: Text(
-                        _isJa ? 'アカウントを削除' : 'Delete Account',
+                      title: Text(_isJa ? 'お問い合わせ・ご要望' : 'Contact & Feedback'),
+                      subtitle: Text(
+                        _isJa
+                            ? 'ご質問や改善のご提案をお送りください'
+                            : 'Send a question, bug report, or feature request',
                         style: TextStyle(
-                          color: appleRed,
-                          fontWeight: FontWeight.w600,
+                          fontSize: 12,
+                          color: appleSecondaryLabel,
                         ),
                       ),
                       trailing: Icon(
                         CupertinoIcons.chevron_forward,
                         size: 16,
-                        color: appleRed,
+                        color: appleSecondaryLabel,
                       ),
-                      onTap: _showDeleteAccountDialog,
+                      onTap: _showInquiryForm,
                     ),
-                  ],
+                  ),
                 ),
-              ),
-            ],
+
+                // SECURITY & ACCOUNT MANAGEMENT
+                _sectionHeader(
+                  _isJa ? 'セキュリティ・アカウント管理' : 'Security & Account Management',
+                ),
+                Card(
+                  margin: const EdgeInsets.symmetric(horizontal: 16),
+                  elevation: 0,
+                  color: appleSurface,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Column(
+                    children: [
+                      // Change Password
+                      ListTile(
+                        leading: Icon(
+                          CupertinoIcons.lock_rotation,
+                          color: appleRed,
+                        ),
+                        title: Text(_isJa ? 'パスワードを変更' : 'Change Password'),
+                        trailing: Icon(
+                          CupertinoIcons.chevron_forward,
+                          size: 16,
+                          color: appleSecondaryLabel,
+                        ),
+                        onTap: _showChangePasswordDialog,
+                      ),
+
+                      //Log Out
+                      Divider(height: 1, indent: 54, color: appleHairline),
+                      ListTile(
+                        leading: Icon(
+                          CupertinoIcons.square_arrow_right,
+                          color: appleRed,
+                        ),
+                        title: Text(_isJa ? 'ログアウト' : 'Log Out'),
+                        trailing: Icon(
+                          CupertinoIcons.chevron_forward,
+                          size: 16,
+                          color: appleSecondaryLabel,
+                        ),
+                        onTap: _showLogoutConfirmDialog,
+                      ),
+
+                      //Delete Account
+                      Divider(height: 1, indent: 54, color: appleHairline),
+                      ListTile(
+                        leading: Icon(CupertinoIcons.trash, color: appleRed),
+                        title: Text(
+                          _isJa ? 'アカウントを削除' : 'Delete Account',
+                          style: TextStyle(
+                            color: appleRed,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        trailing: Icon(
+                          CupertinoIcons.chevron_forward,
+                          size: 16,
+                          color: appleRed,
+                        ),
+                        onTap: _showDeleteAccountDialog,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
-      ),
       ),
     );
   }

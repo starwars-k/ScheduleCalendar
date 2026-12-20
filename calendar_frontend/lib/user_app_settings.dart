@@ -2,8 +2,9 @@ import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:calendar_frontend/timezone_picker.dart';
 
-final List<String> kSupportedTimezones =
-    kAllWorldTimezones.map((option) => option.ianaId).toList();
+final List<String> kSupportedTimezones = kAllWorldTimezones
+    .map((option) => option.ianaId)
+    .toList();
 
 class UserAppSettings {
   final String timezone;
@@ -12,6 +13,7 @@ class UserAppSettings {
   final String email;
   final String birthday;
   final String currency;
+  final String appIconStyle;
   final bool enableTodoList;
   final bool enablePayroll;
   final bool enableNotifications;
@@ -32,6 +34,7 @@ class UserAppSettings {
     this.email = '',
     this.birthday = '',
     this.currency = 'USD',
+    this.appIconStyle = 'classic',
     this.enableTodoList = true,
     this.enablePayroll = true,
     this.enableNotifications = true,
@@ -51,19 +54,21 @@ class UserAppSettings {
     final language = json['language']?.toString() ?? 'en';
     final rawCountries = json['seasonalEventCountries'];
     final List<String>? countries = switch (rawCountries) {
-      List values => values
-          .map((value) => value.toString().trim().toUpperCase())
-          .where(_validSeasonalCountry)
-          .toSet()
-          .toList(),
-      String value => value.isEmpty
-          ? <String>[]
-          : value
-              .split(',')
-              .map((country) => country.trim().toUpperCase())
-              .where(_validSeasonalCountry)
-              .toSet()
-              .toList(),
+      List values =>
+        values
+            .map((value) => value.toString().trim().toUpperCase())
+            .where(_validSeasonalCountry)
+            .toSet()
+            .toList(),
+      String value =>
+        value.isEmpty
+            ? <String>[]
+            : value
+                  .split(',')
+                  .map((country) => country.trim().toUpperCase())
+                  .where(_validSeasonalCountry)
+                  .toSet()
+                  .toList(),
       _ => null,
     };
     final currency = (json['currency'] as String?)?.isNotEmpty == true
@@ -77,6 +82,7 @@ class UserAppSettings {
     final yearlyTarget =
         (json['yearlyPayrollTarget'] as num?)?.toDouble() ??
         (monthlyTarget * 12);
+    final appIconStyle = _normalizeAppIconStyle(json['appIconStyle']);
     return UserAppSettings(
       timezone: timezone,
       language: language,
@@ -84,6 +90,7 @@ class UserAppSettings {
       email: (json['email'] as String?) ?? '',
       birthday: (json['birthday'] as String?) ?? '',
       currency: currency,
+      appIconStyle: appIconStyle,
       enableTodoList: json['enableTodoList'] is bool
           ? json['enableTodoList'] as bool
           : true,
@@ -113,7 +120,24 @@ class UserAppSettings {
   static bool _validSeasonalCountry(String value) =>
       const {'JP', 'US', 'GB', 'KR', 'AU'}.contains(value);
 
-  static List<String> defaultSeasonalEventCountries(String timezone, String language) {
+  static String _normalizeAppIconStyle(dynamic value) {
+    final style = value?.toString();
+    return const {
+          'classic',
+          'white',
+          'black',
+          'slate',
+          'sand',
+          'green',
+        }.contains(style)
+        ? style!
+        : 'classic';
+  }
+
+  static List<String> defaultSeasonalEventCountries(
+    String timezone,
+    String language,
+  ) {
     if (timezone == 'Asia/Tokyo' || language == 'ja') return ['JP'];
     if (timezone.startsWith('America/')) return ['US'];
     if (timezone == 'Europe/London') return ['GB'];
@@ -127,6 +151,7 @@ class UserAppSettings {
     'email': email,
     'birthday': birthday,
     'currency': currency,
+    'appIconStyle': appIconStyle,
     'enableTodoList': enableTodoList,
     'enablePayroll': enablePayroll,
     'enableNotifications': enableNotifications,
@@ -149,6 +174,7 @@ class UserAppSettings {
     String? email,
     String? birthday,
     String? currency,
+    String? appIconStyle,
     bool? enableTodoList,
     bool? enablePayroll,
     bool? enableNotifications,
@@ -200,6 +226,7 @@ class UserAppSettings {
       email: email ?? this.email,
       birthday: birthday ?? this.birthday,
       currency: nextCurrency,
+      appIconStyle: appIconStyle ?? this.appIconStyle,
       enableTodoList: enableTodoList ?? this.enableTodoList,
       enablePayroll: enablePayroll ?? this.enablePayroll,
       enableNotifications: enableNotifications ?? this.enableNotifications,
@@ -219,6 +246,7 @@ class UserAppSettings {
   Future<void> saveToCache() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('auth_user_settings', jsonEncode(toJson()));
+    await prefs.setString('app_icon_style', appIconStyle);
   }
 
   static Future<UserAppSettings> loadFromCache() async {
