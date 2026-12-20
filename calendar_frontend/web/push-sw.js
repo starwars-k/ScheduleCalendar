@@ -21,7 +21,7 @@ self.addEventListener('push', (event) => {
       payload = { body: event.data.text() };
     }
   }
-  const title = payload.title || 'Schedule Calendar';
+  const title = payload.title || 'MyManager';
   const body = payload.body || '';
   const url = payload.url || '/';
 
