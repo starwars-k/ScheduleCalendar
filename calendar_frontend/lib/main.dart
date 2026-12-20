@@ -912,7 +912,7 @@ class _ScheduleCalendarAppState extends State<ScheduleCalendarApp> {
   Widget build(BuildContext context) {
     final isSystemTheme = _themePreset == AppThemePreset.system;
     return MaterialApp(
-      title: 'Schedule Calendar',
+      title: 'MyManager',
       theme: buildAppThemeData(
         isSystemTheme ? AppThemePreset.white : _themePreset,
       ),
@@ -7023,7 +7023,7 @@ class _CalendarPageState extends State<CalendarPage>
                           ),
                           SizedBox(width: 6),
                           Text(
-                            'Schedule Calendar',
+                            'MyManager',
                             style: TextStyle(
                               fontSize: 15,
                               fontWeight: FontWeight.w700,
