@@ -548,6 +548,28 @@ class _EventDetailPageState extends State<EventDetailPage> {
                   body: jsonEncode(eventData),
                 ));
         if (response.statusCode == 200 || response.statusCode == 204) {
+          if (response.statusCode == 200 && response.body.isNotEmpty && mounted) {
+            try {
+              final savedEvent = DailyEvent.fromJson(
+                jsonDecode(response.body) as Map<String, dynamic>,
+              );
+              setState(() {
+                _eventTitle = SeasonalEventsService.localizedTitle(
+                  savedEvent,
+                  isJapanese: widget.isJapanese,
+                );
+                _eventDescription = savedEvent.description;
+                _eventType = savedEvent.eventType;
+                _jobId = savedEvent.jobId;
+                _isNotificationEnabled =
+                    savedEvent.isNotificationEnabled;
+                _notificationSlots = [
+                  ...savedEvent.notificationTimes.toSet().toList()..sort(),
+                  null,
+                ];
+              });
+            } catch (_) {}
+          }
           widget.onUpdate();
           succeeded = true;
         } else if (mounted) {

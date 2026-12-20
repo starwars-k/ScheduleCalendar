@@ -50,6 +50,7 @@ public class EventController {
     private final TodoRepository todoRepository;
     private final JobRepository jobRepository;
     private final SecurityAlertService securityAlertService;
+    private WebPushService webPushService;
 
     public EventController(
             EventRepository eventRepository,
@@ -77,6 +78,11 @@ public class EventController {
         this.todoRepository = todoRepository;
         this.jobRepository = jobRepository;
         this.securityAlertService = securityAlertService;
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setWebPushService(WebPushService webPushService) {
+        this.webPushService = webPushService;
     }
 
     private Optional<User> getAuthenticatedUser(String authHeader) {
@@ -817,18 +823,6 @@ public class EventController {
         }
 
         DailyEvent existing = existingOpt.get();
-        boolean notificationScheduleChanged =
-                !java.util.Objects.equals(existing.getStartTime(), updatedEvent.getStartTime())
-                || !java.util.Objects.equals(existing.getEndTime(), updatedEvent.getEndTime())
-                || existing.getIsNotificationEnabled()
-                    != Boolean.TRUE.equals(updatedEvent.getIsNotificationEnabled())
-                || !java.util.Objects.equals(
-                        existing.getNotificationMinutesBefore(),
-                        updatedEvent.getNotificationMinutesBefore())
-                || !existing.getNotificationTimes().equals(updatedEvent.getNotificationTimes());
-        if (notificationScheduleChanged) {
-            existing.setNotifiedAt(null);
-        }
         ZoneId userDefaultZone = resolveZoneId(user.getTimezone(), ZoneOffset.UTC);
         ZoneId baseZone = resolveZoneId(updatedEvent.getEventTimezone(), userDefaultZone);
         ZoneId startZone = resolveZoneId(updatedEvent.getStartTimezone(), baseZone);
@@ -847,6 +841,22 @@ public class EventController {
                         ZonedDateTime.of(updatedEvent.getEndTime(), endZone)
                                 .plusDays(daysToNextSelectedDay)
                                 .toLocalDateTime());
+            }
+        }
+        LocalDateTime requestedStartUtc =
+                updatedEvent.getStartTime() == null ? null : toUtc(updatedEvent.getStartTime(), startZone);
+        LocalDateTime requestedEndUtc =
+                updatedEvent.getEndTime() == null ? null : toUtc(updatedEvent.getEndTime(), endZone);
+        boolean notificationScheduleChanged =
+                !java.util.Objects.equals(existing.getStartTime(), requestedStartUtc)
+                || !java.util.Objects.equals(existing.getEndTime(), requestedEndUtc)
+                || existing.getIsNotificationEnabled()
+                    != Boolean.TRUE.equals(updatedEvent.getIsNotificationEnabled())
+                || !java.util.Objects.equals(existing.getNotificationTimes(), updatedEvent.getNotificationTimes());
+        if (notificationScheduleChanged) {
+            existing.setNotifiedAt(null);
+            if (webPushService != null) {
+                webPushService.invalidateEventOffsets(existing.getId());
             }
         }
         boolean shouldRepeat = Boolean.TRUE.equals(updatedEvent.getIsRepeating())

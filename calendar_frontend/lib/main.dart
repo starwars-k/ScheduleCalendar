@@ -1219,7 +1219,8 @@ class CalendarPage extends StatefulWidget {
   State<CalendarPage> createState() => _CalendarPageState();
 }
 
-class _CalendarPageState extends State<CalendarPage> {
+class _CalendarPageState extends State<CalendarPage>
+    with WidgetsBindingObserver {
   final TextEditingController _titleController = TextEditingController();
   final TextEditingController _memoController = TextEditingController();
   final TextEditingController _deductionController = TextEditingController();
@@ -1549,6 +1550,7 @@ class _CalendarPageState extends State<CalendarPage> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _activeSettings = widget.appSettings;
     _startTimezone = _defaultUserTimezone();
     _endTimezone = _defaultUserTimezone();
@@ -1867,6 +1869,7 @@ class _CalendarPageState extends State<CalendarPage> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _notificationTimer?.cancel();
     _dayTimelineTimer?.cancel();
     _yearScrollController?.dispose();
@@ -1879,6 +1882,13 @@ class _CalendarPageState extends State<CalendarPage> {
     _shiftSalaryController.dispose();
     _totalPayController.dispose();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _checkDueNotifications();
+    }
   }
 
   double _shiftEarningsPreview() {
@@ -1960,7 +1970,7 @@ class _CalendarPageState extends State<CalendarPage> {
 
   void _startNotificationChecker() {
     _notificationTimer?.cancel();
-    _notificationTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+    _notificationTimer = Timer.periodic(const Duration(seconds: 15), (_) {
       _checkDueNotifications();
     });
   }
@@ -6107,6 +6117,14 @@ class _CalendarPageState extends State<CalendarPage> {
         );
         if (response.statusCode == 200 || response.statusCode == 204) {
           if (mounted) {
+            DailyEvent? savedEvent;
+            if (response.statusCode == 200 && response.body.isNotEmpty) {
+              try {
+                savedEvent = DailyEvent.fromJson(
+                  jsonDecode(response.body) as Map<String, dynamic>,
+                );
+              } catch (_) {}
+            }
             if (_isTodo && !_setDue) {
               _events.removeWhere((event) => event.id == id);
             } else if (_isTodo && _setDue) {
@@ -6142,7 +6160,16 @@ class _CalendarPageState extends State<CalendarPage> {
                   notificationTimes: existing.notificationTimes,
                 );
               }
+            } else if (savedEvent != null) {
+              final index = _events.indexWhere((event) => event.id == id);
+              if (index >= 0) {
+                _events[index] = savedEvent;
+              } else {
+                _events.add(savedEvent);
+              }
             }
+            setState(() {});
+            unawaited(_saveCachedEvents(_focusedDay.year, _events));
             await fetchEventsFromJava();
           }
           isSuccess = true;

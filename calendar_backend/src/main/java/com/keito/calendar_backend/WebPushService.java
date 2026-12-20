@@ -57,6 +57,12 @@ public class WebPushService {
         }
     }
 
+    public void invalidateEventOffsets(Long eventId) {
+        if (eventId == null) return;
+        String prefix = eventId + ":";
+        sentOffsets.entrySet().removeIf(entry -> entry.getKey().startsWith(prefix));
+    }
+
     @Scheduled(fixedRate = 60000)
     @Transactional
     public void sendDueNotifications() {
@@ -89,7 +95,7 @@ public class WebPushService {
                     allHandled = false;
                     continue;
                 }
-                if (reminder.isBefore(now.minusMinutes(15))) continue;
+                if (reminder.isBefore(now.minusMinutes(45))) continue;
 
                 String key = event.getId() + ":" + targetTime + ":" + minutes;
                 if (sentOffsets.containsKey(key)) continue;
