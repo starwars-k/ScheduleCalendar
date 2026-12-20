@@ -94,26 +94,30 @@ class SeasonalEventsService {
 
       final rule = Map<String, dynamic>.from(definition['rule'] as Map);
       final date = _dateForRule(year, rule);
-      if (existing.any((event) {
-        final eventDate = event.displayEffectiveTime;
-        return event.eventType == 'Holiday' &&
-            eventDate.year == date.year &&
-            eventDate.month == date.month &&
-            eventDate.day == date.day;
-      })) {
-        continue;
-      }
       final titles = Map<String, dynamic>.from(definition['title'] as Map);
       final englishTitle = titles['en'] as String;
       final japaneseTitle = titles['ja'] as String;
       final title = isJapanese ? japaneseTitle : englishTitle;
-      String normalizeTitle(String value) =>
-          value.toLowerCase().replaceAll('’', "'");
+      String normalizeTitle(String value) {
+        var normalized = value
+            .toLowerCase()
+            .replaceAll('’', "'")
+            .replaceAll(RegExp(r'[\s\-]+'), ' ')
+            .trim();
+        normalized = normalized.replaceAll(RegExp(r'[.!]$'), '').trim();
+        if (normalized == 'christmas day') return 'christmas';
+        if (normalized == 'thanksgiving day') return 'thanksgiving';
+        if (normalized == 'new years eve' || normalized == "new year's eve") {
+          return 'new years eve';
+        }
+        return normalized;
+      }
       final duplicate = [...existing, ...result].any((event) {
         final eventDate = event.displayEffectiveTime;
         return eventDate.year == date.year &&
             eventDate.month == date.month &&
             eventDate.day == date.day &&
+            (event.eventType == 'Holiday' || event.eventType == 'Seasonal') &&
             (normalizeTitle(event.title) == normalizeTitle(englishTitle) ||
                 normalizeTitle(event.title) == normalizeTitle(japaneseTitle));
       });
@@ -185,6 +189,33 @@ class SeasonalEventsService {
       'thanksgiving day': '感謝祭',
       'christmas day': 'クリスマス',
       "new year's eve": '大晦日',
+      "washington's birthday": 'プレジデンツデー',
+      'presidents day': 'プレジデンツデー',
+      'good friday': '聖金曜日',
+      'easter monday': 'イースターマンデー',
+      'early may bank holiday': 'アーリーメイ・バンクホリデー',
+      'spring bank holiday': 'スプリング・バンクホリデー',
+      'summer bank holiday': 'サマー・バンクホリデー',
+      'boxing day': 'ボクシング・デー',
+      "saint patrick's day": 'セントパトリックスデー',
+      'st patrick’s day': 'セントパトリックスデー',
+      'st. patrick’s day': 'セントパトリックスデー',
+      'king’s birthday': '国王誕生日',
+      "king's birthday": '国王誕生日',
+      'queen’s birthday': '女王誕生日',
+      "queen's birthday": '女王誕生日',
+      'australia day': 'オーストラリアの日',
+      'anzac day': 'アンザック・デー',
+      'canberra day': 'キャンベラ・デー',
+      'easter sunday': 'イースター',
+      'western australia day': '西オーストラリアの日',
+      'reconciliation day': '和解の日',
+      'picnic day': 'ピクニック・デー',
+      'labour day': '労働の日',
+      'chuseok': '秋夕',
+      'seollal': '旧正月',
+      'buddha’s birthday': '仏誕節',
+      "buddha's birthday": '仏誕節',
     };
     for (final entry in pairs.entries) {
       if (source == normalize(entry.key) ||
@@ -198,6 +229,13 @@ class SeasonalEventsService {
   static DateTime _dateForRule(int year, Map<String, dynamic> rule) {
     switch (rule['type']) {
       case 'fixed':
+        final overrides = rule['yearOverrides'];
+        if (overrides is Map &&
+            overrides[year.toString()] is List &&
+            (overrides[year.toString()] as List).length == 2) {
+          final parts = overrides[year.toString()] as List;
+          return DateTime(year, parts[0] as int, parts[1] as int);
+        }
         return DateTime(year, rule['month'] as int, rule['day'] as int);
       case 'nthWeekday':
         final month = rule['month'] as int;
@@ -241,6 +279,16 @@ class SeasonalEventsService {
   static const List<Map<String, dynamic>> _fallbackDefinitions = [
     {
       'scope': 'common',
+      'rule': {'type': 'fixed', 'month': 4, 'day': 1},
+      'title': {'en': "April Fools' Day", 'ja': 'エイプリルフール'},
+    },
+    {
+      'scope': 'common',
+      'rule': {'type': 'fixed', 'month': 4, 'day': 22},
+      'title': {'en': 'Earth Day', 'ja': 'アースデイ'},
+    },
+    {
+      'scope': 'common',
       'rule': {'type': 'fixed', 'month': 2, 'day': 14},
       'title': {'en': 'Valentine’s Day', 'ja': 'バレンタインデー'},
     },
@@ -267,8 +315,19 @@ class SeasonalEventsService {
     {
       'scope': 'JP',
       'countries': ['JP'],
-      'rule': {'type': 'fixed', 'month': 2, 'day': 3},
+      'rule': {
+        'type': 'fixed',
+        'month': 2,
+        'day': 3,
+        'yearOverrides': {'2021': [2, 2], '2025': [2, 2], '2029': [2, 2]},
+      },
       'title': {'en': 'Setsubun', 'ja': '節分'},
+    },
+    {
+      'scope': 'JP',
+      'countries': ['JP'],
+      'rule': {'type': 'fixed', 'month': 1, 'day': 7},
+      'title': {'en': 'Jinjitsu (Seven Herbs Day)', 'ja': '七草の節句'},
     },
     {
       'scope': 'JP',
@@ -317,6 +376,24 @@ class SeasonalEventsService {
       'countries': ['US'],
       'rule': {'type': 'fixed', 'month': 3, 'day': 17},
       'title': {'en': 'St. Patrick’s Day', 'ja': 'セントパトリックスデー'},
+    },
+    {
+      'scope': 'US',
+      'countries': ['US'],
+      'rule': {'type': 'fixed', 'month': 2, 'day': 2},
+      'title': {'en': 'Groundhog Day', 'ja': 'グラウンドホッグデー'},
+    },
+    {
+      'scope': 'US',
+      'countries': ['US'],
+      'rule': {'type': 'fixed', 'month': 5, 'day': 5},
+      'title': {'en': 'Cinco de Mayo', 'ja': 'シンコ・デ・マヨ'},
+    },
+    {
+      'scope': 'US',
+      'countries': ['US'],
+      'rule': {'type': 'fixed', 'month': 6, 'day': 14},
+      'title': {'en': 'Flag Day', 'ja': '国旗の日'},
     },
     {
       'scope': 'US',
@@ -380,6 +457,48 @@ class SeasonalEventsService {
     {
       'scope': 'GB',
       'countries': ['GB'],
+      'rule': {'type': 'fixed', 'month': 1, 'day': 25},
+      'title': {'en': 'Burns Night', 'ja': 'バーンズ・ナイト'},
+    },
+    {
+      'scope': 'GB',
+      'countries': ['GB'],
+      'rule': {'type': 'easterOffset', 'offsetDays': -47},
+      'title': {'en': 'Pancake Day', 'ja': 'パンケーキ・デー'},
+    },
+    {
+      'scope': 'GB',
+      'countries': ['GB'],
+      'rule': {'type': 'fixed', 'month': 3, 'day': 1},
+      'title': {'en': "St. David's Day", 'ja': '聖デイビッドの日'},
+    },
+    {
+      'scope': 'GB',
+      'countries': ['GB'],
+      'rule': {'type': 'fixed', 'month': 4, 'day': 23},
+      'title': {'en': "St. George's Day", 'ja': '聖ジョージの日'},
+    },
+    {
+      'scope': 'GB',
+      'countries': ['GB'],
+      'rule': {'type': 'nthWeekday', 'month': 11, 'weekday': 7, 'occurrence': 2},
+      'title': {'en': 'Remembrance Sunday', 'ja': 'リメンブランス・サンデー'},
+    },
+    {
+      'scope': 'GB',
+      'countries': ['GB'],
+      'rule': {'type': 'fixed', 'month': 11, 'day': 30},
+      'title': {'en': "St. Andrew's Day", 'ja': '聖アンドリューの日'},
+    },
+    {
+      'scope': 'GB',
+      'countries': ['GB'],
+      'rule': {'type': 'fixed', 'month': 12, 'day': 26},
+      'title': {'en': 'Boxing Day', 'ja': 'ボクシング・デー'},
+    },
+    {
+      'scope': 'GB',
+      'countries': ['GB'],
       'rule': {'type': 'easterOffset', 'offsetDays': 0},
       'title': {'en': 'Easter Sunday', 'ja': 'イースター'},
     },
@@ -411,7 +530,19 @@ class SeasonalEventsService {
       'scope': 'KR',
       'countries': ['KR'],
       'rule': {'type': 'fixed', 'month': 3, 'day': 14},
-      'title': {'en': 'White Day', 'ja': '화이트데이'},
+      'title': {'en': 'White Day', 'ja': 'ホワイトデー'},
+    },
+    {
+      'scope': 'KR',
+      'countries': ['KR'],
+      'rule': {'type': 'fixed', 'month': 4, 'day': 14},
+      'title': {'en': 'Black Day', 'ja': 'ブラックデー'},
+    },
+    {
+      'scope': 'KR',
+      'countries': ['KR'],
+      'rule': {'type': 'fixed', 'month': 5, 'day': 15},
+      'title': {'en': "Teachers' Day", 'ja': '先生の日'},
     },
     {
       'scope': 'KR',
@@ -454,6 +585,24 @@ class SeasonalEventsService {
         'offsetDays': 1,
       },
       'title': {'en': 'Black Friday', 'ja': 'ブラックフライデー'},
+    },
+    {
+      'scope': 'AU',
+      'countries': ['AU'],
+      'rule': {'type': 'fixed', 'month': 3, 'day': 21},
+      'title': {'en': 'Harmony Day', 'ja': 'ハーモニー・デー'},
+    },
+    {
+      'scope': 'AU',
+      'countries': ['AU'],
+      'rule': {'type': 'nthWeekday', 'month': 11, 'weekday': 2, 'occurrence': 1},
+      'title': {'en': 'Melbourne Cup Day', 'ja': 'メルボルンカップ'},
+    },
+    {
+      'scope': 'AU',
+      'countries': ['AU'],
+      'rule': {'type': 'fixed', 'month': 12, 'day': 26},
+      'title': {'en': 'Boxing Day', 'ja': 'ボクシング・デー'},
     },
   ];
 }
