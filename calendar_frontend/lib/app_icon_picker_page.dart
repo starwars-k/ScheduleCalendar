@@ -20,6 +20,28 @@ class AppIconPickerPage extends StatefulWidget {
 class _AppIconPickerPageState extends State<AppIconPickerPage> {
   late AppIconStyle _previewStyle;
 
+  Widget _buildIconImage(AppIconStyle style, double size) {
+    return Image.asset(
+      style.previewAsset,
+      width: size,
+      height: size,
+      fit: BoxFit.cover,
+      errorBuilder: (context, error, stackTrace) {
+        return Container(
+          width: size,
+          height: size,
+          color: Theme.of(context).colorScheme.surfaceContainerHighest,
+          alignment: Alignment.center,
+          child: Icon(
+            CupertinoIcons.app_fill,
+            size: size * 0.5,
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
+        );
+      },
+    );
+  }
+
   @override
   void initState() {
     super.initState();
@@ -61,12 +83,7 @@ class _AppIconPickerPageState extends State<AppIconPickerPage> {
                       ),
                       child: ClipRRect(
                         borderRadius: BorderRadius.circular(28),
-                        child: Image.asset(
-                          _previewStyle.previewAsset,
-                          width: 132,
-                          height: 132,
-                          fit: BoxFit.cover,
-                        ),
+                        child: _buildIconImage(_previewStyle, 132),
                       ),
                     ),
                     const SizedBox(height: 18),
@@ -156,12 +173,7 @@ class _AppIconPickerPageState extends State<AppIconPickerPage> {
                                   children: [
                                     ClipRRect(
                                       borderRadius: BorderRadius.circular(14),
-                                      child: Image.asset(
-                                        style.previewAsset,
-                                        width: 52,
-                                        height: 52,
-                                        fit: BoxFit.cover,
-                                      ),
+                                      child: _buildIconImage(style, 52),
                                     ),
                                     const SizedBox(width: 10),
                                     Expanded(
