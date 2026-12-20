@@ -382,9 +382,13 @@ class _JobSettingPageState extends State<JobSettingPage> {
                   decimal: true,
                 ),
               ),
-            _input(
+            _labeledInput(
               taxRate,
               _ja ? '所得税率（%）' : 'Income Tax (%)',
+              _ja
+                  ? 'この勤務先の給与計算に使う税率（0〜100%）'
+                  : 'Tax rate for this job (0-100%)',
+              placeholder: _ja ? '所得税率（%）' : 'Income Tax (%)',
               keyboardType: const TextInputType.numberWithOptions(
                 decimal: true,
               ),
@@ -960,6 +964,49 @@ class _JobSettingPageState extends State<JobSettingPage> {
     );
   }
 
+  Widget _labeledInput(
+    TextEditingController controller,
+    String title,
+    String helper, {
+    String? placeholder,
+    String? prefix,
+    TextInputType? keyboardType,
+    TextCapitalization textCapitalization = TextCapitalization.none,
+    int maxLines = 1,
+    int? maxLength,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
+          style: TextStyle(
+            color: _palette.text,
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          helper,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(color: _secondary, fontSize: 11),
+        ),
+        const SizedBox(height: 6),
+        _input(
+          controller,
+          placeholder ?? title,
+          prefix: prefix,
+          keyboardType: keyboardType,
+          textCapitalization: textCapitalization,
+          maxLines: maxLines,
+          maxLength: maxLength,
+        ),
+      ],
+    );
+  }
+
   Widget _selector(String label, String value, VoidCallback onTap) {
     return CupertinoButton(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
@@ -1260,18 +1307,28 @@ class _JobSettingPageState extends State<JobSettingPage> {
                                       ],
                                     ),
                                     const SizedBox(height: 10),
-                                    _input(
+                                    _labeledInput(
                                       _taxRateController,
                                       _ja ? '税率（%）' : 'Tax Rate (%)',
+                                      _ja
+                                          ? '既定の所得税率（0〜100%）。勤務先別設定が優先されます'
+                                          : 'Default income tax rate (0-100%). Per-job rate overrides this.',
+                                      placeholder: _ja ? '税率（%）' : 'Tax Rate (%)',
                                       keyboardType:
                                           const TextInputType.numberWithOptions(
                                             decimal: true,
                                           ),
                                     ),
                                     const SizedBox(height: 10),
-                                    _input(
+                                    _labeledInput(
                                       _deductionController,
                                       _ja
+                                          ? '固定月額控除'
+                                          : 'Fixed Monthly Deduction',
+                                      _ja
+                                          ? '税計算前に毎月の総支給額から差し引く固定額（保険料など）'
+                                          : 'Fixed monthly amount deducted before tax (e.g., insurance)',
+                                      placeholder: _ja
                                           ? '固定月額控除'
                                           : 'Fixed Monthly Deduction',
                                       prefix: _symbol,
@@ -1313,11 +1370,15 @@ class _JobSettingPageState extends State<JobSettingPage> {
                                 padding: const EdgeInsets.all(16),
                                 child: Column(
                                   children: [
-                                    Text('Monthly', style: TextStyle(color: _secondary, fontSize: 13)),
-                                    const SizedBox(height: 6),
-                                    _input(
+                                    _labeledInput(
                                       _monthlyTargetController,
                                       _ja
+                                          ? '月間給与目標額'
+                                          : 'Monthly Payroll Target',
+                                      _ja
+                                          ? '1か月あたりの目標金額（進捗表示に使用）'
+                                          : 'Target earnings per month (used for progress tracking)',
+                                      placeholder: _ja
                                           ? '月間給与目標額'
                                           : 'Monthly Payroll Target',
                                       prefix: _symbol,
@@ -1327,9 +1388,15 @@ class _JobSettingPageState extends State<JobSettingPage> {
                                           ),
                                     ),
                                     const SizedBox(height: 10),
-                                    _input(
+                                    _labeledInput(
                                       _yearlyTargetController,
                                       _ja
+                                          ? '年間給与目標額'
+                                          : 'Yearly Payroll Target',
+                                      _ja
+                                          ? '1年あたりの目標金額（扶養枠などの管理に使用）'
+                                          : 'Target earnings per year (useful for income cap tracking)',
+                                      placeholder: _ja
                                           ? '年間給与目標額'
                                           : 'Yearly Payroll Target',
                                       prefix: _symbol,

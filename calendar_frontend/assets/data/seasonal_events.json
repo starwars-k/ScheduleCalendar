@@ -2,6 +2,18 @@
   "events": [
     {
       "scope": "common",
+      "rule": { "type": "fixed", "month": 4, "day": 1 },
+      "title": { "en": "April Fools' Day", "ja": "エイプリルフール" },
+      "memo": { "en": "Common Seasonal Event", "ja": "共通の行事" }
+    },
+    {
+      "scope": "common",
+      "rule": { "type": "fixed", "month": 4, "day": 22 },
+      "title": { "en": "Earth Day", "ja": "アースデイ" },
+      "memo": { "en": "Common Seasonal Event", "ja": "共通の行事" }
+    },
+    {
+      "scope": "common",
       "rule": { "type": "fixed", "month": 2, "day": 14 },
       "title": { "en": "Valentine’s Day", "ja": "バレンタインデー" },
       "memo": { "en": "Common Seasonal Event", "ja": "共通の行事" }
@@ -33,8 +45,20 @@
     {
       "scope": "JP",
       "countries": ["JP"],
-      "rule": { "type": "fixed", "month": 2, "day": 3 },
+      "rule": {
+        "type": "fixed",
+        "month": 2,
+        "day": 3,
+        "yearOverrides": { "2021": [2, 2], "2025": [2, 2], "2029": [2, 2] }
+      },
       "title": { "en": "Setsubun", "ja": "節分" },
+      "memo": { "en": "Japan Cultural Event", "ja": "日本の行事" }
+    },
+    {
+      "scope": "JP",
+      "countries": ["JP"],
+      "rule": { "type": "fixed", "month": 1, "day": 7 },
+      "title": { "en": "Jinjitsu (Seven Herbs Day)", "ja": "七草の節句" },
       "memo": { "en": "Japan Cultural Event", "ja": "日本の行事" }
     },
     {
@@ -91,6 +115,27 @@
       "countries": ["US"],
       "rule": { "type": "fixed", "month": 3, "day": 17 },
       "title": { "en": "St. Patrick’s Day", "ja": "セントパトリックスデー" },
+      "memo": { "en": "US Cultural Event", "ja": "アメリカの行事" }
+    },
+    {
+      "scope": "US",
+      "countries": ["US"],
+      "rule": { "type": "fixed", "month": 2, "day": 2 },
+      "title": { "en": "Groundhog Day", "ja": "グラウンドホッグデー" },
+      "memo": { "en": "US Cultural Event", "ja": "アメリカの行事" }
+    },
+    {
+      "scope": "US",
+      "countries": ["US"],
+      "rule": { "type": "fixed", "month": 5, "day": 5 },
+      "title": { "en": "Cinco de Mayo", "ja": "シンコ・デ・マヨ" },
+      "memo": { "en": "US Cultural Event", "ja": "アメリカの行事" }
+    },
+    {
+      "scope": "US",
+      "countries": ["US"],
+      "rule": { "type": "fixed", "month": 6, "day": 14 },
+      "title": { "en": "Flag Day", "ja": "国旗の日" },
       "memo": { "en": "US Cultural Event", "ja": "アメリカの行事" }
     },
     {
@@ -157,6 +202,55 @@
     {
       "scope": "GB",
       "countries": ["GB"],
+      "rule": { "type": "fixed", "month": 1, "day": 25 },
+      "title": { "en": "Burns Night", "ja": "バーンズ・ナイト" },
+      "memo": { "en": "UK Cultural Event", "ja": "イギリスの行事" }
+    },
+    {
+      "scope": "GB",
+      "countries": ["GB"],
+      "rule": { "type": "easterOffset", "offsetDays": -47 },
+      "title": { "en": "Pancake Day", "ja": "パンケーキ・デー" },
+      "memo": { "en": "UK Cultural Event", "ja": "イギリスの行事" }
+    },
+    {
+      "scope": "GB",
+      "countries": ["GB"],
+      "rule": { "type": "fixed", "month": 3, "day": 1 },
+      "title": { "en": "St. David's Day", "ja": "聖デイビッドの日" },
+      "memo": { "en": "UK Cultural Event", "ja": "イギリスの行事" }
+    },
+    {
+      "scope": "GB",
+      "countries": ["GB"],
+      "rule": { "type": "fixed", "month": 4, "day": 23 },
+      "title": { "en": "St. George's Day", "ja": "聖ジョージの日" },
+      "memo": { "en": "UK Cultural Event", "ja": "イギリスの行事" }
+    },
+    {
+      "scope": "GB",
+      "countries": ["GB"],
+      "rule": { "type": "nthWeekday", "month": 11, "weekday": 7, "occurrence": 2 },
+      "title": { "en": "Remembrance Sunday", "ja": "リメンブランス・サンデー" },
+      "memo": { "en": "UK Cultural Event", "ja": "イギリスの行事" }
+    },
+    {
+      "scope": "GB",
+      "countries": ["GB"],
+      "rule": { "type": "fixed", "month": 11, "day": 30 },
+      "title": { "en": "St. Andrew's Day", "ja": "聖アンドリューの日" },
+      "memo": { "en": "UK Cultural Event", "ja": "イギリスの行事" }
+    },
+    {
+      "scope": "GB",
+      "countries": ["GB"],
+      "rule": { "type": "fixed", "month": 12, "day": 26 },
+      "title": { "en": "Boxing Day", "ja": "ボクシング・デー" },
+      "memo": { "en": "UK Cultural Event", "ja": "イギリスの行事" }
+    },
+    {
+      "scope": "GB",
+      "countries": ["GB"],
       "rule": { "type": "easterOffset", "offsetDays": 0 },
       "title": { "en": "Easter Sunday", "ja": "イースター" },
       "memo": { "en": "UK Cultural Event", "ja": "イギリスの行事" }
@@ -192,7 +286,21 @@
       "scope": "KR",
       "countries": ["KR"],
       "rule": { "type": "fixed", "month": 3, "day": 14 },
-      "title": { "en": "White Day", "ja": "화이트데이" },
+      "title": { "en": "White Day", "ja": "ホワイトデー" },
+      "memo": { "en": "Korea Cultural Event", "ja": "韓国の行事" }
+    },
+    {
+      "scope": "KR",
+      "countries": ["KR"],
+      "rule": { "type": "fixed", "month": 4, "day": 14 },
+      "title": { "en": "Black Day", "ja": "ブラックデー" },
+      "memo": { "en": "Korea Cultural Event", "ja": "韓国の行事" }
+    },
+    {
+      "scope": "KR",
+      "countries": ["KR"],
+      "rule": { "type": "fixed", "month": 5, "day": 15 },
+      "title": { "en": "Teachers' Day", "ja": "先生の日" },
       "memo": { "en": "Korea Cultural Event", "ja": "韓国の行事" }
     },
     {
@@ -241,6 +349,27 @@
         "offsetDays": 1
       },
       "title": { "en": "Black Friday", "ja": "ブラックフライデー" },
+      "memo": { "en": "Australia Cultural Event", "ja": "オーストラリアの行事" }
+    },
+    {
+      "scope": "AU",
+      "countries": ["AU"],
+      "rule": { "type": "fixed", "month": 3, "day": 21 },
+      "title": { "en": "Harmony Day", "ja": "ハーモニー・デー" },
+      "memo": { "en": "Australia Cultural Event", "ja": "オーストラリアの行事" }
+    },
+    {
+      "scope": "AU",
+      "countries": ["AU"],
+      "rule": { "type": "nthWeekday", "month": 11, "weekday": 2, "occurrence": 1 },
+      "title": { "en": "Melbourne Cup Day", "ja": "メルボルンカップ" },
+      "memo": { "en": "Australia Cultural Event", "ja": "オーストラリアの行事" }
+    },
+    {
+      "scope": "AU",
+      "countries": ["AU"],
+      "rule": { "type": "fixed", "month": 12, "day": 26 },
+      "title": { "en": "Boxing Day", "ja": "ボクシング・デー" },
       "memo": { "en": "Australia Cultural Event", "ja": "オーストラリアの行事" }
     }
   ]

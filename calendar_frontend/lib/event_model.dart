@@ -147,14 +147,23 @@ class DailyEvent {
   }
 
   factory DailyEvent.fromJson(Map<String, dynamic> json) {
+    final parsedId = json['id'] is int
+        ? json['id'] as int
+        : int.tryParse(json['id']?.toString() ?? '');
     final storedEventTimezone = json['eventTimezone']?.toString();
     final fallbackTz =
         storedEventTimezone ?? json['timezone']?.toString() ?? 'UTC';
     final startTz = json['startTimezone']?.toString() ?? fallbackTz;
     final endTz = json['endTimezone']?.toString() ?? startTz;
-    final bool isStoredUtc =
-        storedEventTimezone != null ||
-        (json['id'] != null && json['timezone'] != null);
+    final eventType = json['eventType']?.toString() ?? 'Unknown';
+    final bool isSyntheticSeasonal =
+        eventType == 'Seasonal' && (parsedId == null || parsedId == 0);
+    final bool isStoredUtc = isSyntheticSeasonal
+        ? false
+        : (storedEventTimezone != null ||
+              (parsedId != null &&
+                  parsedId > 0 &&
+                  json['timezone'] != null));
     final bool isTodoFlag = json['isTodo'] == true;
     final bool isAllDayFlag = json['isAllDay'] == true;
     final parsedStart = _parseEventDateTime(
@@ -190,9 +199,7 @@ class DailyEvent {
     }
 
     return DailyEvent(
-      id: json['id'] is int
-          ? json['id']
-          : (int.tryParse(json['id']?.toString() ?? '0') ?? 0),
+      id: parsedId,
       title: json['title'] ?? 'No Title',
       description: json['description']?.toString() ?? '',
       startTime: parsedStart ?? (isTodoFlag ? null : DateTime.now()),
