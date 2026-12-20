@@ -1970,6 +1970,7 @@ class _CalendarPageState extends State<CalendarPage>
 
   void _startNotificationChecker() {
     _notificationTimer?.cancel();
+    _checkDueNotifications();
     _notificationTimer = Timer.periodic(const Duration(seconds: 15), (_) {
       _checkDueNotifications();
     });
@@ -2252,7 +2253,30 @@ class _CalendarPageState extends State<CalendarPage>
               fetchEventsFromJava(targetYear: _focusedDay.year, silent: true),
             );
           },
-          onUpdate: () => fetchEventsFromJava(),
+          onUpdate: ([savedEvent]) {
+            if (savedEvent != null) {
+              setState(() {
+                final index = _events.indexWhere(
+                  (item) => item.id == savedEvent.id,
+                );
+                if (index >= 0) {
+                  _events[index] = savedEvent;
+                } else {
+                  _events.add(savedEvent);
+                }
+                for (final entry in _yearlyEventsCache.entries) {
+                  final cachedIndex = entry.value.indexWhere(
+                    (item) => item.id == savedEvent.id,
+                  );
+                  if (cachedIndex >= 0) {
+                    entry.value[cachedIndex] = savedEvent;
+                  }
+                }
+              });
+              unawaited(_saveCachedEvents(_focusedDay.year, _events));
+            }
+            unawaited(fetchEventsFromJava());
+          },
           onViewTimeline: () {
             final eventDate = event.isTodo
                 ? event.endTimeInTimezone(_activeSettings.timezone)
