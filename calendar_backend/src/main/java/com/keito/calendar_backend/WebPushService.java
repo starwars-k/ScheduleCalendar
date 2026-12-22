@@ -8,6 +8,7 @@ import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -21,7 +22,6 @@ import org.bouncycastle.jce.provider.BouncyCastleProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -66,7 +66,6 @@ public class WebPushService {
     }
 
     @Scheduled(fixedRate = 60000)
-    @Transactional
     public void sendDueNotifications() {
         if (publicKey.isBlank() || privateKey.isBlank()) {
             logger.warn("Web Push skipped: VAPID keys are not configured");
@@ -77,23 +76,41 @@ public class WebPushService {
         Instant cutoff = Instant.now().minus(java.time.Duration.ofHours(24));
         sentOffsets.entrySet().removeIf(entry -> entry.getValue().isBefore(cutoff));
         Set<String> sentInTick = new HashSet<>();
-        int candidateCount = 0;
         int skippedCount = 0;
         int sentCount = 0;
-        for (DailyEvent event : eventRepository.findByIsNotificationEnabledTrueAndNotifiedAtIsNull()) {
-            candidateCount++;
+        List<DailyEvent> candidates = eventRepository.findByIsNotificationEnabledTrueAndNotifiedAtIsNull();
+        int candidateCount = candidates.size();
+        if (candidates.isEmpty()) {
+            logger.info("Web Push scheduled tick end candidates=0 skipped=0 sent=0");
+            return;
+        }
+
+        Set<Long> userIds = new HashSet<>();
+        for (DailyEvent event : candidates) {
+            if (!event.getIsComplete() && event.getUserId() != null) {
+                userIds.add(event.getUserId());
+            }
+        }
+        Map<Long, User> usersById = new HashMap<>();
+        if (!userIds.isEmpty()) {
+            for (User user : userRepository.findAllById(userIds)) {
+                usersById.put(user.getId(), user);
+            }
+        }
+
+        for (DailyEvent event : candidates) {
             if (event.getIsComplete()) {
                 skippedCount++;
                 continue;
             }
-            var user = userRepository.findById(event.getUserId());
-            if (user.isEmpty() || !user.get().isEnableNotifications()) {
+            User user = usersById.get(event.getUserId());
+            if (user == null || !user.isEnableNotifications()) {
                 skippedCount++;
                 continue;
             }
             LocalDateTime targetTime = Boolean.TRUE.equals(event.getIsTodo()) ? event.getEndTime() : event.getStartTime();
             if (targetTime == null) {
-                logger.info("Web Push skip eventId={} offset=unknown reason=no target time", event.getId());
+                logger.debug("Web Push skip eventId={} offset=unknown reason=no target time", event.getId());
                 skippedCount++;
                 continue;
             }
@@ -112,13 +129,13 @@ public class WebPushService {
                 if (reminder.isAfter(now)) {
                     allHandled = false;
                     skippedCount++;
-                    logger.info("Web Push skip eventId={} offset={}m reason=not due target={} reminder={}",
+                    logger.debug("Web Push skip eventId={} offset={}m reason=not due target={} reminder={}",
                             event.getId(), minutes, targetTime, reminder);
                     continue;
                 }
                 if (reminder.isBefore(now.minusMinutes(45))) {
                     skippedCount++;
-                    logger.info("Web Push skip eventId={} offset={}m reason=outside 45m window reminder={}",
+                    logger.debug("Web Push skip eventId={} offset={}m reason=outside 45m window reminder={}",
                             event.getId(), minutes, reminder);
                     continue;
                 }
@@ -126,26 +143,26 @@ public class WebPushService {
                 String key = event.getId() + ":" + targetTime + ":" + minutes;
                 if (sentOffsets.containsKey(key)) {
                     skippedCount++;
-                    logger.info("Web Push skip eventId={} offset={}m reason=deduplicated",
+                    logger.debug("Web Push skip eventId={} offset={}m reason=deduplicated",
                             event.getId(), minutes);
                     continue;
                 }
-                String tickKey = user.get().getId() + "|" + targetTime + "|" + minutes + "|"
+                String tickKey = user.getId() + "|" + targetTime + "|" + minutes + "|"
                         + event.getTitle().trim().toLowerCase();
                 if (sentInTick.contains(tickKey)) {
                     skippedCount++;
-                    logger.info("Web Push skip eventId={} offset={}m reason=deduplicated in tick",
+                    logger.debug("Web Push skip eventId={} offset={}m reason=deduplicated in tick",
                             event.getId(), minutes);
                     continue;
                 }
-                if (sendEventNotification(event, user.get(), targetTime, minutes)) {
+                if (sendEventNotification(event, user, targetTime, minutes)) {
                     sentOffsets.put(key, Instant.now());
                     sentInTick.add(tickKey);
                     anySent = true;
                     sentCount++;
                 } else {
                     skippedCount++;
-                    logger.info("Web Push skip eventId={} offset={}m reason=no successful push",
+                    logger.debug("Web Push skip eventId={} offset={}m reason=no successful push",
                             event.getId(), minutes);
                 }
             }
