@@ -71,6 +71,10 @@ public class WebPushService {
             logger.warn("Web Push skipped: VAPID keys are not configured");
             return;
         }
+        if (subscriptionRepository.count() == 0) {
+            logger.info("Web Push scheduled tick end utc={} candidates=0 skipped=0 sent=0 reason=no subscriptions", LocalDateTime.now(ZoneOffset.UTC));
+            return;
+        }
         LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
         logger.info("Web Push scheduled tick start utc={}", now);
         Instant cutoff = Instant.now().minus(java.time.Duration.ofHours(24));
@@ -78,7 +82,9 @@ public class WebPushService {
         Set<String> sentInTick = new HashSet<>();
         int skippedCount = 0;
         int sentCount = 0;
-        List<DailyEvent> candidates = eventRepository.findByIsNotificationEnabledTrueAndNotifiedAtIsNull();
+        LocalDateTime windowStart = now.minusDays(31);
+        LocalDateTime windowEnd = now.plusDays(31);
+        List<DailyEvent> candidates = eventRepository.findNotificationCandidatesInWindow(windowStart, windowEnd);
         int candidateCount = candidates.size();
         if (candidates.isEmpty()) {
             logger.info("Web Push scheduled tick end candidates=0 skipped=0 sent=0");
