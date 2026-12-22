@@ -2056,18 +2056,18 @@ class _CalendarPageState extends State<CalendarPage>
     }
   }
 
+  final Set<String> _inFlightEventLoads = {};
+  final Map<String, DateTime> _lastNonForcedEventLoads = {};
+
   Future<void> _initLoadEvents() async {
     if (TrialModeService().isTrialMode) {
       _syncTrialEventsFromMemory();
       return;
     }
-    final settingsChanged = (await Future.wait<bool>([
-      _refreshSettingsSilently(),
-      fetchEventsFromJava().then((_) => false),
-    ])).first;
+    final settingsChanged = await _refreshSettingsSilently();
     if (settingsChanged && mounted) {
       _yearlyEventsCache.clear();
-      await fetchEventsFromJava(silent: true);
+      await fetchEventsFromJava(silent: true, force: true);
     }
   }
 
@@ -2150,8 +2150,15 @@ class _CalendarPageState extends State<CalendarPage>
     } catch (_) {}
   }
 
-  Future<void> _loadYearEventsSilently(int year) async {
-    await fetchEventsFromJava(targetYear: year, silent: true);
+  Future<void> _loadYearEventsSilently(
+    int year, {
+    bool force = false,
+  }) async {
+    await fetchEventsFromJava(
+      targetYear: year,
+      silent: true,
+      force: force,
+    );
   }
 
   Future<void> _showCalendarAddActions(
@@ -5760,14 +5767,29 @@ class _CalendarPageState extends State<CalendarPage>
   Future<void> fetchEventsFromJava({
     int? targetYear,
     bool silent = false,
+    bool force = false,
   }) async {
     if (TrialModeService().isTrialMode) {
       _syncTrialEventsFromMemory(targetYear: targetYear);
       return;
     }
+    final int yearToLoad = targetYear ?? _focusedDay.year;
+    final String key =
+        '$yearToLoad:${_activeSettings.enableTodoList ? "todo" : "notodo"}';
+
+    if (!force) {
+      final DateTime now = DateTime.now();
+      final DateTime? lastLoad = _lastNonForcedEventLoads[key];
+      if (_inFlightEventLoads.contains(key) ||
+          (lastLoad != null &&
+              now.difference(lastLoad) < const Duration(seconds: 15))) {
+        return;
+      }
+      _inFlightEventLoads.add(key);
+    }
+
     Future<void> loadTask() async {
       try {
-        final int yearToLoad = targetYear ?? _focusedDay.year;
         final String baseUrl = kBackendBaseUrl.endsWith('/')
             ? kBackendBaseUrl.substring(0, kBackendBaseUrl.length - 1)
             : kBackendBaseUrl;
@@ -5844,10 +5866,17 @@ class _CalendarPageState extends State<CalendarPage>
       }
     }
 
-    if (silent) {
-      await loadTask();
-    } else {
-      await showLoadingIfNeeded(loadTask);
+    try {
+      if (silent) {
+        await loadTask();
+      } else {
+        await showLoadingIfNeeded(loadTask);
+      }
+    } finally {
+      if (!force) {
+        _inFlightEventLoads.remove(key);
+        _lastNonForcedEventLoads[key] = DateTime.now();
+      }
     }
   }
 
