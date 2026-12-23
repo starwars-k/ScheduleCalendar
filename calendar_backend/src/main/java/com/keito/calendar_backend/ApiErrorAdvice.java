@@ -145,7 +145,14 @@ public class ApiErrorAdvice implements ResponseBodyAdvice<Object> {
                         || lower.contains("compute limit")
                         || lower.contains("endpoint is disabled")
                         || lower.contains("endpoint is suspended")
-                        || lower.contains("your project has exceeded")) {
+                        || lower.contains("your project has exceeded")
+                        || lower.contains("compute allowance")
+                        || lower.contains("allowance used")
+                        || lower.contains("cu-hr")
+                        || lower.contains("cu-hours")
+                        || lower.contains("limit reached")
+                        || lower.contains("hikaripool")
+                        || lower.contains("connection is not available")) {
                     return true;
                 }
             }
