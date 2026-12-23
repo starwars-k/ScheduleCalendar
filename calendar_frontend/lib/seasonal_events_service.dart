@@ -1,6 +1,8 @@
 import 'dart:convert';
 
 import 'package:flutter/services.dart';
+import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'event_model.dart';
 
@@ -58,6 +60,98 @@ class SeasonalEventsService {
     _definitions = (decoded['events'] as List)
         .map((event) => Map<String, dynamic>.from(event as Map))
         .toList(growable: false);
+  }
+
+  static String holidayCacheKey({
+    required String userId,
+    required int year,
+    required List<String> countries,
+    required String language,
+    required String timezone,
+  }) {
+    final sortedCountries = [...countries]..sort();
+    return 'holidays_v1:$userId:$year:${sortedCountries.join(',')}:$language:$timezone';
+  }
+
+  static Future<List<Map<String, dynamic>>> fetchHolidays({
+    required String backendBaseUrl,
+    required String authToken,
+    required String userId,
+    required int year,
+    required List<String> countries,
+    required String language,
+    required String timezone,
+  }) async {
+    final normalizedCountries =
+        countries.map((value) => value.trim().toUpperCase()).where((value) => value.isNotEmpty).toSet().toList()
+          ..sort();
+    final key = holidayCacheKey(
+      userId: userId,
+      year: year,
+      countries: normalizedCountries,
+      language: language,
+      timezone: timezone,
+    );
+    final prefs = await SharedPreferences.getInstance();
+    final cached = prefs.getString(key);
+    if (cached != null) {
+      try {
+        final decoded = jsonDecode(cached);
+        if (decoded is Map && decoded['timestamp'] is int) {
+          final timestamp = DateTime.fromMillisecondsSinceEpoch(decoded['timestamp'] as int);
+          if (DateTime.now().difference(timestamp) <= const Duration(days: 30)) {
+            final rows = decoded['holidays'];
+            if (rows is List) {
+              return rows
+                  .whereType<Map>()
+                  .map((row) => Map<String, dynamic>.from(row))
+                  .toList();
+            }
+          }
+        }
+      } catch (_) {}
+    }
+
+    final baseUrl =
+        backendBaseUrl.endsWith('/') ? backendBaseUrl.substring(0, backendBaseUrl.length - 1) : backendBaseUrl;
+    final uri = Uri.parse('$baseUrl/api/holidays').replace(
+      queryParameters: {
+        'year': year.toString(),
+        'countries': normalizedCountries.join(','),
+      },
+    );
+    final response = await http.get(
+      uri,
+      headers: authToken.isEmpty ? null : {'Authorization': 'Bearer $authToken'},
+    );
+    if (response.statusCode != 200) return [];
+    final decoded = jsonDecode(response.body);
+    if (decoded is! List) return [];
+    final holidays = decoded
+        .whereType<Map>()
+        .map((row) => Map<String, dynamic>.from(row))
+        .toList();
+    await prefs.setString(
+      key,
+      jsonEncode({
+        'timestamp': DateTime.now().millisecondsSinceEpoch,
+        'holidays': holidays,
+      }),
+    );
+    return holidays;
+  }
+
+  static Future<void> invalidateHolidayCache({int? year}) async {
+    final prefs = await SharedPreferences.getInstance();
+    final keys = prefs
+        .getKeys()
+        .where((key) =>
+            key.startsWith('holidays_v1:') &&
+            (year == null || key.contains(':$year:')))
+        .toList();
+    for (final key in keys) {
+      await prefs.remove(key);
+    }
   }
 
   static String _memoFor(
