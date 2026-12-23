@@ -944,6 +944,16 @@ class _ScheduleCalendarAppState extends State<ScheduleCalendarApp> {
         children: [
           child!,
           ValueListenableBuilder<bool>(
+            valueListenable: globalLoading,
+            builder: (context, isLoading, child) {
+              if (!isLoading) return const SizedBox.shrink();
+              return Container(
+                color: Theme.of(context).colorScheme.onSurface.withOpacity(0.3),
+                child: const Center(child: CircularProgressIndicator()),
+              );
+            },
+          ),
+          ValueListenableBuilder<bool>(
             valueListenable:
                 BackendAvailabilityService.instance.isDbUnavailable,
             builder: (context, isUnavailable, _) =>
@@ -959,16 +969,6 @@ class _ScheduleCalendarAppState extends State<ScheduleCalendarApp> {
                 );
               },
             ),
-          ),
-          ValueListenableBuilder<bool>(
-            valueListenable: globalLoading,
-            builder: (context, isLoading, child) {
-              if (!isLoading) return const SizedBox.shrink();
-              return Container(
-                color: Theme.of(context).colorScheme.onSurface.withOpacity(0.3),
-                child: const Center(child: CircularProgressIndicator()),
-              );
-            },
           ),
         ],
       ),
@@ -998,14 +998,19 @@ class _AuthGatePageState extends State<AuthGatePage> {
   bool _isNewRegistration = false;
   bool _isTrialActive = false;
   bool _onboardingComplete = false;
+  int _recoveryRevision = 0;
+  VoidCallback? _boundOnEnterTrial;
+  Future<void> Function()? _boundOnRecovered;
 
   @override
   void initState() {
     super.initState();
     final availability = BackendAvailabilityService.instance;
     availability.backendBaseUrl = kBackendBaseUrl;
-    availability.onEnterTrial = _enterTrialFromUnavailableState;
-    availability.onRecovered = _reloadAfterDatabaseRecovery;
+    _boundOnEnterTrial = _enterTrialFromUnavailableState;
+    _boundOnRecovered = _reloadAfterDatabaseRecovery;
+    availability.onEnterTrial = _boundOnEnterTrial;
+    availability.onRecovered = _boundOnRecovered;
     availability.isTrialModeActive.value = TrialModeService().isTrialMode;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _loadSavedAuth();
@@ -1015,10 +1020,14 @@ class _AuthGatePageState extends State<AuthGatePage> {
   @override
   void dispose() {
     final availability = BackendAvailabilityService.instance;
-    availability.onEnterTrial = null;
-    availability.onRecovered = null;
-    availability.activeUserLanguage.value = null;
-    availability.isTrialModeActive.value = false;
+    if (identical(availability.onEnterTrial, _boundOnEnterTrial)) {
+      availability.onEnterTrial = null;
+    }
+    if (identical(availability.onRecovered, _boundOnRecovered)) {
+      availability.activeUserLanguage.value = null;
+      availability.isTrialModeActive.value = false;
+      availability.onRecovered = null;
+    }
     super.dispose();
   }
 
@@ -1030,6 +1039,12 @@ class _AuthGatePageState extends State<AuthGatePage> {
   Future<void> _reloadAfterDatabaseRecovery() async {
     if (!mounted) return;
     await _loadSavedAuth();
+    if (!mounted) return;
+    if (!_isTrialActive && _token != null && _token!.isNotEmpty) {
+      setState(() {
+        _recoveryRevision++;
+      });
+    }
   }
 
   bool _hasTrialEntryUrl() {
@@ -1050,9 +1065,34 @@ class _AuthGatePageState extends State<AuthGatePage> {
     trialService.startTrial(
       onExpiredCb: () {
         if (!mounted) return;
-        setState(() {
-          _isTrialActive = false;
-        });
+        BackendAvailabilityService.instance.isTrialModeActive.value = false;
+        if (_token == null || _token!.isEmpty) {
+          BackendAvailabilityService.instance.activeUserLanguage.value = null;
+          setState(() {
+            _isTrialActive = false;
+            _appSettings = const UserAppSettings();
+          });
+        } else {
+          setState(() {
+            _isTrialActive = false;
+          });
+          unawaited(() async {
+            try {
+              final cachedSettings =
+                  await UserAppSettings.loadFromCache().timeout(
+                const Duration(seconds: 3),
+              );
+              applySavedAppIcon(cachedSettings);
+              if (mounted && !_isTrialActive) {
+                setState(() {
+                  _appSettings = cachedSettings;
+                });
+                BackendAvailabilityService.instance.activeUserLanguage.value =
+                    cachedSettings.language == 'ja' ? 'ja' : 'en';
+              }
+            } catch (_) {}
+          }());
+        }
       },
       onUpdateCb: () {
         if (!mounted) return;
@@ -1101,17 +1141,19 @@ class _AuthGatePageState extends State<AuthGatePage> {
       _appSettings = cachedSettings;
       _checkingAuth = false;
     });
-    BackendAvailabilityService.instance.activeUserLanguage.value =
-        savedToken != null && savedToken.isNotEmpty
-            ? (cachedSettings.language == 'ja' ? 'ja' : 'en')
-            : null;
+    if (savedToken != null && savedToken.isNotEmpty) {
+      BackendAvailabilityService.instance.activeUserLanguage.value =
+          cachedSettings.language == 'ja' ? 'ja' : 'en';
+    } else {
+      BackendAvailabilityService.instance.activeUserLanguage.value = null;
+    }
 
     if (savedToken != null && savedToken.isNotEmpty) {
       try {
         final response = await BackendHttpClient.get(
           Uri.parse('$kBackendBaseUrl/api/user/settings'),
           headers: {'Authorization': 'Bearer $savedToken'},
-          timeout: const Duration(seconds: 10),
+          timeout: const Duration(seconds: 40),
         );
         if (response.statusCode == 200 && mounted) {
           final freshSettings = UserAppSettings.fromJson(
@@ -1120,6 +1162,10 @@ class _AuthGatePageState extends State<AuthGatePage> {
           await freshSettings.saveToCache();
           applySavedAppIcon(freshSettings);
           if (mounted) setState(() => _appSettings = freshSettings);
+          if (mounted) {
+            BackendAvailabilityService.instance.activeUserLanguage.value =
+                freshSettings.language == 'ja' ? 'ja' : 'en';
+          }
         } else if (response.statusCode == 401 && mounted) {
           await _logout();
         }
@@ -1221,10 +1267,13 @@ class _AuthGatePageState extends State<AuthGatePage> {
             _isNewRegistration = false;
             _onboardingComplete = true;
           });
+          BackendAvailabilityService.instance.activeUserLanguage.value =
+              updatedSettings.language == 'ja' ? 'ja' : 'en';
         },
       );
     }
     return CalendarPage(
+      key: ValueKey<int>(_recoveryRevision),
       authToken: _token!,
       username: _username ?? '',
       appSettings: _appSettings,
@@ -8862,6 +8911,9 @@ class _CalendarPageState extends State<CalendarPage>
                             );
                             setState(() {
                               _activeSettings = updated;
+                              BackendAvailabilityService
+                                      .instance.activeUserLanguage.value =
+                                  updated.language == 'ja' ? 'ja' : 'en';
                               if (isKnownTimezone(updated.timezone)) {
                                 _startTimezone = updated.timezone;
                                 _endTimezone = updated.timezone;
