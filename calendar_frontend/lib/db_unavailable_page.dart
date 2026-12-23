@@ -140,8 +140,6 @@ class _DbUnavailablePageState extends State<DbUnavailablePage>
                                         : Text(isJa ? '再接続' : 'Reconnect'),
                                   ),
                                 );
-                                  },
-                                );
                               },
                             ),
                             const SizedBox(height: 12),
@@ -163,6 +161,8 @@ class _DbUnavailablePageState extends State<DbUnavailablePage>
                   ),
                 ),
               ),
+            );
+              },
             );
           },
         ),
