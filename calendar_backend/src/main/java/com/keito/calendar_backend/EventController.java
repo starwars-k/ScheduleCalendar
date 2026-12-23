@@ -71,6 +71,10 @@ public class EventController {
         this.webPushService = webPushService;
     }
 
+    private void notifyPushCacheDirty() {
+        if (webPushService != null) webPushService.markDirty();
+    }
+
     private Optional<User> getAuthenticatedUser(String authHeader) {
         if (authHeader == null || !authHeader.startsWith("Bearer ")) {
             return Optional.empty();
@@ -221,6 +225,7 @@ public class EventController {
 
         if (!newlyGenerated.isEmpty()) {
             events.addAll(eventRepository.saveAll(newlyGenerated));
+            notifyPushCacheDirty();
         }
     }
 
@@ -589,10 +594,12 @@ public class EventController {
             }
             event.setSetDue(true);
             DailyEvent savedEvent = eventRepository.save(event);
+            notifyPushCacheDirty();
             todo.setLinkedEventId(savedEvent.getId());
             TodoItem savedTodo = todoRepository.save(todo);
             savedEvent.setLinkedTodoId(savedTodo.getId());
             savedEvent = eventRepository.save(savedEvent);
+            notifyPushCacheDirty();
 
             return ResponseEntity.status(HttpStatus.CREATED).body(savedEvent);
         }
@@ -607,6 +614,7 @@ public class EventController {
             event.setRepeatEndOn(toUtc(event.getRepeatEndOn(), startZone));
 
             DailyEvent saved = eventRepository.save(event);
+            notifyPushCacheDirty();
             return ResponseEntity.status(HttpStatus.CREATED).body(saved);
         }
 
@@ -666,6 +674,7 @@ public class EventController {
         }
 
         List<DailyEvent> savedList = eventRepository.saveAll(eventsToSave);
+        notifyPushCacheDirty();
         return ResponseEntity.status(HttpStatus.CREATED).body(savedList);
     }
 
@@ -819,6 +828,7 @@ public class EventController {
             TodoItem savedTodo = todoRepository.save(linkedTodo);
             existing.setLinkedTodoId(savedTodo.getId());
             DailyEvent savedEvent = eventRepository.save(existing);
+            notifyPushCacheDirty();
             return ResponseEntity.ok(savedEvent);
         }
 
@@ -848,6 +858,7 @@ public class EventController {
         if(!shouldRepeat){
             existing.setSeriesId(null);
             DailyEvent saved = eventRepository.save(existing);
+            notifyPushCacheDirty();
             return ResponseEntity.ok(saved);
         }
         String oldSeriesId = existing.getSeriesId();
@@ -856,6 +867,7 @@ public class EventController {
                 : oldSeriesId;
         existing.setSeriesId(seriesId);
         DailyEvent savedFirst = eventRepository.save(existing);
+        notifyPushCacheDirty();
 
         if (oldSeriesId != null && !oldSeriesId.isBlank()) {
             List<DailyEvent> oldFutureOccurrences = eventRepository.findBySeriesIdAndUserId(oldSeriesId, user.getId()).stream()
@@ -863,6 +875,7 @@ public class EventController {
                     .filter(e -> e.getStartTime() != null && !e.getStartTime().isBefore(savedFirst.getStartTime()))
                     .toList();
             eventRepository.deleteAll(oldFutureOccurrences);
+            notifyPushCacheDirty();
         }
 
         List<DailyEvent> additionalEvents = new ArrayList<>();
@@ -930,6 +943,7 @@ public class EventController {
 
         if (!additionalEvents.isEmpty()) {
             eventRepository.saveAll(additionalEvents);
+            notifyPushCacheDirty();
         }
         return ResponseEntity.ok(savedFirst);
     }
@@ -961,6 +975,7 @@ public class EventController {
         }
 
         eventRepository.delete(toDelete);
+        notifyPushCacheDirty();
         return ResponseEntity.noContent().build();
     }
 
@@ -989,11 +1004,13 @@ public class EventController {
         DailyEvent target = targetOpt.get();
         if (target.getSeriesId() == null) {
             eventRepository.delete(target);
+            notifyPushCacheDirty();
             return ResponseEntity.noContent().build();
         }
 
         eventRepository.deleteBySeriesIdAndStartTimeGreaterThanEqualAndUserId(
             target.getSeriesId(), target.getStartTime(), userId);
+        notifyPushCacheDirty();
         return ResponseEntity.noContent().build();
     }
 }

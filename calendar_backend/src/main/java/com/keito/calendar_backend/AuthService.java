@@ -66,6 +66,12 @@ public class AuthService {
     private final ObjectProvider<JavaMailSender> mailSenderProvider;
     private final ObjectMapper objectMapper;
     private final HttpClient httpClient;
+    @Autowired(required = false)
+    private WebPushService webPushService;
+
+    private void notifyPushCacheDirty() {
+        if (webPushService != null) webPushService.markDirty();
+    }
 
     @Autowired
     public AuthService(
@@ -170,6 +176,7 @@ public class AuthService {
             user.setLanguage("ja");
         }
         User savedUser = userRepository.save(user);
+        notifyPushCacheDirty();
         seedDefaultEventsForUser(savedUser);
         return savedUser;
     }
@@ -177,7 +184,9 @@ public class AuthService {
     @Transactional
     public User saveSeasonalEventCountries(User user, String countries) {
         user.setSeasonalEventCountries(countries);
-        return userRepository.save(user);
+        User saved = userRepository.save(user);
+        notifyPushCacheDirty();
+        return saved;
     }
 
     public void seedDefaultEventsForUser(User user) {
@@ -229,6 +238,7 @@ public class AuthService {
         backendUpload.setRepeatType("None");
 
         eventRepository.saveAll(List.of(projectStart, defaultEvent, backendUpload));
+        notifyPushCacheDirty();
     }
 
     public Optional<User> authenticate(String identifier, String rawPassword) {
@@ -345,6 +355,7 @@ public class AuthService {
         User user = userOpt.get();
         user.setPasswordHash(hashPassword(newPassword));
         userRepository.save(user);
+        notifyPushCacheDirty();
         return true;
     }
 
@@ -639,6 +650,7 @@ public class AuthService {
             user.setSetupComplete(setupComplete);
         }
         User savedUser = userRepository.save(user);
+        notifyPushCacheDirty();
         if (timezone != null && !timezone.isBlank()) {
             syncWelcomeEventTimezone(savedUser);
         }
@@ -683,6 +695,7 @@ public class AuthService {
         }
         if (needsUpdate) {
             eventRepository.saveAll(welcomeEvents);
+            notifyPushCacheDirty();
         }
     }
 
@@ -697,6 +710,7 @@ public class AuthService {
         if (birthdayStr == null || birthdayStr.isBlank()) {
             if (!existingSeries.isEmpty()) {
                 eventRepository.deleteAll(existingSeries);
+                notifyPushCacheDirty();
             }
             return;
         }
@@ -725,6 +739,7 @@ public class AuthService {
             user.getId(), 
             List.of("Automatically created birthday event", "自動登録された誕生日イベント")
         );
+        notifyPushCacheDirty();
 
         int birthYear = birthDate.getYear();
         int currentYear = LocalDate.now(userZone).getYear();
@@ -754,6 +769,7 @@ public class AuthService {
         }
         if (!duplicatesToDelete.isEmpty()) {
             eventRepository.deleteAll(duplicatesToDelete);
+            notifyPushCacheDirty();
         }
 
         List<DailyEvent> toSave = new java.util.ArrayList<>();
@@ -824,6 +840,7 @@ public class AuthService {
 
         if (!toSave.isEmpty()) {
             eventRepository.saveAll(toSave);
+            notifyPushCacheDirty();
         }
     }
 
@@ -881,6 +898,7 @@ public class AuthService {
         }
         eventRepository.deleteByUserId(userId);
         userRepository.delete(user);
+        notifyPushCacheDirty();
         return true;
     }
 }
