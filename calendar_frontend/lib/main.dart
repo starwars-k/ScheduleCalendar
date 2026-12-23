@@ -1359,7 +1359,7 @@ class _CalendarPageState extends State<CalendarPage>
   Future<void> _registerWebPushSubscription() async {
     if (widget.authToken.isEmpty || widget.authToken == 'TRIAL_MODE') return;
     final headers = _authHeaders();
-    final vapidResponse =     await http.get(
+    final vapidResponse = await BackendHttpClient.get(
       Uri.parse('$kBackendBaseUrl/api/push/vapid-public-key'),
       headers: headers,
     );

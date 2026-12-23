@@ -36,24 +36,21 @@ class _DbUnavailablePageState extends State<DbUnavailablePage>
     }
   }
 
-  bool get _loggedIn =>
-      BackendAvailabilityService.instance.activeUserLanguage.value != null;
-
-  bool get _isJa =>
-      _loggedIn
-          ? BackendAvailabilityService.instance.activeUserLanguage.value == 'ja'
-          : _isJapanese;
-
   @override
   Widget build(BuildContext context) {
     final service = BackendAvailabilityService.instance;
     return Material(
       child: SafeArea(
-        child: ValueListenableBuilder<bool>(
-          valueListenable: service.lastCheckFailed,
-          builder: (context, lastCheckFailed, _) {
-            final isJa = _isJa;
-            return LayoutBuilder(
+        child: ValueListenableBuilder<String?>(
+          valueListenable: service.activeUserLanguage,
+          builder: (context, activeUserLanguage, _) {
+            final loggedIn = activeUserLanguage != null;
+            final isJa =
+                loggedIn ? activeUserLanguage == 'ja' : _isJapanese;
+            return ValueListenableBuilder<bool>(
+              valueListenable: service.lastCheckFailed,
+              builder: (context, lastCheckFailed, _) {
+                return LayoutBuilder(
               builder: (context, constraints) => SingleChildScrollView(
                 child: ConstrainedBox(
                   constraints: BoxConstraints(
@@ -67,7 +64,7 @@ class _DbUnavailablePageState extends State<DbUnavailablePage>
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            if (!_loggedIn)
+                            if (!loggedIn)
                               Align(
                                 alignment: Alignment.topRight,
                                 child: TextButton(
@@ -142,6 +139,8 @@ class _DbUnavailablePageState extends State<DbUnavailablePage>
                                           )
                                         : Text(isJa ? '再接続' : 'Reconnect'),
                                   ),
+                                );
+                                  },
                                 );
                               },
                             ),
