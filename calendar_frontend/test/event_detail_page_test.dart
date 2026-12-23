@@ -48,7 +48,7 @@ Future<void> _openEventDetails(
                       builder: (_) => EventDetailPage(
                         event: event,
                         authToken: 'token',
-                        onUpdate: () {},
+                        onUpdate: ([_]) {},
                         onDelete: (_) {},
                         onEdit: (_) {},
                         onViewTimeline: onViewTimeline ?? () {},
