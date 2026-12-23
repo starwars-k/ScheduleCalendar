@@ -23,6 +23,12 @@ public class UserController {
     private final UserRepository userRepository;
     private final EventRepository eventRepository;
     private final AuthService authService;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private WebPushService webPushService;
+
+    private void notifyPushCacheDirty() {
+        if (webPushService != null) webPushService.markDirty();
+    }
 
     public UserController(
             UserRepository userRepository,
@@ -235,6 +241,7 @@ public class UserController {
 
         user.setSetupComplete(true);
         userRepository.save(user);
+        notifyPushCacheDirty();
         authService.syncWelcomeEventTimezone(user);
         authService.ensureBirthdayEventForUser(user);
 

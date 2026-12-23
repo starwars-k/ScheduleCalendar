@@ -23,6 +23,12 @@ public class JobController {
     private final UserRepository userRepository;
     private final AuthService authService;
     private final SecurityAlertService securityAlertService;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private WebPushService webPushService;
+
+    private void notifyPushCacheDirty() {
+        if (webPushService != null) webPushService.markDirty();
+    }
 
     public JobController(
             JobRepository jobRepository,
@@ -188,6 +194,7 @@ public class JobController {
         eventRepository.findByJobIdAndUserId(id, user.get().getId()).forEach(event -> {
             event.setJobId(null);
             eventRepository.save(event);
+            notifyPushCacheDirty();
         });
         bonusPayRepository.findByJobIdAndUserId(id, user.get().getId()).forEach(bonus -> {
             bonus.setJobId(null);

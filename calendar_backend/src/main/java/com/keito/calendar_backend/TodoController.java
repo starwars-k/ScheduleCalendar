@@ -18,6 +18,12 @@ public class TodoController {
     private final UserRepository userRepository;
     private final AuthService authService;
     private final SecurityAlertService securityAlertService;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private WebPushService webPushService;
+
+    private void notifyPushCacheDirty() {
+        if (webPushService != null) webPushService.markDirty();
+    }
 
     public TodoController(
             TodoRepository todoRepository,
@@ -150,6 +156,7 @@ public class TodoController {
         linkedEvent.setLinkedTodoId(todo.getId());
 
         DailyEvent savedEvent = eventRepository.save(linkedEvent);
+        notifyPushCacheDirty();
         if (!Objects.equals(todo.getLinkedEventId(), savedEvent.getId())) {
             todo.setLinkedEventId(savedEvent.getId());
             todoRepository.save(todo);
@@ -407,6 +414,7 @@ public class TodoController {
         if (todo.getLinkedEventId() != null) {
             eventRepository.findByIdAndUserId(todo.getLinkedEventId(), user.getId())
                     .ifPresent(eventRepository::delete);
+            notifyPushCacheDirty();
         }
         todoRepository.delete(todo);
         return ResponseEntity.noContent().build();

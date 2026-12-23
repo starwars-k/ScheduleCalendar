@@ -14,6 +14,12 @@ public class PushController {
     private final UserRepository userRepository;
     private final PushSubscriptionRepository subscriptionRepository;
     private final String vapidPublicKey;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private WebPushService webPushService;
+
+    private void notifyPushCacheDirty() {
+        if (webPushService != null) webPushService.markDirty();
+    }
 
     public PushController(
             AuthService authService,
@@ -64,6 +70,7 @@ public class PushController {
         subscription.setP256dh(p256dh);
         subscription.setAuth(auth);
         subscriptionRepository.save(subscription);
+        notifyPushCacheDirty();
         return ResponseEntity.ok(Map.of("subscribed", true));
     }
 
@@ -75,6 +82,7 @@ public class PushController {
         Optional<User> user = authenticatedUser(authHeader);
         if (user.isEmpty()) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "Unauthorized"));
         subscriptionRepository.deleteByEndpointAndUserId(endpoint, user.get().getId());
+        notifyPushCacheDirty();
         return ResponseEntity.noContent().build();
     }
 }
