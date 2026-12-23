@@ -95,12 +95,12 @@ class BackendAvailabilityService {
           .get(Uri.parse('$baseUrl/api/db-status'))
           .timeout(const Duration(seconds: 40));
       if (response.statusCode != 200) {
+        lastCheckFailed.value = false;
         isDbUnavailable.value = true;
-        lastCheckFailed.value = true;
       }
     } catch (_) {
+      lastCheckFailed.value = false;
       isDbUnavailable.value = true;
-      lastCheckFailed.value = true;
     } finally {
       _isConfirmingOutage = false;
     }
@@ -119,8 +119,10 @@ class BackendAvailabilityService {
   void _handleResponse(Uri uri, http.Response response) {
     if (!_shouldDetect(uri)) return;
     if (isDbComputeLimitResponse(response)) {
+      if (!isDbUnavailable.value) {
+        lastCheckFailed.value = false;
+      }
       isDbUnavailable.value = true;
-      lastCheckFailed.value = true;
     } else if (response.statusCode == 502 ||
         response.statusCode == 503 ||
         response.statusCode == 504) {
