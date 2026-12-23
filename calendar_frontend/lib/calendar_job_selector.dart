@@ -2,8 +2,8 @@ import 'dart:convert';
 
 import 'package:calendar_frontend/payroll_models.dart';
 import 'package:calendar_frontend/trial_mode_service.dart';
+import 'package:calendar_frontend/backend_availability_service.dart';
 import 'package:flutter/cupertino.dart';
-import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
 
 class CalendarJobSelection {
@@ -60,7 +60,7 @@ Future<CalendarJobSelection?> showCalendarJobSelector({
   if (TrialModeService().isTrialMode) {
     jobs = List<PayrollJob>.from(TrialModeService().jobs);
   } else {
-    final response = await http.get(
+    final response = await BackendHttpClient.get(
       Uri.parse('$backendBaseUrl/api/jobs'),
       headers: {
         'Authorization': 'Bearer $authToken',

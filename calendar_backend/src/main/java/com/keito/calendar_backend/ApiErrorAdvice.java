@@ -21,6 +21,13 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseBodyAdvice;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.dao.DataAccessException;
+import org.springframework.transaction.TransactionException;
+
+import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.Locale;
+import java.util.Set;
 
 @RestControllerAdvice
 public class ApiErrorAdvice implements ResponseBodyAdvice<Object> {
@@ -89,6 +96,11 @@ public class ApiErrorAdvice implements ResponseBodyAdvice<Object> {
             Exception exception,
             HttpServletRequest request
     ) {
+        if (isDatabaseUnavailable(exception)) {
+            logger.warn("Database unavailable: {} {}", request.getMethod(), request.getRequestURI());
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                    .body(ApiErrorResponse.dbComputeLimit(request.getHeader(HttpHeaders.ACCEPT_LANGUAGE)));
+        }
         logger.error("Unhandled API exception", exception);
         if (securityAlertService != null) {
             securityAlertService.recordServerError(
@@ -97,6 +109,66 @@ public class ApiErrorAdvice implements ResponseBodyAdvice<Object> {
         return errorResponse(
                 HttpStatus.INTERNAL_SERVER_ERROR,
                 request.getHeader(HttpHeaders.ACCEPT_LANGUAGE));
+    }
+
+    @ExceptionHandler({DataAccessException.class, TransactionException.class})
+    public ResponseEntity<ApiErrorResponse> handleDataAccessError(
+            Exception exception,
+            HttpServletRequest request
+    ) {
+        if (isDatabaseUnavailable(exception)) {
+            logger.warn("Database unavailable: {} {}", request.getMethod(), request.getRequestURI());
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                    .body(ApiErrorResponse.dbComputeLimit(request.getHeader(HttpHeaders.ACCEPT_LANGUAGE)));
+        }
+        logger.error("Unhandled API exception", exception);
+        if (securityAlertService != null) {
+            securityAlertService.recordServerError(
+                    request.getRequestURI(), request.getMethod(), request);
+        }
+        return errorResponse(
+                HttpStatus.INTERNAL_SERVER_ERROR,
+                request.getHeader(HttpHeaders.ACCEPT_LANGUAGE));
+    }
+
+    private boolean isDatabaseUnavailable(Throwable error) {
+        Set<Throwable> visited = Collections.newSetFromMap(new IdentityHashMap<>());
+        Throwable current = error;
+        while (current != null && visited.add(current)) {
+            String message = current.getMessage();
+            if (message != null) {
+                String lower = message.toLowerCase(Locale.ROOT);
+                if (lower.contains("compute time")
+                        || lower.contains("compute quota")
+                        || lower.contains("exceeded the compute")
+                        || lower.contains("quota exceeded")
+                        || lower.contains("limit exceeded")
+                        || lower.contains("endpoint is disabled")
+                        || lower.contains("endpoint is suspended")
+                        || lower.contains("your project has exceeded")) {
+                    return true;
+                }
+            }
+            if (current instanceof java.sql.SQLException sqlException) {
+                String sqlState = sqlException.getSQLState();
+                if (sqlState != null
+                        && (sqlState.startsWith("08")
+                        || sqlState.startsWith("53")
+                        || sqlState.startsWith("57"))) {
+                    return true;
+                }
+            }
+            String className = current.getClass().getName();
+            if (className.endsWith("CannotGetJdbcConnectionException")
+                    || className.endsWith("CannotCreateTransactionException")
+                    || className.endsWith("JDBCConnectionException")
+                    || className.endsWith("SQLTransientConnectionException")
+                    || className.endsWith("TransientDataAccessResourceException")) {
+                return true;
+            }
+            current = current.getCause();
+        }
+        return false;
     }
 
     @Override

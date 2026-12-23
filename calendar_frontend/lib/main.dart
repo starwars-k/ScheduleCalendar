@@ -18,6 +18,8 @@ import 'package:calendar_frontend/seasonal_events_service.dart';
 import 'package:calendar_frontend/birthday_celebration_dialog.dart';
 import 'package:calendar_frontend/timezone_picker.dart';
 import 'package:calendar_frontend/widgets/onboarding_setup_page.dart';
+import 'package:calendar_frontend/backend_availability_service.dart';
+import 'package:calendar_frontend/db_unavailable_page.dart';
 
 import 'package:table_calendar/table_calendar.dart';
 import 'package:http/http.dart' as http;
@@ -942,6 +944,23 @@ class _ScheduleCalendarAppState extends State<ScheduleCalendarApp> {
         children: [
           child!,
           ValueListenableBuilder<bool>(
+            valueListenable:
+                BackendAvailabilityService.instance.isDbUnavailable,
+            builder: (context, isUnavailable, _) =>
+                ValueListenableBuilder<bool>(
+              valueListenable:
+                  BackendAvailabilityService.instance.isTrialModeActive,
+              builder: (context, isTrialActive, _) {
+                if (!isUnavailable || isTrialActive) {
+                  return const SizedBox.shrink();
+                }
+                return const Positioned.fill(
+                  child: DbUnavailablePage(),
+                );
+              },
+            ),
+          ),
+          ValueListenableBuilder<bool>(
             valueListenable: globalLoading,
             builder: (context, isLoading, child) {
               if (!isLoading) return const SizedBox.shrink();
@@ -983,9 +1002,34 @@ class _AuthGatePageState extends State<AuthGatePage> {
   @override
   void initState() {
     super.initState();
+    final availability = BackendAvailabilityService.instance;
+    availability.backendBaseUrl = kBackendBaseUrl;
+    availability.onEnterTrial = _enterTrialFromUnavailableState;
+    availability.onRecovered = _reloadAfterDatabaseRecovery;
+    availability.isTrialModeActive.value = TrialModeService().isTrialMode;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _loadSavedAuth();
     });
+  }
+
+  @override
+  void dispose() {
+    final availability = BackendAvailabilityService.instance;
+    availability.onEnterTrial = null;
+    availability.onRecovered = null;
+    availability.activeUserLanguage.value = null;
+    availability.isTrialModeActive.value = false;
+    super.dispose();
+  }
+
+  void _enterTrialFromUnavailableState() {
+    BackendAvailabilityService.instance.isTrialModeActive.value = true;
+    _activateTrialMode();
+  }
+
+  Future<void> _reloadAfterDatabaseRecovery() async {
+    if (!mounted) return;
+    await _loadSavedAuth();
   }
 
   bool _hasTrialEntryUrl() {
@@ -1000,6 +1044,9 @@ class _AuthGatePageState extends State<AuthGatePage> {
 
   void _activateTrialMode() {
     final trialService = TrialModeService();
+    BackendAvailabilityService.instance.isTrialModeActive.value = true;
+    BackendAvailabilityService.instance.activeUserLanguage.value =
+        trialService.appSettings.language;
     trialService.startTrial(
       onExpiredCb: () {
         if (!mounted) return;
@@ -1025,6 +1072,7 @@ class _AuthGatePageState extends State<AuthGatePage> {
       return;
     }
     TrialModeService().exitTrial();
+    BackendAvailabilityService.instance.isTrialModeActive.value = false;
     SharedPreferences? prefs;
     String? savedToken;
     String? savedUsername;
@@ -1053,15 +1101,18 @@ class _AuthGatePageState extends State<AuthGatePage> {
       _appSettings = cachedSettings;
       _checkingAuth = false;
     });
+    BackendAvailabilityService.instance.activeUserLanguage.value =
+        savedToken != null && savedToken.isNotEmpty
+            ? (cachedSettings.language == 'ja' ? 'ja' : 'en')
+            : null;
 
     if (savedToken != null && savedToken.isNotEmpty) {
       try {
-        final response = await http
-            .get(
-              Uri.parse('$kBackendBaseUrl/api/user/settings'),
-              headers: {'Authorization': 'Bearer $savedToken'},
-            )
-            .timeout(const Duration(seconds: 10));
+        final response = await BackendHttpClient.get(
+          Uri.parse('$kBackendBaseUrl/api/user/settings'),
+          headers: {'Authorization': 'Bearer $savedToken'},
+          timeout: const Duration(seconds: 10),
+        );
         if (response.statusCode == 200 && mounted) {
           final freshSettings = UserAppSettings.fromJson(
             jsonDecode(response.body) as Map<String, dynamic>,
@@ -1085,6 +1136,8 @@ class _AuthGatePageState extends State<AuthGatePage> {
   Future<void> _logout() async {
     if (_isTrialActive) {
       TrialModeService().exitTrial();
+      BackendAvailabilityService.instance.isTrialModeActive.value = false;
+      BackendAvailabilityService.instance.activeUserLanguage.value = null;
       if (!mounted) return;
       setState(() {
         _isTrialActive = false;
@@ -1116,6 +1169,7 @@ class _AuthGatePageState extends State<AuthGatePage> {
       _appSettings = const UserAppSettings();
       _isNewRegistration = false;
     });
+    BackendAvailabilityService.instance.activeUserLanguage.value = null;
   }
 
   @override
@@ -1139,6 +1193,9 @@ class _AuthGatePageState extends State<AuthGatePage> {
         language: _appSettings.language,
         onLoginSuccess: (token, username, settings, isRegisterMode) {
           applySavedAppIcon(settings);
+          BackendAvailabilityService.instance.activeUserLanguage.value =
+              settings.language == 'ja' ? 'ja' : 'en';
+          BackendAvailabilityService.instance.isTrialModeActive.value = false;
           setState(() {
             _token = token;
             _username = username;
@@ -1302,7 +1359,7 @@ class _CalendarPageState extends State<CalendarPage>
   Future<void> _registerWebPushSubscription() async {
     if (widget.authToken.isEmpty || widget.authToken == 'TRIAL_MODE') return;
     final headers = _authHeaders();
-    final vapidResponse = await http.get(
+    final vapidResponse =     await http.get(
       Uri.parse('$kBackendBaseUrl/api/push/vapid-public-key'),
       headers: headers,
     );
@@ -1318,7 +1375,7 @@ class _CalendarPageState extends State<CalendarPage>
     }
     final subscription = await subscribeToWebPush(publicKey);
     if (subscription == null) return;
-    final response = await http.post(
+    final response = await BackendHttpClient.post(
       Uri.parse('$kBackendBaseUrl/api/push/subscribe'),
       headers: _authHeaders(json: true),
       body: jsonEncode(subscription),
@@ -1705,7 +1762,7 @@ class _CalendarPageState extends State<CalendarPage>
     if (TrialModeService().isTrialMode) {
       return List<PayrollJob>.from(TrialModeService().jobs);
     }
-    final response = await http.get(
+    final response = await BackendHttpClient.get(
       Uri.parse('$kBackendBaseUrl/api/jobs'),
       headers: _authHeaders(),
     );
@@ -1722,7 +1779,7 @@ class _CalendarPageState extends State<CalendarPage>
       return List<DailyEvent>.from(TrialModeService().events);
     }
     try {
-      final response = await http.get(
+      final response = await BackendHttpClient.get(
         Uri.parse('$kBackendBaseUrl/api/events?targetYear=$year'),
         headers: _authHeaders(),
       );
@@ -1975,7 +2032,7 @@ class _CalendarPageState extends State<CalendarPage>
       }
       return null;
     }
-    final response = await http.get(
+    final response = await BackendHttpClient.get(
       Uri.parse('$kBackendBaseUrl/api/jobs'),
       headers: _authHeaders(),
     );
@@ -2090,7 +2147,7 @@ class _CalendarPageState extends State<CalendarPage>
 
   Future<bool> _refreshSettingsSilently() async {
     try {
-      final response = await http.get(
+      final response = await BackendHttpClient.get(
         Uri.parse('$kBackendBaseUrl/api/user/settings'),
         headers: _authHeaders(),
       );
@@ -5862,13 +5919,13 @@ class _CalendarPageState extends State<CalendarPage>
         final Uri requestUri = Uri.parse(
           '$baseUrl/api/events?targetYear=$yearToLoad',
         );
-        final response = await http.get(requestUri, headers: _authHeaders());
+        final response = await BackendHttpClient.get(requestUri, headers: _authHeaders());
         if (response.statusCode == 200) {
           List<dynamic> body = jsonDecode(response.body);
           Set<int> highPriorityIds = {};
           if (_activeSettings.enableTodoList) {
             try {
-              final todoRes = await http.get(
+              final todoRes = await BackendHttpClient.get(
                 Uri.parse('$kBackendBaseUrl/api/todos'),
                 headers: _authHeaders(),
               );
@@ -6130,7 +6187,7 @@ class _CalendarPageState extends State<CalendarPage>
     }
     await showLoadingIfNeeded(() async {
       try {
-        final response = await http.delete(
+        final response = await BackendHttpClient.delete(
           Uri.parse('$kBackendBaseUrl/api/events/$id'),
           headers: _authHeaders(),
         );
@@ -6337,7 +6394,7 @@ class _CalendarPageState extends State<CalendarPage>
     }
     await showLoadingIfNeeded(() async {
       try {
-        final response = await http.post(
+        final response = await BackendHttpClient.post(
           Uri.parse('$kBackendBaseUrl/api/events/'),
           headers: _authHeaders(json: true),
           body: jsonEncode(_buildEventPayload(startTime, endTime)),
@@ -6379,7 +6436,7 @@ class _CalendarPageState extends State<CalendarPage>
     bool isSuccess = false;
     await showLoadingIfNeeded(() async {
       try {
-        final response = await http.put(
+        final response = await BackendHttpClient.put(
           Uri.parse('$kBackendBaseUrl/api/events/$id'),
           headers: _authHeaders(json: true),
           body: jsonEncode(_buildEventPayload(startTime, endTime)),

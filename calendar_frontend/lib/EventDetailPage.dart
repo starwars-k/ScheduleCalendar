@@ -10,6 +10,7 @@ import 'package:calendar_frontend/app_theme.dart';
 import 'package:calendar_frontend/input_limits.dart';
 import 'package:calendar_frontend/trial_mode_service.dart';
 import 'package:calendar_frontend/seasonal_events_service.dart';
+import 'package:calendar_frontend/backend_availability_service.dart';
 
 import 'package:intl/intl.dart';
 import 'package:http/http.dart' as http;
@@ -365,7 +366,7 @@ class _EventDetailPageState extends State<EventDetailPage> {
     try {
       final response =
           await (widget.httpClient?.delete(uri, headers: _headers()) ??
-              http.delete(uri, headers: _headers()));
+              BackendHttpClient.delete(uri, headers: _headers()));
       if (response.statusCode != 200 && response.statusCode != 204) {
         debugPrint(
           'Failed to delete ${includeFuture ? 'future events' : 'event'}: ${response.statusCode}',
@@ -562,7 +563,7 @@ class _EventDetailPageState extends State<EventDetailPage> {
                   headers: _headers(json: true),
                   body: jsonEncode(eventData),
                 ) ??
-                http.put(
+                BackendHttpClient.put(
                   uri,
                   headers: _headers(json: true),
                   body: jsonEncode(eventData),
@@ -629,7 +630,7 @@ class _EventDetailPageState extends State<EventDetailPage> {
     final uri = Uri.parse('$_baseUrl/api/jobs');
     final response =
         await (widget.httpClient?.get(uri, headers: _headers()) ??
-            http.get(uri, headers: _headers()));
+            BackendHttpClient.get(uri, headers: _headers()));
     if (response.statusCode != 200) {
       throw StateError('Could not load jobs (HTTP ${response.statusCode}).');
     }

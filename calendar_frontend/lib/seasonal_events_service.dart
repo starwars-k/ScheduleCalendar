@@ -1,10 +1,10 @@
 import 'dart:convert';
 
 import 'package:flutter/services.dart';
-import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'event_model.dart';
+import 'backend_availability_service.dart';
 
 class SeasonalEventsService {
   static const countries = ['JP', 'US', 'GB', 'KR', 'AU'];
@@ -117,7 +117,7 @@ class SeasonalEventsService {
         'countries': normalizedCountries.join(','),
       },
     );
-    final response = await http.get(
+    final response = await BackendHttpClient.get(
       uri,
       headers: authToken.isEmpty ? null : {'Authorization': 'Bearer $authToken'},
     );

@@ -12,6 +12,7 @@ import 'package:calendar_frontend/input_limits.dart';
 import 'package:calendar_frontend/inline_calendar_date_picker.dart';
 import 'package:calendar_frontend/trial_mode_service.dart';
 import 'package:calendar_frontend/main.dart' as app;
+import 'package:calendar_frontend/backend_availability_service.dart';
 
 class _PullDownRefresh extends StatefulWidget {
   final Widget child;
@@ -140,7 +141,7 @@ class _TodoListPageState extends State<TodoListPage> {
     }
     if (showLoading) setState(() => _isLoading = true);
     try {
-      final response = await http.get(
+      final response = await BackendHttpClient.get(
         Uri.parse('${widget.backendBaseUrl}/api/todos'),
         headers: _headers(),
       );
@@ -281,13 +282,13 @@ class _TodoListPageState extends State<TodoListPage> {
       return;
     }
     try {
-      http.Response response = await http.put(
+      http.Response response = await BackendHttpClient.put(
         Uri.parse('${widget.backendBaseUrl}/api/todos/${todo.id}/toggle'),
         headers: _headers(),
       );
       if (response.statusCode != 200) {
         final fallbackPayload = updatedTodo.toJson();
-        response = await http.put(
+        response = await BackendHttpClient.put(
           Uri.parse('${widget.backendBaseUrl}/api/todos/${todo.id}'),
           headers: _headers(json: true),
           body: jsonEncode(fallbackPayload),
@@ -364,7 +365,7 @@ class _TodoListPageState extends State<TodoListPage> {
       return;
     }
     try {
-      final response = await http.put(
+      final response = await BackendHttpClient.put(
         Uri.parse('${widget.backendBaseUrl}/api/todos/${todo.id}/favorite'),
         headers: _headers(),
       );
@@ -423,7 +424,7 @@ class _TodoListPageState extends State<TodoListPage> {
       return;
     }
     try {
-      final response = await http.delete(
+      final response = await BackendHttpClient.delete(
         Uri.parse('${widget.backendBaseUrl}/api/todos/${todo.id}'),
         headers: _headers(),
       );
@@ -1025,14 +1026,14 @@ class _TodoListPageState extends State<TodoListPage> {
 
             try {
               final response = isEditing
-                  ? await http.put(
+                  ? await BackendHttpClient.put(
                       Uri.parse(
                         '${widget.backendBaseUrl}/api/todos/${existing.id}',
                       ),
                       headers: _headers(json: true),
                       body: jsonEncode(payload),
                     )
-                  : await http.post(
+                  : await BackendHttpClient.post(
                       Uri.parse('${widget.backendBaseUrl}/api/todos'),
                       headers: _headers(json: true),
                       body: jsonEncode(payload),

@@ -71,6 +71,14 @@ public record ApiErrorResponse(String code, String error) {
                 && acceptLanguage.toLowerCase(java.util.Locale.ROOT).startsWith("ja");
     }
 
+    public static ApiErrorResponse dbComputeLimit(String acceptLanguage) {
+        return new ApiErrorResponse(
+                "DB_COMPUTE_LIMIT",
+                isJapanese(acceptLanguage)
+                        ? "データベースの利用上限に達したため、サービスを一時停止しています。制限が解除され次第、自動で復帰します。"
+                        : "The service is temporarily paused because the database compute limit has been reached. It will automatically recover once the limit is lifted.");
+    }
+
     public static ApiErrorResponse invalidResetCode(String acceptLanguage) {
         return new ApiErrorResponse(
                 "INVALID_RESET_CODE",
