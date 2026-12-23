@@ -5939,7 +5939,6 @@ class _CalendarPageState extends State<CalendarPage>
                 year: yearToLoad,
                 countries: selectedCountries,
                 language: _activeSettings.language,
-                timezone: _activeSettings.timezone,
               );
               final isJapanese = _activeSettings.language == 'ja';
               for (final holiday in holidays) {
@@ -8850,9 +8849,6 @@ class _CalendarPageState extends State<CalendarPage>
                             }
                             if (timezoneChanged) {
                               _yearlyEventsCache.clear();
-                              await SeasonalEventsService.invalidateHolidayCache(
-                                year: _focusedDay.year,
-                              );
                               await fetchEventsFromJava(
                                 targetYear: _focusedDay.year,
                                 silent: true,
