@@ -67,10 +67,9 @@ class SeasonalEventsService {
     required int year,
     required List<String> countries,
     required String language,
-    required String timezone,
   }) {
     final sortedCountries = [...countries]..sort();
-    return 'holidays_v1:$userId:$year:${sortedCountries.join(',')}:$language:$timezone';
+    return 'holidays_v1:$userId:$year:${sortedCountries.join(',')}:$language';
   }
 
   static Future<List<Map<String, dynamic>>> fetchHolidays({
@@ -80,7 +79,6 @@ class SeasonalEventsService {
     required int year,
     required List<String> countries,
     required String language,
-    required String timezone,
   }) async {
     final normalizedCountries =
         countries.map((value) => value.trim().toUpperCase()).where((value) => value.isNotEmpty).toSet().toList()
@@ -90,7 +88,6 @@ class SeasonalEventsService {
       year: year,
       countries: normalizedCountries,
       language: language,
-      timezone: timezone,
     );
     final prefs = await SharedPreferences.getInstance();
     final cached = prefs.getString(key);
