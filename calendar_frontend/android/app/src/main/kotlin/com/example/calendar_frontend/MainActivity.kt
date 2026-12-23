@@ -13,6 +13,10 @@ class MainActivity : FlutterActivity() {
         "slate" to "SlateIcon",
         "sand" to "SandIcon",
         "green" to "GreenIcon",
+        "red" to "RedIcon",
+        "pink" to "PinkIcon",
+        "yellow" to "YellowIcon",
+        "purple" to "PurpleIcon",
     )
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {

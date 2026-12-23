@@ -29,13 +29,13 @@ The trial route, `?trial=true`, and `?mode=trial` are supported. Trial mode prov
 ## Key Features
 
 - **Multi-Timezone Calendar & Recurring Events:** Month view and continuous Year view for 1920-2100, consistent headers, search by title/type, independent start/end timezones normalized to UTC, recurring series (Daily/Weekly/Biweekly/Monthly/Yearly/Custom with multi-select sheets, read-only in `EventDetailPage`), 24-hour daily timeline, embedded +/-1h timeline preview card in `EventDetailPage`, public holidays through `GET /api/holidays`, seasonal events from `seasonal_events.json`, quick Add Job Shift action, unlimited sorted reminder slots, and safe fallback labels.
-- **Apple-Style Hybrid Time Picker, Inline Calendar Date Picker & Smart Defaults:** 24-hour keypad with `:00`/`:15`/`:30`/`:45` presets, inline expandable localized calendar grid, smart default times, and duration preservation.
+- **Wheel-Style Time Picker, Inline Calendar Date Picker & Smart Defaults:** Wheel/drum-style `CupertinoDatePicker` with `CupertinoDatePickerMode.time` and 24-hour format for event start/end times and time selection on To-Do items, inline expandable localized calendar grid, smart default times, and duration preservation.
 - **Integrated To-Do List:** Tabs, Sorting & Editing: Active/Favorite/Completed segments; sorting by due date or title; date-grouped active tasks; Cupertino sheets and inline calendar date picker. An optional module toggle and two-way calendar sync are supported.
 - **Payroll:** Job profiles, Job Settings with transportation modes `NONE`/`PER_SHIFT`/`MONTHLY`, tax rate, fixed monthly deductions, and targets. JPY defaults to 10.21% tax and 50,000 deductions; USD defaults to 0% tax and 1,000 deductions. Shift-based earnings include breaks, deductions, allowances, unlinked shift salary, Bonus Pay, and Gross/withTax dashboards.
 - **Account, Profile, Reliability & Localization:** 20-minute no-login Trial Mode. For database compute-limit outages (`DB_COMPUTE_LIMIT`), `DbUnavailablePage` presents a blocking bilingual outage screen, automatically recovers when the service becomes available, and offers switching to the 20-minute Trial Mode sandbox. Render free-tier cold starts may take 30-50 seconds.
 - Guided initial onboarding is implemented through `onboarding_setup_page.dart` and `user_app_settings.dart`.
-- App Theme supports System, White, Black, Slate, Sand, and Green.
-- App Icon provides 10 selectable styles (`assets/icons/app_icon_*.png`): Classic, White, Black, Slate, Sand, Green, Red, Pink, Yellow, and Purple in `AppIconStyle`. The iOS native asset catalog (`ios/Runner/Assets.xcassets/`) currently defines 6 icon sets (`AppIcon`, `Black`, `Green`, `Sand`, `Slate`, `White`); physical-device verification is pending, and web/PWA icons remain static.
+- App Theme supports all 11 presets: System, White, Black, Slate, Sand, Green, Blue, Indigo, Coral, Lavender, and Amber. Black, Slate, and Indigo are dark mode presets.
+- App Icon provides all 10 selectable styles (`AppIconStyle`, `assets/icons/app_icon_*.png`): Classic, White, Black, Slate, Sand, Green, Red, Pink, Yellow, and Purple. They are configured in iOS through `Assets.xcassets`, `Info.plist`, and `AppDelegate.swift`, and in Android through `res/mipmap-*`, `AndroidManifest.xml`, and `MainActivity.kt`; web/PWA icons remain static and physical-device launcher icon verification is pending.
 - Bilingual English (`en`) and Japanese (`ja`) localization, birthday events with optional age display, profile and account security using PBKDF2-HMAC-SHA256 and signed Bearer tokens, a keyboard-safe Delete Account dialog, and Resend/SMTP password reset. The Settings Inquiry Form forwards authenticated submissions for manual review; users should not include sensitive information.
 - Restricted owner administration and internal operational/notification features exist on the backend; implementation details are intentionally omitted from this public README.
 
@@ -67,7 +67,7 @@ Character limits: event title 200 / notes 4,000; job title 120 / place 200; bonu
 ## Roadmap (Planned)
 
 - Migrate public holiday retrieval from the `public_holidays` PostgreSQL table to the Nager.Date Public Holiday API (`https://date.nager.at/`). Seasonal/cultural events remain powered by `assets/data/seasonal_events.json`.
-- Complete physical-device launcher icon verification and add remaining native iOS icon sets for `red`, `pink`, `yellow`, and `purple`.
+- Complete physical-device launcher icon verification on iOS and Android.
 
 ## Database (Neon PostgreSQL)
 
