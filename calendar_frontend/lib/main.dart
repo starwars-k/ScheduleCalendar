@@ -1102,7 +1102,10 @@ class _AuthGatePageState extends State<AuthGatePage> {
     for (final key
         in prefs
             .getKeys()
-            .where((k) => k.startsWith('cached_events_'))
+            .where((k) =>
+                k.startsWith('cached_events_') ||
+                k.startsWith('own_birthday_age_setting_') ||
+                k.startsWith('own_birthday_payload_'))
             .toList()) {
       await prefs.remove(key);
     }
@@ -2161,6 +2164,55 @@ class _CalendarPageState extends State<CalendarPage>
       final prefs = await SharedPreferences.getInstance();
       final encoded = jsonEncode(events.map((e) => e.toJson()).toList());
       await prefs.setString('cached_events_$year', encoded);
+    } catch (_) {}
+  }
+
+  String _ownBirthdaySettingKey(String userId, int year) =>
+      'own_birthday_age_setting_${userId}_$year';
+
+  String _ownBirthdayPayloadKey(String userId, int year, bool showAge) =>
+      'own_birthday_payload_${userId}_${year}_${showAge ? "age" : "noage"}';
+
+  Future<List<DailyEvent>?> _loadOwnBirthdayCache(
+    String userId,
+    int year,
+  ) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final setting =
+          prefs.getBool(_ownBirthdaySettingKey(userId, year)) ??
+          _activeSettings.showBirthdayAge;
+      if (setting != _activeSettings.showBirthdayAge) return null;
+      final raw = prefs.getString(
+        _ownBirthdayPayloadKey(userId, year, setting),
+      );
+      if (raw == null || raw.isEmpty) return null;
+      final decoded = jsonDecode(raw);
+      if (decoded is! List) return null;
+      return decoded
+          .whereType<Map>()
+          .map((item) => DailyEvent.fromJson(
+                item.map((key, value) => MapEntry(key.toString(), value)),
+              ))
+          .toList();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _saveOwnBirthdayCache(
+    String userId,
+    int year,
+    List<DailyEvent> events,
+  ) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final showAge = _activeSettings.showBirthdayAge;
+      await prefs.setBool(_ownBirthdaySettingKey(userId, year), showAge);
+      await prefs.setString(
+        _ownBirthdayPayloadKey(userId, year, showAge),
+        jsonEncode(events.map((event) => event.toJson()).toList()),
+      );
     } catch (_) {}
   }
 
@@ -5839,13 +5891,41 @@ class _CalendarPageState extends State<CalendarPage>
               .map((dynamic item) => DailyEvent.fromJson(item))
               .cast<DailyEvent>()
               .toList();
+          final prefs = await SharedPreferences.getInstance();
+          final userId =
+              prefs.getString('auth_userId') ??
+              prefs.getString('auth_username') ??
+              '';
+          if (userId.isNotEmpty) {
+            final ownSeriesId = 'BIRTHDAY_$userId';
+            final ownBirthdayEvents = loadedEvents
+                .where(
+                  (event) =>
+                      event.eventType == 'Birthday' &&
+                      event.seriesId == ownSeriesId,
+                )
+                .toList();
+            final cachedOwnBirthdays = await _loadOwnBirthdayCache(
+              userId,
+              yearToLoad,
+            );
+            if (cachedOwnBirthdays != null) {
+              loadedEvents.removeWhere(
+                (event) =>
+                    event.eventType == 'Birthday' &&
+                    event.seriesId == ownSeriesId,
+              );
+              loadedEvents.addAll(cachedOwnBirthdays);
+            } else if (ownBirthdayEvents.isNotEmpty) {
+              await _saveOwnBirthdayCache(
+                userId,
+                yearToLoad,
+                ownBirthdayEvents,
+              );
+            }
+          }
           if (_eventTypeVisibility['Holiday'] ?? true) {
             try {
-              final prefs = await SharedPreferences.getInstance();
-              final userId =
-                  prefs.getString('auth_userId') ??
-                  prefs.getString('auth_username') ??
-                  '';
               final selectedCountries =
                   _activeSettings.seasonalEventCountries ??
                   UserAppSettings.defaultSeasonalEventCountries(
