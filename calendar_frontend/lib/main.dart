@@ -2187,38 +2187,40 @@ class _CalendarPageState extends State<CalendarPage>
       _syncTrialEventsFromMemory();
       return;
     }
-    final settingsChanged = await _refreshSettingsSilently();
-    if (settingsChanged && mounted) {
-      _yearlyEventsCache.clear();
-      await fetchEventsFromJava(silent: true, force: true);
-    }
+    await _loadCachedEvents(_focusedDay.year);
+    await fetchEventsFromJava(
+      targetYear: _focusedDay.year,
+      silent: true,
+      force: true,
+    );
   }
 
-  Future<bool> _refreshSettingsSilently() async {
+  Future<void> _loadCachedEvents(int year) async {
     try {
-      final response = await BackendHttpClient.get(
-        Uri.parse('$kBackendBaseUrl/api/user/settings'),
-        headers: _authHeaders(),
-      );
-      if (response.statusCode == 401) {
-        if (mounted) await widget.onLogout();
-        return false;
-      }
-      if (response.statusCode != 200 || !mounted) return false;
-      final fresh = UserAppSettings.fromJson(
-        jsonDecode(response.body) as Map<String, dynamic>,
-      );
-      await fresh.saveToCache();
-      applySavedAppIcon(fresh);
+      final prefs = await SharedPreferences.getInstance();
+      final encoded = prefs.getString('cached_events_$year');
+      if (encoded == null || encoded.isEmpty) return;
+      final decoded = jsonDecode(encoded);
+      if (decoded is! List) return;
+      final cachedEvents = decoded
+          .whereType<Map>()
+          .map(
+            (item) => DailyEvent.fromJson(
+              item.map((key, value) => MapEntry(key.toString(), value)),
+            ),
+          )
+          .toList();
+      _yearlyEventsCache[year] = List<DailyEvent>.from(cachedEvents);
       if (!mounted ||
-          jsonEncode(fresh.toJson()) == jsonEncode(_activeSettings.toJson())) {
-        return false;
+          year != _focusedDay.year ||
+          _events.isNotEmpty ||
+          cachedEvents.isEmpty) {
+        return;
       }
-      setState(() => _activeSettings = fresh);
-      return true;
-    } catch (_) {
-      return false;
-    }
+      setState(() {
+        _events = List<DailyEvent>.from(cachedEvents);
+      });
+    } catch (_) {}
   }
 
   Future<void> _loadSeasonalEventAsset() async {
@@ -6241,7 +6243,7 @@ class _CalendarPageState extends State<CalendarPage>
           headers: _authHeaders(),
         );
         if (response.statusCode == 200 || response.statusCode == 204) {
-          await fetchEventsFromJava();
+          await fetchEventsFromJava(force: true);
           if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
@@ -6456,7 +6458,16 @@ class _CalendarPageState extends State<CalendarPage>
                 : null;
             await _persistTotalPayOverride(createdId);
           } catch (_) {}
-          await fetchEventsFromJava();
+          if (_focusedDay.year != startTime.year && mounted) {
+            setState(() {
+              _focusedDay = DateTime(startTime.year, _focusedDay.month, _focusedDay.day);
+            });
+          }
+          await fetchEventsFromJava(
+            targetYear: startTime.year,
+            silent: true,
+            force: true,
+          );
           if (mounted) Navigator.pop(context, true);
         } else {
           debugPrint(
@@ -6545,7 +6556,16 @@ class _CalendarPageState extends State<CalendarPage>
             }
             setState(() {});
             unawaited(_saveCachedEvents(_focusedDay.year, _events));
-            await fetchEventsFromJava();
+            if (_focusedDay.year != startTime.year && mounted) {
+              setState(() {
+                _focusedDay = DateTime(startTime.year, _focusedDay.month, _focusedDay.day);
+              });
+            }
+            await fetchEventsFromJava(
+              targetYear: startTime.year,
+              silent: true,
+              force: true,
+            );
           }
           isSuccess = true;
         } else {
@@ -8762,7 +8782,7 @@ class _CalendarPageState extends State<CalendarPage>
                           authToken: widget.authToken,
                           defaultTimezone: _defaultUserTimezone(),
                           isJapanese: isJapanese,
-                          onTodoChanged: () => fetchEventsFromJava(),
+                          onTodoChanged: () => fetchEventsFromJava(force: true),
                           onTodoCompletionToggled: (todo) {
                             _applyTodoCompletionLocally(
                               todo.linkedEventId,
