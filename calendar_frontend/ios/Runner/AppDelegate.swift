@@ -39,6 +39,14 @@ import UIKit
         iconName = "sand"
       case "green":
         iconName = "green"
+      case "red":
+        iconName = "red"
+      case "pink":
+        iconName = "pink"
+      case "yellow":
+        iconName = "yellow"
+      case "purple":
+        iconName = "purple"
       default:
         result(FlutterError(
           code: "invalid_icon",
