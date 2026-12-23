@@ -142,7 +142,7 @@ public class ApiErrorAdvice implements ResponseBodyAdvice<Object> {
                         || lower.contains("compute quota")
                         || lower.contains("exceeded the compute")
                         || lower.contains("quota exceeded")
-                        || lower.contains("limit exceeded")
+                        || lower.contains("compute limit")
                         || lower.contains("endpoint is disabled")
                         || lower.contains("endpoint is suspended")
                         || lower.contains("your project has exceeded")) {
@@ -154,7 +154,7 @@ public class ApiErrorAdvice implements ResponseBodyAdvice<Object> {
                 if (sqlState != null
                         && (sqlState.startsWith("08")
                         || sqlState.startsWith("53")
-                        || sqlState.startsWith("57"))) {
+                        || (sqlState.startsWith("57P") && !"57P05".equals(sqlState)))) {
                     return true;
                 }
             }
