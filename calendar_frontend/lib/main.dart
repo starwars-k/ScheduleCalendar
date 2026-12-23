@@ -1661,6 +1661,20 @@ class _CalendarPageState extends State<CalendarPage>
                             'calendar_event_type_visible_$type',
                             value,
                           );
+                          if (type == 'Holiday') {
+                            await SeasonalEventsService.invalidateHolidayCache(
+                              year: _focusedDay.year,
+                            );
+                            if (mounted) {
+                              unawaited(
+                                fetchEventsFromJava(
+                                  targetYear: _focusedDay.year,
+                                  silent: true,
+                                  force: true,
+                                ),
+                              );
+                            }
+                          }
                         },
                       ),
                     ],
@@ -5825,6 +5839,67 @@ class _CalendarPageState extends State<CalendarPage>
               .map((dynamic item) => DailyEvent.fromJson(item))
               .cast<DailyEvent>()
               .toList();
+          if (_eventTypeVisibility['Holiday'] ?? true) {
+            try {
+              final prefs = await SharedPreferences.getInstance();
+              final userId =
+                  prefs.getString('auth_userId') ??
+                  prefs.getString('auth_username') ??
+                  '';
+              final selectedCountries =
+                  _activeSettings.seasonalEventCountries ??
+                  UserAppSettings.defaultSeasonalEventCountries(
+                    _activeSettings.timezone,
+                    _activeSettings.language,
+                  );
+              final holidays = await SeasonalEventsService.fetchHolidays(
+                backendBaseUrl: kBackendBaseUrl,
+                authToken: widget.authToken,
+                userId: userId,
+                year: yearToLoad,
+                countries: selectedCountries,
+                language: _activeSettings.language,
+                timezone: _activeSettings.timezone,
+              );
+              final isJapanese = _activeSettings.language == 'ja';
+              for (final holiday in holidays) {
+                final dateText = holiday['holiday_date']?.toString();
+                if (dateText == null || !RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(dateText)) {
+                  continue;
+                }
+                final parts = dateText.split('-');
+                final date = DateTime(
+                  int.parse(parts[0]),
+                  int.parse(parts[1]),
+                  int.parse(parts[2]),
+                );
+                final nameEn = holiday['name_en']?.toString();
+                final nameJa = holiday['name_ja']?.toString();
+                final title = isJapanese
+                    ? (nameJa == null || nameJa.isEmpty
+                        ? (nameEn ?? '')
+                        : nameJa)
+                    : (nameEn ?? nameJa ?? '');
+                if (title.isEmpty) continue;
+                final start = DateTime.utc(date.year, date.month, date.day);
+                loadedEvents.add(
+                  DailyEvent.fromJson({
+                    'title': title,
+                    'description': 'Public Holiday (${holiday['country_code'] ?? ''})',
+                    'eventType': 'Holiday',
+                    'startTime':
+                        '${start.year.toString().padLeft(4, '0')}-${start.month.toString().padLeft(2, '0')}-${start.day.toString().padLeft(2, '0')}T00:00:00',
+                    'endTime':
+                        '${start.year.toString().padLeft(4, '0')}-${start.month.toString().padLeft(2, '0')}-${start.day.toString().padLeft(2, '0')}T23:59:59',
+                    'timezone': _activeSettings.timezone,
+                    'isAllDay': true,
+                    'isTodo': false,
+                    'isRepeating': false,
+                  }),
+                );
+              }
+            } catch (_) {}
+          }
           await SeasonalEventsService.ensureLoaded();
           if (!mounted) return;
           loadedEvents.addAll(
@@ -8643,6 +8718,8 @@ class _CalendarPageState extends State<CalendarPage>
                             final languageOrCurrencyChanged =
                                 updated.language != _activeSettings.language ||
                                 updated.currency != _activeSettings.currency;
+                              final timezoneChanged =
+                                  updated.timezone != _activeSettings.timezone;
                             final seasonalCountriesChanged = !listEquals(
                               updated.seasonalEventCountries,
                               _activeSettings.seasonalEventCountries,
@@ -8676,6 +8753,9 @@ class _CalendarPageState extends State<CalendarPage>
                             }
                             if (languageOrCurrencyChanged) {
                               _yearlyEventsCache.clear();
+                              await SeasonalEventsService.invalidateHolidayCache(
+                                year: _focusedDay.year,
+                              );
                               unawaited(() async {
                                 globalLoading.value = true;
                                 try {
@@ -8688,8 +8768,22 @@ class _CalendarPageState extends State<CalendarPage>
                                 }
                               }());
                             }
+                            if (timezoneChanged) {
+                              _yearlyEventsCache.clear();
+                              await SeasonalEventsService.invalidateHolidayCache(
+                                year: _focusedDay.year,
+                              );
+                              await fetchEventsFromJava(
+                                targetYear: _focusedDay.year,
+                                silent: true,
+                                force: true,
+                              );
+                            }
                             if (seasonalCountriesChanged) {
                               _yearlyEventsCache.clear();
+                              await SeasonalEventsService.invalidateHolidayCache(
+                                year: _focusedDay.year,
+                              );
                               await fetchEventsFromJava(
                                 targetYear: _focusedDay.year,
                                 silent: true,
