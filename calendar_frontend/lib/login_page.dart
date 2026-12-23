@@ -3,10 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:calendar_frontend/app_theme.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
-import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:calendar_frontend/user_app_settings.dart';
 import 'package:calendar_frontend/widgets/onboarding_setup_page.dart';
+import 'package:calendar_frontend/backend_availability_service.dart';
 
 class LoginPage extends StatefulWidget {
   final String backendBaseUrl;
@@ -131,7 +131,7 @@ class _LoginPageState extends State<LoginPage> {
               'password': password,
             };
 
-      final response = await http.post(
+      final response = await BackendHttpClient.post(
         uri,
         headers: {
           'Content-Type': 'application/json',
@@ -232,7 +232,7 @@ class _LoginPageState extends State<LoginPage> {
               modalError = null;
             });
             try {
-              final res = await http.post(
+              final res = await BackendHttpClient.post(
                 Uri.parse('${widget.backendBaseUrl}/api/auth/forgot-password'),
                 headers: {
                   'Content-Type': 'application/json',
@@ -289,7 +289,7 @@ class _LoginPageState extends State<LoginPage> {
               modalError = null;
             });
             try {
-              final res = await http.post(
+              final res = await BackendHttpClient.post(
                 Uri.parse('${widget.backendBaseUrl}/api/auth/verify-reset-code'),
                 headers: {
                   'Content-Type': 'application/json',
@@ -1017,7 +1017,7 @@ class _ResetPasswordPageState extends State<_ResetPasswordPage> {
       _error = null;
     });
     try {
-      final response = await http.post(
+      final response = await BackendHttpClient.post(
         Uri.parse('${widget.backendBaseUrl}/api/auth/reset-password'),
         headers: {
           'Content-Type': 'application/json',

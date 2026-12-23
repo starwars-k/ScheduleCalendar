@@ -8,10 +8,10 @@ import 'package:calendar_frontend/app_theme.dart';
 import 'package:calendar_frontend/input_limits.dart';
 import 'package:calendar_frontend/inline_calendar_date_picker.dart';
 import 'package:calendar_frontend/trial_mode_service.dart';
+import 'package:calendar_frontend/backend_availability_service.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
 
 class JobSettingPage extends StatefulWidget {
@@ -282,7 +282,7 @@ class _JobSettingPageState extends State<JobSettingPage> {
             }
             try {
               final response = job == null
-                  ? await http.post(
+                  ? await BackendHttpClient.post(
                       Uri.parse('${widget.backendBaseUrl}/api/jobs'),
                       headers: _headers,
                       body: jsonEncode({
@@ -295,7 +295,7 @@ class _JobSettingPageState extends State<JobSettingPage> {
                         'taxRatePercent': parsedTaxRate,
                       }),
                     )
-                  : await http.put(
+                  : await BackendHttpClient.put(
                       Uri.parse('${widget.backendBaseUrl}/api/jobs/${job.id}'),
                       headers: _headers,
                       body: jsonEncode({
@@ -474,7 +474,7 @@ class _JobSettingPageState extends State<JobSettingPage> {
             }
             try {
               final response = bonus == null
-                  ? await http.post(
+                  ? await BackendHttpClient.post(
                       Uri.parse('${widget.backendBaseUrl}/api/bonuses'),
                       headers: _headers,
                       body: jsonEncode({
@@ -487,7 +487,7 @@ class _JobSettingPageState extends State<JobSettingPage> {
                         'memo': sanitizeInputText(memo.text),
                       }),
                     )
-                  : await http.put(
+                  : await BackendHttpClient.put(
                       Uri.parse(
                         '${widget.backendBaseUrl}/api/bonuses/${bonus.id}',
                       ),
@@ -680,7 +680,7 @@ class _JobSettingPageState extends State<JobSettingPage> {
       return;
     }
     try {
-      final response = await http.put(
+      final response = await BackendHttpClient.put(
         Uri.parse('${widget.backendBaseUrl}/api/user/settings'),
         headers: _headers,
         body: jsonEncode({
@@ -730,7 +730,7 @@ class _JobSettingPageState extends State<JobSettingPage> {
       return;
     }
     try {
-      final response = await http.put(
+      final response = await BackendHttpClient.put(
         Uri.parse('${widget.backendBaseUrl}/api/user/settings'),
         headers: _headers,
         body: jsonEncode({
@@ -768,7 +768,7 @@ class _JobSettingPageState extends State<JobSettingPage> {
       return;
     }
     try {
-      final response = await http.delete(
+      final response = await BackendHttpClient.delete(
         Uri.parse('${widget.backendBaseUrl}/api/jobs/${job.id}'),
         headers: _headers,
       );
@@ -794,7 +794,7 @@ class _JobSettingPageState extends State<JobSettingPage> {
       return;
     }
     try {
-      final response = await http.delete(
+      final response = await BackendHttpClient.delete(
         Uri.parse('${widget.backendBaseUrl}/api/bonuses/${bonus.id}'),
         headers: _headers,
       );

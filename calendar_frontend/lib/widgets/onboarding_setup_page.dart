@@ -5,8 +5,8 @@ import 'package:calendar_frontend/user_app_settings.dart';
 import 'package:calendar_frontend/timezone_picker.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:calendar_frontend/backend_availability_service.dart';
 
 class OnboardingSetupPage extends StatefulWidget {
   final String backendBaseUrl;
@@ -57,7 +57,7 @@ Future<bool> syncPendingOnboardingSettings({
   final payroll = prefs.getBool('onboarding_payroll') ?? false;
   final currency = prefs.getString('onboarding_currency') ?? 'USD';
   try {
-    final response = await http.put(
+    final response = await BackendHttpClient.put(
       Uri.parse('$backendBaseUrl/api/user/settings'),
       headers: {
         'Content-Type': 'application/json',
@@ -75,7 +75,8 @@ Future<bool> syncPendingOnboardingSettings({
         'setupComplete': true,
         'convertExistingEvents': true,
       }),
-    ).timeout(const Duration(seconds: 5));
+      timeout: const Duration(seconds: 5),
+    );
     if (response.statusCode >= 200 && response.statusCode < 300) {
       await prefs.setBool(kPendingOnboardingSettingsSyncKey, false);
       return true;
@@ -137,7 +138,7 @@ class _OnboardingSetupPageState extends State<OnboardingSetupPage> {
     String? token = widget.authToken;
     if (widget.deferredRegistration) {
       try {
-        final response = await http.post(
+        final response = await BackendHttpClient.post(
           Uri.parse('${widget.backendBaseUrl}/api/auth/register'),
           headers: {
             'Content-Type': 'application/json',
@@ -149,7 +150,8 @@ class _OnboardingSetupPageState extends State<OnboardingSetupPage> {
             'password': widget.password,
             'language': _language,
           }),
-        ).timeout(const Duration(seconds: 15));
+          timeout: const Duration(seconds: 15),
+        );
         Map<String, dynamic> data = {};
         if (response.body.isNotEmpty) {
           try {
@@ -215,7 +217,7 @@ class _OnboardingSetupPageState extends State<OnboardingSetupPage> {
         : widget.username);
 
     try {
-      final response = await http.put(
+      final response = await BackendHttpClient.put(
         Uri.parse('${widget.backendBaseUrl}/api/user/settings'),
         headers: {
           'Content-Type': 'application/json',
@@ -233,7 +235,8 @@ class _OnboardingSetupPageState extends State<OnboardingSetupPage> {
           'setupComplete': true,
           'convertExistingEvents': true,
         }),
-      ).timeout(const Duration(seconds: 10));
+        timeout: const Duration(seconds: 10),
+      );
       if (response.statusCode >= 200 && response.statusCode < 300) {
         await prefs.setBool(kPendingOnboardingSettingsSyncKey, false);
       }

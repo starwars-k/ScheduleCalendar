@@ -13,6 +13,7 @@ import 'package:calendar_frontend/app_theme.dart';
 import 'package:calendar_frontend/input_limits.dart';
 import 'package:calendar_frontend/app_icon_service.dart';
 import 'package:calendar_frontend/app_icon_picker_page.dart';
+import 'package:calendar_frontend/backend_availability_service.dart';
 import 'package:calendar_frontend/inline_calendar_date_picker.dart';
 import 'package:calendar_frontend/trial_mode_service.dart';
 import 'package:calendar_frontend/seasonal_events_service.dart';
@@ -196,7 +197,7 @@ class _SettingsPageState extends State<SettingsPage> {
       'Accept-Language': _isJa ? 'ja' : 'en',
     };
     final response = widget.httpClient == null
-        ? await http.get(uri, headers: headers)
+        ? await BackendHttpClient.get(uri, headers: headers)
         : await widget.httpClient!.get(uri, headers: headers);
     if (response.statusCode == 200 && mounted) {
       final data = response.body.isNotEmpty
@@ -519,7 +520,7 @@ class _SettingsPageState extends State<SettingsPage> {
         'setupComplete': true,
       });
       final response = widget.httpClient == null
-          ? await http.put(uri, headers: headers, body: body)
+          ? await BackendHttpClient.put(uri, headers: headers, body: body)
           : await widget.httpClient!.put(uri, headers: headers, body: body);
 
       if (response.statusCode == 200) {
@@ -1042,7 +1043,7 @@ class _SettingsPageState extends State<SettingsPage> {
                         errText = null;
                       });
                       try {
-                        final res = await http.post(
+                        final res = await BackendHttpClient.post(
                           Uri.parse(
                             '${widget.backendBaseUrl}/api/auth/change-password',
                           ),
@@ -1171,7 +1172,7 @@ class _SettingsPageState extends State<SettingsPage> {
     if (confirmedForever != true || !mounted) return;
 
     try {
-      final res = await http.delete(
+      final res = await BackendHttpClient.delete(
         Uri.parse('${widget.backendBaseUrl}/api/auth/account'),
         headers: {
           'Content-Type': 'application/json',
@@ -1297,7 +1298,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 errorText = null;
               });
               try {
-                final response = await http.post(
+                final response = await BackendHttpClient.post(
                   Uri.parse('${widget.backendBaseUrl}/api/inquiries'),
                   headers: {
                     'Content-Type': 'application/json',
@@ -2466,7 +2467,7 @@ class _EditAccountDialogState extends State<_EditAccountDialog> {
     }
 
     try {
-      final res = await http.put(
+      final res = await BackendHttpClient.put(
         Uri.parse('${widget.backendBaseUrl}/api/auth/settings'),
         headers: {
           'Content-Type': 'application/json',
