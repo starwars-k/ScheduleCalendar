@@ -8,6 +8,7 @@ import java.util.List;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonFormat;
+import org.hibernate.annotations.ColumnDefault;
 import org.hibernate.annotations.Fetch;
 import org.hibernate.annotations.FetchMode;
 
@@ -71,7 +72,8 @@ public class DailyEvent {
     private Integer breakMinutes = 0;
     @Column(name = "deduction_amount", columnDefinition = "double precision default 0")
     private Double deductionAmount = 0.0;
-    @Column(name = "allowance_type", columnDefinition = "varchar(32) default 'NONE'")
+    @Column(name = "allowance_type", length = 32)
+    @ColumnDefault("'NONE'")
     private String allowanceType = "NONE";
     @Column(name = "allowance_amount", columnDefinition = "double precision default 0")
     private Double allowanceAmount = 0.0;
