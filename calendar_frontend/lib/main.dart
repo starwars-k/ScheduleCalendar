@@ -8822,48 +8822,48 @@ class _CalendarPageState extends State<CalendarPage>
                                 _currentTabIndex = settingsIdx;
                               }
                             });
-                            if (birthdayAgeChanged) {
-                              unawaited(
-                                fetchEventsFromJava(
-                                  targetYear: _focusedDay.year,
-                                  silent: true,
-                                ),
-                              );
-                            }
-                            if (languageOrCurrencyChanged) {
+                            final shouldInvalidateHolidayCache =
+                                languageOrCurrencyChanged ||
+                                seasonalCountriesChanged;
+                            final shouldClearYearlyCache =
+                                languageOrCurrencyChanged ||
+                                timezoneChanged ||
+                                seasonalCountriesChanged;
+                            final shouldRefetchEvents =
+                                birthdayAgeChanged ||
+                                shouldClearYearlyCache;
+
+                            if (shouldClearYearlyCache) {
                               _yearlyEventsCache.clear();
+                            }
+                            if (shouldInvalidateHolidayCache) {
                               await SeasonalEventsService.invalidateHolidayCache(
                                 year: _focusedDay.year,
                               );
-                              unawaited(() async {
-                                globalLoading.value = true;
+                            }
+                            if (shouldRefetchEvents) {
+                              Future<void> runFetch() async {
+                                if (languageOrCurrencyChanged) {
+                                  globalLoading.value = true;
+                                }
                                 try {
                                   await fetchEventsFromJava(
                                     targetYear: _focusedDay.year,
                                     silent: true,
+                                    force: timezoneChanged,
                                   );
                                 } finally {
-                                  globalLoading.value = false;
+                                  if (languageOrCurrencyChanged) {
+                                    globalLoading.value = false;
+                                  }
                                 }
-                              }());
-                            }
-                            if (timezoneChanged) {
-                              _yearlyEventsCache.clear();
-                              await fetchEventsFromJava(
-                                targetYear: _focusedDay.year,
-                                silent: true,
-                                force: true,
-                              );
-                            }
-                            if (seasonalCountriesChanged) {
-                              _yearlyEventsCache.clear();
-                              await SeasonalEventsService.invalidateHolidayCache(
-                                year: _focusedDay.year,
-                              );
-                              await fetchEventsFromJava(
-                                targetYear: _focusedDay.year,
-                                silent: true,
-                              );
+                              }
+                              if (timezoneChanged ||
+                                  seasonalCountriesChanged) {
+                                await runFetch();
+                              } else {
+                                unawaited(runFetch());
+                              }
                             }
                           },
                           onLogout: () async {
