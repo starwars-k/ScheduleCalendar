@@ -480,6 +480,9 @@ class _EventDetailPageState extends State<EventDetailPage> {
 
   Future<bool> _updateEventOnServer({bool closeAfterSave = false}) async {
     var succeeded = false;
+    if (closeAfterSave) {
+      globalLoading.value = true;
+    }
     await showLoadingIfNeeded(() async {
       try {
         final title = sanitizeInputText(_eventTitle);
@@ -539,6 +542,14 @@ class _EventDetailPageState extends State<EventDetailPage> {
               ? [_primaryNotificationTime]
               : _selectedNotificationTimes,
         };
+        if (closeAfterSave) {
+          final original = widget.event.toJson();
+          final hasChanges = eventData.entries.any((entry) {
+            if (!original.containsKey(entry.key)) return true;
+            return jsonEncode(original[entry.key]) != jsonEncode(entry.value);
+          });
+          if (!hasChanges) return;
+        }
         if (TrialModeService().isTrialMode) {
           final updatedEvent = DailyEvent.fromJson({
             ...widget.event.toJson(),
@@ -552,7 +563,14 @@ class _EventDetailPageState extends State<EventDetailPage> {
           widget.onUpdate(updatedEvent);
           succeeded = true;
           if (mounted && closeAfterSave) {
-            Navigator.of(context).popUntil((route) => route.isFirst);
+            final date = updatedEvent.isTodo
+                ? updatedEvent.displayEndTime
+                : (updatedEvent.displayStartTime ?? updatedEvent.displayEndTime);
+            globalLoading.value = false;
+            Navigator.of(context).pop(<String, dynamic>{
+              'edited': true,
+              'targetDate': date,
+            });
           }
           return;
         }
@@ -568,6 +586,12 @@ class _EventDetailPageState extends State<EventDetailPage> {
                   headers: _headers(json: true),
                   body: jsonEncode(eventData),
                 ));
+        if (widget.httpClient != null) {
+          BackendAvailabilityService.instance.handleHttpResponse(
+            uri,
+            response,
+          );
+        }
         if (response.statusCode == 200 || response.statusCode == 204) {
           DailyEvent? savedEvent;
           if (response.statusCode == 200 && response.body.isNotEmpty) {
@@ -587,9 +611,19 @@ class _EventDetailPageState extends State<EventDetailPage> {
           widget.onUpdate(savedEvent);
           succeeded = true;
           if (mounted && closeAfterSave) {
-            Navigator.of(context).popUntil((route) => route.isFirst);
+            final date = savedEvent.isTodo
+                ? savedEvent.displayEndTime
+                : (savedEvent.displayStartTime ?? savedEvent.displayEndTime);
+            Navigator.of(context).pop(<String, dynamic>{
+              'edited': true,
+              'targetDate': date,
+            });
           }
-        } else if (mounted) {
+        } else {
+          if (closeAfterSave) {
+            globalLoading.value = false;
+          }
+          if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               behavior: SnackBarBehavior.floating,
@@ -600,9 +634,13 @@ class _EventDetailPageState extends State<EventDetailPage> {
               ),
             ),
           );
+          }
         }
       } catch (e) {
         debugPrint("Error updating event: $e");
+        if (closeAfterSave) {
+          globalLoading.value = false;
+        }
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
@@ -1221,7 +1259,11 @@ class _EventDetailPageState extends State<EventDetailPage> {
   }
 
   Future<void> _saveOnExit() async {
-    widget.onUpdate();
+    final saved = await _updateEventOnServer(closeAfterSave: true);
+    if (!saved && mounted) {
+      globalLoading.value = false;
+      Navigator.of(context).pop();
+    }
   }
 
   List<String> _buildAppleTimeLines() {
@@ -1327,9 +1369,9 @@ class _EventDetailPageState extends State<EventDetailPage> {
         widget.event.isRepeating && widget.event.repeatType != 'None';
 
     return PopScope(
-      canPop: true,
+      canPop: false,
       onPopInvokedWithResult: (bool didPop, dynamic result) {
-        if (didPop && !_isDeleting) {
+        if (!didPop && !_isDeleting) {
           _saveOnExit();
         }
       },
@@ -1359,7 +1401,7 @@ class _EventDetailPageState extends State<EventDetailPage> {
                           alignment: Alignment.centerLeft,
                           child: CupertinoButton(
                             padding: const EdgeInsets.symmetric(horizontal: 10),
-                            onPressed: () => Navigator.pop(context),
+                            onPressed: () => _saveOnExit(),
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [

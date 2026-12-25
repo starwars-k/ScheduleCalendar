@@ -2415,8 +2415,8 @@ class _CalendarPageState extends State<CalendarPage>
 
   Future<void> _openEventDetails(BuildContext context, DailyEvent event) async {
     final isJapanese = _activeSettings.language == 'ja';
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(
+    final result = await Navigator.of(context).push<Map<String, dynamic>>(
+      MaterialPageRoute<Map<String, dynamic>>(
         builder: (detailContext) => EventDetailPage(
           event: event,
           authToken: widget.authToken,
@@ -2463,7 +2463,6 @@ class _CalendarPageState extends State<CalendarPage>
               });
               unawaited(_saveCachedEvents(_focusedDay.year, _events));
             }
-            unawaited(fetchEventsFromJava());
           },
           onViewTimeline: () {
             final eventDate = event.isTodo
@@ -2508,6 +2507,31 @@ class _CalendarPageState extends State<CalendarPage>
         ),
       ),
     );
+    if (result?['edited'] == true && result?['targetDate'] is DateTime) {
+      final DateTime targetDate = result!['targetDate'] as DateTime;
+      final DateTime normalized = DateTime(
+        targetDate.year,
+        targetDate.month,
+        targetDate.day,
+      );
+      if (mounted) {
+        setState(() {
+          _focusedDay = normalized;
+          _selectedDay = normalized;
+          _isYearView = false;
+        });
+      }
+      try {
+        await fetchEventsFromJava(
+          targetYear: normalized.year,
+          force: true,
+        );
+      } finally {
+        if (mounted) {
+          globalLoading.value = false;
+        }
+      }
+    }
   }
 
   Future<bool?> _showAddEventDialog(
