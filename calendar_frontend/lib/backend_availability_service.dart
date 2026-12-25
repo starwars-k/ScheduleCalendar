@@ -23,7 +23,6 @@ class BackendAvailabilityService {
   VoidCallback? onEnterTrial;
   Future<void> Function()? onRecovered;
 
-  bool _isConfirmingOutage = false;
 
   bool isDbComputeLimitResponse(http.Response response) {
     if (response.statusCode != 503) return false;
@@ -81,31 +80,6 @@ class BackendAvailabilityService {
     }
   }
 
-  Future<void> _confirmOutageInBackground(String baseUrl) async {
-    if (isTrialModeActive.value ||
-        TrialModeService().isTrialMode ||
-        isDbUnavailable.value ||
-        _isConfirmingOutage ||
-        isCheckingDbStatus.value) {
-      return;
-    }
-    _isConfirmingOutage = true;
-    try {
-      final response = await http
-          .get(Uri.parse('$baseUrl/api/db-status'))
-          .timeout(const Duration(seconds: 40));
-      if (response.statusCode != 200) {
-        lastCheckFailed.value = false;
-        isDbUnavailable.value = true;
-      }
-    } catch (_) {
-      lastCheckFailed.value = false;
-      isDbUnavailable.value = true;
-    } finally {
-      _isConfirmingOutage = false;
-    }
-  }
-
   bool _shouldDetect(Uri uri) {
     if (isTrialModeActive.value || TrialModeService().isTrialMode) return false;
     if (!_matchesBackend(uri)) return false;
@@ -118,22 +92,18 @@ class BackendAvailabilityService {
 
   void _handleResponse(Uri uri, http.Response response) {
     if (!_shouldDetect(uri)) return;
-    if (isDbComputeLimitResponse(response)) {
-      if (!isDbUnavailable.value) {
-        lastCheckFailed.value = false;
-      }
+    if (response.statusCode == 503 || isDbComputeLimitResponse(response)) {
+      lastCheckFailed.value = false;
       isDbUnavailable.value = true;
-    } else if (response.statusCode == 502 ||
-        response.statusCode == 503 ||
-        response.statusCode == 504) {
-      unawaited(_confirmOutageInBackground(backendBaseUrl!));
     }
   }
 
+  void handleHttpResponse(Uri uri, http.Response response) {
+    _handleResponse(uri, response);
+  }
+
   Future<void> _handleError(Uri uri) async {
-    if (_shouldDetect(uri) && backendBaseUrl != null) {
-      unawaited(_confirmOutageInBackground(backendBaseUrl!));
-    }
+    // Network and timeout failures do not by themselves prove database outage.
   }
 }
 
