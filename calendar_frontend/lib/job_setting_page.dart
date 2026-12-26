@@ -1220,38 +1220,6 @@ class _JobSettingPageState extends State<JobSettingPage> {
                 ),
           body: Stack(
             children: [
-              if (PayrollTutorialController.instance.isActive)
-                Positioned(
-                  top: 8,
-                  left: 16,
-                  right: 16,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      if (PayrollTutorialController.instance.step == 2)
-                        Container(
-                          padding: const EdgeInsets.all(10),
-                          decoration: BoxDecoration(
-                            color: _palette.surface,
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Text(_ja
-                              ? 'ステップ2: ＋新規勤務先を追加をタップ'
-                              : 'Step 2: Tap + Add New Job'),
-                        ),
-                      Align(
-                        alignment: Alignment.topRight,
-                        child: TextButton(
-                          onPressed: () =>
-                              PayrollTutorialController.instance.skip(),
-                          child: Text(_ja
-                              ? 'スキップ（本アカウントへ戻る）'
-                              : 'Skip (Return to Account)'),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
               Positioned.fill(
                 child: Padding(
                   padding: EdgeInsets.only(top: headerHeight),
@@ -1586,6 +1554,19 @@ class _JobSettingPageState extends State<JobSettingPage> {
                                       ),
                                     ),
                                   ),
+                                  if (PayrollTutorialController.instance.isActive &&
+                                      PayrollTutorialController.instance.step == 2)
+                                    PayrollTutorialOverlay(
+                                      isJapanese: _ja,
+                                      targetKey: _addJobKey,
+                                      onTargetTap: _showJobForm,
+                                      onSkip: () {
+                                        if (mounted && Navigator.of(context).canPop()) {
+                                          Navigator.of(context).pop();
+                                        }
+                                      },
+                                      onDone: () => PayrollTutorialController.instance.finish(),
+                                    ),
                                 ],
                               ),
                             ],
