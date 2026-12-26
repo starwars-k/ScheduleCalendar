@@ -1,5 +1,4 @@
 import 'package:calendar_frontend/app_theme.dart';
-import 'package:calendar_frontend/payroll_page.dart';
 import 'package:calendar_frontend/widgets/payroll_tutorial_overlay.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -38,7 +37,10 @@ class GuidePage extends StatelessWidget {
               borderRadius: BorderRadius.circular(12),
             ),
             child: ListTile(
-              leading: Icon(CupertinoIcons.question_circle, color: palette.accent),
+              leading: Icon(
+                CupertinoIcons.question_circle,
+                color: palette.accent,
+              ),
               title: Text(
                 isJapanese ? '給与計算ガイド' : 'Payroll Guide',
                 style: TextStyle(
@@ -58,16 +60,12 @@ class GuidePage extends StatelessWidget {
                 color: palette.secondaryText,
               ),
               onTap: () {
-                PayrollTutorialController.instance.start(enteredFromGuide: true);
                 Navigator.of(context).push(
                   CupertinoPageRoute<void>(
-                    builder: (_) => PayrollPage(
-                      events: const [],
-                      currency: currency,
+                    fullscreenDialog: true,
+                    builder: (_) => PayrollTutorialPage(
                       isJapanese: isJapanese,
-                      backendBaseUrl: backendBaseUrl,
-                      authToken: authToken,
-                      onYearChanged: (_) async {},
+                      currency: currency,
                     ),
                   ),
                 );
