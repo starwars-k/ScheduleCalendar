@@ -9,7 +9,6 @@ import 'package:calendar_frontend/input_limits.dart';
 import 'package:calendar_frontend/inline_calendar_date_picker.dart';
 import 'package:calendar_frontend/trial_mode_service.dart';
 import 'package:calendar_frontend/backend_availability_service.dart';
-import 'package:calendar_frontend/widgets/payroll_tutorial_overlay.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -64,22 +63,16 @@ class _JobSettingPageState extends State<JobSettingPage> {
   @override
   void initState() {
     super.initState();
-    PayrollTutorialController.instance.addListener(_onTutorialChanged);
     _loadAll();
   }
 
   @override
   void dispose() {
-    PayrollTutorialController.instance.removeListener(_onTutorialChanged);
     _taxRateController.dispose();
     _deductionController.dispose();
     _monthlyTargetController.dispose();
     _yearlyTargetController.dispose();
     super.dispose();
-  }
-
-  void _onTutorialChanged() {
-    if (mounted) setState(() {});
   }
 
   Future<void> _loadAll() async {
@@ -720,7 +713,9 @@ class _JobSettingPageState extends State<JobSettingPage> {
     if ((monthly != null && (!monthly.isFinite || monthly < 0)) ||
         (yearly != null && (!yearly.isFinite || yearly < 0)) ||
         (monthly == null && yearly == null)) {
-      _showMessage(_ja ? '目標額は0以上で入力してください。' : 'Enter non-negative target amounts.');
+      _showMessage(
+        _ja ? '目標額は0以上で入力してください。' : 'Enter non-negative target amounts.',
+      );
       return;
     }
     final monthlyTarget = monthly ?? (yearly! / 12);
@@ -728,11 +723,13 @@ class _JobSettingPageState extends State<JobSettingPage> {
     setState(() => _isSavingTarget = true);
     if (TrialModeService().isTrialMode) {
       final current = TrialModeService().appSettings;
-      TrialModeService().updateSettings(current.copyWith(
-        monthlyPayrollTarget: monthlyTarget,
-        yearlyPayrollTarget: yearlyTarget,
-        payrollTargetPeriod: 'MONTHLY',
-      ));
+      TrialModeService().updateSettings(
+        current.copyWith(
+          monthlyPayrollTarget: monthlyTarget,
+          yearlyPayrollTarget: yearlyTarget,
+          payrollTargetPeriod: 'MONTHLY',
+        ),
+      );
       if (mounted) setState(() => _isSavingTarget = false);
       _showMessage(_ja ? '目標を保存しました。' : 'Target saved.');
       return;
@@ -748,7 +745,8 @@ class _JobSettingPageState extends State<JobSettingPage> {
           'payrollTargetPeriod': 'MONTHLY',
         }),
       );
-      if (response.statusCode != 200) throw Exception('HTTP ${response.statusCode}: ${response.body}');
+      if (response.statusCode != 200)
+        throw Exception('HTTP ${response.statusCode}: ${response.body}');
       final settings = UserAppSettings.fromJson(
         jsonDecode(response.body) as Map<String, dynamic>,
       );
@@ -1189,22 +1187,11 @@ class _JobSettingPageState extends State<JobSettingPage> {
                       width: double.infinity,
                       child: Container(
                         key: _addJobKey,
-                        decoration: PayrollTutorialController.instance.isActive &&
-                                PayrollTutorialController.instance.step == 2
-                            ? BoxDecoration(
-                                borderRadius: BorderRadius.circular(14),
-                                border: Border.all(color: _red, width: 3),
-                              )
-                            : null,
                         child: CupertinoButton(
                           color: _red,
                           borderRadius: BorderRadius.circular(12),
                           onPressed: () {
                             _showJobForm();
-                            if (PayrollTutorialController.instance.isActive &&
-                                PayrollTutorialController.instance.step == 2) {
-                              PayrollTutorialController.instance.advance(3);
-                            }
                           },
                           child: Text(
                             _ja ? '+ 新規勤務先を追加' : '+ Add New Job',
@@ -1337,7 +1324,9 @@ class _JobSettingPageState extends State<JobSettingPage> {
                                       _ja
                                           ? '既定の所得税率（0〜100%）。勤務先別設定が優先されます'
                                           : 'Default income tax rate (0-100%). Per-job rate overrides this.',
-                                      placeholder: _ja ? '税率（%）' : 'Tax Rate (%)',
+                                      placeholder: _ja
+                                          ? '税率（%）'
+                                          : 'Tax Rate (%)',
                                       keyboardType:
                                           const TextInputType.numberWithOptions(
                                             decimal: true,
@@ -1384,11 +1373,7 @@ class _JobSettingPageState extends State<JobSettingPage> {
                               ),
                             ),
                             const SizedBox(height: 20),
-                            _sectionTitle(
-                              _ja ? '目標' : 'Target',
-                              '',
-                              () {},
-                            ),
+                            _sectionTitle(_ja ? '目標' : 'Target', '', () {}),
                             _card(
                               Padding(
                                 padding: const EdgeInsets.all(16),
@@ -1414,9 +1399,7 @@ class _JobSettingPageState extends State<JobSettingPage> {
                                     const SizedBox(height: 10),
                                     _labeledInput(
                                       _yearlyTargetController,
-                                      _ja
-                                          ? '年間給与目標額'
-                                          : 'Yearly Payroll Target',
+                                      _ja ? '年間給与目標額' : 'Yearly Payroll Target',
                                       _ja
                                           ? '1年あたりの目標金額（扶養枠などの管理に使用）'
                                           : 'Target earnings per year (useful for income cap tracking)',
@@ -1554,19 +1537,6 @@ class _JobSettingPageState extends State<JobSettingPage> {
                                       ),
                                     ),
                                   ),
-                                  if (PayrollTutorialController.instance.isActive &&
-                                      PayrollTutorialController.instance.step == 2)
-                                    PayrollTutorialOverlay(
-                                      isJapanese: _ja,
-                                      targetKey: _addJobKey,
-                                      onTargetTap: _showJobForm,
-                                      onSkip: () {
-                                        if (mounted && Navigator.of(context).canPop()) {
-                                          Navigator.of(context).pop();
-                                        }
-                                      },
-                                      onDone: () => PayrollTutorialController.instance.finish(),
-                                    ),
                                 ],
                               ),
                             ],

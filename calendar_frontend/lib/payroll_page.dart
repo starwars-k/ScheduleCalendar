@@ -219,10 +219,6 @@ class PayrollPageState extends State<PayrollPage> {
   }
 
   Future<void> _openJobSettings() async {
-    if (PayrollTutorialController.instance.isActive &&
-        PayrollTutorialController.instance.step == 1) {
-      PayrollTutorialController.instance.advance(2);
-    }
     await Navigator.of(context).push(
       CupertinoPageRoute<void>(
         builder: (_) => JobSettingPage(
@@ -235,10 +231,6 @@ class PayrollPageState extends State<PayrollPage> {
     );
     if (!mounted) return;
     await Future.wait([_loadJobs(), _loadBonuses(), _loadPayrollSettings()]);
-    if (PayrollTutorialController.instance.isActive &&
-        PayrollTutorialController.instance.step == 3) {
-      PayrollTutorialController.instance.advance(4);
-    }
   }
 
   Future<void> _loadPayrollSettings() async {
@@ -304,10 +296,11 @@ class PayrollPageState extends State<PayrollPage> {
     }
   }
 
+  bool _hasCheckedPayrollTutorial = false;
+
   @override
   void initState() {
     super.initState();
-    PayrollTutorialController.instance.addListener(_onTutorialChanged);
     _payrollTargetAmount = _isYen ? 50000 : 1000;
     _monthlyPayrollTarget = _payrollTargetAmount;
     _yearlyPayrollTarget = _payrollTargetAmount * 12;
@@ -321,11 +314,20 @@ class PayrollPageState extends State<PayrollPage> {
   }
 
   Future<void> _showPayrollTutorialIfNeeded() async {
-    if (!mounted) return;
+    if (!mounted || _hasCheckedPayrollTutorial) return;
+    _hasCheckedPayrollTutorial = true;
+    if (TrialModeService().isTrialMode) return;
     final prefs = await SharedPreferences.getInstance();
     if (!mounted || prefs.getBool('payroll_tutorial_completed') == true) return;
-    if (TrialModeService().isTrialMode) return;
-    PayrollTutorialController.instance.start(enteredFromGuide: false);
+    Navigator.of(context).push(
+      CupertinoPageRoute<void>(
+        fullscreenDialog: true,
+        builder: (_) => PayrollTutorialPage(
+          isJapanese: _isJapanese,
+          currency: widget.currency,
+        ),
+      ),
+    );
   }
 
   Future<void> _refreshPayrollData() async {
@@ -351,12 +353,7 @@ class PayrollPageState extends State<PayrollPage> {
 
   @override
   void dispose() {
-    PayrollTutorialController.instance.removeListener(_onTutorialChanged);
     super.dispose();
-  }
-
-  void _onTutorialChanged() {
-    if (mounted) setState(() {});
   }
 
   Map<String, String> get _authHeaders => {
@@ -563,14 +560,12 @@ class PayrollPageState extends State<PayrollPage> {
         ),
   );
 
-  List<DailyEvent> _rateBasedShifts(Iterable<DailyEvent> shifts) => shifts
-      .where((event) => event.shiftSalary == null)
-      .toList();
+  List<DailyEvent> _rateBasedShifts(Iterable<DailyEvent> shifts) =>
+      shifts.where((event) => event.shiftSalary == null).toList();
 
   double _shiftSalaryOverrides(Iterable<DailyEvent> shifts) => shifts.fold(
     0.0,
-    (total, event) =>
-        total + (event.isPaidJob ? (event.shiftSalary ?? 0) : 0),
+    (total, event) => total + (event.isPaidJob ? (event.shiftSalary ?? 0) : 0),
   );
 
   double _jobMonthlyPay(PayrollJob job) {
@@ -1079,21 +1074,31 @@ class PayrollPageState extends State<PayrollPage> {
                                       });
                                       if (TrialModeService().isTrialMode) {
                                         final resolvedTitle =
-                                            sanitizeInputText(titleController.text).isEmpty
-                                                ? (_isJapanese ? 'ボーナス給与' : 'Bonus')
-                                                : sanitizeInputText(titleController.text);
+                                            sanitizeInputText(
+                                              titleController.text,
+                                            ).isEmpty
+                                            ? (_isJapanese ? 'ボーナス給与' : 'Bonus')
+                                            : sanitizeInputText(
+                                                titleController.text,
+                                              );
                                         final trialBonus = PayrollBonus(
                                           id: bonus?.id ?? 0,
                                           title: resolvedTitle,
                                           jobId: selectedJobId,
                                           amount: amount,
                                           bonusDate: bonusDate,
-                                          memo: sanitizeInputText(memoController.text),
+                                          memo: sanitizeInputText(
+                                            memoController.text,
+                                          ),
                                         );
                                         if (bonus == null) {
-                                          TrialModeService().addBonus(trialBonus);
+                                          TrialModeService().addBonus(
+                                            trialBonus,
+                                          );
                                         } else {
-                                          TrialModeService().updateBonus(trialBonus);
+                                          TrialModeService().updateBonus(
+                                            trialBonus,
+                                          );
                                         }
                                         if (sheetContext.mounted) {
                                           Navigator.pop(sheetContext, true);
@@ -1268,7 +1273,7 @@ class PayrollPageState extends State<PayrollPage> {
                       ],
                     ),
                   ),
-                  ),
+                ),
               ),
             ),
           );
@@ -1988,359 +1993,333 @@ class PayrollPageState extends State<PayrollPage> {
           ),
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
           children: [
-          Row(
-            children: [
-              CupertinoButton(
-                padding: const EdgeInsets.all(8),
-                minimumSize: const Size(36, 36),
-                onPressed: () => _changeMonth(-1),
-                child: Icon(CupertinoIcons.chevron_left, color: _appleRed),
-              ),
-              Expanded(
-                child: Text(
-                  _periodTitle,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
-                ),
-              ),
-              CupertinoButton(
-                padding: const EdgeInsets.all(8),
-                minimumSize: const Size(36, 36),
-                onPressed: () => _changeMonth(1),
-                child: Icon(CupertinoIcons.chevron_right, color: _appleRed),
-              ),
-              CupertinoButton(
-                key: _gearKey,
-                padding: const EdgeInsets.all(8),
-                minimumSize: const Size(36, 36),
-                onPressed: _openJobSettings,
-                child: Container(
-                  decoration: PayrollTutorialController.instance.isActive &&
-                          PayrollTutorialController.instance.step == 1
-                      ? BoxDecoration(
-                          shape: BoxShape.circle,
-                          border: Border.all(color: _appleRed, width: 3),
-                        )
-                      : null,
-                  padding: const EdgeInsets.all(4),
-                  child: Icon(CupertinoIcons.gear, color: _appleRed),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          CupertinoSlidingSegmentedControl<String>(
-            groupValue: _normalizePeriodType(_periodType),
-            backgroundColor: _palette.surface,
-            thumbColor: _appleGroupedBg,
-            children: {
-              'yearly': Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 8,
-                ),
-                child: Text(_isJapanese ? '年収' : 'Yearly'),
-              ),
-              'monthly': Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 8,
-                ),
-                child: Text(_isJapanese ? '月給' : 'Monthly'),
-              ),
-            },
-            onValueChanged: (value) {
-              if (value != null) setState(() => _periodType = value);
-            },
-          ),
-          const SizedBox(height: 12),
-          Container(
-            key: _summaryKey,
-            decoration: PayrollTutorialController.instance.isActive &&
-                    PayrollTutorialController.instance.step == 4
-                ? BoxDecoration(
-                    borderRadius: BorderRadius.circular(18),
-                    border: Border.all(color: _appleRed, width: 3),
-                  )
-                : null,
-            child: _buildCircleSummary(),
-          ),
-          if (PayrollTutorialController.instance.isActive &&
-              PayrollTutorialController.instance.step == 4)
-            Padding(
-              padding: const EdgeInsets.only(top: 12),
-              child: CupertinoButton(
-                color: _appleRed,
-                onPressed: () =>
-                    PayrollTutorialController.instance.finish(),
-                child: Text(_isJapanese ? '完了' : 'Done'),
-              ),
-            ),
-          _buildPayrollTable(),
-            if (!PayrollTutorialController.instance.isActive) ...[
-          const SizedBox(height: 20),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                _isJapanese ? '勤務先' : 'JOBS',
-                style: TextStyle(
-                  color: _appleSecondaryLabel,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  letterSpacing: 0.5,
-                ),
-              ),
-              _buildHelpTooltip(
-                _isJapanese
-                    ? '勤務先の追加・編集・削除は「給与・仕事設定」画面（右上の歯車アイコン）から行えます。'
-                    : 'Add, edit, or delete jobs in Job & Payroll Settings (gear icon at top right).',
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          if (_isLoadingJobs)
-            const Padding(
-              padding: EdgeInsets.all(20),
-              child: Center(child: CupertinoActivityIndicator()),
-            )
-          else if (_jobsError != null)
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: _palette.surface,
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    _jobsError!,
-                    style: TextStyle(color: _appleRed, height: 1.4),
-                  ),
-                  CupertinoButton(
-                    padding: EdgeInsets.zero,
-                    onPressed: _loadJobs,
-                    child: Text(_isJapanese ? '再試行' : 'Retry'),
-                  ),
-                ],
-              ),
-            )
-          else if (_jobs.isEmpty)
-            Container(
-              padding: const EdgeInsets.all(18),
-              decoration: BoxDecoration(
-                color: _palette.surface,
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Text(
-                _isJapanese
-                    ? '右上の歯車アイコン（勤務先設定）から勤務先を追加できます。'
-                    : 'Add jobs from Job Settings (gear icon above) to calculate income from shifts.',
-                style: TextStyle(color: _appleSecondaryLabel, height: 1.4),
-              ),
-            )
-          else
-            for (var index = 0; index < _jobs.length; index++) ...[
-              _buildJobCard(_jobs[index]),
-              if (index < _jobs.length - 1) const SizedBox(height: 8),
-            ],
-          const SizedBox(height: 20),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                _isJapanese ? '税金設定' : 'Tax',
-                style: TextStyle(
-                  color: _appleSecondaryLabel,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  letterSpacing: 0.5,
-                ),
-              ),
-              _buildHelpTooltip(
-                _isJapanese
-                    ? '税金計算の有効/無効・基本税率・固定月控除は「給与・仕事設定」画面の「税金・源泉徴収設定」から設定できます。勤務先ごとの税率は各勤務先の編集画面から設定できます。'
-                    : 'Enable or disable tax calculation and set the default tax rate or fixed monthly deduction under Tax Settings in Job & Payroll Settings. Per-job tax rates can be edited per job there.',
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Container(
-            decoration: BoxDecoration(
-              color: _palette.surface,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            padding: const EdgeInsets.all(12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            Row(
               children: [
-                Text(
-                  _isJapanese
-                      ? '税金: ${_taxEnabled ? '有効' : '無効'}'
-                      : 'Tax: ${_taxEnabled ? 'Enabled' : 'Disabled'}',
+                CupertinoButton(
+                  padding: const EdgeInsets.all(8),
+                  minimumSize: const Size(36, 36),
+                  onPressed: () => _changeMonth(-1),
+                  child: Icon(CupertinoIcons.chevron_left, color: _appleRed),
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  _isJapanese
-                      ? '税率: $_taxRatePercent%'
-                      : 'Tax Rate: $_taxRatePercent%',
+                Expanded(
+                  child: Text(
+                    _periodTitle,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+                  ),
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  _isJapanese
-                      ? '固定月控除: $_fixedMonthlyDeduction'
-                      : 'Fixed Monthly Deduction: $_fixedMonthlyDeduction',
+                CupertinoButton(
+                  padding: const EdgeInsets.all(8),
+                  minimumSize: const Size(36, 36),
+                  onPressed: () => _changeMonth(1),
+                  child: Icon(CupertinoIcons.chevron_right, color: _appleRed),
+                ),
+                CupertinoButton(
+                  key: _gearKey,
+                  padding: const EdgeInsets.all(8),
+                  minimumSize: const Size(36, 36),
+                  onPressed: _openJobSettings,
+                  child: Container(
+                    padding: const EdgeInsets.all(4),
+                    child: Icon(CupertinoIcons.gear, color: _appleRed),
+                  ),
                 ),
               ],
             ),
-              ),
-          const SizedBox(height: 20),
-          Row(
-            children: [
-              Expanded(
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
+            const SizedBox(height: 12),
+            CupertinoSlidingSegmentedControl<String>(
+              groupValue: _normalizePeriodType(_periodType),
+              backgroundColor: _palette.surface,
+              thumbColor: _appleGroupedBg,
+              children: {
+                'yearly': Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
+                  child: Text(_isJapanese ? '年収' : 'Yearly'),
+                ),
+                'monthly': Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
+                  child: Text(_isJapanese ? '月給' : 'Monthly'),
+                ),
+              },
+              onValueChanged: (value) {
+                if (value != null) setState(() => _periodType = value);
+              },
+            ),
+            const SizedBox(height: 12),
+            Container(key: _summaryKey, child: _buildCircleSummary()),
+            _buildPayrollTable(),
+            const SizedBox(height: 20),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  _isJapanese ? '勤務先' : 'JOBS',
+                  style: TextStyle(
+                    color: _appleSecondaryLabel,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 0.5,
+                  ),
+                ),
+                _buildHelpTooltip(
+                  _isJapanese
+                      ? '勤務先の追加・編集・削除は「給与・仕事設定」画面（右上の歯車アイコン）から行えます。'
+                      : 'Add, edit, or delete jobs in Job & Payroll Settings (gear icon at top right).',
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            if (_isLoadingJobs)
+              const Padding(
+                padding: EdgeInsets.all(20),
+                child: Center(child: CupertinoActivityIndicator()),
+              )
+            else if (_jobsError != null)
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: _palette.surface,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      _isJapanese ? 'ボーナス給与' : 'BONUS PAY',
-                      style: TextStyle(
-                        color: _appleSecondaryLabel,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: 0.5,
-                      ),
+                      _jobsError!,
+                      style: TextStyle(color: _appleRed, height: 1.4),
                     ),
-                    _buildHelpTooltip(
-                      _isJapanese
-                          ? '右上の「+ ボーナス給与を追加」または「給与・仕事設定」画面から新規追加でき、各カードの編集・削除アイコンから変更できます。'
-                          : 'Tap "+ Add Bonus Pay" on the right (or in Job & Payroll Settings) to add a bonus, or use the edit and delete icons on each card.',
+                    CupertinoButton(
+                      padding: EdgeInsets.zero,
+                      onPressed: _loadJobs,
+                      child: Text(_isJapanese ? '再試行' : 'Retry'),
                     ),
                   ],
                 ),
-              ),
-              CupertinoButton(
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                onPressed: () => _showBonusForm(),
+              )
+            else if (_jobs.isEmpty)
+              Container(
+                padding: const EdgeInsets.all(18),
+                decoration: BoxDecoration(
+                  color: _palette.surface,
+                  borderRadius: BorderRadius.circular(14),
+                ),
                 child: Text(
-                  _isJapanese ? '+ ボーナス給与を追加' : '+ Add Bonus Pay',
+                  _isJapanese
+                      ? '右上の歯車アイコン（勤務先設定）から勤務先を追加できます。'
+                      : 'Add jobs from Job Settings (gear icon above) to calculate income from shifts.',
+                  style: TextStyle(color: _appleSecondaryLabel, height: 1.4),
+                ),
+              )
+            else
+              for (var index = 0; index < _jobs.length; index++) ...[
+                _buildJobCard(_jobs[index]),
+                if (index < _jobs.length - 1) const SizedBox(height: 8),
+              ],
+            const SizedBox(height: 20),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  _isJapanese ? '税金設定' : 'Tax',
                   style: TextStyle(
-                    color: _appleRed,
-                    fontSize: 14,
+                    color: _appleSecondaryLabel,
+                    fontSize: 12,
                     fontWeight: FontWeight.w600,
+                    letterSpacing: 0.5,
                   ),
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          if (_isLoadingBonuses)
-            const Padding(
-              padding: EdgeInsets.all(20),
-              child: Center(child: CupertinoActivityIndicator()),
-            )
-          else if (_bonusesError != null)
+                _buildHelpTooltip(
+                  _isJapanese
+                      ? '税金計算の有効/無効・基本税率・固定月控除は「給与・仕事設定」画面の「税金・源泉徴収設定」から設定できます。勤務先ごとの税率は各勤務先の編集画面から設定できます。'
+                      : 'Enable or disable tax calculation and set the default tax rate or fixed monthly deduction under Tax Settings in Job & Payroll Settings. Per-job tax rates can be edited per job there.',
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
             Container(
-              padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
                 color: _palette.surface,
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(12),
               ),
+              padding: const EdgeInsets.all(12),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    _bonusesError!,
-                    style: TextStyle(color: _appleRed, height: 1.4),
+                    _isJapanese
+                        ? '税金: ${_taxEnabled ? '有効' : '無効'}'
+                        : 'Tax: ${_taxEnabled ? 'Enabled' : 'Disabled'}',
                   ),
-                  CupertinoButton(
-                    padding: EdgeInsets.zero,
-                    onPressed: _loadBonuses,
-                    child: Text(_isJapanese ? '再試行' : 'Retry'),
+                  const SizedBox(height: 4),
+                  Text(
+                    _isJapanese
+                        ? '税率: $_taxRatePercent%'
+                        : 'Tax Rate: $_taxRatePercent%',
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    _isJapanese
+                        ? '固定月控除: $_fixedMonthlyDeduction'
+                        : 'Fixed Monthly Deduction: $_fixedMonthlyDeduction',
                   ),
                 ],
               ),
-            )
-          else if (_bonusesForPeriod.isEmpty)
-            Container(
-              padding: const EdgeInsets.all(18),
-              decoration: BoxDecoration(
-                color: _palette.surface,
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Text(
-                _isJapanese
-                    ? 'この期間のボーナス給与はありません。'
-                    : 'No bonus pay for this period.',
-                style: TextStyle(color: _appleSecondaryLabel),
-              ),
-            )
-          else
-            for (var index = 0; index < _bonusesForPeriod.length; index++) ...[
-              _buildBonusCard(_bonusesForPeriod[index]),
-              if (index < _bonusesForPeriod.length - 1)
-                const SizedBox(height: 8),
-            ],
-          const SizedBox(height: 18),
-          const SizedBox(height: 20),
-          Text(
-            _isJapanese ? '無給の予定' : 'UNPAID JOB',
-            style: TextStyle(
-              color: _appleSecondaryLabel,
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              letterSpacing: 0.5,
             ),
-          ),
-          const SizedBox(height: 8),
-          if (unlinkedShifts.isEmpty)
-            Container(
-              padding: const EdgeInsets.all(18),
-              decoration: BoxDecoration(
-                color: _palette.surface,
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Text(
-                _isJapanese
-                    ? '無給の予定はありません。'
-                    : 'No unpaid Job shifts in this period.',
-                style: TextStyle(color: _appleSecondaryLabel),
-              ),
-            )
-          else
-            Container(
-              decoration: BoxDecoration(
-                color: _palette.surface,
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Column(
-                children: [
-                  for (
-                    var index = 0;
-                    index < unlinkedShifts.length;
-                    index++
-                  ) ...[
-                    _buildUnlinkedShiftRow(unlinkedShifts[index]),
-                    if (index < unlinkedShifts.length - 1)
-                      Divider(height: 1, indent: 16, color: _appleHairline),
+            const SizedBox(height: 20),
+            Row(
+              children: [
+                Expanded(
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        _isJapanese ? 'ボーナス給与' : 'BONUS PAY',
+                        style: TextStyle(
+                          color: _appleSecondaryLabel,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: 0.5,
+                        ),
+                      ),
+                      _buildHelpTooltip(
+                        _isJapanese
+                            ? '右上の「+ ボーナス給与を追加」または「給与・仕事設定」画面から新規追加でき、各カードの編集・削除アイコンから変更できます。'
+                            : 'Tap "+ Add Bonus Pay" on the right (or in Job & Payroll Settings) to add a bonus, or use the edit and delete icons on each card.',
+                      ),
+                    ],
+                  ),
+                ),
+                CupertinoButton(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  onPressed: () => _showBonusForm(),
+                  child: Text(
+                    _isJapanese ? '+ ボーナス給与を追加' : '+ Add Bonus Pay',
+                    style: TextStyle(
+                      color: _appleRed,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            if (_isLoadingBonuses)
+              const Padding(
+                padding: EdgeInsets.all(20),
+                child: Center(child: CupertinoActivityIndicator()),
+              )
+            else if (_bonusesError != null)
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: _palette.surface,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      _bonusesError!,
+                      style: TextStyle(color: _appleRed, height: 1.4),
+                    ),
+                    CupertinoButton(
+                      padding: EdgeInsets.zero,
+                      onPressed: _loadBonuses,
+                      child: Text(_isJapanese ? '再試行' : 'Retry'),
+                    ),
                   ],
-                ],
+                ),
+              )
+            else if (_bonusesForPeriod.isEmpty)
+              Container(
+                padding: const EdgeInsets.all(18),
+                decoration: BoxDecoration(
+                  color: _palette.surface,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Text(
+                  _isJapanese
+                      ? 'この期間のボーナス給与はありません。'
+                      : 'No bonus pay for this period.',
+                  style: TextStyle(color: _appleSecondaryLabel),
+                ),
+              )
+            else
+              for (
+                var index = 0;
+                index < _bonusesForPeriod.length;
+                index++
+              ) ...[
+                _buildBonusCard(_bonusesForPeriod[index]),
+                if (index < _bonusesForPeriod.length - 1)
+                  const SizedBox(height: 8),
+              ],
+            const SizedBox(height: 18),
+            const SizedBox(height: 20),
+            Text(
+              _isJapanese ? '無給の予定' : 'UNPAID JOB',
+              style: TextStyle(
+                color: _appleSecondaryLabel,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                letterSpacing: 0.5,
               ),
             ),
-          const SizedBox(height: 12),
-          Text(
-            _isJapanese
-                ? 'シフトと勤務先の給与設定から見込額を計算します。'
-                : 'Estimates use saved shifts, job rates, transportation, bonuses, and payroll settings.',
-            style: TextStyle(
-              color: _appleSecondaryLabel,
-              fontSize: 12,
-              height: 1.4,
+            const SizedBox(height: 8),
+            if (unlinkedShifts.isEmpty)
+              Container(
+                padding: const EdgeInsets.all(18),
+                decoration: BoxDecoration(
+                  color: _palette.surface,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Text(
+                  _isJapanese
+                      ? '無給の予定はありません。'
+                      : 'No unpaid Job shifts in this period.',
+                  style: TextStyle(color: _appleSecondaryLabel),
+                ),
+              )
+            else
+              Container(
+                decoration: BoxDecoration(
+                  color: _palette.surface,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Column(
+                  children: [
+                    for (
+                      var index = 0;
+                      index < unlinkedShifts.length;
+                      index++
+                    ) ...[
+                      _buildUnlinkedShiftRow(unlinkedShifts[index]),
+                      if (index < unlinkedShifts.length - 1)
+                        Divider(height: 1, indent: 16, color: _appleHairline),
+                    ],
+                  ],
+                ),
+              ),
+            const SizedBox(height: 12),
+            Text(
+              _isJapanese
+                  ? 'シフトと勤務先の給与設定から見込額を計算します。'
+                  : 'Estimates use saved shifts, job rates, transportation, bonuses, and payroll settings.',
+              style: TextStyle(
+                color: _appleSecondaryLabel,
+                fontSize: 12,
+                height: 1.4,
+              ),
             ),
-          ),
-        ],
-        ],
-          ),
+          ],
+        ),
       ),
     );
   }
