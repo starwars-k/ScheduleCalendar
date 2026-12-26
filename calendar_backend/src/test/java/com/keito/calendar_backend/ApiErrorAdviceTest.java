@@ -46,8 +46,8 @@ class ApiErrorAdviceTest {
                                 """))
                 .andExpect(status().isBadRequest())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
-                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
-                .andExpect(jsonPath("$.error").value("入力内容を確認してください。"))
+                .andExpect(jsonPath("$.code").value("INVALID_USERNAME"))
+                .andExpect(jsonPath("$.error").value("Username must be at least 3 characters"))
                 .andExpect(jsonPath("$.stackTrace").doesNotExist());
     }
 
@@ -63,8 +63,8 @@ class ApiErrorAdviceTest {
                                 {"username":"person","email":"person@example.com","password":"password"}
                                 """))
                 .andExpect(status().isInternalServerError())
-                .andExpect(jsonPath("$.code").value("INTERNAL_ERROR"))
-                .andExpect(jsonPath("$.error").value("An unexpected error occurred."))
+                .andExpect(jsonPath("$.code").value("REGISTRATION_FAILED"))
+                .andExpect(jsonPath("$.error").value("Registration failed"))
                 .andExpect(content().string(org.hamcrest.Matchers.not(
                         org.hamcrest.Matchers.containsString("database credentials leaked"))));
     }

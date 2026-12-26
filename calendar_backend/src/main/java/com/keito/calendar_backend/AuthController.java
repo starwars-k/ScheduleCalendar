@@ -129,13 +129,19 @@ public class AuthController {
         String language = request.get("language") != null ? request.get("language").toString() : "en";
 
         if (username.trim().length() < 3) {
-            return ResponseEntity.badRequest().body(Map.of("error", "Username must be at least 3 characters"));
+            return ResponseEntity.badRequest().body(Map.of(
+                    "code", "INVALID_USERNAME",
+                    "error", "Username must be at least 3 characters"));
         }
         if (!email.trim().matches("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")) {
-            return ResponseEntity.badRequest().body(Map.of("error", "Please enter a valid email address"));
+            return ResponseEntity.badRequest().body(Map.of(
+                    "code", "INVALID_EMAIL",
+                    "error", "Please enter a valid email address"));
         }
         if (password.length() < 6) {
-            return ResponseEntity.badRequest().body(Map.of("error", "Password must be at least 6 characters"));
+            return ResponseEntity.badRequest().body(Map.of(
+                    "code", "INVALID_PASSWORD",
+                    "error", "Password must be at least 6 characters"));
         }
 
         try {
@@ -149,11 +155,31 @@ public class AuthController {
             String token = authService.generateToken(user.getId());
             return ResponseEntity.status(HttpStatus.CREATED).body(buildAuthResponse(token, user));
         } catch (IllegalArgumentException e) {
-            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+            String message = e.getMessage();
+            if (message == null || message.isBlank()) {
+                return ResponseEntity.badRequest().body(Map.of(
+                        "code", "VALIDATION_ERROR",
+                        "error", "Validation failed"));
+            }
+            if ("Username is already taken".equals(message)) {
+                return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of(
+                        "code", "USERNAME_TAKEN",
+                        "error", message));
+            }
+            if ("Email is already registered".equals(message)) {
+                return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of(
+                        "code", "EMAIL_TAKEN",
+                        "error", message));
+            }
+            return ResponseEntity.badRequest().body(Map.of(
+                    "code", "VALIDATION_ERROR",
+                    "error", message));
         } catch (Exception e) {
             logger.error("Registration failed", e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body(Map.of("error", "Registration failed"));
+                    .body(Map.of(
+                            "code", "REGISTRATION_FAILED",
+                            "error", "Registration failed"));
         }
     }
 

@@ -27,6 +27,7 @@ import org.springframework.transaction.TransactionException;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 
 @RestControllerAdvice
@@ -198,6 +199,11 @@ public class ApiErrorAdvice implements ResponseBodyAdvice<Object> {
         if (response instanceof ServletServerHttpResponse servletResponse) {
             HttpServletResponse rawResponse = servletResponse.getServletResponse();
             int status = rawResponse.getStatus();
+            if (body instanceof Map<?, ?> map
+                    && map.containsKey("code")
+                    && map.containsKey("error")) {
+                return body;
+            }
             if (status >= 400 && !(body instanceof ApiErrorResponse)) {
                 String acceptLanguage = request.getHeaders().getFirst(HttpHeaders.ACCEPT_LANGUAGE);
                 return ApiErrorResponse.forStatus(status, acceptLanguage);
