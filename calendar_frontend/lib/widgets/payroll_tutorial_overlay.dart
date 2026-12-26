@@ -1,0 +1,101 @@
+import 'package:flutter/material.dart';
+
+class PayrollTutorialOverlay extends StatefulWidget {
+  final bool isJapanese;
+  final VoidCallback onSkip;
+  final VoidCallback onDone;
+
+  const PayrollTutorialOverlay({
+    super.key,
+    required this.isJapanese,
+    required this.onSkip,
+    required this.onDone,
+  });
+
+  @override
+  State<PayrollTutorialOverlay> createState() => _PayrollTutorialOverlayState();
+}
+
+class _PayrollTutorialOverlayState extends State<PayrollTutorialOverlay> {
+  int _step = 0;
+
+  static const _englishTitles = [
+    'Add a Job',
+    'Log Your Shifts',
+    'Track Earnings & Goals',
+  ];
+  static const _englishDescriptions = [
+    "Tap the gear icon at the top right to add your workplace, hourly rate, and allowances.",
+    "Create an event with type 'Job' on the calendar to automatically calculate your shifts.",
+    'Switch between Yearly and Monthly views to check earnings to date, hours worked, projected pay, and your goal.',
+  ];
+  static const _japaneseTitles = [
+    '勤務先を登録',
+    'シフトを追加',
+    '給料・目標を確認',
+  ];
+  static const _japaneseDescriptions = [
+    '右上の歯車アイコンから勤務先・時給・交通費を登録できます。',
+    'カレンダーで種別「仕事 (Job)」を選んでシフトを登録すると自動で集計されます。',
+    '「年収 / 月給」の切り替えや、今日までの給料・勤務時間・給料見込・目標金額を確認できます。',
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final titles = widget.isJapanese ? _japaneseTitles : _englishTitles;
+    final descriptions =
+        widget.isJapanese ? _japaneseDescriptions : _englishDescriptions;
+    final skip = widget.isJapanese ? 'スキップ' : 'Skip';
+    final next = widget.isJapanese ? '次へ' : 'Next';
+    final done = widget.isJapanese ? '完了' : 'Done';
+
+    return Dialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 40),
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              '${_step + 1}/3',
+              textAlign: TextAlign.right,
+              style: Theme.of(context).textTheme.labelMedium,
+            ),
+            const SizedBox(height: 12),
+            Text(
+              titles[_step],
+              style: Theme.of(context).textTheme.titleLarge,
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 12),
+            Text(
+              descriptions[_step],
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 24),
+            Row(
+              children: [
+                TextButton(
+                  onPressed: widget.onSkip,
+                  child: Text(skip),
+                ),
+                const Spacer(),
+                if (_step < 2)
+                  ElevatedButton(
+                    onPressed: () => setState(() => _step++),
+                    child: Text(next),
+                  )
+                else
+                  ElevatedButton(
+                    onPressed: widget.onDone,
+                    child: Text(done),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
