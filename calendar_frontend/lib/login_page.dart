@@ -571,7 +571,7 @@ class _LoginPageState extends State<LoginPage> {
                         Text(
                           _isRegisterMode
                               ? (_isJapanese ? 'アカウント作成' : 'Create Account')
-                              : 'Schedule Calendar',
+                              : 'My Manager',
                           style: TextStyle(
                             fontSize: 26,
                             fontWeight: FontWeight.w700,
@@ -641,7 +641,7 @@ class _LoginPageState extends State<LoginPage> {
                           child: Column(
                             children: [
                               Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 16),
+                                padding: const EdgeInsets.all(16),
                                 child: TextField(
                                   controller: _usernameController,
                                   enabled: !_isSubmitting,
@@ -706,7 +706,7 @@ class _LoginPageState extends State<LoginPage> {
                               ),
                               const SizedBox(height: 16),
                               Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 16),
+                                padding: const EdgeInsets.all(16),
                                 child: TextField(
                                   controller: _passwordController,
                                   enabled: !_isSubmitting,
