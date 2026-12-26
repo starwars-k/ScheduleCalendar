@@ -25,7 +25,7 @@ class EventDetailPage extends StatefulWidget {
   final void Function(DailyEvent event, {required bool includeFuture})?
   onDeleteOptimistic;
   final VoidCallback? onDeleteFailed;
-  final Function(String) onEdit;
+  final Future<bool> Function(String) onEdit;
   final VoidCallback onViewTimeline;
   final List<String> allEventTypes;
   final Function(String) onEventTypeChanged;
@@ -59,6 +59,7 @@ class EventDetailPage extends StatefulWidget {
 }
 
 class _EventDetailPageState extends State<EventDetailPage> {
+  bool _bypassPopSave = false;
   late DailyEvent _displayEvent;
   late String _eventType;
   late String _eventTitle;
@@ -1336,8 +1337,8 @@ class _EventDetailPageState extends State<EventDetailPage> {
       final configuredEnd =
           _displayEvent.endTimeInTimezone(configuredTz);
       return <String>[
-        '${widget.isJapanese ? '開始' : 'Starts'}: ${DateFormat(dateFmt).format(configuredStart)} ${DateFormat('HH:mm').format(configuredStart)} (${configuredTz.split('/').last})',
-        '${widget.isJapanese ? '終了' : 'Ends'}: ${DateFormat(dateFmt).format(configuredEnd)} ${DateFormat('HH:mm').format(configuredEnd)} (${configuredTz.split('/').last})',
+        '${widget.isJapanese ? '開始' : 'Starts'}: ${DateFormat(dateFmt).format(configuredStart)} ${DateFormat('HH:mm').format(configuredStart)}',
+        '${widget.isJapanese ? '終了' : 'Ends'}: ${DateFormat(dateFmt).format(configuredEnd)} ${DateFormat('HH:mm').format(configuredEnd)}',
         '${DateFormat('HH:mm').format(eventStart)} (${eventStartTz.split('/').last}) – ${DateFormat('HH:mm').format(eventEnd)} (${eventEndTz.split('/').last})',
       ];
     }
@@ -1362,7 +1363,7 @@ class _EventDetailPageState extends State<EventDetailPage> {
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (bool didPop, dynamic result) {
-        if (!didPop && !_isDeleting) {
+        if (!didPop && !_isDeleting && !_bypassPopSave) {
           _saveOnExit();
         }
       },
@@ -1452,7 +1453,15 @@ class _EventDetailPageState extends State<EventDetailPage> {
                                 widget.event.eventType == 'Holiday' ||
                                     widget.event.eventType == 'Seasonal'
                                 ? null
-                                : () => widget.onEdit(_eventType),
+                                : () async {
+                                    final bool edited =
+                                        await widget.onEdit(_eventType);
+                                    if (mounted) {
+                                      setState(() {
+                                        _bypassPopSave = edited;
+                                      });
+                                    }
+                                  },
                             child: Text(
                               widget.isJapanese ? '編集' : 'Edit',
                               style: TextStyle(
