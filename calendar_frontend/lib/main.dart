@@ -3105,6 +3105,7 @@ class _CalendarPageState extends State<CalendarPage>
               );
               return;
             }
+            _normalizeModalTimeRange();
             if (isEditing && eventToEdit.id != null) {
               globalLoading.value = true;
               final bool success = await _updateEvent(
@@ -3609,6 +3610,7 @@ class _CalendarPageState extends State<CalendarPage>
                                                       false;
                                                   _notificationTimes = [15];
                                                 }
+                                                  _normalizeModalTimeRange();
                                               });
                                             },
                                           ),
@@ -3732,6 +3734,7 @@ class _CalendarPageState extends State<CalendarPage>
                                                     );
                                                   }
                                                 }
+                                                _normalizeModalTimeRange();
                                               });
                                             },
                                           ),
@@ -3795,6 +3798,7 @@ class _CalendarPageState extends State<CalendarPage>
                                                     const Duration(hours: 1),
                                                   );
                                           }
+                                          _normalizeModalTimeRange();
                                         });
                                       },
                                     ),
@@ -3835,6 +3839,7 @@ class _CalendarPageState extends State<CalendarPage>
                                                               : duration,
                                                         );
                                                       });
+                                                      _normalizeModalTimeRange();
                                                     },
                                                   ),
                                                 ),
@@ -3857,6 +3862,7 @@ class _CalendarPageState extends State<CalendarPage>
                                                         if (_isTodo)
                                                           _endTimezone =
                                                               selected;
+                                                        _normalizeModalTimeRange();
                                                       });
                                                     }
                                                   },
@@ -3966,6 +3972,7 @@ class _CalendarPageState extends State<CalendarPage>
                                                     const Duration(hours: 1),
                                                   );
                                           }
+                                          _normalizeModalTimeRange();
                                         });
                                       },
                                     ),
@@ -3994,6 +4001,7 @@ class _CalendarPageState extends State<CalendarPage>
                                                           value.hour,
                                                           value.minute,
                                                         );
+                                                        _normalizeModalTimeRange();
                                                       });
                                                     },
                                                   ),
@@ -4016,6 +4024,7 @@ class _CalendarPageState extends State<CalendarPage>
                                                         if (_isTodo)
                                                           _startTimezone =
                                                               selected;
+                                                        _normalizeModalTimeRange();
                                                       });
                                                     }
                                                   },
@@ -6310,6 +6319,49 @@ class _CalendarPageState extends State<CalendarPage>
 
   String _formatPayrollAmount(double amount) {
     return amount.toStringAsFixed(_activeSettings.currency == 'JPY' ? 0 : 2);
+  }
+
+  void _normalizeModalTimeRange() {
+    if (_isTodo) return;
+    if (_isAllDay) {
+      final startDate = DateTime(
+        _startTime.year,
+        _startTime.month,
+        _startTime.day,
+      );
+      final endDate = DateTime(
+        _endTime.year,
+        _endTime.month,
+        _endTime.day,
+      );
+      if (endDate.isBefore(startDate)) {
+        _endTime = DateTime(
+          _startTime.year,
+          _startTime.month,
+          _startTime.day,
+          _endTime.hour,
+          _endTime.minute,
+          _endTime.second,
+        );
+      }
+      return;
+    }
+
+    final startUtc = DailyEvent.convertTimezoneToUtc(
+      _startTime,
+      _startTimezone,
+    );
+    final endUtc = DailyEvent.convertTimezoneToUtc(
+      _endTime,
+      _endTimezone,
+    );
+    if (endUtc.difference(startUtc) < const Duration(minutes: 1)) {
+      final targetEndUtc = startUtc.add(const Duration(hours: 1));
+      _endTime = DailyEvent.convertUtcToTimezone(
+        targetEndUtc,
+        _endTimezone,
+      );
+    }
   }
 
   Map<String, dynamic> _buildEventPayload(

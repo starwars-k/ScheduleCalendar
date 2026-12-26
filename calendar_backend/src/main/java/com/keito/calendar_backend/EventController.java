@@ -516,6 +516,31 @@ public class EventController {
     }
 
     // 2. 新規イベント作成（isAllDayも含め、timezoneを保存し時刻をUTCに統一して保存）
+    private void normalizeEventTimeRange(DailyEvent event, ZoneId startZone, ZoneId endZone) {
+        if (Boolean.TRUE.equals(event.getIsTodo())
+                || event.getStartTime() == null
+                || event.getEndTime() == null) {
+            return;
+        }
+        if (Boolean.TRUE.equals(event.getIsAllDay())) {
+            if (event.getEndTime().toLocalDate().isBefore(event.getStartTime().toLocalDate())) {
+                event.setEndTime(LocalDateTime.of(
+                        event.getStartTime().toLocalDate(),
+                        event.getEndTime().toLocalTime()));
+            }
+            return;
+        }
+
+        java.time.Instant startInstant =
+                ZonedDateTime.of(event.getStartTime(), startZone).toInstant();
+        java.time.Instant endInstant =
+                ZonedDateTime.of(event.getEndTime(), endZone).toInstant();
+        if (endInstant.isBefore(startInstant.plus(java.time.Duration.ofMinutes(1)))) {
+            event.setEndTime(startInstant.plus(java.time.Duration.ofHours(1))
+                    .atZone(endZone).toLocalDateTime());
+        }
+    }
+
     @PostMapping({"", "/"})
     public ResponseEntity<?> createEvent(
             @RequestHeader(value = "Authorization", required = false) String authHeader,
@@ -551,6 +576,7 @@ public class EventController {
         ZoneId baseZone = resolveZoneId(event.getEventTimezone(), userDefaultZone);
         ZoneId startZone = resolveZoneId(event.getStartTimezone(), baseZone);
         ZoneId endZone = resolveZoneId(event.getEndTimezone(), startZone);
+        normalizeEventTimeRange(event, startZone, endZone);
 
         if (Boolean.TRUE.equals(event.getIsTodo())) {
             boolean hasDue = event.getSetDue() != null ? event.getSetDue() : (event.getEndTime() != null);
@@ -741,6 +767,7 @@ public class EventController {
                                 .toLocalDateTime());
             }
         }
+            normalizeEventTimeRange(updatedEvent, startZone, endZone);
         LocalDateTime requestedStartUtc =
                 updatedEvent.getStartTime() == null ? null : toUtc(updatedEvent.getStartTime(), startZone);
         LocalDateTime requestedEndUtc =
