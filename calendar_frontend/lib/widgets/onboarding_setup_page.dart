@@ -166,25 +166,74 @@ class _OnboardingSetupPageState extends State<OnboardingSetupPage> {
             return;
           }
         } else {
-          final error = data['error']?.toString().toLowerCase() ?? '';
-          if (response.statusCode == 429 || response.statusCode >= 500 ||
+          final code =
+              data['code']?.toString().toUpperCase() ?? '';
+          final error =
+              data['error']?.toString().toLowerCase() ?? '';
+          if (response.statusCode == 429) {
+            if (!mounted) return;
+            setState(() {
+              _saving = false;
+              _step = 2;
+              _error = _isJapanese
+                  ? '試行回数の上限に達しました。しばらく待ってから再度お試しください。'
+                  : 'Too many attempts. Please wait a moment and try again.';
+            });
+          } else if (response.statusCode >= 500 ||
               error.contains('network') || error.contains('timeout')) {
             _returnNetworkError();
-          } else if (error.contains('email') || error.contains('mail') ||
-              response.statusCode == 409 && error.contains('registered')) {
+          } else if ((response.statusCode == 409 &&
+                  code == 'EMAIL_TAKEN') ||
+              (response.statusCode == 409 &&
+                  error.contains('registered')) ||
+              (error.contains('email') &&
+                  (error.contains('registered') ||
+                      error.contains('taken') ||
+                      error.contains('already')))) {
             if (!mounted) return;
             setState(() {
               _saving = false;
               _step = 0;
               _error = _isJapanese
-                  ? 'このメールアドレスは登録できません。別のメールアドレスを入力してください。'
-                  : 'This email address could not be registered. Please use another email.';
+                  ? 'このメールアドレスは既にアカウント登録されています。\n別のメールアドレスを入力して再度お試しください。既にお持ちの場合はログイン画面からログインしてください。'
+                  : 'This email address is already registered to an account.\nPlease enter a different email address and try again, or go back to log in.';
             });
+          } else if (code == 'INVALID_EMAIL' ||
+              error.contains('valid email') ||
+              error.contains('email') ||
+              error.contains('mail')) {
+            if (!mounted) return;
+            setState(() {
+              _saving = false;
+              _step = 0;
+              _error = _isJapanese
+                  ? 'メールアドレスの形式が正しくありません。\n「example@domain.com」のような形式で入力し直してください。'
+                  : 'The email address format is invalid.\nPlease re-enter it in a format like example@domain.com.';
+            });
+          } else if (code == 'USERNAME_TAKEN' ||
+              (error.contains('username') && error.contains('taken'))) {
+            if (!mounted) return;
+            final message = _isJapanese
+                ? 'このユーザー名は既に使用されています。別のユーザー名を入力して再度登録してください。'
+                : 'This username is already taken. Please enter a different username and try again.';
+            Navigator.of(context).pop(message);
+          } else if (code == 'INVALID_USERNAME') {
+            if (!mounted) return;
+            final message = _isJapanese
+                ? 'ユーザー名は3文字以上で入力してください。修正して再度登録してください。'
+                : 'Username must be at least 3 characters. Please update it and try again.';
+            Navigator.of(context).pop(message);
+          } else if (code == 'INVALID_PASSWORD') {
+            if (!mounted) return;
+            final message = _isJapanese
+                ? 'パスワードは6文字以上で入力してください。修正して再度登録してください。'
+                : 'Password must be at least 6 characters. Please update it and try again.';
+            Navigator.of(context).pop(message);
           } else {
             if (!mounted) return;
             final message = _isJapanese
-                ? 'ユーザー名またはパスワードが無効です。別のユーザー名を入力してください。'
-                : 'Username or password is invalid or already taken.';
+                ? '入力内容を確認できませんでした。入力内容をご確認のうえ、時間をおいて再度お試しください。'
+                : 'Could not complete registration. Please check your entries and try again.';
             Navigator.of(context).pop(message);
           }
           return;
@@ -396,7 +445,7 @@ class _OnboardingSetupPageState extends State<OnboardingSetupPage> {
           TextField(
             controller: _emailController,
             keyboardType: TextInputType.emailAddress,
-            onChanged: (_) => setState(() {}),
+            onChanged: (_) => setState(() => _error = null),
             style: const TextStyle(fontSize: 16),
             decoration: InputDecoration(
               hintText: _isJapanese ? 'メールアドレス' : 'Email address',
