@@ -512,6 +512,165 @@ class _OnboardingSetupPageState extends State<OnboardingSetupPage> {
             fontWeight: FontWeight.bold,
           ),
         ),
+        const SizedBox(height: 12),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final narrow = constraints.maxWidth < 520;
+            Widget buildTodoPreview() {
+              return Opacity(
+                opacity: _todo ? 1 : 0.45,
+                child: Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: palette.surface,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: palette.hairline),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        _isJapanese ? 'タスクプレビュー' : 'ToDo Preview',
+                        style: TextStyle(
+                          color: palette.text,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      for (final row in [
+                        (_isJapanese ? '資料を準備' : 'Prepare notes', '12/27', false),
+                        (_isJapanese ? '提出期限を確認' : 'Check deadline', '12/28', true),
+                      ])
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 4),
+                          child: Row(
+                            children: [
+                              Icon(
+                                row.$3
+                                    ? CupertinoIcons.checkmark_circle_fill
+                                    : CupertinoIcons.circle,
+                                size: 17,
+                                color: row.$3 ? palette.accent : palette.secondaryText,
+                              ),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: Text(
+                                  row.$1,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: palette.text,
+                                    decoration:
+                                        row.$3 ? TextDecoration.lineThrough : null,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                              ),
+                              Text(row.$2,
+                                  style: TextStyle(
+                                      color: palette.secondaryText, fontSize: 11)),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              );
+            }
+
+            Widget buildPayrollPreview() {
+              final symbol = switch (_currency) {
+                'JPY' => '¥',
+                'EUR' => '€',
+                'GBP' => '£',
+                _ => '\$',
+              };
+              return Opacity(
+                opacity: _payroll ? 1 : 0.45,
+                child: Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: palette.surface,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: palette.hairline),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        _isJapanese ? '給与プレビュー' : 'Payroll Preview',
+                        style: TextStyle(
+                          color: palette.text,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          SizedBox(
+                            width: 54,
+                            height: 54,
+                            child: CircularProgressIndicator(
+                              value: 0.68,
+                              strokeWidth: 7,
+                              backgroundColor: palette.hairline,
+                              color: palette.accent,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  _isJapanese ? '稼働時間 32h' : 'Hours worked 32h',
+                                  style: TextStyle(
+                                      color: palette.secondaryText, fontSize: 12),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  '$symbol${_currency == 'JPY' ? '48,000' : '480'}',
+                                  style: TextStyle(
+                                    color: palette.text,
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                Text(
+                                  _isJapanese ? '給与見込' : 'Projected pay',
+                                  style: TextStyle(
+                                      color: palette.secondaryText, fontSize: 11),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            }
+
+            return narrow
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      buildTodoPreview(),
+                      const SizedBox(height: 8),
+                      buildPayrollPreview(),
+                    ],
+                  )
+                : Row(
+                    children: [
+                      Expanded(child: buildTodoPreview()),
+                      const SizedBox(width: 8),
+                      Expanded(child: buildPayrollPreview()),
+                    ],
+                  );
+          },
+        ),
+        const SizedBox(height: 12),
         CheckboxListTile(
           value: _todo,
           enabled: !_none,
@@ -521,6 +680,12 @@ class _OnboardingSetupPageState extends State<OnboardingSetupPage> {
           }),
           title: Text(_isJapanese ? 'タスク管理をしたい' : 'Manage tasks (To-Do)',
               style: TextStyle(color: palette.text)),
+          subtitle: Text(
+            _isJapanese
+                ? '期限管理・完了チェック・カレンダー連携でタスクを整理できます。'
+                : 'Organize tasks with due dates, completion checks, and calendar sync.',
+            style: TextStyle(color: palette.secondaryText, fontSize: 12),
+          ),
         ),
         CheckboxListTile(
           value: _payroll,
@@ -531,6 +696,12 @@ class _OnboardingSetupPageState extends State<OnboardingSetupPage> {
           }),
           title: Text(_isJapanese ? '給与管理をしたい' : 'Manage payroll',
               style: TextStyle(color: palette.text)),
+          subtitle: Text(
+            _isJapanese
+                ? '勤務先ごとの時給・交通費・休憩時間からシフト給与と目標を自動計算します。'
+                : 'Automatically calculate shift pay, allowances, and goals from your job rates.',
+            style: TextStyle(color: palette.secondaryText, fontSize: 12),
+          ),
         ),
         CheckboxListTile(
           value: _none,

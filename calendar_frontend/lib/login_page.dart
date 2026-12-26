@@ -206,7 +206,7 @@ class _LoginPageState extends State<LoginPage> {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      constraints: const BoxConstraints(maxWidth: 460),
+      constraints: const BoxConstraints(maxWidth: 400),
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setModalState) {
           Future<void> requestResetCode() async {

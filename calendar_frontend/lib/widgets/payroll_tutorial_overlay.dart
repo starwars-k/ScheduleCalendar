@@ -4,12 +4,16 @@ class PayrollTutorialOverlay extends StatefulWidget {
   final bool isJapanese;
   final VoidCallback onSkip;
   final VoidCallback onDone;
+  final VoidCallback? onOpenJobSettings;
+  final VoidCallback? onOpenShiftAdd;
 
   const PayrollTutorialOverlay({
     super.key,
     required this.isJapanese,
     required this.onSkip,
     required this.onDone,
+    this.onOpenJobSettings,
+    this.onOpenShiftAdd,
   });
 
   @override
@@ -48,6 +52,10 @@ class _PayrollTutorialOverlayState extends State<PayrollTutorialOverlay> {
     final skip = widget.isJapanese ? 'スキップ' : 'Skip';
     final next = widget.isJapanese ? '次へ' : 'Next';
     final done = widget.isJapanese ? '完了' : 'Done';
+    final openJobSettings =
+        widget.isJapanese ? '勤務先設定を開く' : 'Open Job Settings';
+    final openShiftAdd =
+        widget.isJapanese ? 'シフト追加へ移動' : 'Go to Add Shift';
 
     return Dialog(
       insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 40),
@@ -81,12 +89,29 @@ class _PayrollTutorialOverlayState extends State<PayrollTutorialOverlay> {
                   child: Text(skip),
                 ),
                 const Spacer(),
-                if (_step < 2)
+                if (_step == 0) ...[
+                  if (widget.onOpenJobSettings != null)
+                    ElevatedButton(
+                      onPressed: widget.onOpenJobSettings,
+                      child: Text(openJobSettings),
+                    ),
+                  const SizedBox(width: 8),
                   ElevatedButton(
                     onPressed: () => setState(() => _step++),
                     child: Text(next),
-                  )
-                else
+                  ),
+                ] else if (_step == 1) ...[
+                  if (widget.onOpenShiftAdd != null)
+                    ElevatedButton(
+                      onPressed: widget.onOpenShiftAdd,
+                      child: Text(openShiftAdd),
+                    ),
+                  const SizedBox(width: 8),
+                  ElevatedButton(
+                    onPressed: () => setState(() => _step++),
+                    child: Text(next),
+                  ),
+                ] else
                   ElevatedButton(
                     onPressed: widget.onDone,
                     child: Text(done),
