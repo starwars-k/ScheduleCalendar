@@ -24,6 +24,14 @@ class PayrollTutorialPage extends StatefulWidget {
 
 class _PayrollTutorialPageState extends State<PayrollTutorialPage> {
   int _slide = 0;
+  final _frameKey = GlobalKey();
+  final _gearKey = GlobalKey();
+  final _addJobKey = GlobalKey();
+  final _calendarAddKey = GlobalKey();
+  final _shiftKey = GlobalKey();
+  final _cafeJobKey = GlobalKey();
+  final _ringKey = GlobalKey();
+  final _earnedKey = GlobalKey();
 
   String _formatAmount(num amount, {bool withDecimals = false}) {
     final code = widget.currency.toUpperCase();
@@ -37,6 +45,25 @@ class _PayrollTutorialPageState extends State<PayrollTutorialPage> {
       return '€${amount.toStringAsFixed(withDecimals ? 2 : 0)}';
     }
     return '$code ${amount.toStringAsFixed(2)}';
+  }
+
+  GlobalKey _targetKey(int slide) {
+    switch (slide) {
+      case 0:
+        return _gearKey;
+      case 1:
+        return _addJobKey;
+      case 2:
+        return _calendarAddKey;
+      case 3:
+        return _shiftKey;
+      case 4:
+        return _cafeJobKey;
+      case 5:
+        return _ringKey;
+      default:
+        return _earnedKey;
+    }
   }
 
   Future<void> _finish() async {
@@ -123,6 +150,8 @@ class _PayrollTutorialPageState extends State<PayrollTutorialPage> {
                               isJapanese: widget.isJapanese,
                               palette: palette,
                               amount: _formatAmount,
+                              frameKey: _frameKey,
+                              targetKey: _targetKey(slide),
                               child: _mockScreen(slide, palette),
                             ),
                           ),
@@ -343,9 +372,6 @@ class _PayrollTutorialPageState extends State<PayrollTutorialPage> {
 
   Widget _mockPayrollScreen(int slide, AppThemePalette palette) {
     final ja = widget.isJapanese;
-    final gearKey = GlobalKey();
-    final ringKey = GlobalKey();
-    final earnedKey = GlobalKey();
     return Stack(
       key: ValueKey(slide),
       fit: StackFit.expand,
@@ -356,7 +382,7 @@ class _PayrollTutorialPageState extends State<PayrollTutorialPage> {
               ja ? '給与計算' : 'Payroll',
               palette,
               trailing: Container(
-                key: gearKey,
+                key: _gearKey,
                 width: 34,
                 height: 34,
                 alignment: Alignment.center,
@@ -401,7 +427,7 @@ class _PayrollTutorialPageState extends State<PayrollTutorialPage> {
             ),
             const SizedBox(height: 10),
             if (slide == 6)
-              Expanded(child: _mockPayTable(palette, earnedKey))
+              Expanded(child: _mockPayTable(palette, _earnedKey))
             else
               Expanded(
                 child: SingleChildScrollView(
@@ -409,8 +435,8 @@ class _PayrollTutorialPageState extends State<PayrollTutorialPage> {
                   child: Column(
                     children: [
                       Container(
-                        key: ringKey,
-                        padding: const EdgeInsets.all(12),
+                        key: _ringKey,
+                        padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
                           color: palette.surface,
                           borderRadius: BorderRadius.circular(16),
@@ -424,21 +450,22 @@ class _PayrollTutorialPageState extends State<PayrollTutorialPage> {
                                 fontSize: 12,
                               ),
                             ),
-                            const SizedBox(height: 8),
+                            const SizedBox(height: 6),
                             SizedBox(
-                              width: 112,
-                              height: 112,
+                              width: 104,
+                              height: 104,
                               child: Stack(
                                 alignment: Alignment.center,
                                 children: [
                                   SizedBox(
-                                    width: 112,
-                                    height: 112,
+                                    width: 104,
+                                    height: 104,
                                     child: CircularProgressIndicator(
                                       value: slide == 5 ? 0.72 : 0.42,
                                       strokeWidth: 10,
                                       color: palette.accent,
-                                      backgroundColor: palette.hairline,
+                                      backgroundColor:
+                                          palette.text.withValues(alpha: 0.16),
                                     ),
                                   ),
                                   Text(
@@ -474,7 +501,7 @@ class _PayrollTutorialPageState extends State<PayrollTutorialPage> {
                         ),
                       ),
                       const SizedBox(height: 10),
-                      _mockPayTable(palette, earnedKey),
+                      _mockPayTable(palette, _earnedKey),
                     ],
                   ),
                 ),
@@ -625,6 +652,7 @@ class _PayrollTutorialPageState extends State<PayrollTutorialPage> {
         Padding(
           padding: const EdgeInsets.all(12),
           child: Container(
+            key: _addJobKey,
             width: double.infinity,
             padding: const EdgeInsets.symmetric(vertical: 13),
             alignment: Alignment.center,
@@ -634,8 +662,8 @@ class _PayrollTutorialPageState extends State<PayrollTutorialPage> {
             ),
             child: Text(
               ja ? '+ 新規勤務先を追加' : '+ Add New Job',
-              style: const TextStyle(
-                color: Colors.white,
+              style: TextStyle(
+                color: _contrastOn(palette.accent),
                 fontWeight: FontWeight.w800,
               ),
             ),
@@ -656,6 +684,7 @@ class _PayrollTutorialPageState extends State<PayrollTutorialPage> {
               ja ? '2026年12月' : 'December 2026',
               palette,
               trailing: Container(
+                key: _calendarAddKey,
                 width: 34,
                 height: 34,
                 alignment: Alignment.center,
@@ -730,6 +759,7 @@ class _PayrollTutorialPageState extends State<PayrollTutorialPage> {
                     CupertinoIcons.briefcase_fill,
                     ja ? '勤務予定を追加' : 'Add Job Shift',
                     palette,
+                    targetKey: _shiftKey,
                   ),
                 ],
               ),
@@ -739,8 +769,14 @@ class _PayrollTutorialPageState extends State<PayrollTutorialPage> {
     );
   }
 
-  Widget _choiceRow(IconData icon, String label, AppThemePalette palette) {
+  Widget _choiceRow(
+    IconData icon,
+    String label,
+    AppThemePalette palette, {
+    Key? targetKey,
+  }) {
     return Container(
+      key: targetKey,
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
       decoration: BoxDecoration(
@@ -791,15 +827,19 @@ class _PayrollTutorialPageState extends State<PayrollTutorialPage> {
               ),
               const SizedBox(height: 10),
               Container(
+                key: _cafeJobKey,
                 width: double.infinity,
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
                   color: palette.groupedBackground,
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: const Text(
+                child: Text(
                   'Cafe Barista (Part-time)',
-                  style: TextStyle(fontWeight: FontWeight.w700),
+                  style: TextStyle(
+                    color: palette.text,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
               const SizedBox(height: 8),
@@ -875,13 +915,15 @@ class _SlideCopy {
   const _SlideCopy(this.title, this.description);
 }
 
-class _PreviewWithHighlight extends StatelessWidget {
+class _PreviewWithHighlight extends StatefulWidget {
   const _PreviewWithHighlight({
     required this.slide,
     required this.isJapanese,
     required this.palette,
     required this.amount,
     required this.child,
+    required this.frameKey,
+    required this.targetKey,
   });
 
   final int slide;
@@ -889,53 +931,125 @@ class _PreviewWithHighlight extends StatelessWidget {
   final AppThemePalette palette;
   final String Function(num amount, {bool withDecimals}) amount;
   final Widget child;
+  final GlobalKey frameKey;
+  final GlobalKey targetKey;
+
+  @override
+  State<_PreviewWithHighlight> createState() =>
+      _PreviewWithHighlightState();
+}
+
+class _PreviewWithHighlightState extends State<_PreviewWithHighlight> {
+  Rect? _rect;
+  Size _lastSize = Size.zero;
+  int _lastSlide = -1;
+  bool _lastIsJapanese = false;
+
+  @override
+  void didUpdateWidget(covariant _PreviewWithHighlight oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.slide != widget.slide ||
+        oldWidget.isJapanese != widget.isJapanese ||
+        oldWidget.targetKey != widget.targetKey ||
+        oldWidget.frameKey != widget.frameKey) {
+      _rect = null;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) => _measure());
+  }
+
+  void _measure() {
+    if (!mounted) return;
+    final frameContext = widget.frameKey.currentContext;
+    final targetContext = widget.targetKey.currentContext;
+    if (frameContext == null || targetContext == null) return;
+    final frameBox = frameContext.findRenderObject();
+    final targetBox = targetContext.findRenderObject();
+    if (frameBox is! RenderBox ||
+        targetBox is! RenderBox ||
+        !frameBox.hasSize ||
+        !targetBox.hasSize) {
+      return;
+    }
+    final frameOrigin = frameBox.localToGlobal(Offset.zero);
+    final targetOrigin = targetBox.localToGlobal(Offset.zero);
+    final targetSize = targetBox.size;
+    final frameSize = frameBox.size;
+    var rect = Rect.fromLTWH(
+      targetOrigin.dx - frameOrigin.dx - 3,
+      targetOrigin.dy - frameOrigin.dy - 3,
+      targetSize.width + 6,
+      targetSize.height + 6,
+    );
+    rect = Rect.fromLTWH(
+      rect.left.clamp(0, frameSize.width - rect.width).toDouble(),
+      rect.top.clamp(0, frameSize.height - rect.height).toDouble(),
+      rect.width.clamp(0, frameSize.width).toDouble(),
+      rect.height.clamp(0, frameSize.height).toDouble(),
+    );
+    if (_rect != rect) {
+      setState(() => _rect = rect);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final width = constraints.maxWidth;
-        final height = constraints.maxHeight;
-        final rect = _targetRect(width, height);
-        final arrow = _arrowBadge(rect, width, height);
+        final size = Size(constraints.maxWidth, constraints.maxHeight);
+        if (size != _lastSize ||
+            widget.slide != _lastSlide ||
+            widget.isJapanese != _lastIsJapanese) {
+          _lastSize = size;
+          _lastSlide = widget.slide;
+          _lastIsJapanese = widget.isJapanese;
+          WidgetsBinding.instance.addPostFrameCallback((_) => _measure());
+        }
         final surfaceBrightness =
-            ThemeData.estimateBrightnessForColor(palette.groupedBackground);
+            ThemeData.estimateBrightnessForColor(widget.palette.groupedBackground);
         final scrimOpacity =
             surfaceBrightness == Brightness.dark ? 0.62 : 0.52;
         return Stack(
+          key: widget.frameKey,
           fit: StackFit.expand,
           children: [
-            child,
-            Container(color: Colors.black.withValues(alpha: scrimOpacity)),
-            Positioned(
-              left: rect.left,
-              top: rect.top,
-              width: rect.width,
-              height: rect.height,
-              child: Container(
-                decoration: BoxDecoration(
-                  color: _highlightSurface(),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: const Color(0xFFFFFFFF),
-                    width: 4,
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: const Color(0xFFFFD54F).withValues(alpha: 0.85),
-                      blurRadius: 10,
-                      spreadRadius: 2,
-                    ),
-                  ],
+            widget.child,
+            IgnorePointer(
+              child: CustomPaint(
+                size: Size.infinite,
+                painter: _CutoutScrimPainter(
+                  frameRect: Rect.fromLTWH(0, 0, size.width, size.height),
+                  targetRect: _rect,
+                  opacity: scrimOpacity,
                 ),
+              ),
+            ),
+            if (_rect != null)
+              IgnorePointer(
                 child: Stack(
                   children: [
-                    Positioned.fill(child: _highlightContent()),
-                    Positioned.fill(
-                      child: IgnorePointer(
+                    Positioned(
+                      left: _rect!.left,
+                      top: _rect!.top,
+                      width: _rect!.width,
+                      height: _rect!.height,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: const Color(0xFFFFFFFF),
+                            width: 3,
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: const Color(0xFFFFD54F).withValues(alpha: 0.75),
+                              blurRadius: 8,
+                              spreadRadius: 1,
+                            ),
+                          ],
+                        ),
                         child: DecoratedBox(
                           decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(10),
+                            borderRadius: BorderRadius.circular(9),
                             border: Border.all(
                               color: const Color(0xFFFFD54F),
                               width: 2,
@@ -944,192 +1058,48 @@ class _PreviewWithHighlight extends StatelessWidget {
                         ),
                       ),
                     ),
+                    _arrowBadge(_rect!, size.width, size.height),
                   ],
                 ),
               ),
-            ),
-            arrow,
           ],
         );
       },
     );
   }
 
-  Rect _targetRect(double width, double height) {
-    switch (slide) {
-      case 0:
-        return Rect.fromLTWH(width - 48, 10, 38, 38);
-      case 1:
-        return Rect.fromLTWH(16, height - 68, width - 32, 48);
-      case 2:
-        return Rect.fromLTWH(width - 50, 10, 38, 38);
-      case 3:
-        return Rect.fromLTWH(18, height - 112, width - 36, 52);
-      case 4:
-        return Rect.fromLTWH(22, height - 184, width - 44, 44);
-      case 5:
-        return Rect.fromLTWH(22, 112, width - 44, 200);
-      default:
-        return Rect.fromLTWH(width - 92, height - 164, 82, 32);
-    }
-  }
-
-  Color _highlightSurface() {
-    final surface = palette.surface;
-    final brightness =
-        ThemeData.estimateBrightnessForColor(palette.groupedBackground);
-    return brightness == Brightness.dark
-        ? const Color(0xFFFFFFFF)
-        : surface;
-  }
-
-  Widget _highlightContent() {
-    final contentColor = _contrastOn(_highlightSurface());
-    switch (slide) {
-      case 0:
-      case 2:
-        return Center(
-          child: Icon(
-            slide == 0 ? CupertinoIcons.gear : CupertinoIcons.add,
-            color: slide == 2
-                ? contentColor
-                : palette.accent,
-            size: 20,
-          ),
-        );
-      case 1:
-        return Center(
-          child: Text(
-            isJapanese ? '+ 新規勤務先を追加' : '+ Add New Job',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: contentColor,
-              fontWeight: FontWeight.w800,
-              fontSize: 13,
-            ),
-          ),
-        );
-      case 3:
-        return Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(CupertinoIcons.briefcase_fill, size: 18, color: palette.accent),
-            const SizedBox(width: 8),
-            Flexible(
-              child: Text(
-                isJapanese ? '勤務予定を追加' : 'Add Job Shift',
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: contentColor,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-          ],
-        );
-      case 4:
-        return Center(
-          child: Text(
-            'Cafe Barista (Part-time)',
-            overflow: TextOverflow.ellipsis,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: contentColor,
-              fontWeight: FontWeight.w800,
-              fontSize: 12,
-            ),
-          ),
-        );
-      case 5:
-        return Padding(
-          padding: const EdgeInsets.all(12),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text(
-                isJapanese ? '今日までの給料' : 'Earned to date',
-                style: TextStyle(
-                  color: contentColor.withValues(alpha: 0.72),
-                  fontSize: 12,
-                ),
-              ),
-              const SizedBox(height: 10),
-              CircularProgressIndicator(
-                value: 0.72,
-                strokeWidth: 10,
-                color: palette.accent,
-              ),
-              const SizedBox(height: 10),
-              Text(
-                amount(28800),
-                style: TextStyle(
-                  color: contentColor,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-            ],
-          ),
-        );
-      default:
-        return Center(
-          child: Text(
-            amount(26800),
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: contentColor,
-              fontWeight: FontWeight.w800,
-              fontSize: 10,
-            ),
-          ),
-        );
-    }
-  }
-
   Widget _arrowBadge(Rect rect, double width, double height) {
+    const badgeSize = 36.0;
+    const gap = 10.0;
     IconData icon;
     double left;
     double top;
-    switch (slide) {
-      case 0:
-        icon = CupertinoIcons.arrow_right;
-        left = (rect.left - 44).clamp(8, width - 44);
-        top = rect.top + 1;
-        break;
-      case 1:
-        icon = CupertinoIcons.arrow_down;
-        left = rect.center.dx - 18;
-        top = (rect.top - 44).clamp(8, height - 44);
-        break;
-      case 2:
-        icon = CupertinoIcons.arrow_right;
-        left = (rect.left - 44).clamp(8, width - 44);
-        top = rect.top + 1;
-        break;
-      case 3:
-        icon = CupertinoIcons.arrow_up;
-        left = rect.right - 44;
-        top = (rect.bottom + 8).clamp(8, height - 44);
-        break;
-      case 4:
-        icon = CupertinoIcons.arrow_down;
-        left = rect.center.dx - 18;
-        top = (rect.top - 44).clamp(8, height - 44);
-        break;
-      case 5:
-        icon = CupertinoIcons.arrow_up;
-        left = rect.right - 44;
-        top = (rect.bottom + 8).clamp(8, height - 44);
-        break;
-      default:
-        icon = CupertinoIcons.arrow_right;
-        left = (rect.left - 44).clamp(8, width - 44);
-        top = rect.top - 2;
+
+    if (rect.left >= badgeSize + gap) {
+      icon = CupertinoIcons.arrow_right;
+      left = rect.left - badgeSize - gap;
+      top = rect.top + (rect.height - badgeSize) / 2;
+    } else if (rect.top >= badgeSize + gap) {
+      icon = CupertinoIcons.arrow_down;
+      left = rect.center.dx - badgeSize / 2;
+      top = rect.top - badgeSize - gap;
+    } else if (rect.right + badgeSize + gap <= width) {
+      icon = CupertinoIcons.arrow_left;
+      left = rect.right + gap;
+      top = rect.top + (rect.height - badgeSize) / 2;
+    } else {
+      icon = CupertinoIcons.arrow_up;
+      left = rect.center.dx - badgeSize / 2;
+      top = rect.bottom + gap;
     }
+
+    left = left.clamp(8.0, (width - badgeSize - 8).clamp(8.0, width)).toDouble();
+    top = top.clamp(8.0, (height - badgeSize - 8).clamp(8.0, height)).toDouble();
     return Positioned(
       left: left,
       top: top,
-      width: 36,
-      height: 36,
+      width: badgeSize,
+      height: badgeSize,
       child: Container(
         decoration: BoxDecoration(
           color: const Color(0xFFFFC107),
@@ -1150,5 +1120,43 @@ class _PreviewWithHighlight extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+class _CutoutScrimPainter extends CustomPainter {
+  const _CutoutScrimPainter({
+    required this.frameRect,
+    required this.targetRect,
+    required this.opacity,
+  });
+
+  final Rect frameRect;
+  final Rect? targetRect;
+  final double opacity;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final path = Path()
+      ..fillType = PathFillType.evenOdd
+      ..addRect(frameRect);
+    if (targetRect != null) {
+      path.addRRect(
+        RRect.fromRectAndRadius(
+          targetRect!,
+          const Radius.circular(12),
+        ),
+      );
+    }
+    canvas.drawPath(
+      path,
+      Paint()..color = Colors.black.withValues(alpha: opacity),
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _CutoutScrimPainter oldDelegate) {
+    return oldDelegate.frameRect != frameRect ||
+        oldDelegate.targetRect != targetRect ||
+        oldDelegate.opacity != opacity;
   }
 }
