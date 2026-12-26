@@ -326,6 +326,18 @@ class PayrollPageState extends State<PayrollPage> {
           await prefs.setBool('payroll_tutorial_completed', true);
           if (mounted) Navigator.of(context).pop();
         },
+        onOpenJobSettings: () async {
+          await prefs.setBool('payroll_tutorial_completed', true);
+          if (!mounted) return;
+          Navigator.of(context).pop();
+          await _openJobSettings();
+        },
+        onOpenShiftAdd: () async {
+          await prefs.setBool('payroll_tutorial_completed', true);
+          if (!mounted) return;
+          Navigator.of(context).pop();
+          if (mounted) await Navigator.of(context).maybePop();
+        },
       ),
     );
   }
