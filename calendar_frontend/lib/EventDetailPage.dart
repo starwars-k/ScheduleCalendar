@@ -494,48 +494,48 @@ class _EventDetailPageState extends State<EventDetailPage> {
           'eventType': _eventType,
           'isPaidJob': _eventType == 'Job' ? _isPaidJob : true,
           'jobId': _eventType == 'Job' ? _jobId : null,
-          'shiftSalary': widget.event.shiftSalary,
-          'breakMinutes': _eventType == 'Job' ? widget.event.breakMinutes : 0,
+          'shiftSalary': _displayEvent.shiftSalary,
+          'breakMinutes': _eventType == 'Job' ? _displayEvent.breakMinutes : 0,
           'deductionAmount': _eventType == 'Job'
-              ? widget.event.deductionAmount
+              ? _displayEvent.deductionAmount
               : 0,
           'allowanceType': _eventType == 'Job'
-              ? widget.event.allowanceType
+              ? _displayEvent.allowanceType
               : 'NONE',
           'allowanceAmount': _eventType == 'Job'
-              ? widget.event.allowanceAmount
+              ? _displayEvent.allowanceAmount
               : 0,
           'allowanceEntries': _eventType == 'Job'
-              ? widget.event.allowanceEntries
+              ? _displayEvent.allowanceEntries
                     .map((entry) => entry.toJson())
                     .toList()
               : <Map<String, dynamic>>[],
-          'startTime': widget.event.isTodo
+          'startTime': _displayEvent.isTodo
               ? null
-              : widget.event.displayStartTime?.toIso8601String(),
-          'endTime': widget.event.displayEndTime.toIso8601String(),
-          'timezone': widget.event.timezone,
-          'startTimezone': widget.event.startTimezone,
-          'endTimezone': widget.event.endTimezone,
-          'isAllDay': widget.event.isAllDay,
-          'isRepeating': widget.event.isRepeating,
-          'repeatType': widget.event.repeatType ?? 'None',
-          'repeatDays': widget.event.repeatDays,
-          'customRepeatFrequency': widget.event.customRepeatFrequency,
-          'customRepeatInterval': widget.event.customRepeatInterval,
-          'customRepeatMonths': widget.event.customRepeatMonths,
-          'customRepeatMonthDays': widget.event.customRepeatMonthDays,
-          'customRepeatWeekOfMonth': widget.event.customRepeatWeekOfMonth,
-          'customRepeatWeekday': widget.event.customRepeatWeekday,
-          'endOn': widget.event.endOn ?? (widget.event.repeatEndOn != null),
-          'repeatEndOn': widget.event.repeatEndOn != null
+              : _displayEvent.displayStartTime?.toIso8601String(),
+          'endTime': _displayEvent.displayEndTime.toIso8601String(),
+          'timezone': _displayEvent.timezone,
+          'startTimezone': _displayEvent.startTimezone,
+          'endTimezone': _displayEvent.endTimezone,
+          'isAllDay': _displayEvent.isAllDay,
+          'isRepeating': _displayEvent.isRepeating,
+          'repeatType': _displayEvent.repeatType ?? 'None',
+          'repeatDays': _displayEvent.repeatDays,
+          'customRepeatFrequency': _displayEvent.customRepeatFrequency,
+          'customRepeatInterval': _displayEvent.customRepeatInterval,
+          'customRepeatMonths': _displayEvent.customRepeatMonths,
+          'customRepeatMonthDays': _displayEvent.customRepeatMonthDays,
+          'customRepeatWeekOfMonth': _displayEvent.customRepeatWeekOfMonth,
+          'customRepeatWeekday': _displayEvent.customRepeatWeekday,
+          'endOn': _displayEvent.endOn ?? (_displayEvent.repeatEndOn != null),
+          'repeatEndOn': _displayEvent.repeatEndOn != null
               ? DailyEvent.convertUtcToTimezone(
-                  widget.event.repeatEndOn!,
-                  widget.event.startTimezone,
+                  _displayEvent.repeatEndOn!,
+                  _displayEvent.startTimezone,
                 ).toIso8601String()
               : null,
-          'isTodo': widget.event.isTodo,
-          'isComplete': widget.event.isComplete,
+          'isTodo': _displayEvent.isTodo,
+          'isComplete': _displayEvent.isComplete,
           'isNotificationEnabled': _isNotificationEnabled,
           'notificationMinutesBefore': _primaryNotificationTime,
           'notificationTimes': _selectedNotificationTimes.isEmpty
@@ -543,7 +543,7 @@ class _EventDetailPageState extends State<EventDetailPage> {
               : _selectedNotificationTimes,
         };
         if (closeAfterSave) {
-          final original = widget.event.toJson();
+          final original = _displayEvent.toJson();
           final hasChanges = eventData.entries.any((entry) {
             if (!original.containsKey(entry.key)) return true;
             return jsonEncode(original[entry.key]) != jsonEncode(entry.value);
@@ -552,11 +552,11 @@ class _EventDetailPageState extends State<EventDetailPage> {
         }
         if (TrialModeService().isTrialMode) {
           final updatedEvent = DailyEvent.fromJson({
-            ...widget.event.toJson(),
+            ..._displayEvent.toJson(),
             ...eventData,
-            'id': widget.event.id,
-            'seriesId': widget.event.seriesId,
-            'repeatEndOn': widget.event.repeatEndOn?.toIso8601String(),
+            'id': _displayEvent.id,
+            'seriesId': _displayEvent.seriesId,
+            'repeatEndOn': _displayEvent.repeatEndOn?.toIso8601String(),
           });
           TrialModeService().updateEvent(updatedEvent);
           _applySavedEvent(updatedEvent);
@@ -1267,10 +1267,10 @@ class _EventDetailPageState extends State<EventDetailPage> {
   }
 
   List<String> _buildAppleTimeLines() {
-    final end = _displayEvent.displayEndTime;
     final String dateFmt = widget.isJapanese
         ? 'yyyy年M月d日 (E)'
         : 'EEEE, MMM d, yyyy';
+    final end = _displayEvent.displayEndTime;
     if (_displayEvent.isTodo) {
       final String dueText;
       if (_displayEvent.isAllDay) {
@@ -1330,33 +1330,24 @@ class _EventDetailPageState extends State<EventDetailPage> {
         eventStart.year == eventEnd.year &&
         eventStart.month == eventEnd.month &&
         eventStart.day == eventEnd.day;
-    final String eventDate = eventSameDay
-        ? DateFormat(dateFmt).format(eventStart)
-        : '${widget.isJapanese ? '開始' : 'Starts'}: ${DateFormat(dateFmt).format(eventStart)}';
-    final String eventTime = eventSameDay
-        ? '${DateFormat('HH:mm').format(eventStart)} (${eventStartTz.split('/').last}) – ${DateFormat('HH:mm').format(eventEnd)} (${eventEndTz.split('/').last})'
-        : '${widget.isJapanese ? '終了' : 'Ends'}: ${DateFormat(dateFmt).format(eventEnd)} ${DateFormat('HH:mm').format(eventEnd)} (${eventEndTz.split('/').last})';
-
-    final lines = <String>[eventDate, eventTime];
     if (configuredTz != eventStartTz || configuredTz != eventEndTz) {
       final configuredStart =
-          widget.event.startTimeInTimezone(configuredTz);
+          _displayEvent.startTimeInTimezone(configuredTz);
       final configuredEnd =
-          widget.event.endTimeInTimezone(configuredTz);
-      final configuredSameDay =
-          configuredStart.year == configuredEnd.year &&
-          configuredStart.month == configuredEnd.month &&
-          configuredStart.day == configuredEnd.day;
-      final String configuredDate = configuredSameDay
-          ? DateFormat(dateFmt).format(configuredStart)
-          : '${widget.isJapanese ? '開始' : 'Starts'}: ${DateFormat(dateFmt).format(configuredStart)}';
-      final String configuredTime = configuredSameDay
-          ? '${DateFormat('HH:mm').format(configuredStart)} (${configuredTz.split('/').last}) – ${DateFormat('HH:mm').format(configuredEnd)} (${configuredTz.split('/').last})'
-          : '${widget.isJapanese ? '終了' : 'Ends'}: ${DateFormat(dateFmt).format(configuredEnd)} ${DateFormat('HH:mm').format(configuredEnd)} (${configuredTz.split('/').last})';
-      lines.add(configuredDate);
-      lines.add(configuredTime);
+          _displayEvent.endTimeInTimezone(configuredTz);
+      return <String>[
+        '${widget.isJapanese ? '開始' : 'Starts'}: ${DateFormat(dateFmt).format(configuredStart)} ${DateFormat('HH:mm').format(configuredStart)} (${configuredTz.split('/').last})',
+        '${widget.isJapanese ? '終了' : 'Ends'}: ${DateFormat(dateFmt).format(configuredEnd)} ${DateFormat('HH:mm').format(configuredEnd)} (${configuredTz.split('/').last})',
+        '${DateFormat('HH:mm').format(eventStart)} (${eventStartTz.split('/').last}) – ${DateFormat('HH:mm').format(eventEnd)} (${eventEndTz.split('/').last})',
+      ];
     }
-    return lines;
+    final String eventStartLine = eventSameDay
+        ? DateFormat(dateFmt).format(eventStart)
+        : '${widget.isJapanese ? '開始' : 'Starts'}: ${DateFormat(dateFmt).format(eventStart)} ${DateFormat('HH:mm').format(eventStart)} (${eventStartTz.split('/').last})';
+    final String eventEndLine = eventSameDay
+        ? '${DateFormat('HH:mm').format(eventStart)} (${eventStartTz.split('/').last}) – ${DateFormat('HH:mm').format(eventEnd)} (${eventEndTz.split('/').last})'
+        : '${widget.isJapanese ? '終了' : 'Ends'}: ${DateFormat(dateFmt).format(eventEnd)} ${DateFormat('HH:mm').format(eventEnd)} (${eventEndTz.split('/').last})';
+    return <String>[eventStartLine, eventEndLine];
   }
 
   @override

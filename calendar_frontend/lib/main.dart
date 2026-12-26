@@ -1479,7 +1479,77 @@ class _CalendarPageState extends State<CalendarPage>
               .isBefore(dayEnd) &&
           event.endTimeInTimezone(_activeSettings.timezone).isAfter(dayStart);
     }).toList();
+    if (_selectedDay.year != _focusedDay.year) {
+      list.addAll(_crossYearSeasonalEventsForDay(_selectedDay));
+    }
     return sortSelectedDayEvents(list, timezone: _activeSettings.timezone);
+  }
+
+  final Map<String, List<DailyEvent>> _seasonalEventsByYearCache =
+      <String, List<DailyEvent>>{};
+
+  List<DailyEvent> _crossYearSeasonalEventsForDay(DateTime day) {
+    final countries = _activeSettings.seasonalEventCountries ??
+        UserAppSettings.defaultSeasonalEventCountries(
+          _activeSettings.timezone,
+          _activeSettings.language,
+        );
+    final cacheKey =
+        '${day.year}|${_activeSettings.language}|${_activeSettings.timezone}|${countries.join(",")}';
+    var generated = _seasonalEventsByYearCache[cacheKey];
+    if (generated == null) {
+      generated = SeasonalEventsService.generate(
+        year: day.year,
+        language: _activeSettings.language,
+        timezone: _activeSettings.timezone,
+        selectedCountries: countries,
+        existing: const <DailyEvent>[],
+      );
+      _seasonalEventsByYearCache[cacheKey] = generated;
+    }
+
+    final dayEvents = generated.where((event) {
+      if (!_isEventTypeVisible(event)) return false;
+      if (event.isTodo) {
+        return isSameDay(
+          event.endTimeInTimezone(_activeSettings.timezone),
+          day,
+        );
+      }
+      if (event.isAllDay) {
+        final selectedDate =
+            DateTime(day.year, day.month, day.day);
+        final startDate =
+            event.displayStartTime ?? event.displayEndTime;
+        final endDate = event.displayEndTime;
+        return !selectedDate.isBefore(startDate) &&
+            !selectedDate.isAfter(endDate);
+      }
+      final dayStart =
+          DateTime(day.year, day.month, day.day, 0, 0, 0);
+      final dayEnd =
+          DateTime(day.year, day.month, day.day, 23, 59, 59);
+      return event
+              .effectiveTimeInTimezone(_activeSettings.timezone)
+              .isBefore(dayEnd) &&
+          event
+              .endTimeInTimezone(_activeSettings.timezone)
+              .isAfter(dayStart);
+    }).toList();
+
+    return dayEvents.where((candidate) {
+      return !_events.any((existing) {
+        if (!_isEventTypeVisible(existing) ||
+            existing.eventType != candidate.eventType ||
+            existing.title != candidate.title) {
+          return false;
+        }
+        return isSameDay(
+          existing.displayStartTime ?? existing.displayEndTime,
+          day,
+        );
+      });
+    }).toList();
   }
 
   final List<String> _eventTypes = [
@@ -1774,6 +1844,7 @@ class _CalendarPageState extends State<CalendarPage>
                             await SeasonalEventsService.invalidateHolidayCache(
                               year: _focusedDay.year,
                             );
+                            _seasonalEventsByYearCache.clear();
                             if (mounted) {
                               unawaited(
                                 fetchEventsFromJava(
@@ -2443,6 +2514,12 @@ class _CalendarPageState extends State<CalendarPage>
           },
           onUpdate: ([savedEvent]) {
             if (savedEvent != null) {
+              final targetDate = savedEvent.isTodo
+                  ? savedEvent.displayEndTime
+                  : (savedEvent.displayStartTime ??
+                      savedEvent.displayEndTime);
+              final targetYear = targetDate.year;
+              final yearChanged = targetYear != _focusedDay.year;
               setState(() {
                 final index = _events.indexWhere(
                   (item) => item.id == savedEvent.id,
@@ -2460,8 +2537,27 @@ class _CalendarPageState extends State<CalendarPage>
                     entry.value[cachedIndex] = savedEvent;
                   }
                 }
+                if (targetYear != _focusedDay.year) {
+                  _focusedDay = DateTime(
+                    targetYear,
+                    _focusedDay.month,
+                    _focusedDay.day,
+                  );
+                  _selectedDay = targetDate;
+                }
               });
-              unawaited(_saveCachedEvents(_focusedDay.year, _events));
+              if (!yearChanged) {
+                unawaited(_saveCachedEvents(targetYear, _events));
+              }
+              if (yearChanged || !_yearlyEventsCache.containsKey(targetYear)) {
+                unawaited(
+                  fetchEventsFromJava(
+                    targetYear: targetYear,
+                    silent: true,
+                    force: true,
+                  ),
+                );
+              }
             }
           },
           onViewTimeline: () {
@@ -2497,7 +2593,11 @@ class _CalendarPageState extends State<CalendarPage>
               initialEventType: currentEventType,
             );
             if (isUpdated == true && detailContext.mounted) {
-              Navigator.pop(detailContext);
+              globalLoading.value = false;
+              Navigator.of(detailContext).pop(<String, dynamic>{
+                'edited': true,
+                'targetDate': event.effectiveTimeInTimezone(editTz),
+              });
             }
           },
           allEventTypes: _eventTypes,
@@ -6631,7 +6731,9 @@ class _CalendarPageState extends State<CalendarPage>
               }
             }
             setState(() {});
-            unawaited(_saveCachedEvents(_focusedDay.year, _events));
+            if (_focusedDay.year == startTime.year) {
+              unawaited(_saveCachedEvents(_focusedDay.year, _events));
+            }
             if (_focusedDay.year != startTime.year && mounted) {
               setState(() {
                 _focusedDay = DateTime(startTime.year, _focusedDay.month, _focusedDay.day);
@@ -7528,7 +7630,7 @@ class _CalendarPageState extends State<CalendarPage>
           eventLoader: (day) {
             final dayStart = DateTime(day.year, day.month, day.day, 0, 0, 0);
             final dayEnd = DateTime(day.year, day.month, day.day, 23, 59, 59);
-            return _events.where((event) {
+            final events = _events.where((event) {
               if (_isNoDueDateTodo(event) || !_isEventTypeVisible(event)) {
                 return false;
               }
@@ -7553,6 +7655,10 @@ class _CalendarPageState extends State<CalendarPage>
                       .endTimeInTimezone(_activeSettings.timezone)
                       .isAfter(dayStart);
             }).toList();
+            if (day.year != _focusedDay.year) {
+              events.addAll(_crossYearSeasonalEventsForDay(day));
+            }
+            return events;
           },
           onDaySelected: (selectedDay, focusedDay) {
             final yearChanged = selectedDay.year != _focusedDay.year;
