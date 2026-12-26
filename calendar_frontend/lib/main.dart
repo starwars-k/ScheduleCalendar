@@ -1527,16 +1527,30 @@ class _CalendarPageState extends State<CalendarPage>
               .isBefore(dayEnd) &&
           event.endTimeInTimezone(_activeSettings.timezone).isAfter(dayStart);
     }).toList();
-    if (_selectedDay.year != _focusedDay.year) {
-      list.addAll(_crossYearSeasonalEventsForDay(_selectedDay));
-    }
-    return sortSelectedDayEvents(list, timezone: _activeSettings.timezone);
+    list.addAll(_crossYearSeasonalEventsForDay(_selectedDay));
+    final seen = <String>{};
+    return sortSelectedDayEvents(
+      list.where((candidate) {
+        final date = candidate.effectiveTimeInTimezone(
+          _activeSettings.timezone,
+        );
+        final key =
+            '${candidate.eventType}|${candidate.title}|${date.year}-${date.month}-${date.day}';
+        if (seen.contains(key)) return false;
+        seen.add(key);
+        return true;
+      }).toList(),
+      timezone: _activeSettings.timezone,
+    );
   }
 
   final Map<String, List<DailyEvent>> _seasonalEventsByYearCache =
       <String, List<DailyEvent>>{};
   final Map<String, Future<void>> _seasonalEventsLoadFutures =
       <String, Future<void>>{};
+  final Set<String> _seasonalHolidaysLoadedKeys = <String>{};
+  final Map<String, DateTime> _seasonalLoadRetryAfter =
+      <String, DateTime>{};
 
   List<DailyEvent> _crossYearSeasonalEventsForDay(DateTime day) {
     final countries = _activeSettings.seasonalEventCountries ??
@@ -1548,18 +1562,25 @@ class _CalendarPageState extends State<CalendarPage>
         '${day.year}|${_activeSettings.language}|${_activeSettings.timezone}|${countries.join(",")}';
     var generated = _seasonalEventsByYearCache[cacheKey];
     if (generated == null) {
-      if (SeasonalEventsService.isLoaded) {
-        generated = SeasonalEventsService.generate(
-          year: day.year,
-          language: _activeSettings.language,
-          timezone: _activeSettings.timezone,
-          selectedCountries: countries,
-          existing: const <DailyEvent>[],
-        );
-        _seasonalEventsByYearCache[cacheKey] = generated;
-      } else {
-        generated = const <DailyEvent>[];
-        _seasonalEventsLoadFutures.putIfAbsent(cacheKey, () async {
+      generated = SeasonalEventsService.isLoaded
+          ? SeasonalEventsService.generate(
+              year: day.year,
+              language: _activeSettings.language,
+              timezone: _activeSettings.timezone,
+              selectedCountries: countries,
+              existing: const <DailyEvent>[],
+            )
+          : const <DailyEvent>[];
+    }
+
+    final retryAfter = _seasonalLoadRetryAfter[cacheKey];
+    final canRetry = retryAfter == null ||
+        !DateTime.now().isBefore(retryAfter);
+    if (canRetry &&
+        !_seasonalHolidaysLoadedKeys.contains(cacheKey) &&
+        !_seasonalEventsLoadFutures.containsKey(cacheKey)) {
+      final future = () async {
+        try {
           await SeasonalEventsService.ensureLoaded();
           final holidayRows =
               await SeasonalEventsService.fetchHolidays(
@@ -1570,12 +1591,10 @@ class _CalendarPageState extends State<CalendarPage>
             countries: countries,
             language: _activeSettings.language,
           );
-          final List<DailyEvent> holidays = holidayRows
-              .map((row) => DailyEvent.fromJson(row))
-              .toList();
+          final holidays = _mapHolidayRowsToEvents(holidayRows);
           if (!mounted) return;
           setState(() {
-            final generated = SeasonalEventsService.generate(
+            final complete = SeasonalEventsService.generate(
               year: day.year,
               language: _activeSettings.language,
               timezone: _activeSettings.timezone,
@@ -1583,10 +1602,21 @@ class _CalendarPageState extends State<CalendarPage>
               existing: holidays,
             );
             _seasonalEventsByYearCache[cacheKey] =
-                <DailyEvent>[...holidays, ...generated];
+                <DailyEvent>[...holidays, ...complete];
+            _seasonalHolidaysLoadedKeys.add(cacheKey);
+            _seasonalLoadRetryAfter.remove(cacheKey);
           });
-        });
-      }
+        } catch (_) {
+          if (!mounted) return;
+          setState(() {
+            _seasonalLoadRetryAfter[cacheKey] =
+                DateTime.now().add(const Duration(seconds: 30));
+          });
+        } finally {
+          _seasonalEventsLoadFutures.remove(cacheKey);
+        }
+      }();
+      _seasonalEventsLoadFutures[cacheKey] = future;
     }
 
     final dayEvents = generated.where((event) {
@@ -1928,6 +1958,9 @@ class _CalendarPageState extends State<CalendarPage>
                               year: _focusedDay.year,
                             );
                             _seasonalEventsByYearCache.clear();
+                            _seasonalEventsLoadFutures.clear();
+                            _seasonalHolidaysLoadedKeys.clear();
+                            _seasonalLoadRetryAfter.clear();
                             if (mounted) {
                               unawaited(
                                 fetchEventsFromJava(
@@ -2685,12 +2718,17 @@ class _CalendarPageState extends State<CalendarPage>
             );
             if (isUpdated == true && detailContext.mounted) {
               globalLoading.value = false;
-              final DateTime targetDate = updatedEvent != null
-                  ? (updatedEvent!.isTodo
-                        ? updatedEvent!.displayEndTime
-                        : (updatedEvent!.displayStartTime ??
-                            updatedEvent!.displayEndTime))
-                  : event.effectiveTimeInTimezone(editTz);
+              final DailyEvent? newlySavedEvent =
+                  updatedEvent ??
+                  _events.cast<DailyEvent?>().firstWhere(
+                    (item) => item?.id == event.id,
+                    orElse: () => null,
+                  );
+              final DateTime targetDate = newlySavedEvent != null
+                  ? newlySavedEvent.effectiveTimeInTimezone(
+                      _activeSettings.timezone,
+                    )
+                  : event.effectiveTimeInTimezone(_activeSettings.timezone);
               Navigator.of(detailContext).pop(<String, dynamic>{
                 'edited': true,
                 'targetDate': targetDate,
@@ -2975,7 +3013,7 @@ class _CalendarPageState extends State<CalendarPage>
       }
     }
 
-    await showModalBottomSheet<bool>(
+    return showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
@@ -6172,6 +6210,52 @@ class _CalendarPageState extends State<CalendarPage>
     );
   }
 
+  List<DailyEvent> _mapHolidayRowsToEvents(List<dynamic> rows) {
+    final isJapanese = _activeSettings.language == 'ja';
+    final mapped = <DailyEvent>[];
+    for (final row in rows) {
+      if (row is! Map) continue;
+      final holiday = Map<String, dynamic>.from(row);
+      final dateText = holiday['holiday_date']?.toString();
+      if (dateText == null ||
+          !RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(dateText)) {
+        continue;
+      }
+      final parts = dateText.split('-');
+      final date = DateTime(
+        int.parse(parts[0]),
+        int.parse(parts[1]),
+        int.parse(parts[2]),
+      );
+      final nameEn = holiday['name_en']?.toString();
+      final nameJa = holiday['name_ja']?.toString();
+      final title = isJapanese
+          ? (nameJa == null || nameJa.isEmpty
+              ? (nameEn ?? '')
+              : nameJa)
+          : (nameEn ?? nameJa ?? '');
+      if (title.isEmpty) continue;
+      final start = DateTime.utc(date.year, date.month, date.day);
+      mapped.add(
+        DailyEvent.fromJson({
+          'title': title,
+          'description':
+              'Public Holiday (${holiday['country_code'] ?? ''})',
+          'eventType': 'Holiday',
+          'startTime':
+              '${start.year.toString().padLeft(4, '0')}-${start.month.toString().padLeft(2, '0')}-${start.day.toString().padLeft(2, '0')}T00:00:00',
+          'endTime':
+              '${start.year.toString().padLeft(4, '0')}-${start.month.toString().padLeft(2, '0')}-${start.day.toString().padLeft(2, '0')}T23:59:59',
+          'timezone': _activeSettings.timezone,
+          'isAllDay': true,
+          'isTodo': false,
+          'isRepeating': false,
+        }),
+      );
+    }
+    return mapped;
+  }
+
   Future<void> fetchEventsFromJava({
     int? targetYear,
     bool silent = false,
@@ -6282,43 +6366,7 @@ class _CalendarPageState extends State<CalendarPage>
                 countries: selectedCountries,
                 language: _activeSettings.language,
               );
-              final isJapanese = _activeSettings.language == 'ja';
-              for (final holiday in holidays) {
-                final dateText = holiday['holiday_date']?.toString();
-                if (dateText == null || !RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(dateText)) {
-                  continue;
-                }
-                final parts = dateText.split('-');
-                final date = DateTime(
-                  int.parse(parts[0]),
-                  int.parse(parts[1]),
-                  int.parse(parts[2]),
-                );
-                final nameEn = holiday['name_en']?.toString();
-                final nameJa = holiday['name_ja']?.toString();
-                final title = isJapanese
-                    ? (nameJa == null || nameJa.isEmpty
-                        ? (nameEn ?? '')
-                        : nameJa)
-                    : (nameEn ?? nameJa ?? '');
-                if (title.isEmpty) continue;
-                final start = DateTime.utc(date.year, date.month, date.day);
-                loadedEvents.add(
-                  DailyEvent.fromJson({
-                    'title': title,
-                    'description': 'Public Holiday (${holiday['country_code'] ?? ''})',
-                    'eventType': 'Holiday',
-                    'startTime':
-                        '${start.year.toString().padLeft(4, '0')}-${start.month.toString().padLeft(2, '0')}-${start.day.toString().padLeft(2, '0')}T00:00:00',
-                    'endTime':
-                        '${start.year.toString().padLeft(4, '0')}-${start.month.toString().padLeft(2, '0')}-${start.day.toString().padLeft(2, '0')}T23:59:59',
-                    'timezone': _activeSettings.timezone,
-                    'isAllDay': true,
-                    'isTodo': false,
-                    'isRepeating': false,
-                  }),
-                );
-              }
+              loadedEvents.addAll(_mapHolidayRowsToEvents(holidays));
             } catch (_) {}
           }
           await SeasonalEventsService.ensureLoaded();
@@ -7760,10 +7808,19 @@ class _CalendarPageState extends State<CalendarPage>
                       .endTimeInTimezone(_activeSettings.timezone)
                       .isAfter(dayStart);
             }).toList();
-            if (day.year != _focusedDay.year) {
-              events.addAll(_crossYearSeasonalEventsForDay(day));
-            }
-            return events;
+            events.addAll(_crossYearSeasonalEventsForDay(day));
+            final seen = <String>{};
+            return events.where((candidate) {
+              if (!_isEventTypeVisible(candidate)) return false;
+              final date = candidate.effectiveTimeInTimezone(
+                _activeSettings.timezone,
+              );
+              final key =
+                  '${candidate.eventType}|${candidate.title}|${date.year}-${date.month}-${date.day}';
+              if (seen.contains(key)) return false;
+              seen.add(key);
+              return true;
+            }).toList();
           },
           onDaySelected: (selectedDay, focusedDay) {
             final yearChanged = selectedDay.year != _focusedDay.year;
