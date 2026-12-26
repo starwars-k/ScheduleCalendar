@@ -1,4 +1,48 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:calendar_frontend/trial_mode_service.dart';
+
+class PayrollTutorialController extends ChangeNotifier {
+  PayrollTutorialController._();
+  static final instance = PayrollTutorialController._();
+
+  bool isActive = false;
+  int step = 1;
+  bool enteredFromGuide = false;
+  bool _switchedToTrial = false;
+
+  void start({required bool enteredFromGuide}) {
+    this.enteredFromGuide = enteredFromGuide;
+    step = 1;
+    isActive = true;
+    if (!TrialModeService().isTrialMode) {
+      TrialModeService().startTrial();
+      _switchedToTrial = true;
+    }
+    notifyListeners();
+  }
+
+  void advance(int nextStep) {
+    if (!isActive) return;
+    step = nextStep.clamp(1, 4);
+    notifyListeners();
+  }
+
+  Future<void> skip() async {
+    if (_switchedToTrial) {
+      TrialModeService().exitTrial();
+    }
+    _switchedToTrial = false;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('payroll_tutorial_completed', true);
+    isActive = false;
+    enteredFromGuide = false;
+    step = 1;
+    notifyListeners();
+  }
+
+  Future<void> finish() => skip();
+}
 
 class PayrollTutorialOverlay extends StatefulWidget {
   final bool isJapanese;
@@ -53,9 +97,9 @@ class _PayrollTutorialOverlayState extends State<PayrollTutorialOverlay> {
     final next = widget.isJapanese ? '次へ' : 'Next';
     final done = widget.isJapanese ? '完了' : 'Done';
     final openJobSettings =
-        widget.isJapanese ? '勤務先設定を開く' : 'Open Job Settings';
+        widget.isJapanese ? '歯車アイコンをタップ' : 'Tap the gear icon';
     final openShiftAdd =
-        widget.isJapanese ? 'シフト追加へ移動' : 'Go to Add Shift';
+        widget.isJapanese ? 'カレンダーへ進む' : 'Go to Calendar';
 
     return Dialog(
       insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 40),
@@ -89,18 +133,12 @@ class _PayrollTutorialOverlayState extends State<PayrollTutorialOverlay> {
                   child: Text(skip),
                 ),
                 const Spacer(),
-                if (_step == 0) ...[
-                  if (widget.onOpenJobSettings != null)
-                    ElevatedButton(
-                      onPressed: widget.onOpenJobSettings,
-                      child: Text(openJobSettings),
-                    ),
-                  const SizedBox(width: 8),
+                if (_step == 0)
                   ElevatedButton(
-                    onPressed: () => setState(() => _step++),
-                    child: Text(next),
-                  ),
-                ] else if (_step == 1) ...[
+                    onPressed: null,
+                    child: Text(openJobSettings),
+                  )
+                else if (_step == 1) ...[
                   if (widget.onOpenShiftAdd != null)
                     ElevatedButton(
                       onPressed: widget.onOpenShiftAdd,

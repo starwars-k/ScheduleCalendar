@@ -9,6 +9,7 @@ import 'package:calendar_frontend/input_limits.dart';
 import 'package:calendar_frontend/inline_calendar_date_picker.dart';
 import 'package:calendar_frontend/trial_mode_service.dart';
 import 'package:calendar_frontend/backend_availability_service.dart';
+import 'package:calendar_frontend/widgets/payroll_tutorial_overlay.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -33,6 +34,7 @@ class JobSettingPage extends StatefulWidget {
 }
 
 class _JobSettingPageState extends State<JobSettingPage> {
+  final GlobalKey _addJobKey = GlobalKey();
   AppThemePalette get _palette => AppThemePalette.of(context);
   Color get _red => _palette.accent;
   Color get _grouped => _palette.groupedBackground;
@@ -62,16 +64,22 @@ class _JobSettingPageState extends State<JobSettingPage> {
   @override
   void initState() {
     super.initState();
+    PayrollTutorialController.instance.addListener(_onTutorialChanged);
     _loadAll();
   }
 
   @override
   void dispose() {
+    PayrollTutorialController.instance.removeListener(_onTutorialChanged);
     _taxRateController.dispose();
     _deductionController.dispose();
     _monthlyTargetController.dispose();
     _yearlyTargetController.dispose();
     super.dispose();
+  }
+
+  void _onTutorialChanged() {
+    if (mounted) setState(() {});
   }
 
   Future<void> _loadAll() async {
@@ -1179,15 +1187,31 @@ class _JobSettingPageState extends State<JobSettingPage> {
                     minimum: const EdgeInsets.fromLTRB(16, 8, 16, 20),
                     child: SizedBox(
                       width: double.infinity,
-                      child: CupertinoButton(
-                        color: _red,
-                        borderRadius: BorderRadius.circular(12),
-                        onPressed: () => _showJobForm(),
-                        child: Text(
-                          _ja ? '+ 新規勤務先を追加' : '+ Add New Job',
-                          style: TextStyle(
-                            color: _palette.onAccent,
-                            fontWeight: FontWeight.w600,
+                      child: Container(
+                        key: _addJobKey,
+                        decoration: PayrollTutorialController.instance.isActive &&
+                                PayrollTutorialController.instance.step == 2
+                            ? BoxDecoration(
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(color: _red, width: 3),
+                              )
+                            : null,
+                        child: CupertinoButton(
+                          color: _red,
+                          borderRadius: BorderRadius.circular(12),
+                          onPressed: () {
+                            _showJobForm();
+                            if (PayrollTutorialController.instance.isActive &&
+                                PayrollTutorialController.instance.step == 2) {
+                              PayrollTutorialController.instance.advance(3);
+                            }
+                          },
+                          child: Text(
+                            _ja ? '+ 新規勤務先を追加' : '+ Add New Job',
+                            style: TextStyle(
+                              color: _palette.onAccent,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ),
                       ),
@@ -1196,6 +1220,38 @@ class _JobSettingPageState extends State<JobSettingPage> {
                 ),
           body: Stack(
             children: [
+              if (PayrollTutorialController.instance.isActive)
+                Positioned(
+                  top: 8,
+                  left: 16,
+                  right: 16,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (PayrollTutorialController.instance.step == 2)
+                        Container(
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: _palette.surface,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Text(_ja
+                              ? 'ステップ2: ＋新規勤務先を追加をタップ'
+                              : 'Step 2: Tap + Add New Job'),
+                        ),
+                      Align(
+                        alignment: Alignment.topRight,
+                        child: TextButton(
+                          onPressed: () =>
+                              PayrollTutorialController.instance.skip(),
+                          child: Text(_ja
+                              ? 'スキップ（本アカウントへ戻る）'
+                              : 'Skip (Return to Account)'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               Positioned.fill(
                 child: Padding(
                   padding: EdgeInsets.only(top: headerHeight),
