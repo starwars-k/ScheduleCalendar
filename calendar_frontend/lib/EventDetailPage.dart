@@ -547,7 +547,16 @@ class _EventDetailPageState extends State<EventDetailPage> {
           final original = _displayEvent.toJson();
           final hasChanges = eventData.entries.any((entry) {
             if (!original.containsKey(entry.key)) return true;
-            return jsonEncode(original[entry.key]) != jsonEncode(entry.value);
+            final originalValue = original[entry.key];
+            final nextValue = entry.value;
+            if (entry.key == 'endOn') {
+              return (originalValue ?? (_displayEvent.repeatEndOn != null)) !=
+                  nextValue;
+            }
+            if (originalValue is num && nextValue is num) {
+              return originalValue.toDouble() != nextValue.toDouble();
+            }
+            return jsonEncode(originalValue) != jsonEncode(nextValue);
           });
           if (!hasChanges) return;
         }
