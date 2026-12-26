@@ -1268,7 +1268,7 @@ class PayrollPageState extends State<PayrollPage> {
                       ],
                     ),
                   ),
-                ),
+                  ),
               ),
             ),
           );
@@ -1988,20 +1988,6 @@ class PayrollPageState extends State<PayrollPage> {
           ),
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
           children: [
-          if (PayrollTutorialController.instance.isActive)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: Align(
-                alignment: Alignment.topRight,
-                child: ElevatedButton.icon(
-                  onPressed: () => PayrollTutorialController.instance.skip(),
-                  icon: const Icon(CupertinoIcons.xmark_circle),
-                  label: Text(_isJapanese
-                      ? 'スキップ（本アカウントへ戻る）'
-                      : 'Skip (Return to Account)'),
-                ),
-              ),
-            ),
           Row(
             children: [
               CupertinoButton(
@@ -2091,6 +2077,7 @@ class PayrollPageState extends State<PayrollPage> {
               ),
             ),
           _buildPayrollTable(),
+            if (!PayrollTutorialController.instance.isActive) ...[
           const SizedBox(height: 20),
           Row(
             mainAxisSize: MainAxisSize.min,
@@ -2207,7 +2194,7 @@ class PayrollPageState extends State<PayrollPage> {
                 ),
               ],
             ),
-          ),
+              ),
           const SizedBox(height: 20),
           Row(
             children: [
@@ -2352,7 +2339,8 @@ class PayrollPageState extends State<PayrollPage> {
             ),
           ),
         ],
-      ),
+        ],
+          ),
       ),
     );
   }
