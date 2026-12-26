@@ -451,6 +451,24 @@ class DailyEvent {
     );
   }
 
+  static DateTime convertTimezoneToUtc(DateTime localTime, String tzName) {
+    final wallAsUtc = DateTime.utc(
+      localTime.year,
+      localTime.month,
+      localTime.day,
+      localTime.hour,
+      localTime.minute,
+      localTime.second,
+      localTime.millisecond,
+    );
+    final firstGuess = wallAsUtc.subtract(
+      Duration(minutes: offsetMinutesForUtc(wallAsUtc, tzName)),
+    );
+    return wallAsUtc.subtract(
+      Duration(minutes: offsetMinutesForUtc(firstGuess, tzName)),
+    );
+  }
+
   DateTime startTimeInTimezone(String targetTimezone) {
     final raw = startTime;
     if (raw == null) return endTimeInTimezone(targetTimezone);
