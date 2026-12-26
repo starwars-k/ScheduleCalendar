@@ -93,6 +93,7 @@ class _OnboardingSetupPageState extends State<OnboardingSetupPage> {
   bool _todo = false;
   bool _payroll = false;
   bool _none = false;
+  String _previewFeature = 'todo';
   String _currency = 'JPY';
   bool _saving = false;
   String? _error;
@@ -515,65 +516,124 @@ class _OnboardingSetupPageState extends State<OnboardingSetupPage> {
         const SizedBox(height: 12),
         LayoutBuilder(
           builder: (context, constraints) {
-            final narrow = constraints.maxWidth < 520;
             Widget buildTodoPreview() {
-              return Opacity(
-                opacity: _todo ? 1 : 0.45,
-                child: Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: palette.surface,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: palette.hairline),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        _isJapanese ? 'タスクプレビュー' : 'ToDo Preview',
-                        style: TextStyle(
-                          color: palette.text,
-                          fontWeight: FontWeight.w700,
-                        ),
+              return Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: palette.surface,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: palette.hairline),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(4),
+                      decoration: BoxDecoration(
+                        color: palette.groupedBackground,
+                        borderRadius: BorderRadius.circular(10),
                       ),
-                      const SizedBox(height: 8),
-                      for (final row in [
-                        (_isJapanese ? '資料を準備' : 'Prepare notes', '12/27', false),
-                        (_isJapanese ? '提出期限を確認' : 'Check deadline', '12/28', true),
-                      ])
-                        Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 4),
-                          child: Row(
-                            children: [
-                              Icon(
-                                row.$3
-                                    ? CupertinoIcons.checkmark_circle_fill
-                                    : CupertinoIcons.circle,
-                                size: 17,
-                                color: row.$3 ? palette.accent : palette.secondaryText,
-                              ),
-                              const SizedBox(width: 6),
-                              Expanded(
+                      child: Row(
+                        children: [
+                          for (final label in [
+                            (_isJapanese ? '有効' : 'Active'),
+                            (_isJapanese ? 'お気に入り' : 'Favorite'),
+                            (_isJapanese ? '完了' : 'Completed'),
+                          ])
+                            Expanded(
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(vertical: 7),
+                                decoration: BoxDecoration(
+                                  color: label == (_isJapanese ? '有効' : 'Active')
+                                      ? palette.surface
+                                      : Colors.transparent,
+                                  borderRadius: BorderRadius.circular(7),
+                                ),
                                 child: Text(
-                                  row.$1,
+                                  label,
+                                  textAlign: TextAlign.center,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
-                                    color: palette.text,
-                                    decoration:
-                                        row.$3 ? TextDecoration.lineThrough : null,
-                                    fontSize: 12,
+                                    color: label == (_isJapanese ? '有効' : 'Active')
+                                        ? palette.accent
+                                        : palette.secondaryText,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600,
                                   ),
                                 ),
                               ),
-                              Text(row.$2,
-                                  style: TextStyle(
-                                      color: palette.secondaryText, fontSize: 11)),
-                            ],
-                          ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      _isJapanese ? '今日' : 'Today',
+                      style: TextStyle(
+                        color: palette.secondaryText,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    for (final row in [
+                      (_isJapanese ? '資料を準備' : 'Prepare notes', '12/27', false, true),
+                      (_isJapanese ? '提出期限を確認' : 'Check deadline', '12/28', true, false),
+                    ])
+                      Container(
+                        margin: const EdgeInsets.only(bottom: 6),
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: palette.groupedBackground,
+                          borderRadius: BorderRadius.circular(10),
                         ),
-                    ],
-                  ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              row.$3
+                                  ? CupertinoIcons.checkmark_circle_fill
+                                  : CupertinoIcons.circle,
+                              size: 21,
+                              color: row.$3 ? palette.accent : palette.secondaryText,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                row.$1,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: palette.text,
+                                  decoration: row.$3 ? TextDecoration.lineThrough : null,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: palette.surface,
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Text(
+                                row.$2,
+                                style: TextStyle(color: palette.secondaryText, fontSize: 10),
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Icon(
+                              row.$4 ? CupertinoIcons.star_fill : CupertinoIcons.star,
+                              size: 16,
+                              color: row.$4 ? const Color(0xFFFFB800) : palette.secondaryText,
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
                 ),
               );
             }
@@ -585,124 +645,216 @@ class _OnboardingSetupPageState extends State<OnboardingSetupPage> {
                 'GBP' => '£',
                 _ => '\$',
               };
-              return Opacity(
-                opacity: _payroll ? 1 : 0.45,
-                child: Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: palette.surface,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: palette.hairline),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        _isJapanese ? '給与プレビュー' : 'Payroll Preview',
-                        style: TextStyle(
-                          color: palette.text,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      Row(
-                        children: [
-                          SizedBox(
-                            width: 54,
-                            height: 54,
-                            child: CircularProgressIndicator(
-                              value: 0.68,
-                              strokeWidth: 7,
-                              backgroundColor: palette.hairline,
-                              color: palette.accent,
+              return Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: palette.surface,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: palette.hairline),
+                ),
+                child: Column(
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: palette.groupedBackground,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Text(
+                            '$symbol${_currency == 'JPY' ? '100,000' : '1,000'}',
+                            style: TextStyle(
+                              color: palette.text,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
-                          const SizedBox(width: 12),
+                        ),
+                        const Spacer(),
+                        Icon(CupertinoIcons.gear_alt, size: 20, color: palette.secondaryText),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Container(
+                      padding: const EdgeInsets.all(3),
+                      decoration: BoxDecoration(
+                        color: palette.groupedBackground,
+                        borderRadius: BorderRadius.circular(9),
+                      ),
+                      child: Row(
+                        children: [
                           Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  _isJapanese ? '稼働時間 32h' : 'Hours worked 32h',
-                                  style: TextStyle(
-                                      color: palette.secondaryText, fontSize: 12),
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  '$symbol${_currency == 'JPY' ? '48,000' : '480'}',
-                                  style: TextStyle(
-                                    color: palette.text,
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                                Text(
-                                  _isJapanese ? '給与見込' : 'Projected pay',
-                                  style: TextStyle(
-                                      color: palette.secondaryText, fontSize: 11),
-                                ),
-                              ],
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(vertical: 6),
+                              decoration: BoxDecoration(
+                                color: palette.surface,
+                                borderRadius: BorderRadius.circular(7),
+                              ),
+                              child: Text(
+                                _isJapanese ? '年別' : 'Yearly',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(color: palette.secondaryText, fontSize: 11),
+                              ),
+                            ),
+                          ),
+                          Expanded(
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 6),
+                              child: Text(
+                                _isJapanese ? '月別' : 'Monthly',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(color: palette.accent, fontSize: 11, fontWeight: FontWeight.w700),
+                              ),
                             ),
                           ),
                         ],
                       ),
-                    ],
-                  ),
+                    ),
+                    const SizedBox(height: 10),
+                    SizedBox(
+                      width: 116,
+                      height: 116,
+                      child: Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          SizedBox(
+                            width: 116,
+                            height: 116,
+                            child: CircularProgressIndicator(
+                              value: 0.68,
+                              strokeWidth: 10,
+                              backgroundColor: palette.hairline,
+                              color: palette.accent,
+                            ),
+                          ),
+                          Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                '$symbol${_currency == 'JPY' ? '48,000' : '480'}',
+                                style: TextStyle(
+                                  color: palette.text,
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                              Text(
+                                _isJapanese ? '稼働時間 32h' : '32h worked',
+                                style: TextStyle(color: palette.secondaryText, fontSize: 10),
+                              ),
+                              Text(
+                                '${_isJapanese ? '見込' : 'Projected'} $symbol${_currency == 'JPY' ? '68,000' : '680'}',
+                                style: TextStyle(color: palette.secondaryText, fontSize: 9),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: palette.groupedBackground,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 8,
+                            height: 30,
+                            decoration: BoxDecoration(
+                              color: palette.accent,
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              _isJapanese ? 'カフェショップ' : 'Cafe Shop',
+                              style: TextStyle(color: palette.text, fontSize: 11, fontWeight: FontWeight.w600),
+                            ),
+                          ),
+                          Text(
+                            '$symbol${_currency == 'JPY' ? '48,000' : '480'}',
+                            style: TextStyle(color: palette.text, fontSize: 11, fontWeight: FontWeight.w700),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
               );
             }
 
-            return narrow
-                ? Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      buildTodoPreview(),
-                      const SizedBox(height: 8),
-                      buildPayrollPreview(),
-                    ],
-                  )
-                : Row(
-                    children: [
-                      Expanded(child: buildTodoPreview()),
-                      const SizedBox(width: 8),
-                      Expanded(child: buildPayrollPreview()),
-                    ],
-                  );
+            return ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 220),
+              child: _previewFeature == 'todo' ? buildTodoPreview() : buildPayrollPreview(),
+            );
           },
         ),
         const SizedBox(height: 12),
-        CheckboxListTile(
-          value: _todo,
-          enabled: !_none,
-          onChanged: (value) => setState(() {
-            _todo = value ?? false;
-            if (_todo) _none = false;
-          }),
-          title: Text(_isJapanese ? 'タスク管理をしたい' : 'Manage tasks (To-Do)',
-              style: TextStyle(color: palette.text)),
-          subtitle: Text(
-            _isJapanese
-                ? '期限管理・完了チェック・カレンダー連携でタスクを整理できます。'
-                : 'Organize tasks with due dates, completion checks, and calendar sync.',
-            style: TextStyle(color: palette.secondaryText, fontSize: 12),
+        for (final feature in ['todo', 'payroll'])
+          Container(
+            margin: const EdgeInsets.only(bottom: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              color: palette.surface,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: _previewFeature == feature ? palette.accent : palette.hairline,
+                width: _previewFeature == feature ? 1.5 : 1,
+              ),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => setState(() => _previewFeature = feature),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          feature == 'todo'
+                              ? (_isJapanese ? 'タスク管理をしたい' : 'Manage tasks (To-Do)')
+                              : (_isJapanese ? '給与管理をしたい' : 'Manage payroll'),
+                          style: TextStyle(color: palette.text, fontWeight: FontWeight.w600),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          feature == 'todo'
+                              ? (_isJapanese
+                                  ? '期限管理・完了チェック・カレンダー連携でタスクを整理できます。'
+                                  : 'Organize tasks with due dates, completion checks, and calendar sync.')
+                              : (_isJapanese
+                                  ? '勤務先ごとの時給・交通費・休憩時間からシフト給与と目標を自動計算します。'
+                                  : 'Automatically calculate shift pay, allowances, and goals from your job rates.'),
+                          style: TextStyle(color: palette.secondaryText, fontSize: 12),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                CupertinoSwitch(
+                  value: feature == 'todo' ? _todo : _payroll,
+                  onChanged: _none
+                      ? null
+                      : (value) => setState(() {
+                          if (feature == 'todo') {
+                            _todo = value;
+                          } else {
+                            _payroll = value;
+                          }
+                          if (value) _none = false;
+                        }),
+                ),
+              ],
+            ),
           ),
-        ),
-        CheckboxListTile(
-          value: _payroll,
-          enabled: !_none,
-          onChanged: (value) => setState(() {
-            _payroll = value ?? false;
-            if (_payroll) _none = false;
-          }),
-          title: Text(_isJapanese ? '給与管理をしたい' : 'Manage payroll',
-              style: TextStyle(color: palette.text)),
-          subtitle: Text(
-            _isJapanese
-                ? '勤務先ごとの時給・交通費・休憩時間からシフト給与と目標を自動計算します。'
-                : 'Automatically calculate shift pay, allowances, and goals from your job rates.',
-            style: TextStyle(color: palette.secondaryText, fontSize: 12),
-          ),
-        ),
         CheckboxListTile(
           value: _none,
           enabled: !_todo && !_payroll,
