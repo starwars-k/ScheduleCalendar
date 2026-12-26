@@ -20,6 +20,8 @@ import 'package:calendar_frontend/seasonal_events_service.dart';
 import 'package:calendar_frontend/timezone_picker.dart';
 import 'package:calendar_frontend/main.dart' as app;
 import 'package:calendar_frontend/widgets/onboarding_setup_page.dart';
+import 'package:calendar_frontend/widgets/payroll_tutorial_overlay.dart';
+import 'package:calendar_frontend/payroll_page.dart';
 
 class _PullDownRefresh extends StatefulWidget {
   final Widget child;
@@ -156,6 +158,22 @@ class _SettingsPageState extends State<SettingsPage> {
     }
     _birthdayDraft = _birthday ?? DateTime.now();
     unawaited(_loadAppIconPreference());
+  }
+
+  Future<void> _startPayrollGuide() async {
+    PayrollTutorialController.instance.start(enteredFromGuide: true);
+    await Navigator.of(context).push(
+      CupertinoPageRoute<void>(
+        builder: (_) => PayrollPage(
+          events: const [],
+          currency: _currency,
+          isJapanese: _isJa,
+          backendBaseUrl: widget.backendBaseUrl,
+          authToken: widget.authToken,
+          onYearChanged: (_) async {},
+        ),
+      ),
+    );
   }
 
   Future<void> _selectTimezone(String timezone) async {
@@ -1972,6 +1990,13 @@ class _SettingsPageState extends State<SettingsPage> {
                             }
                           },
                         ),
+                      ),
+                      Divider(height: 1, indent: 54, color: appleHairline),
+                      ListTile(
+                        leading: Icon(CupertinoIcons.question_circle, color: appleRed),
+                        title: Text(_isJa ? '給与計算ガイド' : 'Payroll Guide'),
+                        trailing: const Icon(CupertinoIcons.chevron_right),
+                        onTap: _startPayrollGuide,
                       ),
 
                       // Notification Setting

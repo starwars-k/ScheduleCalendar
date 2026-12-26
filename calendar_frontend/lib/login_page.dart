@@ -702,11 +702,12 @@ class _LoginPageState extends State<LoginPage> {
                                 height: 1,
                                 thickness: 0.5,
                                 indent: 16,
+                                endIndent: 16,
                                 color: appleHairline,
                               ),
-                              const SizedBox(height: 16),
+                              const SizedBox(height: 8),
                               Padding(
-                                padding: const EdgeInsets.all(16),
+                                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
                                 child: TextField(
                                   controller: _passwordController,
                                   enabled: !_isSubmitting,

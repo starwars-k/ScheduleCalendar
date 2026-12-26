@@ -163,6 +163,8 @@ class PayrollPage extends StatefulWidget {
 }
 
 class PayrollPageState extends State<PayrollPage> {
+  final GlobalKey _gearKey = GlobalKey();
+  final GlobalKey _summaryKey = GlobalKey();
   AppThemePalette get _palette => AppThemePalette.of(context);
   Color get _appleRed => _palette.accent;
   Color get _appleGroupedBg => _palette.groupedBackground;
@@ -217,6 +219,10 @@ class PayrollPageState extends State<PayrollPage> {
   }
 
   Future<void> _openJobSettings() async {
+    if (PayrollTutorialController.instance.isActive &&
+        PayrollTutorialController.instance.step == 1) {
+      PayrollTutorialController.instance.advance(2);
+    }
     await Navigator.of(context).push(
       CupertinoPageRoute<void>(
         builder: (_) => JobSettingPage(
@@ -229,6 +235,10 @@ class PayrollPageState extends State<PayrollPage> {
     );
     if (!mounted) return;
     await Future.wait([_loadJobs(), _loadBonuses(), _loadPayrollSettings()]);
+    if (PayrollTutorialController.instance.isActive &&
+        PayrollTutorialController.instance.step == 3) {
+      PayrollTutorialController.instance.advance(4);
+    }
   }
 
   Future<void> _loadPayrollSettings() async {
@@ -297,6 +307,7 @@ class PayrollPageState extends State<PayrollPage> {
   @override
   void initState() {
     super.initState();
+    PayrollTutorialController.instance.addListener(_onTutorialChanged);
     _payrollTargetAmount = _isYen ? 50000 : 1000;
     _monthlyPayrollTarget = _payrollTargetAmount;
     _yearlyPayrollTarget = _payrollTargetAmount * 12;
@@ -313,33 +324,8 @@ class PayrollPageState extends State<PayrollPage> {
     if (!mounted) return;
     final prefs = await SharedPreferences.getInstance();
     if (!mounted || prefs.getBool('payroll_tutorial_completed') == true) return;
-    await showDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => PayrollTutorialOverlay(
-        isJapanese: widget.isJapanese,
-        onSkip: () async {
-          await prefs.setBool('payroll_tutorial_completed', true);
-          if (mounted) Navigator.of(context).pop();
-        },
-        onDone: () async {
-          await prefs.setBool('payroll_tutorial_completed', true);
-          if (mounted) Navigator.of(context).pop();
-        },
-        onOpenJobSettings: () async {
-          await prefs.setBool('payroll_tutorial_completed', true);
-          if (!mounted) return;
-          Navigator.of(context).pop();
-          await _openJobSettings();
-        },
-        onOpenShiftAdd: () async {
-          await prefs.setBool('payroll_tutorial_completed', true);
-          if (!mounted) return;
-          Navigator.of(context).pop();
-          if (mounted) await Navigator.of(context).maybePop();
-        },
-      ),
-    );
+    if (TrialModeService().isTrialMode) return;
+    PayrollTutorialController.instance.start(enteredFromGuide: false);
   }
 
   Future<void> _refreshPayrollData() async {
@@ -365,7 +351,12 @@ class PayrollPageState extends State<PayrollPage> {
 
   @override
   void dispose() {
+    PayrollTutorialController.instance.removeListener(_onTutorialChanged);
     super.dispose();
+  }
+
+  void _onTutorialChanged() {
+    if (mounted) setState(() {});
   }
 
   Map<String, String> get _authHeaders => {
@@ -1997,6 +1988,20 @@ class PayrollPageState extends State<PayrollPage> {
           ),
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
           children: [
+          if (PayrollTutorialController.instance.isActive)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Align(
+                alignment: Alignment.topRight,
+                child: ElevatedButton.icon(
+                  onPressed: () => PayrollTutorialController.instance.skip(),
+                  icon: const Icon(CupertinoIcons.xmark_circle),
+                  label: Text(_isJapanese
+                      ? 'スキップ（本アカウントへ戻る）'
+                      : 'Skip (Return to Account)'),
+                ),
+              ),
+            ),
           Row(
             children: [
               CupertinoButton(
@@ -2019,10 +2024,21 @@ class PayrollPageState extends State<PayrollPage> {
                 child: Icon(CupertinoIcons.chevron_right, color: _appleRed),
               ),
               CupertinoButton(
+                key: _gearKey,
                 padding: const EdgeInsets.all(8),
                 minimumSize: const Size(36, 36),
                 onPressed: _openJobSettings,
-                child: Icon(CupertinoIcons.gear, color: _appleRed),
+                child: Container(
+                  decoration: PayrollTutorialController.instance.isActive &&
+                          PayrollTutorialController.instance.step == 1
+                      ? BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(color: _appleRed, width: 3),
+                        )
+                      : null,
+                  padding: const EdgeInsets.all(4),
+                  child: Icon(CupertinoIcons.gear, color: _appleRed),
+                ),
               ),
             ],
           ),
@@ -2052,7 +2068,28 @@ class PayrollPageState extends State<PayrollPage> {
             },
           ),
           const SizedBox(height: 12),
-          _buildCircleSummary(),
+          Container(
+            key: _summaryKey,
+            decoration: PayrollTutorialController.instance.isActive &&
+                    PayrollTutorialController.instance.step == 4
+                ? BoxDecoration(
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: _appleRed, width: 3),
+                  )
+                : null,
+            child: _buildCircleSummary(),
+          ),
+          if (PayrollTutorialController.instance.isActive &&
+              PayrollTutorialController.instance.step == 4)
+            Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: CupertinoButton(
+                color: _appleRed,
+                onPressed: () =>
+                    PayrollTutorialController.instance.finish(),
+                child: Text(_isJapanese ? '完了' : 'Done'),
+              ),
+            ),
           _buildPayrollTable(),
           const SizedBox(height: 20),
           Row(
