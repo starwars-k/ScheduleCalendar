@@ -3,6 +3,11 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+Color _contrastOn(Color bg) =>
+    ThemeData.estimateBrightnessForColor(bg) == Brightness.dark
+        ? Colors.white
+        : const Color(0xFF1A1A1A);
+
 class PayrollTutorialPage extends StatefulWidget {
   const PayrollTutorialPage({
     super.key,
@@ -46,11 +51,6 @@ class _PayrollTutorialPageState extends State<PayrollTutorialPage> {
   Widget build(BuildContext context) {
     final palette = AppThemePalette.of(context);
     final slide = _slide;
-    final step = switch (slide) {
-      0 || 1 => '1/3',
-      2 || 3 || 4 => '2/3',
-      _ => '3/3',
-    };
 
     return PopScope(
       canPop: false,
@@ -65,7 +65,7 @@ class _PayrollTutorialPageState extends State<PayrollTutorialPage> {
                   children: [
                     Expanded(
                       child: Text(
-                        '${widget.isJapanese ? 'ステップ' : 'Step'} $step  •  ${slide + 1}/7',
+                        '${slide + 1}/7',
                         style: TextStyle(
                           color: palette.text,
                           fontWeight: FontWeight.w800,
@@ -77,7 +77,7 @@ class _PayrollTutorialPageState extends State<PayrollTutorialPage> {
                       child: Text(
                         widget.isJapanese ? 'スキップ' : 'Skip',
                         style: TextStyle(
-                          color: palette.accent,
+                          color: _contrastOn(palette.surface),
                           fontWeight: FontWeight.w700,
                         ),
                       ),
@@ -158,7 +158,7 @@ class _PayrollTutorialPageState extends State<PayrollTutorialPage> {
           Text(
             item.title,
             style: TextStyle(
-              color: palette.text,
+              color: _contrastOn(palette.surface),
               fontSize: 16,
               fontWeight: FontWeight.w800,
             ),
@@ -169,7 +169,7 @@ class _PayrollTutorialPageState extends State<PayrollTutorialPage> {
             maxLines: 3,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
-              color: palette.secondaryText,
+              color: _contrastOn(palette.surface).withValues(alpha: 0.72),
               fontSize: 13,
               height: 1.35,
             ),
@@ -238,7 +238,15 @@ class _PayrollTutorialPageState extends State<PayrollTutorialPage> {
             width: 72,
             child: TextButton(
               onPressed: _slide == 0 ? null : () => setState(() => _slide--),
-              child: Text(widget.isJapanese ? '戻る' : 'Back'),
+              child: Text(
+                widget.isJapanese ? '戻る' : 'Back',
+                style: TextStyle(
+                  color: _slide == 0
+                      ? palette.text.withValues(alpha: 0.45)
+                      : palette.text,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
             ),
           ),
           Expanded(
@@ -252,8 +260,16 @@ class _PayrollTutorialPageState extends State<PayrollTutorialPage> {
                   height: 7,
                   margin: const EdgeInsets.symmetric(horizontal: 2),
                   decoration: BoxDecoration(
-                    color: active ? palette.accent : palette.hairline,
+                    color: active
+                        ? palette.accent
+                        : palette.secondaryText.withValues(alpha: 0.58),
                     borderRadius: BorderRadius.circular(4),
+                    border: active
+                        ? Border.all(
+                            color: _contrastOn(palette.accent).withValues(alpha: 0.55),
+                            width: 1,
+                          )
+                        : null,
                   ),
                 );
               }),
@@ -270,9 +286,10 @@ class _PayrollTutorialPageState extends State<PayrollTutorialPage> {
                 _slide == 6
                     ? (widget.isJapanese ? '完了' : 'Done')
                     : (widget.isJapanese ? '次へ' : 'Next'),
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
+                  color: _contrastOn(palette.accent),
                 ),
               ),
             ),
@@ -880,37 +897,58 @@ class _PreviewWithHighlight extends StatelessWidget {
         final width = constraints.maxWidth;
         final height = constraints.maxHeight;
         final rect = _targetRect(width, height);
-        final arrow = _arrowIcon(rect);
+        final arrow = _arrowBadge(rect, width, height);
+        final surfaceBrightness =
+            ThemeData.estimateBrightnessForColor(palette.groupedBackground);
+        final scrimOpacity =
+            surfaceBrightness == Brightness.dark ? 0.62 : 0.52;
         return Stack(
           fit: StackFit.expand,
           children: [
             child,
-            Container(color: Colors.black.withValues(alpha: 0.58)),
+            Container(color: Colors.black.withValues(alpha: scrimOpacity)),
             Positioned(
               left: rect.left,
               top: rect.top,
               width: rect.width,
               height: rect.height,
-              child: DecoratedBox(
+              child: Container(
                 decoration: BoxDecoration(
-                  color: palette.surface,
+                  color: _highlightSurface(),
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: palette.accent, width: 3),
+                  border: Border.all(
+                    color: const Color(0xFFFFFFFF),
+                    width: 4,
+                  ),
                   boxShadow: [
                     BoxShadow(
-                      color: palette.accent.withValues(alpha: 0.75),
-                      blurRadius: 14,
+                      color: const Color(0xFFFFD54F).withValues(alpha: 0.85),
+                      blurRadius: 10,
                       spreadRadius: 2,
+                    ),
+                  ],
+                ),
+                child: Stack(
+                  children: [
+                    Positioned.fill(child: _highlightContent()),
+                    Positioned.fill(
+                      child: IgnorePointer(
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(
+                              color: const Color(0xFFFFD54F),
+                              width: 2,
+                            ),
+                          ),
+                        ),
+                      ),
                     ),
                   ],
                 ),
               ),
             ),
-            Positioned(
-              left: (rect.center.dx - 18).clamp(8, width - 44),
-              top: (rect.top - 54).clamp(8, height - 44),
-              child: arrow,
-            ),
+            arrow,
           ],
         );
       },
@@ -926,39 +964,191 @@ class _PreviewWithHighlight extends StatelessWidget {
       case 2:
         return Rect.fromLTWH(width - 50, 10, 38, 38);
       case 3:
-        return Rect.fromLTWH(18, height - 112, width - 36, 48);
+        return Rect.fromLTWH(18, height - 112, width - 36, 52);
       case 4:
-        return Rect.fromLTWH(22, height - 184, width - 44, 48);
+        return Rect.fromLTWH(22, height - 184, width - 44, 44);
       case 5:
         return Rect.fromLTWH(22, 112, width - 44, 200);
       default:
-        return Rect.fromLTWH(width - 92, height - 164, 82, 38);
+        return Rect.fromLTWH(width - 92, height - 164, 82, 32);
     }
   }
 
-  Widget _arrowIcon(Rect rect) {
-    IconData icon;
+  Color _highlightSurface() {
+    final surface = palette.surface;
+    final brightness =
+        ThemeData.estimateBrightnessForColor(palette.groupedBackground);
+    return brightness == Brightness.dark
+        ? const Color(0xFFFFFFFF)
+        : surface;
+  }
+
+  Widget _highlightContent() {
+    final contentColor = _contrastOn(_highlightSurface());
     switch (slide) {
+      case 0:
+      case 2:
+        return Center(
+          child: Icon(
+            slide == 0 ? CupertinoIcons.gear : CupertinoIcons.add,
+            color: slide == 2
+                ? contentColor
+                : palette.accent,
+            size: 20,
+          ),
+        );
+      case 1:
+        return Center(
+          child: Text(
+            isJapanese ? '+ 新規勤務先を追加' : '+ Add New Job',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: contentColor,
+              fontWeight: FontWeight.w800,
+              fontSize: 13,
+            ),
+          ),
+        );
       case 3:
+        return Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(CupertinoIcons.briefcase_fill, size: 18, color: palette.accent),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(
+                isJapanese ? '勤務予定を追加' : 'Add Job Shift',
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: contentColor,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ],
+        );
+      case 4:
+        return Center(
+          child: Text(
+            'Cafe Barista (Part-time)',
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: contentColor,
+              fontWeight: FontWeight.w800,
+              fontSize: 12,
+            ),
+          ),
+        );
+      case 5:
+        return Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(
+                isJapanese ? '今日までの給料' : 'Earned to date',
+                style: TextStyle(
+                  color: contentColor.withValues(alpha: 0.72),
+                  fontSize: 12,
+                ),
+              ),
+              const SizedBox(height: 10),
+              CircularProgressIndicator(
+                value: 0.72,
+                strokeWidth: 10,
+                color: palette.accent,
+              ),
+              const SizedBox(height: 10),
+              Text(
+                amount(28800),
+                style: TextStyle(
+                  color: contentColor,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ],
+          ),
+        );
+      default:
+        return Center(
+          child: Text(
+            amount(26800),
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: contentColor,
+              fontWeight: FontWeight.w800,
+              fontSize: 10,
+            ),
+          ),
+        );
+    }
+  }
+
+  Widget _arrowBadge(Rect rect, double width, double height) {
+    IconData icon;
+    double left;
+    double top;
+    switch (slide) {
+      case 0:
+        icon = CupertinoIcons.arrow_right;
+        left = (rect.left - 44).clamp(8, width - 44);
+        top = rect.top + 1;
+        break;
+      case 1:
         icon = CupertinoIcons.arrow_down;
+        left = rect.center.dx - 18;
+        top = (rect.top - 44).clamp(8, height - 44);
+        break;
+      case 2:
+        icon = CupertinoIcons.arrow_right;
+        left = (rect.left - 44).clamp(8, width - 44);
+        top = rect.top + 1;
+        break;
+      case 3:
+        icon = CupertinoIcons.arrow_up;
+        left = rect.right - 44;
+        top = (rect.bottom + 8).clamp(8, height - 44);
         break;
       case 4:
         icon = CupertinoIcons.arrow_down;
+        left = rect.center.dx - 18;
+        top = (rect.top - 44).clamp(8, height - 44);
         break;
       case 5:
         icon = CupertinoIcons.arrow_up;
+        left = rect.right - 44;
+        top = (rect.bottom + 8).clamp(8, height - 44);
         break;
       default:
-        icon = CupertinoIcons.arrow_down_left;
+        icon = CupertinoIcons.arrow_right;
+        left = (rect.left - 44).clamp(8, width - 44);
+        top = rect.top - 2;
     }
-    return Container(
+    return Positioned(
+      left: left,
+      top: top,
       width: 36,
       height: 36,
-      decoration: const BoxDecoration(
-        color: Colors.amber,
-        shape: BoxShape.circle,
+      child: Container(
+        decoration: BoxDecoration(
+          color: const Color(0xFFFFC107),
+          shape: BoxShape.circle,
+          border: Border.all(color: Colors.white, width: 2),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x66000000),
+              blurRadius: 6,
+              offset: Offset(0, 2),
+            ),
+          ],
+        ),
+        child: Icon(
+          icon,
+          color: const Color(0xFF1A1A1A),
+          size: 22,
+        ),
       ),
-      child: Icon(icon, color: Colors.black, size: 24),
     );
   }
 }
