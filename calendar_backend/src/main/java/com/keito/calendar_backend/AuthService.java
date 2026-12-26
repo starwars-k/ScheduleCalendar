@@ -190,6 +190,7 @@ public class AuthService {
     }
 
     public void seedDefaultEventsForUser(User user) {
+        boolean isJapanese = "ja".equalsIgnoreCase(user.getLanguage());
         ZoneId userZone;
         try {
             userZone = ZoneId.of(user.getTimezone());
@@ -199,8 +200,10 @@ public class AuthService {
         LocalDateTime welcomeStart = LocalDateTime.now(userZone).withMinute(0).withSecond(0).withNano(0);
         LocalDateTime welcomeEnd = welcomeStart.plusHours(1);
         DailyEvent defaultEvent = new DailyEvent(
-                "Welcome to Your Calendar!",
-                "This is your first event. You can edit or delete it.",
+                isJapanese ? "あなただけのManagerにようこそ" : "Welcome to My Manager",
+                isJapanese
+                        ? "これは最初の予定（イベント）です。編集や削除ができます。"
+                        : "This is your first event. You can edit or delete it.",
                 ZonedDateTime.of(welcomeStart, userZone).withZoneSameInstant(ZoneOffset.UTC).toLocalDateTime(),
                 ZonedDateTime.of(welcomeEnd, userZone).withZoneSameInstant(ZoneOffset.UTC).toLocalDateTime(),
                 "Personal",
@@ -214,8 +217,10 @@ public class AuthService {
         defaultEvent.setRepeatType("None");
 
         DailyEvent projectStart = new DailyEvent(
-                "Project Start",
-                "Started developing the Schedule Calendar App",
+                isJapanese ? "プロジェクト開始" : "Project Start",
+                isJapanese
+                        ? "Schedule Calendar アプリの開発を開始しました"
+                        : "Started developing the Schedule Calendar App",
                 LocalDateTime.of(2026, 3, 29, 0, 0, 0),
                 LocalDateTime.of(2026, 3, 29, 23, 59, 59),
                 "Personal",
@@ -679,7 +684,9 @@ public class AuthService {
         }
 
         List<DailyEvent> welcomeEvents = eventRepository.findByUserId(user.getId()).stream()
-                .filter(event -> "Welcome to Your Calendar!".equals(event.getTitle()))
+                .filter(event -> "Welcome to My Manager".equals(event.getTitle())
+                        || "Welcome to Your Calendar!".equals(event.getTitle())
+                        || "あなただけのManagerにようこそ".equals(event.getTitle()))
                 .toList();
         boolean needsUpdate = false;
         for (DailyEvent event : welcomeEvents) {

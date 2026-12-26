@@ -10,6 +10,7 @@ import 'package:calendar_frontend/input_limits.dart';
 import 'package:calendar_frontend/inline_calendar_date_picker.dart';
 import 'package:calendar_frontend/trial_mode_service.dart';
 import 'package:calendar_frontend/backend_availability_service.dart';
+import 'package:calendar_frontend/widgets/payroll_tutorial_overlay.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -299,10 +300,34 @@ class PayrollPageState extends State<PayrollPage> {
     _payrollTargetAmount = _isYen ? 50000 : 1000;
     _monthlyPayrollTarget = _payrollTargetAmount;
     _yearlyPayrollTarget = _payrollTargetAmount * 12;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _showPayrollTutorialIfNeeded();
+    });
     _loadManualEarnedOverrides();
     _loadJobs();
     _loadBonuses();
     _loadPayrollSettings();
+  }
+
+  Future<void> _showPayrollTutorialIfNeeded() async {
+    if (!mounted) return;
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted || prefs.getBool('payroll_tutorial_completed') == true) return;
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => PayrollTutorialOverlay(
+        isJapanese: widget.isJapanese,
+        onSkip: () async {
+          await prefs.setBool('payroll_tutorial_completed', true);
+          if (mounted) Navigator.of(context).pop();
+        },
+        onDone: () async {
+          await prefs.setBool('payroll_tutorial_completed', true);
+          if (mounted) Navigator.of(context).pop();
+        },
+      ),
+    );
   }
 
   Future<void> _refreshPayrollData() async {
