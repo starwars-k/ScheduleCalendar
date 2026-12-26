@@ -1336,6 +1336,54 @@ class CalendarPage extends StatefulWidget {
 
 class _CalendarPageState extends State<CalendarPage>
     with WidgetsBindingObserver {
+  static const int _kCalendarMinYear = 2000;
+  static const int _kCalendarMaxYear = 2100;
+  late final PageController _monthPageController;
+  bool _isSyncingMonthPage = false;
+
+  int _monthIndexFor(DateTime d) {
+    final int index =
+        (d.year - _kCalendarMinYear) * 12 + (d.month - 1);
+    return index < 0 ? 0 : (index > 1211 ? 1211 : index);
+  }
+
+  DateTime _monthForIndex(int index) {
+    final int safeIndex = index < 0 ? 0 : (index > 1211 ? 1211 : index);
+    return DateTime(
+      _kCalendarMinYear + (safeIndex ~/ 12),
+      (safeIndex % 12) + 1,
+      1,
+    );
+  }
+
+  int _weeksInMonth(DateTime month) {
+    final firstDay = DateTime(month.year, month.month, 1);
+    final leading = firstDay.weekday % 7;
+    final daysInMonth = DateTime(month.year, month.month + 1, 0).day;
+    return ((leading + daysInMonth) / 7).ceil();
+  }
+
+  void _syncMonthPageController(DateTime day, {bool animate = true}) {
+    if (!_monthPageController.hasClients) return;
+    final int target = _monthIndexFor(day);
+    if (_monthPageController.page?.round() == target) return;
+    _isSyncingMonthPage = true;
+    if (animate) {
+      _monthPageController
+          .animateToPage(
+            target,
+            duration: const Duration(milliseconds: 200),
+            curve: Curves.easeOutCubic,
+          )
+          .whenComplete(() {
+            if (mounted) _isSyncingMonthPage = false;
+          });
+    } else {
+      _monthPageController.jumpToPage(target);
+      _isSyncingMonthPage = false;
+    }
+  }
+
   final TextEditingController _titleController = TextEditingController();
   final TextEditingController _memoController = TextEditingController();
   final TextEditingController _deductionController = TextEditingController();
@@ -1487,6 +1535,8 @@ class _CalendarPageState extends State<CalendarPage>
 
   final Map<String, List<DailyEvent>> _seasonalEventsByYearCache =
       <String, List<DailyEvent>>{};
+  final Map<String, Future<void>> _seasonalEventsLoadFutures =
+      <String, Future<void>>{};
 
   List<DailyEvent> _crossYearSeasonalEventsForDay(DateTime day) {
     final countries = _activeSettings.seasonalEventCountries ??
@@ -1498,14 +1548,45 @@ class _CalendarPageState extends State<CalendarPage>
         '${day.year}|${_activeSettings.language}|${_activeSettings.timezone}|${countries.join(",")}';
     var generated = _seasonalEventsByYearCache[cacheKey];
     if (generated == null) {
-      generated = SeasonalEventsService.generate(
-        year: day.year,
-        language: _activeSettings.language,
-        timezone: _activeSettings.timezone,
-        selectedCountries: countries,
-        existing: const <DailyEvent>[],
-      );
-      _seasonalEventsByYearCache[cacheKey] = generated;
+      if (SeasonalEventsService.isLoaded) {
+        generated = SeasonalEventsService.generate(
+          year: day.year,
+          language: _activeSettings.language,
+          timezone: _activeSettings.timezone,
+          selectedCountries: countries,
+          existing: const <DailyEvent>[],
+        );
+        _seasonalEventsByYearCache[cacheKey] = generated;
+      } else {
+        generated = const <DailyEvent>[];
+        _seasonalEventsLoadFutures.putIfAbsent(cacheKey, () async {
+          await SeasonalEventsService.ensureLoaded();
+          final holidayRows =
+              await SeasonalEventsService.fetchHolidays(
+            backendBaseUrl: kBackendBaseUrl,
+            authToken: widget.authToken,
+            userId: widget.username,
+            year: day.year,
+            countries: countries,
+            language: _activeSettings.language,
+          );
+          final List<DailyEvent> holidays = holidayRows
+              .map((row) => DailyEvent.fromJson(row))
+              .toList();
+          if (!mounted) return;
+          setState(() {
+            final generated = SeasonalEventsService.generate(
+              year: day.year,
+              language: _activeSettings.language,
+              timezone: _activeSettings.timezone,
+              selectedCountries: countries,
+              existing: holidays,
+            );
+            _seasonalEventsByYearCache[cacheKey] =
+                <DailyEvent>[...holidays, ...generated];
+          });
+        });
+      }
     }
 
     final dayEvents = generated.where((event) {
@@ -1735,6 +1816,8 @@ class _CalendarPageState extends State<CalendarPage>
   @override
   void initState() {
     super.initState();
+    _monthPageController =
+        PageController(initialPage: _monthIndexFor(_focusedDay));
     WidgetsBinding.instance.addObserver(this);
     _activeSettings = widget.appSettings;
     _startTimezone = _defaultUserTimezone();
@@ -2070,6 +2153,7 @@ class _CalendarPageState extends State<CalendarPage>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _monthPageController.dispose();
     _notificationTimer?.cancel();
     _dayTimelineTimer?.cancel();
     _yearScrollController?.dispose();
@@ -2481,11 +2565,13 @@ class _CalendarPageState extends State<CalendarPage>
       _focusedDay = targetDate;
       if (_isDayView) _selectedDay = targetDate;
     });
+    _syncMonthPageController(targetDate);
     await _loadYearEventsSilently(targetDate.year);
   }
 
   Future<void> _openEventDetails(BuildContext context, DailyEvent event) async {
     final isJapanese = _activeSettings.language == 'ja';
+    DailyEvent? updatedEvent;
     final result = await Navigator.of(context).push<Map<String, dynamic>>(
       MaterialPageRoute<Map<String, dynamic>>(
         builder: (detailContext) => EventDetailPage(
@@ -2514,6 +2600,7 @@ class _CalendarPageState extends State<CalendarPage>
           },
           onUpdate: ([savedEvent]) {
             if (savedEvent != null) {
+              updatedEvent = savedEvent;
               final targetDate = savedEvent.isTodo
                   ? savedEvent.displayEndTime
                   : (savedEvent.displayStartTime ??
@@ -2546,6 +2633,10 @@ class _CalendarPageState extends State<CalendarPage>
                   _selectedDay = targetDate;
                 }
               });
+              _syncMonthPageController(
+                targetDate,
+                animate: false,
+              );
               if (!yearChanged) {
                 unawaited(_saveCachedEvents(targetYear, _events));
               }
@@ -2594,11 +2685,19 @@ class _CalendarPageState extends State<CalendarPage>
             );
             if (isUpdated == true && detailContext.mounted) {
               globalLoading.value = false;
+              final DateTime targetDate = updatedEvent != null
+                  ? (updatedEvent!.isTodo
+                        ? updatedEvent!.displayEndTime
+                        : (updatedEvent!.displayStartTime ??
+                            updatedEvent!.displayEndTime))
+                  : event.effectiveTimeInTimezone(editTz);
               Navigator.of(detailContext).pop(<String, dynamic>{
                 'edited': true,
-                'targetDate': event.effectiveTimeInTimezone(editTz),
+                'targetDate': targetDate,
               });
+              return true;
             }
+            return false;
           },
           allEventTypes: _eventTypes,
           onEventTypeChanged: (newType) {
@@ -2619,7 +2718,9 @@ class _CalendarPageState extends State<CalendarPage>
           _focusedDay = normalized;
           _selectedDay = normalized;
           _isYearView = false;
+          _isDayView = false;
         });
+        _syncMonthPageController(normalized, animate: false);
       }
       try {
         await fetchEventsFromJava(
@@ -7609,7 +7710,7 @@ class _CalendarPageState extends State<CalendarPage>
       );
     }
 
-    Widget buildAppleMonthGrid(double availableWidth) {
+    Widget buildAppleMonthGrid(double availableWidth, {DateTime? displayMonth}) {
       final bool isCompact = availableWidth < 400;
       const List<String> enWeekdays = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
       const List<String> jaWeekdays = ['日', '月', '火', '水', '木', '金', '土'];
@@ -7618,11 +7719,15 @@ class _CalendarPageState extends State<CalendarPage>
         color: appleBg,
         padding: const EdgeInsets.only(bottom: 4),
         child: TableCalendar<DailyEvent>(
-          firstDay: DateTime(2000, 1, 1),
-          lastDay: DateTime(2100, 12, 31),
-          focusedDay: _focusedDay,
+          firstDay: DateTime(_kCalendarMinYear, 1, 1),
+          lastDay: DateTime(_kCalendarMaxYear, 12, 31),
+          focusedDay: displayMonth ?? _focusedDay,
           calendarFormat: CalendarFormat.month,
-          sixWeekMonthsEnforced: true,
+          sixWeekMonthsEnforced: false,
+          availableGestures: AvailableGestures.none,
+          availableCalendarFormats: const {
+            CalendarFormat.month: 'Month',
+          },
           headerVisible: false,
           daysOfWeekHeight: 26,
           rowHeight: isCompact ? 46 : 52,
@@ -7668,11 +7773,13 @@ class _CalendarPageState extends State<CalendarPage>
               _isDayView = false;
               _timelineReturnEvent = null;
             });
+            _syncMonthPageController(focusedDay);
             if (yearChanged) {
               unawaited(_loadYearEventsSilently(selectedDay.year));
             }
           },
           onPageChanged: (focusedDay) {
+            if (_isSyncingMonthPage) return;
             final yearChanged = focusedDay.year != _focusedDay.year;
             setState(() => _focusedDay = focusedDay);
             if (yearChanged) {
@@ -7822,6 +7929,7 @@ class _CalendarPageState extends State<CalendarPage>
               _isDayView = false;
               _timelineReturnEvent = null;
             });
+            _syncMonthPageController(targetDate);
             if (yearChanged) {
               await _loadYearEventsSilently(targetDate.year);
             }
@@ -7995,15 +8103,21 @@ class _CalendarPageState extends State<CalendarPage>
               ),
             ),
             _selectedEvents.isEmpty
-                ? Padding(
-                    padding: const EdgeInsets.symmetric(
-                      vertical: 36,
-                      horizontal: 16,
-                    ),
-                    child: Center(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
+                ? Expanded(
+                    child: ListView(
+                      physics: const AlwaysScrollableScrollPhysics(
+                        parent: BouncingScrollPhysics(),
+                      ),
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.symmetric(
+                            vertical: 36,
+                            horizontal: 16,
+                          ),
+                          child: Center(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
                           Text(
                             isJapanese ? '予定なし' : 'No Events',
                             style: TextStyle(
@@ -8029,15 +8143,20 @@ class _CalendarPageState extends State<CalendarPage>
                               style: TextStyle(fontSize: 14, color: appleRed),
                             ),
                           ),
-                        ],
-                      ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   )
-                : ListView.separated(
+                : Expanded(
+                    child: ListView.separated(
                     padding: const EdgeInsets.fromLTRB(14, 10, 14, 100),
                     itemCount: _selectedEvents.length,
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
+                    physics: const AlwaysScrollableScrollPhysics(
+                      parent: BouncingScrollPhysics(),
+                    ),
                     separatorBuilder: (_, __) => const SizedBox(height: 8),
                     itemBuilder: (context, index) {
                       final event = _selectedEvents[index];
@@ -8286,6 +8405,7 @@ class _CalendarPageState extends State<CalendarPage>
                       );
                     },
                   ),
+                ),
           ],
         ),
       );
@@ -8767,6 +8887,7 @@ class _CalendarPageState extends State<CalendarPage>
                                       _focusedDay = now;
                                       _selectedDay = now;
                                     });
+                                    _syncMonthPageController(now);
                                     if (activeTab != 'calendar' ||
                                         yearChanged) {
                                       await _loadYearEventsSilently(now.year);
@@ -9016,30 +9137,69 @@ class _CalendarPageState extends State<CalendarPage>
                           topPadding: headerHeight,
                         ),
                       )
-                    : _PullDownRefresh(
-                        onRefresh: _refreshCalendarData,
-                        child: SingleChildScrollView(
-                          physics: const AlwaysScrollableScrollPhysics(
-                            parent: BouncingScrollPhysics(),
-                          ),
-                          child: ConstrainedBox(
-                            constraints: BoxConstraints(
-                              minHeight: constraints.maxHeight,
-                            ),
-                            child: ColoredBox(
-                              color: appleGroupedBg,
-                              child: Padding(
-                                padding: EdgeInsets.only(top: headerHeight),
-                                child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    buildAppleMonthGrid(constraints.maxWidth),
-                                    buildSelectedDayAgenda(),
-                                  ],
+                    : Padding(
+                        padding: EdgeInsets.only(top: headerHeight),
+                        child: Column(
+                          children: [
+                            AnimatedContainer(
+                              duration: const Duration(milliseconds: 200),
+                              curve: Curves.easeOutCubic,
+                              height:
+                                  26.0 +
+                                  ((constraints.maxWidth < 400 ? 46.0 : 52.0) *
+                                      _weeksInMonth(_focusedDay)) +
+                                  4.0,
+                              child: ScrollConfiguration(
+                                behavior:
+                                    const MaterialScrollBehavior().copyWith(
+                                  dragDevices: {
+                                    PointerDeviceKind.touch,
+                                    PointerDeviceKind.mouse,
+                                    PointerDeviceKind.trackpad,
+                                  },
+                                ),
+                                child: PageView.builder(
+                                  controller: _monthPageController,
+                                  scrollDirection: Axis.vertical,
+                                  itemCount: 1212,
+                                  onPageChanged: (index) {
+                                    if (_isSyncingMonthPage) return;
+                                    final focusedDay =
+                                        _monthForIndex(index);
+                                    final yearChanged =
+                                        focusedDay.year != _focusedDay.year;
+                                    setState(() =>
+                                        _focusedDay = focusedDay);
+                                    if (yearChanged) {
+                                      unawaited(
+                                        _loadYearEventsSilently(
+                                          focusedDay.year,
+                                        ),
+                                      );
+                                    } else {
+                                      unawaited(
+                                        fetchEventsFromJava(
+                                          targetYear: focusedDay.year,
+                                          silent: true,
+                                        ),
+                                      );
+                                    }
+                                  },
+                                  itemBuilder: (context, index) =>
+                                      buildAppleMonthGrid(
+                                    constraints.maxWidth,
+                                    displayMonth: _monthForIndex(index),
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
+                            Expanded(
+                              child: _PullDownRefresh(
+                                onRefresh: _refreshCalendarData,
+                                child: buildSelectedDayAgenda(),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
               ),
