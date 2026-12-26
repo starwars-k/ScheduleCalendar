@@ -30,7 +30,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
-import 'package:web/web.dart' as web;
+import 'web_reload.dart';
 
 import 'dart:convert';
 import 'dart:async';
@@ -812,7 +812,7 @@ class StartupErrorRecoveryScreen extends StatelessWidget {
 
   void _reload() {
     if (kIsWeb) {
-      web.window.location.reload();
+      reloadPage();
     } else {
       runApp(const ScheduleCalendarApp());
     }

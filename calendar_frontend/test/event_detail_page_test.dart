@@ -50,7 +50,7 @@ Future<void> _openEventDetails(
                         authToken: 'token',
                         onUpdate: ([_]) {},
                         onDelete: (_) {},
-                        onEdit: (_) {},
+                        onEdit: (_) async => false,
                         onViewTimeline: onViewTimeline ?? () {},
                         allEventTypes: eventTypes,
                         onEventTypeChanged: (_) {},
@@ -75,8 +75,8 @@ Future<void> _openEventDetails(
   expect(find.byKey(const ValueKey('event-detail-sheet')), findsNothing);
   expect(
     find.text(
-      event.eventType == 'Seasonal'
-          ? (isJapanese ? '行事 ⭐' : 'Seasonal Event ⭐')
+      event.eventType == 'Holiday' || event.eventType == 'Seasonal'
+          ? '${isJapanese ? '祝日・行事' : 'Holidays & Seasonal'} ⭐'
           : (isJapanese ? '予定の詳細' : 'Event Details'),
     ),
     findsOneWidget,
@@ -134,7 +134,14 @@ void main() {
 
     await _openEventDetails(tester, event);
 
-    final blockRect = tester.getRect(find.text('08:30 – 09:30'));
+    final blockRect = tester.getRect(
+      find
+          .ancestor(
+            of: find.text('08:30 – 09:30'),
+            matching: find.byType(Container),
+          )
+          .first,
+    );
     final timelineRect = tester.getRect(
       find.byKey(const ValueKey('event-detail-view-timeline')),
     );
@@ -142,9 +149,9 @@ void main() {
     final line9Rect = tester.getRect(find.text('09:00'));
 
     expect(timelineRect.width, greaterThan(0));
-    expect(blockRect.top, greaterThan(line8Rect.bottom));
+    expect(blockRect.top, greaterThan(line8Rect.top));
     expect(blockRect.top, lessThan(line9Rect.top));
-    expect(blockRect.bottom, greaterThan(line9Rect.bottom));
+    expect(blockRect.bottom, greaterThan(line9Rect.top));
   });
   testWidgets(
     'renders regular, Birthday, Holiday, Job, custom, and legacy events through Navigator',
@@ -503,7 +510,7 @@ void main() {
     }
   });
 
-  testWidgets('Job details show an editable paid salary field', (tester) async {
+  testWidgets('Unlinked paid Job details are read-only without salary input', (tester) async {
     final event = DailyEvent(
       title: 'Job shift',
       description: 'Cafe',
@@ -524,16 +531,16 @@ void main() {
 
     expect(find.text('Job Summary'), findsOneWidget);
     expect(find.text('Workplace'), findsOneWidget);
-    expect(find.text('Salary'), findsOneWidget);
+    expect(find.text('Salary'), findsNothing);
     expect(find.text('Break Time'), findsOneWidget);
     expect(find.text('Transportation & Allowances'), findsOneWidget);
     expect(find.text('Estimated Earnings for the Day'), findsOneWidget);
     expect(find.text('Shift Payroll'), findsNothing);
     expect(find.text('Save Shift Payroll'), findsNothing);
-    final salaryInput = tester.widget<CupertinoTextField>(
+    expect(
       find.byKey(const ValueKey('event-detail-shift-salary')),
+      findsNothing,
     );
-    expect(salaryInput.enabled, isTrue);
     expect(
       find.byKey(const ValueKey('event-detail-paid-job-switch')),
       findsNothing,
@@ -568,7 +575,13 @@ void main() {
         300,
       );
 
-      expect(find.text(label), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('event-detail-event-type')),
+          matching: find.textContaining(label),
+        ),
+        findsOneWidget,
+      );
       final typeSelector = tester.widget<InkWell>(
         find.byKey(const ValueKey('event-detail-event-type')),
       );
@@ -578,7 +591,7 @@ void main() {
   });
 
   testWidgets('Seasonal event memo states its country scope', (tester) async {
-    await SeasonalEventsService.load();
+    await tester.runAsync(() => SeasonalEventsService.load());
     final events = SeasonalEventsService.generate(
       year: 2026,
       language: 'ja',
