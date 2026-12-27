@@ -68,6 +68,8 @@ public class AuthService {
     private final HttpClient httpClient;
     @Autowired(required = false)
     private WebPushService webPushService;
+    @Autowired(required = false)
+    private UserEventTypeRepository userEventTypeRepository;
 
     private void notifyPushCacheDirty() {
         if (webPushService != null) webPushService.markDirty();
@@ -904,6 +906,7 @@ public class AuthService {
             return false;
         }
         eventRepository.deleteByUserId(userId);
+        if (userEventTypeRepository != null) userEventTypeRepository.deleteByUserId(userId);
         userRepository.delete(user);
         notifyPushCacheDirty();
         return true;

@@ -64,3 +64,17 @@ CREATE TABLE IF NOT EXISTS push_subscriptions (
 
 ALTER TABLE IF EXISTS daily_events
     ADD COLUMN IF NOT EXISTS notified_at TIMESTAMP NULL;
+
+CREATE TABLE IF NOT EXISTS user_event_types (
+    id BIGSERIAL PRIMARY KEY,
+    user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    type_key VARCHAR(64) NOT NULL,
+    name VARCHAR(32) NOT NULL,
+    color_hex VARCHAR(7) NOT NULL,
+    is_renamed BOOLEAN NOT NULL DEFAULT FALSE,
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT uq_user_event_types_user_key UNIQUE (user_id, type_key)
+);
+CREATE INDEX IF NOT EXISTS idx_user_event_types_user_id ON user_event_types(user_id);

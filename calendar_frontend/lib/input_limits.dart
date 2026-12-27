@@ -7,6 +7,7 @@ const int jobPlaceMaxLength = 200;
 const int bonusTitleMaxLength = 120;
 const int bonusNotesMaxLength = 4000;
 const int todoTitleMaxLength = 200;
+const int eventTypeNameMaxLength = 32;
 const int inquiryCategoryMaxLength = 32;
 const int inquiryTitleMaxLength = 200;
 const int inquiryDetailsMaxLength = 10000;

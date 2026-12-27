@@ -3,6 +3,7 @@ package com.keito.calendar_backend;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -41,4 +42,19 @@ public interface EventRepository extends JpaRepository<DailyEvent, Long> {
 
     @Transactional
     void deleteByUserIdIsNull();
+
+    long countByUserIdAndEventTypeIgnoreCase(Long userId, String eventType);
+
+    @Query("SELECT DISTINCT e.eventType FROM DailyEvent e WHERE e.userId = :userId AND e.eventType IS NOT NULL")
+    List<String> findDistinctEventTypesByUserId(@Param("userId") Long userId);
+
+    @Modifying
+    @Transactional
+    @Query("UPDATE DailyEvent e SET e.eventType = :newType WHERE e.userId = :userId AND LOWER(e.eventType) = LOWER(:oldType)")
+    int renameEventTypeForUser(@Param("userId") Long userId, @Param("oldType") String oldType, @Param("newType") String newType);
+
+    @Modifying
+    @Transactional
+    @Query("UPDATE DailyEvent e SET e.eventType = 'Personal' WHERE e.userId = :userId AND e.eventType IS NOT NULL AND e.eventType NOT IN ('Task', 'Job', 'Birthday', 'Class', 'Personal', 'Holiday', 'Seasonal')")
+    int resetCustomEventTypesToPersonal(@Param("userId") Long userId);
 }

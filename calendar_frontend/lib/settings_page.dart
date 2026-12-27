@@ -21,6 +21,7 @@ import 'package:calendar_frontend/timezone_picker.dart';
 import 'package:calendar_frontend/main.dart' as app;
 import 'package:calendar_frontend/widgets/onboarding_setup_page.dart';
 import 'package:calendar_frontend/widgets/guide_page.dart';
+import 'package:calendar_frontend/calendar_settings_page.dart';
 
 class _PullDownRefresh extends StatefulWidget {
   final Widget child;
@@ -1908,6 +1909,32 @@ class _SettingsPageState extends State<SettingsPage> {
                           ],
                         ),
                         onTap: _selectAppIcon,
+                      ),
+                      Divider(height: 1, indent: 54, color: appleHairline),
+
+                      ListTile(
+                        leading: Icon(
+                          CupertinoIcons.calendar,
+                          color: appleRed,
+                        ),
+                        title: Text(_isJa ? 'カレンダー' : 'Calendar'),
+                        trailing: Icon(
+                          CupertinoIcons.chevron_forward,
+                          size: 16,
+                          color: appleSecondaryLabel,
+                        ),
+                        onTap: () {
+                          Navigator.of(context).push(
+                            CupertinoPageRoute(
+                              builder: (_) => CalendarSettingsPage(
+                                backendBaseUrl: app.kBackendBaseUrl,
+                                authToken: widget.authToken,
+                                username: widget.username,
+                                isJapanese: _isJa,
+                              ),
+                            ),
+                          );
+                        },
                       ),
                       Divider(height: 1, indent: 54, color: appleHairline),
 

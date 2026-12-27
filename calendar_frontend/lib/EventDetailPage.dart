@@ -11,6 +11,7 @@ import 'package:calendar_frontend/input_limits.dart';
 import 'package:calendar_frontend/trial_mode_service.dart';
 import 'package:calendar_frontend/seasonal_events_service.dart';
 import 'package:calendar_frontend/backend_availability_service.dart';
+import 'package:calendar_frontend/event_type_service.dart';
 
 import 'package:intl/intl.dart';
 import 'package:http/http.dart' as http;
@@ -118,31 +119,10 @@ class _EventDetailPageState extends State<EventDetailPage> {
   }
 
   Color _getEventColor(String type) =>
-      resolveEventTypeColor(type, _palette.text);
+      EventTypeService.instance.colorFor(type, _palette.text);
 
-  String _eventTypeLabel(String type) {
-    if (type == 'Holiday' || type == 'Seasonal') {
-      return widget.isJapanese ? '祝日・行事' : 'Holidays & Seasonal';
-    }
-    if (!widget.isJapanese) return type;
-    switch (type) {
-      case 'Task':
-        return 'タスク';
-      case 'Job':
-        return '仕事';
-      case 'Class':
-        return '授業';
-      case 'Birthday':
-        return '誕生日';
-      case 'Personal':
-        return '個人';
-      case 'Holiday':
-      case 'Seasonal':
-        return '祝日・行事';
-      default:
-        return type;
-    }
-  }
+  String _eventTypeLabel(String type) =>
+      EventTypeService.instance.labelFor(type, widget.isJapanese);
 
   String get _displayEventType {
     if (_eventType.trim().isNotEmpty) return _eventType;
