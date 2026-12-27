@@ -4099,9 +4099,7 @@ class _CalendarPageState extends State<CalendarPage>
                                                       setDialogState(() {
                                                         _startTimezone =
                                                             selected;
-                                                        if (_isTodo)
-                                                          _endTimezone =
-                                                              selected;
+                                                        _endTimezone = selected;
                                                         _normalizeModalTimeRange();
                                                       });
                                                     }
@@ -8420,18 +8418,18 @@ class _CalendarPageState extends State<CalendarPage>
                                           ],
                                         ],
                                       ),
-                                      const SizedBox(height: 2),
-                                      Text(
-                                        event.description.isNotEmpty
-                                            ? event.description
-                                            : event.eventType,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          fontSize: 13,
-                                          color: appleSecondaryLabel,
+                                      if (event.description.trim().isNotEmpty) ...[
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          event.description.trim(),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontSize: 13,
+                                            color: appleSecondaryLabel,
+                                          ),
                                         ),
-                                      ),
+                                      ],
                                     ],
                                   ),
                                 ),
