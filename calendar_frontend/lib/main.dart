@@ -2288,7 +2288,7 @@ class _CalendarPageState extends State<CalendarPage>
   void _startNotificationChecker() {
     _notificationTimer?.cancel();
     _checkDueNotifications();
-    _notificationTimer = Timer.periodic(const Duration(seconds: 15), (_) {
+    _notificationTimer = Timer.periodic(const Duration(minutes: 5), (_) {
       _checkDueNotifications();
     });
   }
@@ -2326,7 +2326,7 @@ class _CalendarPageState extends State<CalendarPage>
       for (final minutes in event.notificationTimes) {
         final DateTime notifyAt = baseTime.subtract(Duration(minutes: minutes));
         final diffSeconds = now.difference(notifyAt).inSeconds;
-        if (diffSeconds < 0 || diffSeconds >= 120) continue;
+        if (diffSeconds < 0 || diffSeconds >= 360) continue;
         final key =
             '${event.id ?? event.title}_${minutes}_${notifyAt.toIso8601String()}';
         if (_sentNotificationKeys.contains(key)) continue;
@@ -4055,7 +4055,8 @@ class _CalendarPageState extends State<CalendarPage>
                                                     mode:
                                                         CupertinoDatePickerMode
                                                             .time,
-                                                    initialDateTime: _startTime,
+                                                    minuteInterval: 5,
+                                                    initialDateTime: DateTime(_startTime.year, _startTime.month, _startTime.day, _startTime.hour, (_startTime.minute ~/ 5) * 5),
                                                     use24hFormat: true,
                                                     onDateTimeChanged: (value) {
                                                       setDialogState(() {
@@ -4229,7 +4230,8 @@ class _CalendarPageState extends State<CalendarPage>
                                                     mode:
                                                         CupertinoDatePickerMode
                                                             .time,
-                                                    initialDateTime: _endTime,
+                                                    minuteInterval: 5,
+                                                    initialDateTime: DateTime(_endTime.year, _endTime.month, _endTime.day, _endTime.hour, (_endTime.minute ~/ 5) * 5),
                                                     use24hFormat: true,
                                                     onDateTimeChanged: (value) {
                                                       setDialogState(() {

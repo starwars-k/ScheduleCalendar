@@ -1368,12 +1368,13 @@ class _TodoListPageState extends State<TodoListPage> {
                                           height: 180,
                                           child: CupertinoDatePicker(
                                             mode: CupertinoDatePickerMode.time,
+                                            minuteInterval: 5,
                                             initialDateTime: DateTime(
                                               dueDate.year,
                                               dueDate.month,
                                               dueDate.day,
                                               dueTime.hour,
-                                              dueTime.minute,
+                                              (dueTime.minute ~/ 5) * 5,
                                             ),
                                             use24hFormat: true,
                                             onDateTimeChanged: (value) {
