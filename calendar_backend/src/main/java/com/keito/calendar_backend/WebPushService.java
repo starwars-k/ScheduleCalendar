@@ -108,7 +108,7 @@ public class WebPushService {
         }
     }
 
-    @Scheduled(fixedRate = 60000)
+    @Scheduled(fixedRate = 300000)
     public void sendDueNotifications() {
         if (publicKey.isBlank() || privateKey.isBlank()) {
             logger.warn("Web Push skipped: VAPID keys are not configured");
