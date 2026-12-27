@@ -141,6 +141,9 @@ public class EventTypeController {
         }
         String color = body.get("colorHex") == null ? "#9E9E9E" : body.get("colorHex").toString().toUpperCase(Locale.ROOT);
         if (!color.matches("^#[0-9A-Fa-f]{6}$")) return error(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR", "色の形式が不正です。", "Invalid color format.", acceptLanguage);
+        for (UserEventType row : repository.findByUserIdOrderBySortOrderAscIdAsc(userOpt.get().getId())) {
+            if (row.getColorHex().equalsIgnoreCase(color)) return error(HttpStatus.CONFLICT, "COLOR_IN_USE", "この色は他のイベントタイプで使用されています。", "This color is already used by another event type.", acceptLanguage);
+        }
         int sort = repository.findByUserIdOrderBySortOrderAscIdAsc(userOpt.get().getId()).stream().mapToInt(UserEventType::getSortOrder).max().orElse(4) + 1;
         UserEventType row = makeRow(userOpt.get().getId(), "custom_" + UUID.randomUUID(), name, color, true, sort);
         notifyPushCacheDirty();
@@ -161,6 +164,9 @@ public class EventTypeController {
         if (body.containsKey("colorHex") && body.get("colorHex") != null) {
             String color = body.get("colorHex").toString().toUpperCase(Locale.ROOT);
             if (!color.matches("^#[0-9A-Fa-f]{6}$")) return error(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR", "色の形式が不正です。", "Invalid color format.", acceptLanguage);
+            for (UserEventType other : repository.findByUserIdOrderBySortOrderAscIdAsc(userOpt.get().getId())) {
+                if (!other.getId().equals(row.getId()) && other.getColorHex().equalsIgnoreCase(color)) return error(HttpStatus.CONFLICT, "COLOR_IN_USE", "この色は他のイベントタイプで使用されています。", "This color is already used by another event type.", acceptLanguage);
+            }
             row.setColorHex(color);
         }
         if (body.containsKey("name") && body.get("name") != null) {
@@ -218,11 +224,9 @@ public class EventTypeController {
                 eventRepository.renameEventTypeForUser(userId, row.getName(), defaultName);
             }
         }
-        for (UserEventType row : rows) {
-            if (!SYSTEM_KEYS.contains(row.getTypeKey())) repository.delete(row);
-        }
         eventRepository.resetCustomEventTypesToPersonal(userId);
         repository.deleteByUserId(userId);
+        repository.flush();
         List<UserEventType> resetRows = new ArrayList<>();
         for (int i = 0; i < DEFAULT_NAMES.length; i++) {
             resetRows.add(makeRow(userId, DEFAULT_NAMES[i], DEFAULT_NAMES[i], DEFAULT_COLORS[i], false, i));
