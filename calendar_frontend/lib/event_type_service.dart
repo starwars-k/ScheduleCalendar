@@ -13,7 +13,7 @@ const List<String> kEventTypePresetColors = [
   '#00ACC1', '#00897B', '#7CB342', '#F4511E', '#8E24AA',
   '#3949AB', '#5E35B1', '#039BE5', '#43A047', '#C0CA33',
   '#FDD835', '#FB8C00', '#6D4C41', '#546E7A', '#EC407A',
-  '#26A69A', '#AB47BC', '#29B6F6', '#9CCC65', '#9E9E9E',
+  '#26A69A', '#AB47BC', '#29B6F6', '#9CCC65', '#C51162',
 ];
 
 class UserEventTypeItem {
@@ -90,6 +90,18 @@ class EventTypeService extends ChangeNotifier {
   ];
 
   List<UserEventTypeItem> get items => List.unmodifiable(_items);
+  bool get isAtDefaultState {
+    if (_items.length != _defaultItems.length) return false;
+    for (final defaultItem in _defaultItems) {
+      final match = _items.where((item) =>
+          item.typeKey == defaultItem.typeKey &&
+          item.name == defaultItem.name &&
+          item.colorHex.toUpperCase() == defaultItem.colorHex.toUpperCase() &&
+          item.isRenamed == false).toList();
+      if (match.isEmpty) return false;
+    }
+    return true;
+  }
   List<String> get eventTypeNames => _items.map((item) => item.typeKey).toList();
   List<String> get searchEventTypeNames => [...eventTypeNames, 'Holiday'];
 
@@ -155,6 +167,7 @@ class EventTypeService extends ChangeNotifier {
         headers: {'Authorization': 'Bearer $authToken', 'Accept': 'application/json'},
       );
       if (response.statusCode == 200) {
+        eventsRevision++;
         final decoded = jsonDecode(response.body) as List<dynamic>;
         _items = decoded.map((json) => UserEventTypeItem.fromJson(json as Map<String, dynamic>)).toList();
         await _cache(username);
@@ -291,8 +304,8 @@ class EventTypeService extends ChangeNotifier {
   Future<String?> resetToDefaults({required String backendBaseUrl, required String authToken, required String username, http.Client? client}) async {
     final old = List<UserEventTypeItem>.from(_items);
     _items = List<UserEventTypeItem>.from(_defaultItems);
-    eventsRevision++;
     if (TrialModeService().isTrialMode) {
+      eventsRevision++;
       final trial = TrialModeService();
       trial.events = trial.events.map((event) {
         final known = {'Task', 'Job', 'Birthday', 'Class', 'Personal', 'Holiday', 'Seasonal'};

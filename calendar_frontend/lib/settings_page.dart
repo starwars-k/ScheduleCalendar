@@ -1918,6 +1918,15 @@ class _SettingsPageState extends State<SettingsPage> {
                           color: appleRed,
                         ),
                         title: Text(_isJa ? 'カレンダー' : 'Calendar'),
+                        subtitle: Text(
+                          _isJa
+                              ? 'イベントタイプの追加・色や名称を変更します'
+                              : 'Add event types and customize their colors and names',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: appleSecondaryLabel,
+                          ),
+                        ),
                         trailing: Icon(
                           CupertinoIcons.chevron_forward,
                           size: 16,

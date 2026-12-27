@@ -53,10 +53,32 @@ class _CalendarSettingsPageState extends State<CalendarSettingsPage> {
 
   Color _hex(String hex) => Color(int.parse(hex.substring(1), radix: 16) + 0xFF000000);
 
+  Future<void> _openAddEditor() async {
+    final usedColorCount = EventTypeService.instance.items
+        .map((item) => item.colorHex.toUpperCase())
+        .toSet()
+        .length;
+    if (usedColorCount >= kEventTypePresetColors.length) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(widget.isJapanese ? '選択できる色がありません。' : 'No available colors left.')),
+      );
+      return;
+    }
+    await _showEditor();
+  }
+
   Future<void> _showEditor({UserEventTypeItem? item}) async {
     final isAdd = item == null;
     final nameController = TextEditingController(text: item?.name ?? '');
-    String selectedColor = item?.colorHex ?? kEventTypePresetColors.first;
+    final usedColors = EventTypeService.instance.items
+        .where((t) => item == null || t.id != item.id)
+        .map((t) => t.colorHex.toUpperCase())
+        .toSet();
+    String selectedColor = item?.colorHex ??
+        kEventTypePresetColors.firstWhere(
+          (colorHex) => !usedColors.contains(colorHex.toUpperCase()),
+          orElse: () => kEventTypePresetColors.first,
+        );
     final formKey = GlobalKey<FormState>();
     await showModalBottomSheet<void>(
       context: context,
@@ -65,7 +87,7 @@ class _CalendarSettingsPageState extends State<CalendarSettingsPage> {
       builder: (sheetContext) {
         final palette = AppThemePalette.of(sheetContext);
         return StatefulBuilder(builder: (context, setSheetState) {
-          final canEditName = isAdd || (item != null && !_locked(item!));
+          final canEditName = item == null || !_locked(item);
           return Padding(
             padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
             child: Container(
@@ -117,16 +139,24 @@ class _CalendarSettingsPageState extends State<CalendarSettingsPage> {
                         gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 6, mainAxisSpacing: 10, crossAxisSpacing: 10),
                         itemBuilder: (_, index) {
                           final colorHex = kEventTypePresetColors[index];
-                          final selected = selectedColor.toUpperCase() == colorHex;
+                          final isUsed = usedColors.contains(colorHex.toUpperCase());
+                          final selected = selectedColor.toUpperCase() == colorHex.toUpperCase();
                           return GestureDetector(
-                            onTap: () => setSheetState(() => selectedColor = colorHex),
-                            child: Container(
-                              decoration: BoxDecoration(
-                                color: _hex(colorHex),
-                                shape: BoxShape.circle,
-                                border: selected ? Border.all(color: palette.text, width: 3) : null,
+                            onTap: isUsed ? null : () => setSheetState(() => selectedColor = colorHex),
+                            child: Opacity(
+                              opacity: isUsed ? 0.28 : 1.0,
+                              child: Container(
+                                decoration: BoxDecoration(
+                                  color: _hex(colorHex),
+                                  shape: BoxShape.circle,
+                                  border: selected ? Border.all(color: palette.text, width: 3) : null,
+                                ),
+                                child: isUsed
+                                    ? const Icon(CupertinoIcons.nosign, color: Colors.white, size: 18)
+                                    : selected
+                                        ? const Icon(CupertinoIcons.check_mark, color: Colors.white, size: 20)
+                                        : null,
                               ),
-                              child: selected ? const Icon(CupertinoIcons.check_mark, color: Colors.white, size: 20) : null,
                             ),
                           );
                         },
@@ -150,7 +180,7 @@ class _CalendarSettingsPageState extends State<CalendarSettingsPage> {
                               backendBaseUrl: widget.backendBaseUrl,
                               authToken: widget.authToken,
                               username: widget.username,
-                              item: item!,
+                              item: item,
                               name: canEditName ? sanitizeInputText(nameController.text) : null,
                               colorHex: selectedColor,
                               client: widget.httpClient,
@@ -165,7 +195,7 @@ class _CalendarSettingsPageState extends State<CalendarSettingsPage> {
                         },
                         child: Text(widget.isJapanese ? '保存' : 'Save'),
                       ),
-                      if (!isAdd && item!.canDelete) ...[
+                      if (!isAdd && item.canDelete) ...[
                         const SizedBox(height: 10),
                         CupertinoButton(
                           onPressed: () async {
@@ -225,13 +255,38 @@ class _CalendarSettingsPageState extends State<CalendarSettingsPage> {
       appBar: CupertinoNavigationBar(
         middle: Text(widget.isJapanese ? 'カレンダー' : 'Calendar'),
         backgroundColor: palette.groupedBackground,
+        automaticallyImplyLeading: false,
+        leading: CupertinoButton(
+          padding: EdgeInsets.zero,
+          onPressed: () => Navigator.of(context).maybePop(),
+          child: Icon(CupertinoIcons.back, color: palette.accent),
+        ),
       ),
       body: ListView(
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 18, 20, 8),
-            child: Text(widget.isJapanese ? 'イベントタイプ' : 'Event Types',
-              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: palette.secondaryText)),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(widget.isJapanese ? 'イベントタイプ' : 'Event Types',
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: palette.secondaryText)),
+                ),
+                CupertinoButton(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  minSize: 28,
+                  onPressed: _openAddEditor,
+                  child: Text(
+                    widget.isJapanese ? '+ 追加' : '+ Add',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: palette.accent,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
           Container(
             color: Theme.of(context).scaffoldBackgroundColor,
@@ -257,16 +312,6 @@ class _CalendarSettingsPageState extends State<CalendarSettingsPage> {
             ),
           ),
           Padding(
-            padding: const EdgeInsets.all(16),
-            child: CupertinoButton(
-              color: Theme.of(context).scaffoldBackgroundColor,
-              borderRadius: BorderRadius.circular(10),
-              onPressed: () => _showEditor(),
-              child: Text(widget.isJapanese ? '+ イベントタイプを追加' : '+ Add Event Type',
-                style: TextStyle(color: palette.accent)),
-            ),
-          ),
-          Padding(
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
             child: Text(widget.isJapanese ? '初期設定' : 'Reset',
               style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: palette.secondaryText)),
@@ -276,6 +321,12 @@ class _CalendarSettingsPageState extends State<CalendarSettingsPage> {
             child: ListTile(
               title: Text(widget.isJapanese ? '初期設定に戻す' : 'Reset to Defaults'),
               onTap: () async {
+                if (EventTypeService.instance.isAtDefaultState) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text(widget.isJapanese ? 'すでに初期設定の状態です。' : 'Already at default settings.')),
+                  );
+                  return;
+                }
                 final confirmed = await showCupertinoDialog<bool>(
                   context: context,
                   builder: (_) => CupertinoAlertDialog(
