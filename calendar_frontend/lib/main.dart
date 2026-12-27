@@ -20,6 +20,7 @@ import 'package:calendar_frontend/timezone_picker.dart';
 import 'package:calendar_frontend/widgets/onboarding_setup_page.dart';
 import 'package:calendar_frontend/backend_availability_service.dart';
 import 'package:calendar_frontend/db_unavailable_page.dart';
+import 'package:calendar_frontend/event_type_service.dart';
 
 import 'package:table_calendar/table_calendar.dart';
 import 'package:http/http.dart' as http;
@@ -97,24 +98,7 @@ class _PullDownRefreshState extends State<_PullDownRefresh> {
 }
 
 Color resolveEventTypeColor(String type, Color fallback) {
-  switch (type) {
-    case 'Task':
-      return Colors.blueAccent;
-    case 'Job':
-      return Colors.greenAccent;
-    case 'Class':
-      return Colors.orangeAccent;
-    case 'Birthday':
-      return Colors.pinkAccent;
-    case 'Personal':
-      return Colors.purpleAccent;
-    case 'Holiday':
-      return Colors.grey;
-    case 'Seasonal':
-      return Colors.grey;
-    default:
-      return fallback;
-  }
+  return EventTypeService.instance.colorFor(type, fallback);
 }
 
 DateTime resolveEffectivePayday(int year, int month, int paydayDay) {
@@ -1180,6 +1164,7 @@ class _AuthGatePageState extends State<AuthGatePage> {
   }
 
   Future<void> _logout() async {
+    EventTypeService.instance.clearForLogout();
     if (_isTrialActive) {
       TrialModeService().exitTrial();
       BackendAvailabilityService.instance.isTrialModeActive.value = false;
@@ -1338,6 +1323,7 @@ class _CalendarPageState extends State<CalendarPage>
     with WidgetsBindingObserver {
   static const int _kCalendarMinYear = 2000;
   static const int _kCalendarMaxYear = 2100;
+  int _eventTypesRevision = 0;
   late final PageController _monthPageController;
   bool _isSyncingMonthPage = false;
 
@@ -1663,14 +1649,10 @@ class _CalendarPageState extends State<CalendarPage>
     }).toList();
   }
 
-  final List<String> _eventTypes = [
-    'Task',
-    'Job',
-    'Class',
-    'Birthday',
-    'Personal',
-  ];
-  List<String> get _searchEventTypes => [..._eventTypes, 'Holiday'];
+  List<String> get _eventTypes =>
+      EventTypeService.instance.eventTypeNames;
+  List<String> get _searchEventTypes =>
+      EventTypeService.instance.searchEventTypeNames;
   final List<String> _repeatOptions = [
     'Daily',
     'Weekly',
@@ -1814,27 +1796,7 @@ class _CalendarPageState extends State<CalendarPage>
       resolveEventTypeColor(type, AppThemePalette.of(context).text);
 
   String _eventTypeLabel(String type, bool isJapanese) {
-    if (type == 'Holiday' || type == 'Seasonal') {
-      return isJapanese ? '祝日・行事' : 'Holidays & Seasonal';
-    }
-    if (!isJapanese) return type;
-    switch (type) {
-      case 'Task':
-        return 'タスク';
-      case 'Job':
-        return '仕事';
-      case 'Class':
-        return '授業';
-      case 'Birthday':
-        return '誕生日';
-      case 'Personal':
-        return '個人';
-      case 'Holiday':
-      case 'Seasonal':
-        return '祝日・行事';
-      default:
-        return type;
-    }
+    return EventTypeService.instance.labelFor(type, isJapanese);
   }
 
   String _defaultUserTimezone() {
@@ -1848,6 +1810,14 @@ class _CalendarPageState extends State<CalendarPage>
     super.initState();
     _monthPageController =
         PageController(initialPage: _monthIndexFor(_focusedDay));
+    EventTypeService.instance.addListener(_handleEventTypesChanged);
+    _eventTypesRevision = EventTypeService.instance.eventsRevision;
+    unawaited(EventTypeService.instance.loadFromCache(widget.username));
+    unawaited(EventTypeService.instance.syncFromBackend(
+      backendBaseUrl: kBackendBaseUrl,
+      authToken: widget.authToken,
+      username: widget.username,
+    ));
     WidgetsBinding.instance.addObserver(this);
     _activeSettings = widget.appSettings;
     _startTimezone = _defaultUserTimezone();
@@ -1869,6 +1839,29 @@ class _CalendarPageState extends State<CalendarPage>
     _dayTimelineTimer = Timer.periodic(const Duration(minutes: 1), (_) {
       if (mounted && _isDayView) setState(() {});
     });
+  }
+
+  void _handleEventTypesChanged() {
+    if (!mounted) return;
+    setState(() {});
+    final revision = EventTypeService.instance.eventsRevision;
+    if (revision == _eventTypesRevision) return;
+    _eventTypesRevision = revision;
+    unawaited(() async {
+      final prefs = await SharedPreferences.getInstance();
+      final keys = prefs.getKeys().where((key) => key.startsWith('cached_events_')).toList();
+      for (final key in keys) await prefs.remove(key);
+      _yearlyEventsCache.clear();
+      if (TrialModeService().isTrialMode) {
+        _syncTrialEventsFromMemory();
+      } else {
+        await fetchEventsFromJava(
+          targetYear: _focusedDay.year,
+          silent: true,
+          force: true,
+        );
+      }
+    }());
   }
 
   @override
@@ -2186,6 +2179,7 @@ class _CalendarPageState extends State<CalendarPage>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    EventTypeService.instance.removeListener(_handleEventTypesChanged);
     _monthPageController.dispose();
     _notificationTimer?.cancel();
     _dayTimelineTimer?.cancel();
@@ -7596,7 +7590,7 @@ class _CalendarPageState extends State<CalendarPage>
                                   ),
                                 ),
                                 const SizedBox(width: 2),
-                                CupertinoButton(
+                                if (_isYearView) CupertinoButton(
                                   padding: const EdgeInsets.symmetric(
                                     horizontal: 4,
                                     vertical: 2,
@@ -7609,7 +7603,7 @@ class _CalendarPageState extends State<CalendarPage>
                                     color: appleSecondaryLabel,
                                   ),
                                 ),
-                                CupertinoButton(
+                                if (_isYearView) CupertinoButton(
                                   padding: const EdgeInsets.symmetric(
                                     horizontal: 4,
                                     vertical: 2,

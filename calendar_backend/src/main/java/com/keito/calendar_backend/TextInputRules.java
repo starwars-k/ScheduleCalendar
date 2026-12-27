@@ -8,6 +8,7 @@ public final class TextInputRules {
     public static final int BONUS_TITLE_MAX = 120;
     public static final int BONUS_NOTES_MAX = 4000;
     public static final int TODO_TITLE_MAX = 200;
+    public static final int EVENT_TYPE_NAME_MAX = 32;
     public static final int INQUIRY_CATEGORY_MAX = 32;
     public static final int INQUIRY_TITLE_MAX = 200;
     public static final int INQUIRY_DETAILS_MAX = 10000;
