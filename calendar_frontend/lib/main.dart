@@ -6431,7 +6431,7 @@ class _CalendarPageState extends State<CalendarPage>
             messenger?.showSnackBar(
               SnackBar(
                 content: Text(
-                  _activeSettings.language == 'Japanese'
+                  _activeSettings.language == 'ja'
                       ? '予定の取得に失敗しました（HTTP ${response.statusCode}）'
                       : 'Failed to load events (HTTP ${response.statusCode})',
                 ),
@@ -6447,7 +6447,7 @@ class _CalendarPageState extends State<CalendarPage>
           messenger?.showSnackBar(
             SnackBar(
               content: Text(
-                _activeSettings.language == 'Japanese'
+                _activeSettings.language == 'ja'
                     ? '予定の取得中にエラーが発生しました。'
                     : 'Error loading events.',
               ),
