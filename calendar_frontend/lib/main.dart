@@ -1500,34 +1500,64 @@ class _CalendarPageState extends State<CalendarPage>
         0,
         0,
       );
-      final dayEnd = DateTime(
+      final nextDayStart = DateTime(
         _selectedDay.year,
         _selectedDay.month,
-        _selectedDay.day,
-        23,
-        59,
-        59,
+        _selectedDay.day + 1,
       );
       return event
               .effectiveTimeInTimezone(_activeSettings.timezone)
-              .isBefore(dayEnd) &&
-          event.endTimeInTimezone(_activeSettings.timezone).isAfter(dayStart);
+              .isBefore(nextDayStart) &&
+          _effectiveEndTimeInTimezone(
+            event,
+            _activeSettings.timezone,
+          ).isAfter(dayStart);
     }).toList();
     list.addAll(_crossYearSeasonalEventsForDay(_selectedDay));
-    final seen = <String>{};
     return sortSelectedDayEvents(
-      list.where((candidate) {
-        final date = candidate.effectiveTimeInTimezone(
-          _activeSettings.timezone,
-        );
-        final key =
-            '${candidate.eventType}|${candidate.title}|${date.year}-${date.month}-${date.day}';
-        if (seen.contains(key)) return false;
-        seen.add(key);
-        return true;
-      }).toList(),
+      _deduplicateEventsForDay(list),
       timezone: _activeSettings.timezone,
     );
+  }
+
+  DateTime _effectiveEndTimeInTimezone(DailyEvent event, String timezone) {
+    final start = event.effectiveTimeInTimezone(timezone);
+    final rawEnd = event.endTimeInTimezone(timezone);
+    if (!event.isAllDay && !event.isTodo && !rawEnd.isAfter(start)) {
+      return start.add(const Duration(hours: 1));
+    }
+    return rawEnd;
+  }
+
+  List<DailyEvent> _deduplicateEventsForDay(List<DailyEvent> list) {
+    final seen = <String>{};
+    return list.where((candidate) {
+      final date = candidate.effectiveTimeInTimezone(
+        _activeSettings.timezone,
+      );
+      final String key;
+      if (candidate.eventType == 'Holiday' ||
+          candidate.eventType == 'Seasonal') {
+        key =
+            '${candidate.eventType}|${candidate.title}|${date.year}-${date.month}-${date.day}';
+      } else if (candidate.id != null) {
+        key = 'id:${candidate.id}';
+      } else {
+        final startKey = candidate
+            .effectiveTimeInTimezone(_activeSettings.timezone)
+            .toUtc()
+            .toIso8601String();
+        final endKey = _effectiveEndTimeInTimezone(
+          candidate,
+          _activeSettings.timezone,
+        ).toUtc().toIso8601String();
+        key =
+            'raw:${candidate.eventType}|${candidate.title}|$startKey|$endKey|${candidate.isAllDay}|${candidate.isTodo}';
+      }
+      if (seen.contains(key)) return false;
+      seen.add(key);
+      return true;
+    }).toList();
   }
 
   final Map<String, List<DailyEvent>> _seasonalEventsByYearCache =
@@ -1624,14 +1654,14 @@ class _CalendarPageState extends State<CalendarPage>
       }
       final dayStart =
           DateTime(day.year, day.month, day.day, 0, 0, 0);
-      final dayEnd =
-          DateTime(day.year, day.month, day.day, 23, 59, 59);
+      final nextDayStart = DateTime(day.year, day.month, day.day + 1);
       return event
               .effectiveTimeInTimezone(_activeSettings.timezone)
-              .isBefore(dayEnd) &&
-          event
-              .endTimeInTimezone(_activeSettings.timezone)
-              .isAfter(dayStart);
+              .isBefore(nextDayStart) &&
+          _effectiveEndTimeInTimezone(
+            event,
+            _activeSettings.timezone,
+          ).isAfter(dayStart);
     }).toList();
 
     return dayEvents.where((candidate) {
@@ -6329,19 +6359,14 @@ class _CalendarPageState extends State<CalendarPage>
               userId,
               yearToLoad,
             );
-            if (cachedOwnBirthdays != null) {
-              loadedEvents.removeWhere(
-                (event) =>
-                    event.eventType == 'Birthday' &&
-                    event.seriesId == ownSeriesId,
-              );
-              loadedEvents.addAll(cachedOwnBirthdays);
-            } else if (ownBirthdayEvents.isNotEmpty) {
+            if (ownBirthdayEvents.isNotEmpty) {
               await _saveOwnBirthdayCache(
                 userId,
                 yearToLoad,
                 ownBirthdayEvents,
               );
+            } else if (cachedOwnBirthdays != null) {
+              loadedEvents.addAll(cachedOwnBirthdays);
             }
           }
           if (_eventTypeVisibility['Holiday'] ?? true) {
@@ -6361,7 +6386,9 @@ class _CalendarPageState extends State<CalendarPage>
                 language: _activeSettings.language,
               );
               loadedEvents.addAll(_mapHolidayRowsToEvents(holidays));
-            } catch (_) {}
+            } catch (e) {
+              debugPrint('Failed to load holidays: $e');
+            }
           }
           await SeasonalEventsService.ensureLoaded();
           if (!mounted) return;
@@ -6398,9 +6425,35 @@ class _CalendarPageState extends State<CalendarPage>
           debugPrint(
             "Failed to load events: ${response.statusCode} -> $requestUri",
           );
+          if (mounted && !silent) {
+            final messenger = ScaffoldMessenger.maybeOf(context);
+            messenger?.hideCurrentSnackBar();
+            messenger?.showSnackBar(
+              SnackBar(
+                content: Text(
+                  _activeSettings.language == 'Japanese'
+                      ? '予定の取得に失敗しました（HTTP ${response.statusCode}）'
+                      : 'Failed to load events (HTTP ${response.statusCode})',
+                ),
+              ),
+            );
+          }
         }
       } catch (e) {
         debugPrint("FLUTTER ERROR: $e");
+        if (mounted && !silent) {
+          final messenger = ScaffoldMessenger.maybeOf(context);
+          messenger?.hideCurrentSnackBar();
+          messenger?.showSnackBar(
+            SnackBar(
+              content: Text(
+                _activeSettings.language == 'Japanese'
+                    ? '予定の取得中にエラーが発生しました。'
+                    : 'Error loading events.',
+              ),
+            ),
+          );
+        }
       }
     }
 
@@ -7776,7 +7829,7 @@ class _CalendarPageState extends State<CalendarPage>
           selectedDayPredicate: (day) => isSameDay(_selectedDay, day),
           eventLoader: (day) {
             final dayStart = DateTime(day.year, day.month, day.day, 0, 0, 0);
-            final dayEnd = DateTime(day.year, day.month, day.day, 23, 59, 59);
+            final nextDayStart = DateTime(day.year, day.month, day.day + 1);
             final events = _events.where((event) {
               if (_isNoDueDateTodo(event) || !_isEventTypeVisible(event)) {
                 return false;
@@ -7797,24 +7850,16 @@ class _CalendarPageState extends State<CalendarPage>
               }
               return event
                       .effectiveTimeInTimezone(_activeSettings.timezone)
-                      .isBefore(dayEnd) &&
-                  event
-                      .endTimeInTimezone(_activeSettings.timezone)
-                      .isAfter(dayStart);
+                      .isBefore(nextDayStart) &&
+                  _effectiveEndTimeInTimezone(
+                    event,
+                    _activeSettings.timezone,
+                  ).isAfter(dayStart);
             }).toList();
             events.addAll(_crossYearSeasonalEventsForDay(day));
-            final seen = <String>{};
-            return events.where((candidate) {
-              if (!_isEventTypeVisible(candidate)) return false;
-              final date = candidate.effectiveTimeInTimezone(
-                _activeSettings.timezone,
-              );
-              final key =
-                  '${candidate.eventType}|${candidate.title}|${date.year}-${date.month}-${date.day}';
-              if (seen.contains(key)) return false;
-              seen.add(key);
-              return true;
-            }).toList();
+            return _deduplicateEventsForDay(
+              events.where(_isEventTypeVisible).toList(),
+            );
           },
           onDaySelected: (selectedDay, focusedDay) {
             final yearChanged = selectedDay.year != _focusedDay.year;
@@ -8507,14 +8552,23 @@ class _CalendarPageState extends State<CalendarPage>
             : event.startTimeInTimezone(_activeSettings.timezone);
         final end = event.isTodo
             ? start.add(const Duration(minutes: 30))
-            : event.endTimeInTimezone(_activeSettings.timezone);
+            : (() {
+                final rawEnd =
+                    event.endTimeInTimezone(_activeSettings.timezone);
+                return !rawEnd.isAfter(start)
+                    ? start.add(const Duration(hours: 1))
+                    : rawEnd;
+              })();
         final startMinute = start.isBefore(dayStart)
             ? 0
             : start.hour * 60 + start.minute;
-        final endMinute = !end.isBefore(dayEnd)
+        var endMinute = !end.isBefore(dayEnd)
             ? 24 * 60
             : end.hour * 60 + end.minute;
-        if (endMinute <= startMinute) continue;
+        if (endMinute <= startMinute) {
+          if (startMinute >= 24 * 60) continue;
+          endMinute = (startMinute + 60).clamp(0, 24 * 60);
+        }
 
         var lane = laneEndMinutes.indexWhere(
           (laneEnd) => laneEnd <= startMinute,

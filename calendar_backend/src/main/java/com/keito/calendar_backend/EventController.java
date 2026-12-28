@@ -183,7 +183,8 @@ public class EventController {
             boolean isBirthdaySeries = "Birthday".equalsIgnoreCase(latest.getEventType()) || entry.getKey().startsWith("BIRTHDAY_");
 
             int step = 1;
-            while (step <= 200) {
+            int maxStep = Math.min(Math.max(horizonYear - latestStart.getYear(), 0), 500);
+            while (step <= maxStep) {
                 ZonedDateTime nextStart = latestStart.plusYears(step);
                 ZonedDateTime nextEnd = latestEnd.plusYears(step);
                 if (nextStart.getYear() > horizonYear) break;
