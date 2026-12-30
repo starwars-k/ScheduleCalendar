@@ -72,7 +72,7 @@ public class OwnerInquiryService {
             JsonNode issues = requestJson(URI.create(
                     ISSUES_ENDPOINT + "?state=all&labels=user-inquiry&per_page=100&page=" + page), "GET", null);
             if (!issues.isArray()) {
-                throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "GitHub returned an invalid issue list");
+                throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Inquiry service returned an invalid response");
             }
             for (JsonNode issue : issues) {
                 if (issue.has("pull_request") || !hasLabel(issue, "user-inquiry")) continue;
@@ -225,7 +225,7 @@ public class OwnerInquiryService {
 
     private JsonNode requestJson(URI uri, String method, JsonNode payload) {
         if (githubToken.isEmpty()) {
-            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "GitHub API is not configured");
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Inquiry service is temporarily unavailable");
         }
         try {
             HttpRequest.Builder builder = HttpRequest.newBuilder()
@@ -249,7 +249,7 @@ public class OwnerInquiryService {
             if (response.statusCode() < 200 || response.statusCode() >= 300) {
                 HttpStatus status = response.statusCode() == 404
                         ? HttpStatus.NOT_FOUND : HttpStatus.BAD_GATEWAY;
-                throw new ResponseStatusException(status, "GitHub API request failed");
+                throw new ResponseStatusException(status, "Inquiry service request failed");
             }
             if (response.body().isBlank()) return objectMapper.createObjectNode();
             return objectMapper.readTree(response.body());
@@ -257,9 +257,9 @@ public class OwnerInquiryService {
             throw exception;
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
-            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "GitHub request was interrupted", exception);
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Inquiry service request was interrupted", exception);
         } catch (IOException exception) {
-            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "GitHub returned an invalid response", exception);
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Inquiry service returned an invalid response", exception);
         }
     }
 

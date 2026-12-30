@@ -72,11 +72,35 @@ public record ApiErrorResponse(String code, String error) {
     }
 
     public static ApiErrorResponse dbComputeLimit(String acceptLanguage) {
+        return serviceLimitReached(acceptLanguage);
+    }
+
+    public static ApiErrorResponse serviceLimitReached(String acceptLanguage) {
         return new ApiErrorResponse(
-                "DB_COMPUTE_LIMIT",
+                "SERVICE_LIMIT_REACHED",
                 isJapanese(acceptLanguage)
-                        ? "データベースの利用上限に達したため、サービスを一時停止しています。制限が解除され次第、自動で復帰します。"
-                        : "The service is temporarily paused because the database compute limit has been reached. It will automatically recover once the limit is lifted.");
+                        ? "利用上限により一時的に利用できません。制限が解除され次第、自動で復帰します。"
+                        : "Temporarily unavailable due to usage limits. Service will recover automatically.");
+    }
+
+    public static ApiErrorResponse serviceUnavailable(String acceptLanguage) {
+        return new ApiErrorResponse(
+                "SERVICE_UNAVAILABLE",
+                isJapanese(acceptLanguage)
+                        ? "利用上限またはメンテナンスにより一時的に利用できません。"
+                        : "Temporarily unavailable due to usage limits or maintenance.");
+    }
+
+    public static boolean isLimitMessage(String message) {
+        if (message == null) return false;
+        String lower = message.toLowerCase(java.util.Locale.ROOT);
+        return lower.contains("quota")
+                || lower.contains("compute allowance")
+                || lower.contains("compute limit")
+                || lower.contains("compute time")
+                || lower.contains("limit reached")
+                || lower.contains("cu-hr")
+                || lower.contains("cu-hours");
     }
 
     public static ApiErrorResponse invalidResetCode(String acceptLanguage) {

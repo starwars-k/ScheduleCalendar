@@ -97,7 +97,7 @@ public class InquiryService {
         inquiryRepository.saveAndFlush(inquiry);
 
         if (githubToken == null || githubToken.isBlank()) {
-            throw new InquiryServiceException(HttpStatus.SERVICE_UNAVAILABLE, "GitHub issue submission is not configured");
+            throw new InquiryServiceException(HttpStatus.BAD_GATEWAY, "Inquiry submission is temporarily unavailable");
         }
 
         List<String> labels = issueLabels();

@@ -255,10 +255,13 @@ public class AuthController {
             authService.initiatePasswordReset(email, acceptLanguage);
         } catch (AuthService.PasswordResetDeliveryException e) {
             logger.error("Could not send password reset email", e);
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+            return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
                     .body(Map.of(
+                            "code", "EMAIL_SERVICE_UNAVAILABLE",
                             "error",
-                            "Failed to send the password reset email. Please check the email provider configuration and try again."
+                            acceptLanguage != null && acceptLanguage.toLowerCase(java.util.Locale.ROOT).startsWith("ja")
+                                    ? "メール送信が一時的に利用できません。しばらくしてから再試行してください。"
+                                    : "Email sending is temporarily unavailable. Please try again later."
                     ));
         }
         return ResponseEntity.ok(Map.of(

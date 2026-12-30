@@ -30,26 +30,45 @@ public class HealthController {
     }
 
     @GetMapping("/api/health")
-    public ResponseEntity<String> health() {
-        return ResponseEntity.ok("OK");
+    public ResponseEntity<?> health(HttpServletRequest request) {
+        if (dataSource == null) {
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                    .body(ApiErrorResponse.serviceUnavailable(request.getHeader(HttpHeaders.ACCEPT_LANGUAGE)));
+        }
+        try (Connection connection = dataSource.getConnection();
+             Statement statement = connection.createStatement()) {
+            statement.setQueryTimeout(5);
+            try (java.sql.ResultSet ignored = statement.executeQuery("SELECT 1")) {
+                return ResponseEntity.ok(Map.of("status", "UP", "db", "UP"));
+            }
+        } catch (Exception exception) {
+            logger.warn("Lightweight database health check failed");
+            ApiErrorResponse response = ApiErrorResponse.isLimitMessage(exception.getMessage())
+                    ? ApiErrorResponse.serviceLimitReached(request.getHeader(HttpHeaders.ACCEPT_LANGUAGE))
+                    : ApiErrorResponse.serviceUnavailable(request.getHeader(HttpHeaders.ACCEPT_LANGUAGE));
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(response);
+        }
     }
 
     @GetMapping("/api/db-status")
     public ResponseEntity<?> dbStatus(HttpServletRequest request) {
         if (dataSource == null) {
             return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
-                    .body(ApiErrorResponse.dbComputeLimit(request.getHeader(HttpHeaders.ACCEPT_LANGUAGE)));
+                    .body(ApiErrorResponse.serviceUnavailable(request.getHeader(HttpHeaders.ACCEPT_LANGUAGE)));
         }
         try (Connection connection = dataSource.getConnection();
              Statement statement = connection.createStatement()) {
             statement.setQueryTimeout(5);
             try (java.sql.ResultSet ignored = statement.executeQuery("SELECT 1")) {
-                return ResponseEntity.ok(Map.of("status", "OK"));
+                return ResponseEntity.ok(Map.of("status", "UP", "db", "UP"));
             }
         } catch (Exception exception) {
             logger.warn("Database status check failed: {} {}", request.getMethod(), request.getRequestURI());
+            ApiErrorResponse response = ApiErrorResponse.isLimitMessage(exception.getMessage())
+                    ? ApiErrorResponse.serviceLimitReached(request.getHeader(HttpHeaders.ACCEPT_LANGUAGE))
+                    : ApiErrorResponse.serviceUnavailable(request.getHeader(HttpHeaders.ACCEPT_LANGUAGE));
             return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
-                    .body(ApiErrorResponse.dbComputeLimit(request.getHeader(HttpHeaders.ACCEPT_LANGUAGE)));
+                    .body(response);
         }
     }
 }

@@ -41,10 +41,36 @@ class _DbUnavailablePageState extends State<DbUnavailablePage>
             padding: const EdgeInsets.all(24),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 520),
-              child: ValueListenableBuilder<bool>(
-                valueListenable: service.lastCheckFailed,
-                builder: (context, lastCheckFailed, _) {
+              child: ValueListenableBuilder<BackendAvailabilityStatus>(
+                valueListenable: service.status,
+                builder: (context, status, _) {
                   final isJa = service.activeUserLanguage.value == 'ja';
+                  final title = switch (status) {
+                    BackendAvailabilityStatus.offline =>
+                      isJa ? 'インターネット接続がありません' : 'You appear to be offline',
+                    BackendAvailabilityStatus.coldStart =>
+                      isJa ? 'サーバーを起動しています' : 'Starting the server',
+                    BackendAvailabilityStatus.limitReached =>
+                      isJa
+                          ? '利用上限により一時的に利用できません'
+                          : 'Temporarily unavailable due to usage limits',
+                    BackendAvailabilityStatus.unavailable =>
+                      isJa
+                          ? '利用上限またはメンテナンスにより一時的に利用できません'
+                          : 'Temporarily unavailable due to usage limits or maintenance',
+                    _ => isJa ? 'サーバーが一時停止中です' : 'Service Temporarily Unavailable',
+                  };
+                  final reason = switch (status) {
+                    BackendAvailabilityStatus.offline =>
+                      isJa ? 'インターネット接続を確認してください。' : 'Check your internet connection.',
+                    BackendAvailabilityStatus.coldStart =>
+                      isJa ? 'サーバーの準備が完了するまでお待ちください。' : 'Please wait while the server becomes ready.',
+                    BackendAvailabilityStatus.limitReached =>
+                      isJa ? '利用上限が解除されるまでお待ちください。' : 'Please wait until the usage limit is lifted.',
+                    BackendAvailabilityStatus.unavailable =>
+                      isJa ? '利用上限またはメンテナンスのため利用できません。' : 'Temporary usage limits or maintenance are preventing access.',
+                    _ => isJa ? 'しばらくしてから再試行してください。' : 'Please try again later.',
+                  };
                   return Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -55,31 +81,15 @@ class _DbUnavailablePageState extends State<DbUnavailablePage>
                       ),
                       const SizedBox(height: 20),
                       Text(
-                        isJa
-                            ? 'サーバーが一時停止中です'
-                            : 'Service Temporarily Unavailable',
+                        title,
                         textAlign: TextAlign.center,
                         style: Theme.of(context).textTheme.headlineSmall,
                       ),
                       const SizedBox(height: 12),
                       Text(
-                        isJa
-                            ? 'データベースの利用上限または接続障害により、現在データの取得・編集ができません。制限が解除され次第、自動で復帰します。'
-                            : 'Data access and editing are currently paused due to a database usage limit or connection outage.',
+                        reason,
                         textAlign: TextAlign.center,
                       ),
-                      if (lastCheckFailed) ...[
-                        const SizedBox(height: 12),
-                        Text(
-                          isJa
-                              ? 'まだ復旧していません。時間をおいて再度お試しください。'
-                              : 'Service is not back yet. Please try again later.',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            color: Theme.of(context).colorScheme.error,
-                          ),
-                        ),
-                      ],
                       const SizedBox(height: 24),
                       ValueListenableBuilder<bool>(
                         valueListenable: service.isCheckingDbStatus,
@@ -100,8 +110,31 @@ class _DbUnavailablePageState extends State<DbUnavailablePage>
                                         strokeWidth: 2,
                                       ),
                                     )
-                                  : Text(isJa ? '再接続' : 'Reconnect'),
+                                  : Text(isJa ? '再確認' : 'Check Again'),
                             ),
+                          );
+                        },
+                      ),
+                      const SizedBox(height: 12),
+                      SizedBox(
+                        width: double.infinity,
+                        child: OutlinedButton(
+                          onPressed: service.enterTrialMode,
+                          child: Text(
+                            isJa ? 'お試しモードで開く' : 'Open Trial Mode',
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      ValueListenableBuilder<int>(
+                        valueListenable: service.secondsUntilAutoCheck,
+                        builder: (context, seconds, _) {
+                          return Text(
+                            isJa
+                                ? '$seconds秒後に自動で再確認します'
+                                : 'Auto-checking again in ${seconds}s',
+                            textAlign: TextAlign.center,
+                            style: Theme.of(context).textTheme.bodySmall,
                           );
                         },
                       ),
