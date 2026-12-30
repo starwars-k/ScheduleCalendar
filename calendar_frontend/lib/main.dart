@@ -782,11 +782,9 @@ void main() {
       await SeasonalEventsService.ensureLoaded()
           .timeout(const Duration(seconds: 3))
           .catchError((_) {});
-      try {
-        await http
-            .get(Uri.parse('$kBackendBaseUrl/api/health'))
-            .timeout(const Duration(seconds: 3));
-      } catch (_) {}
+      BackendAvailabilityService.instance.backendBaseUrl = kBackendBaseUrl;
+      await BackendAvailabilityService.instance
+          .checkDbStatus(allowLockOnFailure: true);
     }),
   );
 }
@@ -937,15 +935,23 @@ class _ScheduleCalendarAppState extends State<ScheduleCalendarApp> {
               );
             },
           ),
-          ValueListenableBuilder<bool>(
+          ValueListenableBuilder<BackendAvailabilityStatus>(
             valueListenable:
-                BackendAvailabilityService.instance.isDbUnavailable,
-            builder: (context, isUnavailable, _) =>
+                BackendAvailabilityService.instance.status,
+            builder: (context, availabilityStatus, _) =>
                 ValueListenableBuilder<bool>(
               valueListenable:
                   BackendAvailabilityService.instance.isTrialModeActive,
               builder: (context, isTrialActive, _) {
-                if (!isUnavailable || isTrialActive) {
+                final isLocked = availabilityStatus ==
+                        BackendAvailabilityStatus.offline ||
+                    availabilityStatus ==
+                        BackendAvailabilityStatus.coldStart ||
+                    availabilityStatus ==
+                        BackendAvailabilityStatus.limitReached ||
+                    availabilityStatus ==
+                        BackendAvailabilityStatus.unavailable;
+                if (!isLocked || isTrialActive) {
                   return const SizedBox.shrink();
                 }
                 return const Positioned.fill(
@@ -985,6 +991,7 @@ class _AuthGatePageState extends State<AuthGatePage> {
   int _recoveryRevision = 0;
   VoidCallback? _boundOnEnterTrial;
   Future<void> Function()? _boundOnRecovered;
+  VoidCallback? _boundOnTransient;
 
   @override
   void initState() {
@@ -993,8 +1000,10 @@ class _AuthGatePageState extends State<AuthGatePage> {
     availability.backendBaseUrl = kBackendBaseUrl;
     _boundOnEnterTrial = _enterTrialFromUnavailableState;
     _boundOnRecovered = _reloadAfterDatabaseRecovery;
+    _boundOnTransient = _showTransientConnectionMessage;
     availability.onEnterTrial = _boundOnEnterTrial;
     availability.onRecovered = _boundOnRecovered;
+    availability.onTransient = _boundOnTransient;
     availability.isTrialModeActive.value = TrialModeService().isTrialMode;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _loadSavedAuth();
@@ -1012,7 +1021,24 @@ class _AuthGatePageState extends State<AuthGatePage> {
       availability.isTrialModeActive.value = false;
       availability.onRecovered = null;
     }
+    if (identical(availability.onTransient, _boundOnTransient)) {
+      availability.onTransient = null;
+    }
     super.dispose();
+  }
+
+  void _showTransientConnectionMessage() {
+    if (!mounted) return;
+    final isJa = BackendAvailabilityService.instance.activeUserLanguage.value == 'ja';
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          isJa
+              ? '通信が一時的に不安定でした。もう一度お試しください。'
+              : 'Temporary connection hiccup. Please try again.',
+        ),
+      ),
+    );
   }
 
   void _enterTrialFromUnavailableState() {
@@ -1050,6 +1076,11 @@ class _AuthGatePageState extends State<AuthGatePage> {
       onExpiredCb: () {
         if (!mounted) return;
         BackendAvailabilityService.instance.isTrialModeActive.value = false;
+        unawaited(
+          BackendAvailabilityService.instance.checkDbStatus(
+            allowLockOnFailure: true,
+          ),
+        );
         if (_token == null || _token!.isEmpty) {
           BackendAvailabilityService.instance.activeUserLanguage.value = null;
           setState(() {
@@ -1168,6 +1199,11 @@ class _AuthGatePageState extends State<AuthGatePage> {
     if (_isTrialActive) {
       TrialModeService().exitTrial();
       BackendAvailabilityService.instance.isTrialModeActive.value = false;
+      unawaited(
+        BackendAvailabilityService.instance.checkDbStatus(
+          allowLockOnFailure: true,
+        ),
+      );
       BackendAvailabilityService.instance.activeUserLanguage.value = null;
       if (!mounted) return;
       setState(() {

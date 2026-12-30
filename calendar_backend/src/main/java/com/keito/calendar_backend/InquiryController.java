@@ -30,6 +30,7 @@ public class InquiryController {
     @PostMapping
     public ResponseEntity<?> submit(
             @RequestHeader(value = "Authorization", required = false) String authHeader,
+            @RequestHeader(value = "Accept-Language", required = false) String acceptLanguage,
             @RequestBody InquiryRequest request
     ) {
         Optional<User> user = getAuthenticatedUser(authHeader);
@@ -43,7 +44,13 @@ public class InquiryController {
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
         } catch (InquiryService.InquiryServiceException e) {
-            return ResponseEntity.status(e.getStatus()).body(Map.of("error", e.getMessage()));
+            boolean japanese = acceptLanguage != null
+                    && acceptLanguage.toLowerCase(java.util.Locale.ROOT).startsWith("ja");
+            return ResponseEntity.status(e.getStatus()).body(Map.of(
+                    "code", "INQUIRY_SERVICE_UNAVAILABLE",
+                    "error", japanese
+                            ? "お問い合わせ送信機能が一時的に利用できません。"
+                            : "Inquiry submission is temporarily unavailable."));
         }
     }
 

@@ -234,7 +234,7 @@ public class SecurityAlertService {
                     "This is a test security alert email.");
         } catch (Exception e) {
             throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,
-                    "Security alert email delivery failed");
+                    "Email sending for security alerts is temporarily unavailable");
         }
     }
 

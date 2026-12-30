@@ -68,6 +68,41 @@ public class ApiErrorAdvice implements ResponseBodyAdvice<Object> {
             HttpServletRequest request
     ) {
         HttpStatus status = HttpStatus.valueOf(exception.getStatusCode().value());
+        String reason = exception.getReason();
+        if (reason != null) {
+            String lower = reason.toLowerCase(Locale.ROOT);
+            if (lower.contains("email") || lower.contains("inquiry")
+                    || lower.contains("holiday") || lower.contains("push")) {
+                String acceptLanguage = request.getHeader(HttpHeaders.ACCEPT_LANGUAGE);
+                boolean japanese = acceptLanguage != null
+                        && acceptLanguage.toLowerCase(Locale.ROOT).startsWith("ja");
+                String code;
+                String message;
+                if (lower.contains("email")) {
+                    code = "EMAIL_SERVICE_UNAVAILABLE";
+                    message = japanese
+                            ? "メール送信が一時的に利用できません。"
+                            : "Email sending is temporarily unavailable.";
+                } else if (lower.contains("holiday")) {
+                    code = "HOLIDAY_SERVICE_UNAVAILABLE";
+                    message = japanese
+                            ? "祝日情報が一時的に利用できません。"
+                            : "Holiday information is temporarily unavailable.";
+                } else if (lower.contains("push")) {
+                    code = "PUSH_SERVICE_UNAVAILABLE";
+                    message = japanese
+                            ? "プッシュ通知が一時的に利用できません。"
+                            : "Push notifications are temporarily unavailable.";
+                } else {
+                    code = "INQUIRY_SERVICE_UNAVAILABLE";
+                    message = japanese
+                            ? "お問い合わせ送信機能が一時的に利用できません。"
+                            : "Inquiry submission is temporarily unavailable.";
+                }
+                return ResponseEntity.status(status).body(
+                        new ApiErrorResponse(code, message));
+            }
+        }
         return errorResponse(status, request.getHeader(HttpHeaders.ACCEPT_LANGUAGE));
     }
 
@@ -97,10 +132,15 @@ public class ApiErrorAdvice implements ResponseBodyAdvice<Object> {
             Exception exception,
             HttpServletRequest request
     ) {
+        ResponseEntity<ApiErrorResponse> tier2 = tier2ErrorResponse(request);
+        if (tier2 != null) return tier2;
         if (isDatabaseUnavailable(exception)) {
             logger.warn("Database unavailable: {} {}", request.getMethod(), request.getRequestURI());
+            ApiErrorResponse response = isDatabaseLimitReached(exception)
+                    ? ApiErrorResponse.serviceLimitReached(request.getHeader(HttpHeaders.ACCEPT_LANGUAGE))
+                    : ApiErrorResponse.serviceUnavailable(request.getHeader(HttpHeaders.ACCEPT_LANGUAGE));
             return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
-                    .body(ApiErrorResponse.dbComputeLimit(request.getHeader(HttpHeaders.ACCEPT_LANGUAGE)));
+                    .body(response);
         }
         logger.error("Unhandled API exception", exception);
         if (securityAlertService != null) {
@@ -117,10 +157,15 @@ public class ApiErrorAdvice implements ResponseBodyAdvice<Object> {
             Exception exception,
             HttpServletRequest request
     ) {
+        ResponseEntity<ApiErrorResponse> tier2 = tier2ErrorResponse(request);
+        if (tier2 != null) return tier2;
         if (isDatabaseUnavailable(exception)) {
             logger.warn("Database unavailable: {} {}", request.getMethod(), request.getRequestURI());
+            ApiErrorResponse response = isDatabaseLimitReached(exception)
+                    ? ApiErrorResponse.serviceLimitReached(request.getHeader(HttpHeaders.ACCEPT_LANGUAGE))
+                    : ApiErrorResponse.serviceUnavailable(request.getHeader(HttpHeaders.ACCEPT_LANGUAGE));
             return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
-                    .body(ApiErrorResponse.dbComputeLimit(request.getHeader(HttpHeaders.ACCEPT_LANGUAGE)));
+                    .body(response);
         }
         logger.error("Unhandled API exception", exception);
         if (securityAlertService != null) {
@@ -130,6 +175,45 @@ public class ApiErrorAdvice implements ResponseBodyAdvice<Object> {
         return errorResponse(
                 HttpStatus.INTERNAL_SERVER_ERROR,
                 request.getHeader(HttpHeaders.ACCEPT_LANGUAGE));
+    }
+
+    private ResponseEntity<ApiErrorResponse> tier2ErrorResponse(HttpServletRequest request) {
+        String uri = request.getRequestURI();
+        if (uri == null) return null;
+        String lower = uri.toLowerCase(Locale.ROOT);
+        String acceptLanguage = request.getHeader(HttpHeaders.ACCEPT_LANGUAGE);
+        boolean japanese = acceptLanguage != null
+                && acceptLanguage.toLowerCase(Locale.ROOT).startsWith("ja");
+        if (lower.startsWith("/api/holidays")) {
+            return ResponseEntity.status(HttpStatus.BAD_GATEWAY).body(new ApiErrorResponse(
+                    "HOLIDAY_SERVICE_UNAVAILABLE",
+                    japanese
+                            ? "祝日情報が一時的に利用できません。"
+                            : "Holiday information is temporarily unavailable."));
+        }
+        if (lower.startsWith("/api/push")) {
+            return ResponseEntity.status(HttpStatus.BAD_GATEWAY).body(new ApiErrorResponse(
+                    "PUSH_SERVICE_UNAVAILABLE",
+                    japanese
+                            ? "プッシュ通知が一時的に利用できません。"
+                            : "Push notifications are temporarily unavailable."));
+        }
+        if (lower.startsWith("/api/inquiries") || lower.startsWith("/api/owner/inquiries")
+                || lower.contains("triage")) {
+            return ResponseEntity.status(HttpStatus.BAD_GATEWAY).body(new ApiErrorResponse(
+                    "INQUIRY_SERVICE_UNAVAILABLE",
+                    japanese
+                            ? "お問い合わせ送信が一時的に利用できません。"
+                            : "Inquiry submission is temporarily unavailable."));
+        }
+        if (lower.startsWith("/api/security-alerts")) {
+            return ResponseEntity.status(HttpStatus.BAD_GATEWAY).body(new ApiErrorResponse(
+                    "EMAIL_SERVICE_UNAVAILABLE",
+                    japanese
+                            ? "メール送信が一時的に利用できません。"
+                            : "Email sending is temporarily unavailable."));
+        }
+        return null;
     }
 
     private boolean isDatabaseUnavailable(Throwable error) {
@@ -172,6 +256,18 @@ public class ApiErrorAdvice implements ResponseBodyAdvice<Object> {
                     || className.endsWith("JDBCConnectionException")
                     || className.endsWith("SQLTransientConnectionException")
                     || className.endsWith("TransientDataAccessResourceException")) {
+                return true;
+            }
+            current = current.getCause();
+        }
+        return false;
+    }
+
+    private boolean isDatabaseLimitReached(Throwable error) {
+        Set<Throwable> visited = Collections.newSetFromMap(new IdentityHashMap<>());
+        Throwable current = error;
+        while (current != null && visited.add(current)) {
+            if (ApiErrorResponse.isLimitMessage(current.getMessage())) {
                 return true;
             }
             current = current.getCause();
