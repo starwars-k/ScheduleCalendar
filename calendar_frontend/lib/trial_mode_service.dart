@@ -32,6 +32,12 @@ class TrialModeService {
     timezone: 'Asia/Tokyo',
   );
 
+  bool _isJaLang(String? lang) {
+    final resolvedLang = lang ?? appSettings.language;
+    return resolvedLang != null &&
+        resolvedLang.toLowerCase().startsWith('ja');
+  }
+
   void startTrial({VoidCallback? onExpiredCb, VoidCallback? onUpdateCb}) {
     isTrialMode = true;
     onExpired = onExpiredCb;
@@ -73,12 +79,13 @@ class TrialModeService {
     final today = DateTime(now.year, now.month, now.day);
     final y = today.year;
     final m = today.month;
+    final isJa = _isJaLang(null);
 
     jobs = [
-      const PayrollJob(
+      PayrollJob(
         id: 1,
-        title: 'Cafe Barista (Part-time)',
-        place: 'Tokyo Cafe',
+        title: isJa ? 'カフェバリスタ（アルバイト）' : 'Cafe Barista (Part-time)',
+        place: isJa ? '東京カフェ' : 'Tokyo Cafe',
         salaryType: 'HOURLY',
         salaryAmount: 1200,
       ),
@@ -88,10 +95,10 @@ class TrialModeService {
       PayrollBonus(
         id: 1,
         jobId: 1,
-        title: 'Summer Bonus',
+        title: isJa ? '夏季ボーナス' : 'Summer Bonus',
         amount: 15000,
         bonusDate: DateTime(y, m, 15),
-        memo: 'Bonus memo',
+        memo: isJa ? 'ボーナス補足' : 'Bonus memo',
       ),
     ];
 
@@ -102,8 +109,8 @@ class TrialModeService {
     events = [
       DailyEvent(
         id: 1,
-        title: 'Morning Shift @ Cafe',
-        description: 'Morning shift',
+        title: isJa ? 'カフェ早番シフト' : 'Morning Shift @ Cafe',
+        description: isJa ? '早番シフト' : 'Morning shift',
         startTime: DateTime(y, m, d1, 9, 0),
         endTime: DateTime(y, m, d1, 15, 0),
         eventType: 'Job',
@@ -119,8 +126,8 @@ class TrialModeService {
       ),
       DailyEvent(
         id: 2,
-        title: 'Afternoon Shift @ Cafe',
-        description: 'Afternoon shift',
+        title: isJa ? 'カフェ遅番シフト' : 'Afternoon Shift @ Cafe',
+        description: isJa ? '遅番シフト' : 'Afternoon shift',
         startTime: DateTime(y, m, d2, 13, 0),
         endTime: DateTime(y, m, d2, 18, 0),
         eventType: 'Job',
@@ -136,8 +143,8 @@ class TrialModeService {
       ),
       DailyEvent(
         id: 3,
-        title: 'Morning Shift @ Cafe',
-        description: 'Morning shift',
+        title: isJa ? 'カフェ早番シフト' : 'Morning Shift @ Cafe',
+        description: isJa ? '早番シフト' : 'Morning shift',
         startTime: DateTime(y, m, d3, 9, 0),
         endTime: DateTime(y, m, d3, 15, 0),
         eventType: 'Job',
@@ -153,8 +160,10 @@ class TrialModeService {
       ),
       DailyEvent(
         id: 4,
-        title: 'お試し版へようこそ',
-        description: 'お試し版では画面を閉じるとデータがリセットされます。',
+        title: isJa ? 'お試し版へようこそ' : 'Welcome to Trial Mode',
+        description: isJa
+            ? 'お試し版では画面を閉じるとデータがリセットされます。'
+            : 'Data resets when you close the trial screen.',
         startTime: DateTime(today.year, today.month, today.day, 0, 0),
         endTime: DateTime(today.year, today.month, today.day, 23, 59),
         eventType: 'Personal',
@@ -170,7 +179,7 @@ class TrialModeService {
     todos = [
       TodoItem(
         id: 1,
-        title: 'Prepare weekly shift report',
+        title: isJa ? '週次シフトレポートを作成' : 'Prepare weekly shift report',
         category: 'Job',
         priority: 'HIGH',
         dueDate: DateTime(today.year, today.month, today.day + 1),
@@ -179,7 +188,7 @@ class TrialModeService {
       ),
       TodoItem(
         id: 2,
-        title: 'Pick up cafe uniform',
+        title: isJa ? 'カフェの制服を受け取る' : 'Pick up cafe uniform',
         category: 'Personal',
         priority: 'MEDIUM',
         dueDate: DateTime(today.year, today.month, today.day + 3),
@@ -331,7 +340,132 @@ class TrialModeService {
   }
 
   void updateSettings(UserAppSettings s) {
+    final languageChanged = s.language != appSettings.language;
     appSettings = s;
+    if (isTrialMode && languageChanged) {
+      applyLanguage(s.language);
+    } else {
+      _notifyDataChanged();
+    }
+  }
+
+  void applyLanguage(String language) {
+    final isJa = _isJaLang(language);
+    final normalizedLang = isJa ? 'ja' : 'en';
+    appSettings = appSettings.copyWith(language: normalizedLang);
+
+    for (var i = 0; i < jobs.length; i++) {
+      final job = jobs[i];
+      if (job.id != 1) continue;
+      final titleIsSample =
+          job.title == 'Cafe Barista (Part-time)' ||
+          job.title == 'カフェバリスタ（アルバイト）';
+      final placeIsSample = job.place == 'Tokyo Cafe' || job.place == '東京カフェ';
+      jobs[i] = PayrollJob(
+        id: job.id,
+        title: titleIsSample
+            ? (isJa ? 'カフェバリスタ（アルバイト）' : 'Cafe Barista (Part-time)')
+            : job.title,
+        place: placeIsSample ? (isJa ? '東京カフェ' : 'Tokyo Cafe') : job.place,
+        salaryType: job.salaryType,
+        salaryAmount: job.salaryAmount,
+      );
+    }
+
+    for (var i = 0; i < bonuses.length; i++) {
+      final bonus = bonuses[i];
+      if (bonus.id != 1) continue;
+      final titleIsSample =
+          bonus.title == 'Summer Bonus' || bonus.title == '夏季ボーナス';
+      final memoIsSample =
+          bonus.memo == 'Bonus memo' || bonus.memo == 'ボーナス補足';
+      bonuses[i] = PayrollBonus(
+        id: bonus.id,
+        jobId: bonus.jobId,
+        title: titleIsSample
+            ? (isJa ? '夏季ボーナス' : 'Summer Bonus')
+            : bonus.title,
+        amount: bonus.amount,
+        bonusDate: bonus.bonusDate,
+        memo: memoIsSample ? (isJa ? 'ボーナス補足' : 'Bonus memo') : bonus.memo,
+      );
+    }
+
+    for (var i = 0; i < todos.length; i++) {
+      final todo = todos[i];
+      final enTitle = todo.id == 1
+          ? 'Prepare weekly shift report'
+          : todo.id == 2
+              ? 'Pick up cafe uniform'
+              : null;
+      final jaTitle = todo.id == 1
+          ? '週次シフトレポートを作成'
+          : todo.id == 2
+              ? 'カフェの制服を受け取る'
+              : null;
+      if (enTitle == null || jaTitle == null) continue;
+      if (todo.title != enTitle && todo.title != jaTitle) continue;
+      todos[i] = TodoItem(
+        id: todo.id,
+        title: isJa ? jaTitle : enTitle,
+        description: todo.description,
+        category: todo.category,
+        priority: todo.priority,
+        isFavorite: todo.isFavorite,
+        dueDate: todo.dueDate,
+        setDue: todo.setDue,
+        isComplete: todo.isComplete,
+        dueTimeOn: todo.dueTimeOn,
+        dueTime: todo.dueTime,
+        reminder: todo.reminder,
+        timezone: todo.timezone,
+        linkedEventId: todo.linkedEventId,
+      );
+    }
+
+    for (var i = 0; i < events.length; i++) {
+      final event = events[i];
+      String? enTitle;
+      String? jaTitle;
+      String? enDescription;
+      String? jaDescription;
+      if (event.id == 1 || event.id == 3) {
+        enTitle = 'Morning Shift @ Cafe';
+        jaTitle = 'カフェ早番シフト';
+        enDescription = 'Morning shift';
+        jaDescription = '早番シフト';
+      } else if (event.id == 2) {
+        enTitle = 'Afternoon Shift @ Cafe';
+        jaTitle = 'カフェ遅番シフト';
+        enDescription = 'Afternoon shift';
+        jaDescription = '遅番シフト';
+      } else if (event.id == 4) {
+        enTitle = 'Welcome to Trial Mode';
+        jaTitle = 'お試し版へようこそ';
+        enDescription = 'Data resets when you close the trial screen.';
+        jaDescription = 'お試し版では画面を閉じるとデータがリセットされます。';
+      } else if (event.linkedTodoId == 1) {
+        enTitle = 'Prepare weekly shift report';
+        jaTitle = '週次シフトレポートを作成';
+      } else if (event.linkedTodoId == 2) {
+        enTitle = 'Pick up cafe uniform';
+        jaTitle = 'カフェの制服を受け取る';
+      }
+      if (enTitle == null || jaTitle == null) continue;
+
+      final json = Map<String, dynamic>.from(event.toJson());
+      if (event.title == enTitle || event.title == jaTitle) {
+        json['title'] = isJa ? jaTitle : enTitle;
+      }
+      if (enDescription != null &&
+          jaDescription != null &&
+          (event.description == enDescription ||
+              event.description == jaDescription)) {
+        json['description'] = isJa ? jaDescription : enDescription;
+      }
+      events[i] = DailyEvent.fromJson(json);
+    }
+
     _notifyDataChanged();
   }
 
